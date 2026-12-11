@@ -47,6 +47,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ❌ 云层：CLD* 直接平铺产生竖向条纹，已回退，等待原版 horizon 合成逻辑；
 - ✅ `debug.start_s/steer_bias/lateral_offset`：按弧长放置、强制转向/横向偏移做边界测试；
 - ✅ R2 边界：按 VRoad `leftWall/rightWall` 夹紧车辆并擦除横向速度、减速，`wall_hits` 计数；
+- ✅ R2 轮胎：侧偏角 alpha=atan(v_lat/max(v_fwd,2))，侧向力 -13·alpha 限幅 8.5 m/s²，
+  滑移擦除前向速度；强制转向测试记录 slip=-0.182 rad；
 - ❌ ZR 标线 U 跨路宽映射视觉更差，已回退到 6m 重复；
 - ⬜ 真 LOD（按距离切换 chunk 而非固定跳过）。
 

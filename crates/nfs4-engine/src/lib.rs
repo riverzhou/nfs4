@@ -73,6 +73,7 @@ struct CarInstance {
     spec: Option<nfs4_assets::car::CarSpec>,
     gear: usize,
     rpm: f32,
+    slip: f32,
 }
 
 struct Spline {
@@ -329,8 +330,16 @@ impl Engine {
         let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
         vf += (car.speed - vf) * (1.0 - (-6.0 * dt).exp());
         let maxv = car.spec.as_ref().map(|s| s.max_velocity).unwrap_or(75.0);
-        let grip = (7.5 - 3.0 * (vf / maxv.max(1.0)).clamp(0.0, 1.0)).max(2.0);
-        vl *= (-grip * dt).exp();
+        // Tyre slip angle: alpha = atan(v_lat / v_fwd); lateral force is
+        // proportional to alpha and saturates at the grip limit, which yields
+        // understeer/oversteer instead of a simple damping term.
+        let alpha = vl.atan2(vf.abs().max(2.0));
+        car.slip = alpha;
+        let max_lat_accel = 8.5;
+        let lat_accel = (-alpha * 13.0).clamp(-max_lat_accel, max_lat_accel);
+        vl += lat_accel * dt;
+        // Sliding scrubs forward speed.
+        vf -= alpha.abs() * vf * 0.35 * dt;
         v = forward * vf + right * vl;
         car.vx = v.x;
         car.vz = v.z;
@@ -498,6 +507,9 @@ impl Engine {
                 self.camera.position.y,
                 self.camera.position.z
             );
+            if let Some(car) = &self.car {
+                log::debug!("slip {:.3} rad, speed {:.1} m/s", car.slip, car.speed);
+            }
             log::info!("wall hits: {}", self.wall_hits);
             if let Some(car) = &self.car {
                 log::debug!(
@@ -942,6 +954,7 @@ impl Engine {
             spec,
             gear: 2,
             rpm: 900.0,
+            slip: 0.0,
         });
         log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())
