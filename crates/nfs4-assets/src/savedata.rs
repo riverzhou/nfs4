@@ -1,0 +1,90 @@
+//! Original `SAVEDATA/config.dat` (NFS4 player settings).
+//!
+//! `0x4C1EA0` shows the file is a straight copy of the 6,308-byte settings
+//! struct at `0x7C3C04` (entry 1016, i.e. byte 4064, is zeroed before writing).
+//! The menu option variables are fields of that struct, so their addresses give
+//! direct offsets here (e.g. `foglist` var `0x7C3D30` -> `0x12C`).
+
+use crate::AssetError;
+
+pub const CONFIG_DAT_SIZE: usize = 6308;
+
+/// Field offsets recovered from the option table variables (`var - 0x7C3C04`).
+pub mod offset {
+    pub const FOG: usize = 0x12C;
+    pub const TRIPLE_BUFFER: usize = 0x150;
+    pub const PERSPECTIVE: usize = 0x154;
+    pub const WIDESCREEN: usize = 0x158;
+    pub const LENS_FLARE: usize = 0x160;
+    pub const ENGINE_SOUND: usize = 0xDC;
+    pub const MUSIC_TYPE: usize = 0xE0;
+    pub const AUDIO_MODE: usize = 0x108;
+    pub const CAMERA_1: usize = 0x94;
+    pub const CAMERA_4: usize = 0xA0;
+}
+
+/// Raw settings blob with typed accessors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigDat {
+    bytes: Vec<u8>,
+}
+
+impl ConfigDat {
+    pub fn parse(bytes: &[u8]) -> Result<Self, AssetError> {
+        if bytes.len() != CONFIG_DAT_SIZE {
+            return Err(AssetError::BadValue("config.dat size"));
+        }
+        Ok(Self {
+            bytes: bytes.to_vec(),
+        })
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn get_u32(&self, offset: usize) -> u32 {
+        self.bytes
+            .get(offset..offset + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .unwrap_or(0)
+    }
+
+    pub fn set_u32(&mut self, offset: usize, value: u32) {
+        if let Some(slot) = self.bytes.get_mut(offset..offset + 4) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    /// The original clears the dword at byte 4,064 before saving.
+    pub fn normalized_for_save(&self) -> Vec<u8> {
+        let mut out = self.bytes.clone();
+        if out.len() >= 4064 + 4 {
+            out[4064..4068].fill(0);
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_fields() {
+        let mut bytes = vec![0u8; CONFIG_DAT_SIZE];
+        bytes[0] = 0xA4;
+        let mut cfg = ConfigDat::parse(&bytes).unwrap();
+        assert_eq!(cfg.get_u32(offset::FOG), 0);
+        cfg.set_u32(offset::FOG, 2);
+        assert_eq!(cfg.get_u32(offset::FOG), 2);
+        let saved = cfg.normalized_for_save();
+        assert_eq!(saved.len(), CONFIG_DAT_SIZE);
+        assert_eq!(saved[0], 0xA4);
+    }
+
+    #[test]
+    fn rejects_wrong_size() {
+        assert!(ConfigDat::parse(&[0u8; 10]).is_err());
+    }
+}

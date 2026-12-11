@@ -62,6 +62,8 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Inspect engine sound metadata (`.ltb` / `.ctb`).
     LtbInfo { file: PathBuf },
+    /// Inspect `SAVEDATA/config.dat` (original player settings).
+    ConfigDat { file: PathBuf },
     /// Inspect a `.MNU` menu definition.
     MnuInfo { file: PathBuf },
     /// Sample the engine curves of an LTB/CTB block.
@@ -109,6 +111,7 @@ fn main() -> Result<()> {
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
         Cmd::LtbInfo { file } => ltb_info(&file),
+        Cmd::ConfigDat { file } => config_dat(&file),
         Cmd::MnuInfo { file } => mnu_info(&file),
         Cmd::CurveDump { file, block } => curve_dump(&file, block),
         Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),
@@ -495,6 +498,31 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
         );
     } else {
         println!("{text}");
+    }
+    Ok(())
+}
+
+fn config_dat(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let cfg = nfs4_assets::savedata::ConfigDat::parse(&bytes)?;
+    println!("{}: {} bytes", path.display(), bytes.len());
+    let fields = [
+        ("fog", nfs4_assets::savedata::offset::FOG),
+        (
+            "triple_buffer",
+            nfs4_assets::savedata::offset::TRIPLE_BUFFER,
+        ),
+        ("perspective", nfs4_assets::savedata::offset::PERSPECTIVE),
+        ("widescreen", nfs4_assets::savedata::offset::WIDESCREEN),
+        ("lens_flare", nfs4_assets::savedata::offset::LENS_FLARE),
+        ("engine_sound", nfs4_assets::savedata::offset::ENGINE_SOUND),
+        ("music_type", nfs4_assets::savedata::offset::MUSIC_TYPE),
+        ("audio_mode", nfs4_assets::savedata::offset::AUDIO_MODE),
+        ("camera_1", nfs4_assets::savedata::offset::CAMERA_1),
+        ("camera_4", nfs4_assets::savedata::offset::CAMERA_4),
+    ];
+    for (name, off) in fields {
+        println!("  {name:14} +0x{off:03X} = {}", cfg.get_u32(off));
     }
     Ok(())
 }

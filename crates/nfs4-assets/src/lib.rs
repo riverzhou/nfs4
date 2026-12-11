@@ -22,6 +22,7 @@ pub mod ltb;
 pub mod menulists;
 pub mod mnu;
 pub mod pos;
+pub mod savedata;
 pub mod text;
 pub mod tga;
 pub mod track;
