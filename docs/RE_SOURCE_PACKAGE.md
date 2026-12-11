@@ -20,6 +20,9 @@
 
 ## 附加：驱动 DLL
 
+`vulkana.dll`（Vulkan THRASH 驱动）与 `eacsnd.dll`（音频驱动）已单独全量反编译：
+`re/decompiled/eacsnd/`（296 函数、19 导出、0 失败，见 [EACSND_RE.md](EACSND_RE.md)）。
+
 `vulkana.dll`（游戏自带 Vulkan THRASH 驱动）已单独全量反编译：
 `re/decompiled/vulkana/`（1,525 函数、1,666 字符串、17 asm 兜底、types/globals/imports/exports）。
 分析见 [VULKANA_RE.md](VULKANA_RE.md)。
