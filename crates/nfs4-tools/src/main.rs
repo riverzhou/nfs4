@@ -60,6 +60,8 @@ enum Cmd {
     AsfWav { file: PathBuf, out: PathBuf },
     /// Walk the whole installation and verify every parser (exit 1 on failure).
     Verify { game: PathBuf },
+    /// Dump a HUD layout file (`*.POS`).
+    PosDump { file: PathBuf },
     /// Dump a localisation table (`TEXT.ENG`, ...) to text.
     TextDump {
         game: PathBuf,
@@ -83,6 +85,7 @@ fn main() -> Result<()> {
         Cmd::AsfWav { file, out } => asf_wav(&file, &out),
         Cmd::Verify { game } => verify(&game),
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
+        Cmd::PosDump { file } => pos_dump(&file),
         Cmd::BnkWav {
             file,
             slot,
@@ -406,6 +409,19 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+fn pos_dump(path: &Path) -> Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let layout = nfs4_assets::pos::parse(&text)?;
+    println!("{}: {} items", path.display(), layout.items.len());
+    for item in layout.visible() {
+        println!(
+            "  {:<16} x={:.4} y={:.4} w={:.4} h={:.4}",
+            item.name, item.x, item.y, item.width, item.height
+        );
+    }
+    Ok(())
+}
+
 fn text_dump(game: &Path, lang: &str, out: Option<&Path>) -> Result<()> {
     let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
     let path = format!("DATA/TEXT/TEXT.{}", lang.to_ascii_uppercase());
@@ -459,6 +475,17 @@ fn verify(game: &Path) -> Result<()> {
             .unwrap_or("")
             .to_ascii_lowercase();
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+        if ext == "pos" {
+            match std::fs::read_to_string(path)
+                .ok()
+                .map(|t| nfs4_assets::pos::parse(&t))
+            {
+                Some(Ok(layout)) => *stats.entry("pos-items").or_default() += layout.items.len(),
+                Some(Err(err)) => errors.push(format!("{name}: {err}")),
+                None => errors.push(format!("{name}: unreadable")),
+            }
+            continue;
+        }
         if name.to_ascii_uppercase().starts_with("TEXT.") {
             match read_parse(path, nfs4_assets::text::parse) {
                 Ok(t) => *stats.entry("text-strings").or_default() += t.strings.len(),

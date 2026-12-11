@@ -84,6 +84,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | 解析 + 车漆 TGA 已完成，B911 车身已渲染到赛道（1,818 三角形）；轮/内饰/损伤/LOD/多涂装切换待接线 |
+| HUD / 布局 | 🟡 部分 | `HUD.QFS`（24 精灵）与 `GAMEART/*.POS`（16 项/文件，共 80 项）已解析，尚未绘制；FFN 字形未解码 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
@@ -271,6 +272,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | crate 架构、渲染路径、后续物理/音频设计 |
 | [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md) | IDA 9.4 无头流水线、关键地址、复现命令 |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows/macOS/Linux 构建与 Vulkan ICD |
+| [docs/PLAN.md](docs/PLAN.md) | 系统性重建计划（P1 保真渲染 → P6 增强） |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |
 | [AGENTS.md](AGENTS.md) | 给后续 AI/人类协作者的硬约束与工作流 |

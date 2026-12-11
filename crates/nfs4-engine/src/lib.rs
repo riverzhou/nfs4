@@ -334,7 +334,9 @@ impl Engine {
                 self.scene.vertices.push(SceneVertex {
                     position: p,
                     normal: glam::Vec3::Y,
-                    uv: tri.uv[i],
+                    // FCE UVs follow the D3D bottom-left convention; flip V to
+                    // match our top-left TGA upload.
+                    uv: [tri.uv[i][0], 1.0 - tri.uv[i][1]],
                     color: 0xFFFF_FFFF,
                 });
             }
@@ -358,7 +360,7 @@ impl Engine {
             .track_start
             .ok_or_else(|| anyhow::anyhow!("no track loaded"))?;
         let yaw = forward.x.atan2(forward.z);
-        let position = ref_pt + forward * 8.0 + glam::Vec3::Y * 0.05;
+        let position = ref_pt + forward * 4.0 + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)
     }
 

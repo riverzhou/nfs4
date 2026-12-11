@@ -16,6 +16,7 @@ pub mod fce;
 pub mod frd;
 pub mod fsh;
 pub mod ini;
+pub mod pos;
 pub mod text;
 pub mod tga;
 pub mod track;
