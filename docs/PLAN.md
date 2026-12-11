@@ -472,3 +472,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 菜单显示真实值：View Distance=Full、Z Buffer=Off、View Angle=Narrow、Fog=On；
 - selftest 偶发失败根因是三重缓冲回读滞后：改为 6..12 帧重试，并给 selftest
   至少 14 帧预算（`--frames 10` 也能稳定 PASS）。
+
+### 157 轮：宽屏选项生效
+
+- `widescreen`（config.dat 0x154）：0 → 4:3 letterbox（黑边），1 → 填满 16:9 窗口；
+- 实测两种值截图哈希不同，画面分别为黑边/满屏；
+- 其余选项（lens flare/车辆细节/音效等级）仍仅落盘。

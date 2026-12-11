@@ -263,6 +263,7 @@ pub struct Engine {
     menu_background: Option<Texture>,
     menu_atlas: std::collections::HashMap<String, Texture>,
     engine_sound_on: bool,
+    widescreen: bool,
     camera_mode: u32,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
@@ -354,6 +355,7 @@ impl Engine {
             menu_background: None,
             menu_atlas: std::collections::HashMap::new(),
             engine_sound_on: true,
+            widescreen: false,
             camera_mode: 2,
             menu_data: None,
             texts: None,
@@ -807,7 +809,9 @@ impl Engine {
         let (w, h) = self.thrash.extent();
         let target = 4.0f32 / 3.0;
         let screen_aspect = w as f32 / h.max(1) as f32;
-        let (lw, lh) = if screen_aspect > target {
+        let (lw, lh) = if self.widescreen {
+            (w as f32, h as f32)
+        } else if screen_aspect > target {
             (h as f32 * target, h as f32)
         } else {
             (w as f32, w as f32 / target)
@@ -2074,6 +2078,11 @@ impl Engine {
             .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL) != 0)
             .unwrap_or(true);
         self.camera_mode = 2;
+        self.widescreen = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::WIDESCREEN) != 0)
+            .unwrap_or(false);
         log::info!(
             "config.dat: fog={} tbuffer={} lensflare={}",
             self.config_dat
