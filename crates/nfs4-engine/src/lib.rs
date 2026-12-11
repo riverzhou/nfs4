@@ -774,6 +774,31 @@ impl Engine {
         }
         let layout = self.hud_layout.clone();
         self.load_hud(data, &layout);
+        let mut marks = Mesh::default();
+        let min_arc = std::env::var("NFS4_MARK_START")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0f32);
+        let max_arc = std::env::var("NFS4_MARK_END")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(4000.0f32);
+        add_road_markings(&mut marks, &assets.vroad, min_arc, max_arc);
+        if !marks.vertices.is_empty() {
+            let shift = mesh.vertices.len() as u32;
+            log::info!(
+                "road markings: {} verts {} batches (arc {min_arc}..{max_arc})",
+                marks.vertices.len(),
+                marks.batches.len()
+            );
+            for b in &mut marks.batches {
+                for i in &mut b.indices {
+                    *i += shift;
+                }
+            }
+            mesh.vertices.extend(marks.vertices);
+            mesh.batches.extend(marks.batches);
+        }
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);
@@ -1485,6 +1510,77 @@ fn build_sky_image(
         }
     }
     img
+}
+
+/// Painted road lines generated from VRoad: solid yellow along the right
+/// shoulder plus dashed white lane lines. `min_arc`/`max_arc` limit the range
+/// for incremental verification.
+fn add_road_markings(
+    mesh: &mut Mesh,
+    vroad: &[nfs4_assets::frd::VRoad],
+    min_arc: f32,
+    max_arc: f32,
+) {
+    if vroad.len() < 2 {
+        return;
+    }
+    let mut arc = vec![0.0f32; vroad.len()];
+    for i in 1..vroad.len() {
+        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
+        let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        arc[i] = arc[i - 1] + (b - a).length();
+    }
+    let mut indices: Vec<u32> = Vec::new();
+    let mut quad =
+        |mesh: &mut Mesh, a: glam::Vec3, b: glam::Vec3, right: glam::Vec3, color: u32| {
+            let half = 0.07;
+            for pos in [
+                a - right * half,
+                a + right * half,
+                b + right * half,
+                b - right * half,
+            ] {
+                mesh.vertices.push(SceneVertex {
+                    position: pos + glam::Vec3::Y * 0.08,
+                    normal: glam::Vec3::Y,
+                    uv: [0.5, 0.5],
+                    color,
+                    billboard: None,
+                });
+            }
+            let start = mesh.vertices.len() as u32 - 4;
+            indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+        };
+    for i in 1..vroad.len() {
+        if arc[i] < min_arc || arc[i] > max_arc {
+            continue;
+        }
+        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
+        let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        let r0 = glam::Vec3::from_array(vroad[i - 1].right);
+        let r = glam::Vec3::from_array(vroad[i].right);
+        let rn = (r0 + r).normalize_or_zero();
+        let w = vroad[i].right_wall.max(2.0);
+        quad(mesh, a - r0 * 3.5, b - r * 3.5, rn, 0xFFFF_FF00);
+        let dash = (arc[i] % 6.0) < 3.0;
+        if dash {
+            let limit = w - 1.2;
+            for off in [0.0f32] {
+                if off.abs() > limit {
+                    continue;
+                }
+                quad(mesh, a + r0 * off, b + r * off, rn, 0xFFFF_FFFF);
+            }
+        }
+    }
+    if !indices.is_empty() {
+        mesh.batches.push(Batch {
+            texture: "white".into(),
+            indices,
+            decal: false,
+            alpha_test: false,
+        });
+    }
 }
 
 fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha: f32) {
