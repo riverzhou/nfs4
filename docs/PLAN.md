@@ -597,3 +597,14 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 滑块调整写回字段，退出时 `config.dat` 保存；加载时应用到 master/引擎/音效/语音增益；
 - 实测 Racing Music 60% → 0x0F8 = 76，engine 保持 97；
 - clippy 0、70 tests、selftest PASS。
+
+### 172 轮：Graphics 子页 + 宽屏/光晕即时生效
+
+- 验证 PAUSE → Graphics（`PSGRAPH.MNU`）：14 项全部显示真实值
+  （Wide Screen/Car Chrome/Shading/Car detail/Special Effects/Horizon/View distance/
+  Z Buffer/View Angle/Headlights/Perspective/Fog/Lens Flare/Gamma）；
+- 选项确认写回 `config.dat`（偏移映射），并即时生效：
+  - `widescreen` → 切换 4:3/满屏；
+  - `lensflare` → 开关光晕；
+- 实测 Wide Screen 选 Off：`menu: widescreen -> false`、`0x154 = 0` 已保存；
+- 截图 `docs/images/menu_graphics.png`。

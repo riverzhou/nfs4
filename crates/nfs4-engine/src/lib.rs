@@ -2586,6 +2586,14 @@ impl Engine {
                 self.show_hud = choice == 0;
                 log::info!("menu: hud -> {}", self.show_hud);
             }
+            "widescreen" => {
+                self.widescreen = choice != 0;
+                log::info!("menu: widescreen -> {}", self.widescreen);
+            }
+            "lensflare" => {
+                self.lens_flare = choice != 0;
+                log::info!("menu: lens flare -> {}", self.lens_flare);
+            }
             "enginesound" => {
                 self.engine_sound_on = choice != 0;
                 log::info!("menu: engine sound -> {}", self.engine_sound_on);
