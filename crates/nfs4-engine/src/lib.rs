@@ -68,6 +68,9 @@ struct CarInstance {
     speed: f32,
     lateral: f32,
     s: f32,
+    spec: Option<nfs4_assets::car::CarSpec>,
+    gear: usize,
+    rpm: f32,
 }
 
 struct Spline {
@@ -229,20 +232,39 @@ impl Engine {
         if self.autodrive {
             dt = 1.0 / 60.0;
             throttle = 1.0;
-            steer = 0.35 * (car.s * 0.02).sin();
+            steer = 0.10 * (car.s * 0.01).sin();
         }
         let brake = (-input.forward).max(0.0);
-        car.speed += (throttle * 11.0 - brake * 18.0) * dt;
-        car.speed -= car.speed * 0.55 * dt;
-        car.speed = car.speed.clamp(0.0, 75.0); // ~270 km/h
-        car.lateral = (car.lateral + steer * dt * 4.0).clamp(-3.5, 3.5);
+        if let Some(spec) = &car.spec {
+            let first = spec.first_gear();
+            let last = spec.last_gear();
+            car.rpm = spec.rpm_for_speed(car.speed, car.gear);
+            if car.rpm > 6800.0 && car.gear < last {
+                car.gear += 1;
+            } else if car.rpm < 2200.0 && car.gear > first {
+                car.gear -= 1;
+            }
+            car.rpm = spec.rpm_for_speed(car.speed, car.gear);
+            let torque = spec.torque_at(car.rpm) * throttle;
+            let force =
+                torque * spec.ratio(car.gear) * spec.final_gear * spec.efficiency_at(car.gear)
+                    / 0.32;
+            let accel = force / spec.mass.max(1.0) - brake * spec.max_brake - car.speed * 0.04;
+            car.speed = (car.speed + accel * dt).clamp(0.0, spec.max_velocity.max(20.0));
+        } else {
+            car.speed += (throttle * 11.0 - brake * 18.0) * dt;
+            car.speed -= car.speed * 0.55 * dt;
+            car.speed = car.speed.clamp(0.0, 75.0); // ~270 km/h
+            car.rpm = 900.0 + car.speed * 60.0;
+        }
+        car.lateral = (car.lateral + steer * dt * 4.0).clamp(-2.0, 2.0);
         car.lateral *= 1.0 - 1.5 * dt;
         car.s += car.speed * dt;
         let (p, right, forward) = spline.sample(car.s);
         car.pos = p + right * car.lateral + glam::Vec3::Y * 0.62;
         car.yaw = forward.x.atan2(forward.z);
         self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
-        self.camera.yaw = (-forward.x).atan2(-forward.z);
+        self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
     }
@@ -337,6 +359,11 @@ impl Engine {
         }
 
         if let Some(car) = &self.car {
+            log::debug!(
+                "car draw: {} verts, pos {:?}",
+                car.mesh.vertices.len(),
+                car.pos
+            );
             let model =
                 glam::Mat4::from_translation(car.pos) * glam::Mat4::from_rotation_y(car.yaw);
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
@@ -630,12 +657,25 @@ impl Engine {
 
         // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
         // both sweeping -120..+120 degrees like the retail HUD.
+        let (hud_speed, hud_rpm, gear_label) = if let Some(car) = &self.car {
+            (
+                car.speed * 3.6,
+                car.rpm,
+                format!("{}", car.gear.saturating_sub(1)),
+            )
+        } else {
+            (
+                self.demo_speed_kmh,
+                900.0 + self.demo_speed_kmh * 25.0,
+                "N".to_string(),
+            )
+        };
         let mut needles: Vec<(f32, f32, f32, f32, f32, u32)> = Vec::new();
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             let cx = (speed.x + speed.width * 0.5) * w;
             let cy = (speed.y + speed.height * 0.56) * h;
             let len = speed.height * 0.40 * h;
-            let t = (self.demo_speed_kmh / 250.0).clamp(0.0, 1.0);
+            let t = (hud_speed / 250.0).clamp(0.0, 1.0);
             let angle = (-120.0 + 240.0 * t).to_radians();
             needles.push((cx, cy, len, angle, (2.5 * scale).max(2.0), 0xFFFF_3020));
         }
@@ -643,8 +683,7 @@ impl Engine {
             let cx = (tach.x + tach.width * 0.5) * w;
             let cy = (tach.y + tach.height * 0.56) * h;
             let len = tach.height * 0.40 * h;
-            let rpm = 1.0 + (self.demo_speed_kmh / 250.0) * 6.0;
-            let t = (rpm / 9.0).clamp(0.0, 1.0);
+            let t = (hud_rpm / 9000.0).clamp(0.0, 1.0);
             let angle = (-120.0 + 240.0 * t).to_radians();
             needles.push((cx, cy, len, angle, (2.0 * scale).max(2.0), 0xFFFF_3020));
         }
@@ -695,7 +734,7 @@ impl Engine {
         ));
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
-                format!("{}", self.demo_speed_kmh.round() as i32),
+                format!("{}", hud_speed.round() as i32),
                 (speed.x + speed.width * 0.60) * w,
                 (speed.y + speed.height * 0.62) * h,
                 scale * 0.5,
@@ -704,7 +743,7 @@ impl Engine {
         }
         if let Some(tach) = hud.layout.get("BigTachometer") {
             texts.push((
-                "N".into(),
+                gear_label.clone(),
                 (tach.x + tach.width * 0.48) * w,
                 (tach.y + tach.height * 0.78) * h,
                 scale * 0.6,
@@ -746,7 +785,6 @@ impl Engine {
             }
         }
 
-        let model = glam::Mat4::from_rotation_y(yaw);
         let lift = -car
             .fce
             .vertices
@@ -761,22 +799,19 @@ impl Engine {
             if !self.textures.contains_key(&key) {
                 continue;
             }
-            let base = self.scene.vertices.len() as u32;
+            let base = mesh.vertices.len() as u32;
             for (i, &vi) in tri.v.iter().enumerate() {
-                let p = model
-                    .transform_point3(glam::Vec3::from_array(car.fce.vertices[vi as usize]))
-                    + position;
-                self.scene.vertices.push(SceneVertex {
-                    position: p,
+                mesh.vertices.push(SceneVertex {
+                    position: glam::Vec3::from_array(car.fce.vertices[vi as usize]),
                     normal: glam::Vec3::Y,
                     uv: tri.uv[i],
                     color: 0xFFFF_FFFF,
                 });
             }
-            if let Some(batch) = self.scene.batches.iter_mut().find(|b| b.texture == key) {
+            if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
                 batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
             } else {
-                self.scene.batches.push(Batch {
+                mesh.batches.push(Batch {
                     texture: key,
                     indices: vec![base, base + 1, base + 2],
                 });
@@ -784,6 +819,20 @@ impl Engine {
             added += 1;
         }
         self.last_car = Some((position, yaw));
+        let spec = car
+            .carp
+            .as_deref()
+            .map(nfs4_assets::car::CarSpec::from_carp);
+        if let Some(spec) = &spec {
+            log::info!(
+                "car spec: mass {} kg, {} gears, final {} max {} m/s",
+                spec.mass,
+                spec.gears,
+                spec.final_gear,
+                spec.max_velocity
+            );
+        }
+        let verts = mesh.vertices.len();
         self.car = Some(CarInstance {
             mesh,
             pos: position,
@@ -791,8 +840,11 @@ impl Engine {
             speed: 0.0,
             lateral: 0.0,
             s: 0.0,
+            spec,
+            gear: 2,
+            rpm: 900.0,
         });
-        log::info!("spawned car {name}: {added} triangles at {position:?}");
+        log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())
     }
 
