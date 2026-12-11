@@ -45,6 +45,8 @@ pub struct Engine {
     hud: Option<HudTextures>,
     hud_layout: String,
     logical_offset: (u32, u32),
+    /// Placeholder until P2 physics drives the HUD (km/h).
+    pub demo_speed_kmh: f32,
     env: Option<nfs4_assets::track::TrackEnv>,
     fog_enabled: bool,
     sky_enabled: bool,
@@ -85,6 +87,7 @@ impl Engine {
             hud: None,
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
+            demo_speed_kmh: 0.0,
             env: None,
             fog_enabled: true,
             sky_enabled: true,
@@ -377,6 +380,21 @@ impl Engine {
         Ok(())
     }
 
+    fn draw_needle(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        len: f32,
+        angle: f32,
+        width: f32,
+        color: u32,
+    ) -> Result<()> {
+        let end_x = cx + angle.sin() * len;
+        let end_y = cy - angle.cos() * len;
+        self.thrash
+            .draw_line(cx, cy, end_x, end_y, width, color, [1.0; 4])
+    }
+
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
         self.thrash.state.depth_test = false;
@@ -402,6 +420,28 @@ impl Engine {
             )?;
         }
         let scale = h / 480.0;
+
+        // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
+        // both sweeping -120..+120 degrees like the retail HUD.
+        let mut needles: Vec<(f32, f32, f32, f32, f32, u32)> = Vec::new();
+        if let Some(speed) = hud.layout.get("BigSpeedometer") {
+            let cx = (speed.x + speed.width * 0.5) * w;
+            let cy = (speed.y + speed.height * 0.56) * h;
+            let len = speed.height * 0.40 * h;
+            let t = (self.demo_speed_kmh / 250.0).clamp(0.0, 1.0);
+            let angle = (-120.0 + 240.0 * t).to_radians();
+            needles.push((cx, cy, len, angle, (2.5 * scale).max(2.0), 0xFFFF_3020));
+        }
+        if let Some(tach) = hud.layout.get("BigTachometer") {
+            let cx = (tach.x + tach.width * 0.5) * w;
+            let cy = (tach.y + tach.height * 0.56) * h;
+            let len = tach.height * 0.40 * h;
+            let rpm = 1.0 + (self.demo_speed_kmh / 250.0) * 6.0;
+            let t = (rpm / 9.0).clamp(0.0, 1.0);
+            let angle = (-120.0 + 240.0 * t).to_radians();
+            needles.push((cx, cy, len, angle, (2.0 * scale).max(2.0), 0xFFFF_3020));
+        }
+
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
         if let Some(times) = hud.layout.get("Times") {
             texts.push((
@@ -414,15 +454,29 @@ impl Engine {
         }
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
-                "0".into(),
-                (speed.x + speed.width * 0.62) * w,
-                (speed.y + speed.height * 0.55) * h,
-                scale * 0.55,
+                format!("{}", self.demo_speed_kmh.round() as i32),
+                (speed.x + speed.width * 0.60) * w,
+                (speed.y + speed.height * 0.62) * h,
+                scale * 0.5,
                 0xFFFF_FFFF,
+            ));
+        }
+        if let Some(tach) = hud.layout.get("BigTachometer") {
+            texts.push((
+                "N".into(),
+                (tach.x + tach.width * 0.48) * w,
+                (tach.y + tach.height * 0.78) * h,
+                scale * 0.6,
+                0xFFFF_FF00,
             ));
         }
         self.thrash.state.depth_test = true;
         drop(hud);
+        for (cx, cy, len, angle, width, color) in needles {
+            self.thrash.state.depth_test = false;
+            self.draw_needle(cx, cy, len, angle, width, color)?;
+            self.thrash.state.depth_test = true;
+        }
         for (text, x, y, s, color) in texts {
             self.draw_text(&text, x, y, s, color)?;
         }

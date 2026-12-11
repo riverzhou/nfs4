@@ -45,6 +45,8 @@ pub struct DebugConfig {
     pub frames: Option<u64>,
     pub screenshot: Option<String>,
     pub selftest: bool,
+    /// Placeholder speed for HUD needles until P2 physics is wired (km/h).
+    pub demo_speed_kmh: f32,
 }
 
 impl Default for Config {
@@ -63,8 +65,8 @@ impl Default for Config {
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
-            width: 1280,
-            height: 720,
+            width: 1920,
+            height: 1080,
             fullscreen: false,
         }
     }
@@ -87,6 +89,7 @@ impl Default for DebugConfig {
             frames: None,
             screenshot: None,
             selftest: false,
+            demo_speed_kmh: 0.0,
         }
     }
 }

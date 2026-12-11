@@ -440,6 +440,36 @@ impl ThrashDriver {
         self.draw_mesh(vertices, &indices, tint)
     }
 
+    /// Screen-space line as a thin quad (HUD needles, debug vectors).
+    pub fn draw_line(
+        &mut self,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        width: f32,
+        color: u32,
+        tint: [f32; 4],
+    ) -> Result<()> {
+        let dx = x1 - x0;
+        let dy = y1 - y0;
+        let len = (dx * dx + dy * dy).sqrt().max(1e-4);
+        let nx = -dy / len * width * 0.5;
+        let ny = dx / len * width * 0.5;
+        let verts = [
+            Rvx::new(x0 + nx, y0 + ny, 0.0, 1.0, color, 0.0, 0.0),
+            Rvx::new(x1 + nx, y1 + ny, 0.0, 1.0, color, 0.0, 0.0),
+            Rvx::new(x1 - nx, y1 - ny, 0.0, 1.0, color, 0.0, 0.0),
+            Rvx::new(x0 - nx, y0 - ny, 0.0, 1.0, color, 0.0, 0.0),
+        ];
+        let indices = [0u32, 1, 2, 0, 2, 3];
+        let prev = self.current_texture;
+        self.set_texture(None);
+        self.draw_mesh(&verts, &indices, tint)?;
+        self.set_texture(prev);
+        Ok(())
+    }
+
     /// Axis-aligned textured quad in screen space (menus, HUD, fonts).
     pub fn draw_quad(
         &mut self,

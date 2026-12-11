@@ -12,8 +12,8 @@ track: null
 car: B911
 
 window:
-  width: 1280
-  height: 720
+  width: 1920
+  height: 1080
   fullscreen: false
 
 render:
@@ -30,3 +30,5 @@ debug:
   frames: null        # exit after N presented frames
   screenshot: null    # write the last frame as PNG
   selftest: false     # THRASH writerect/readrect + lockwindow selftest
+  # HUD needle placeholder until physics lands (km/h, 0..250).
+  demo_speed_kmh: 0.0
