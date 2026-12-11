@@ -15,7 +15,7 @@ use crate::ini::Ini;
 use crate::AssetError;
 
 /// World units per texture repeat for the procedural UVs.
-pub const UV_WORLD_SCALE: f32 = 8.0;
+pub const UV_WORLD_SCALE: f32 = 4.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TrackVertex {
