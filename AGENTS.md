@@ -140,7 +140,7 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    `treset`、guard band；用 `vulkana.dll` 的 48 导出与 AZHS 头文件对齐。
 3. 赛道表现：TR.INI 雾/云/太阳、天空、道具动画、LOD；修正 UV（IDA 反编译绘制路径）。
 4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。
-5. 音频：EA ADPCM → MicroTalk；SDL3 音频回调；BNK/ASF 索引。
+5. 音频：BNK/ASF + EA ADPCM 已在 Rust 解码（与参考逐字节一致）；下一步 MicroTalk(codec 9)、SDL3 音频回调、3D/引擎声混音。
 6. 平台：macOS 26 + KosmicKrisp 实机、Ubuntu 26.04 + lavapipe CI 截图回归。
 
 ## 9. 完成定义（Definition of Done）

@@ -103,9 +103,9 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 | `BNK` header (`BNKl`, version 2/4, slot table at 12/20) | **VERIFIED** | 282/282 banks parse; 7 175 slot variants; versions 2 (37 banks) and 4 (245) both occur, 5 does not |
 | `PT` property stream (codes/lengths/extended length) | **VERIFIED** | parses in all banks; required fields (`0x83/0x84/0x85/0x88`) present in every filled slot |
 | codec ids: 0 PCM, 7 EA ADPCM, 9 MicroTalk | **VERIFIED** | census 5 424 / 1 462 / 289 |
-| EA ADPCM (codec 7) decode | **VERIFIED** | 1 462 slots decode to full-length PCM; `GAME1.ASF` decodes to 180.3 s of stereo audio with no frame shortfall |
+| EA ADPCM (codec 7) decode | **VERIFIED** | Rust `nfs4-assets::audio` output is byte-identical to the Python reference for BNK slots and `GAME1.ASF` (3 975 956 stereo frames, 180.3 s) |
 | MicroTalk (codec 9) decode | **UNKNOWN** | not implemented; requires the `utkdec` MicroTalk/TQI decoder (5 424 slots — the majority of the slot count, all speech) |
-| `ASF`/`SCHl` chunk stream | **VERIFIED** | 23/23 files: `SCHl`+`SCDl`+`SCEl`, `frames` total matches the header `sampleFrames`, `SCEl` reached exactly at EOF |
+| `ASF`/`SCHl` chunk stream | **VERIFIED (Rust)** | `nfs4-assets::audio::parse_asf` decodes `GAME1.ASF` to a WAV identical to the reference; 23/23 files: `SCHl`+`SCDl`+`SCEl`, `frames` total matches the header `sampleFrames`, `SCEl` reached exactly at EOF |
 | `ASF` `SCCl` chunk | **VERIFIED** | `SCCl` value == number of `SCDl` chunks (CREDITS: 2202; GAME1: 2705), and the sum of `SCDl` frame counts == the header `sampleFrames` in 8/8 files checked |
 | `MAD` movie container | **UNKNOWN (magic only)** | `MADk` + `u32` header fields; payload is bit-packed video+audio; 80 files, no decoder |
 | `.LTB`/`.CTB` (`CRDl`) engine tables | **UNKNOWN (magic only)** | `CRDl`, `u16 2`, `u16 100`; parameter tables for `careng.bnk` |

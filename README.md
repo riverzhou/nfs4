@@ -53,6 +53,9 @@ nfs4-tools track-info E:/NFS4 UK
 nfs4-tools car-info E:/NFS4 B911
 nfs4-tools track-obj E:/NFS4 UK build/uk_obj   # OBJ + MTL + 169 张 PNG
 nfs4-tools car-obj E:/NFS4 B911 build/b911_obj # 车身 OBJ + 车漆 PNG
+nfs4-tools bnk-info E:/NFS4/DATA/AUDIO/SFX/ENGINE.BNK
+nfs4-tools bnk-wav  E:/NFS4/DATA/AUDIO/SFX/GEN.BNK 5 build/gen.wav
+nfs4-tools asf-wav  E:/NFS4/DATA/AUDIO/MUSIC/GAME1.ASF build/game1.wav
 ```
 
 不带 `--track` 时进入内置的棋盘格调试场景；带 `--track` 但没有找到游戏目录时只打印警告并回退。
@@ -77,7 +80,7 @@ nfs4-tools car-obj E:/NFS4 B911 build/b911_obj # 车身 OBJ + 车漆 PNG
 | FCE 车辆网格 | 🟡 部分 | 解析 + 车漆 TGA 已完成，B911 车身已渲染到赛道（1,818 三角形）；轮/内饰/损伤/LOD/多涂装切换待接线 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身渲染；车道多边形纹理语义未明（跳过），道具动画、天空/雾/云尚未接线 |
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
-| 音频 | 🟡 部分 | BNK/ASF 容器与 EA ADPCM 验证于研究原型；Rust 端仅有容器骨架，MicroTalk 未移植 |
+| 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/渲染通道/管线/深度/混合/纹理/回读截图已工作；`clip`、`lockwindow`、`readrect`、`writerect`、`tupdate`、完整状态机待补齐 |
 | macOS / Linux | 🟡 待实机验证 | 代码路径与构建文档就绪；本机仅在 Windows 11 + RTX 4090 验证 |

@@ -46,6 +46,18 @@ enum Cmd {
         car: String,
         out: PathBuf,
     },
+    /// Print BNK sound-bank statistics.
+    BnkInfo { file: PathBuf },
+    /// Decode one BNK slot/variant to a WAV file.
+    BnkWav {
+        file: PathBuf,
+        slot: usize,
+        #[arg(long, default_value_t = 0)]
+        variant: usize,
+        out: PathBuf,
+    },
+    /// Decode an ASF (SCHl/SCDl) music stream to WAV.
+    AsfWav { file: PathBuf, out: PathBuf },
 }
 
 fn main() -> Result<()> {
@@ -58,6 +70,14 @@ fn main() -> Result<()> {
         Cmd::CarInfo { game, car } => car_info(&game, &car),
         Cmd::TrackObj { game, track, out } => track_obj(&game, &track, &out),
         Cmd::CarObj { game, car, out } => car_obj(&game, &car, &out),
+        Cmd::BnkInfo { file } => bnk_info(&file),
+        Cmd::AsfWav { file, out } => asf_wav(&file, &out),
+        Cmd::BnkWav {
+            file,
+            slot,
+            variant,
+            out,
+        } => bnk_wav(&file, slot, variant, &out),
     }
 }
 
@@ -357,6 +377,78 @@ vt ",
         car.fce.triangles.len(),
         car.textures.len(),
         out.display()
+    );
+    Ok(())
+}
+
+fn asf_wav(path: &Path, out: &Path) -> Result<()> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let stream = nfs4_assets::audio::parse_asf(&bytes)?;
+    let (samples, channels, rate) = stream.decode()?;
+    let wav = nfs4_assets::audio::wav_bytes(&samples, channels, rate);
+    std::fs::write(out, &wav)?;
+    println!(
+        "{}: {} sections, {} ch {} Hz, {} frames -> {}",
+        path.display(),
+        stream.sections.len(),
+        channels,
+        rate,
+        samples.len() / channels.max(1) as usize,
+        out.display()
+    );
+    Ok(())
+}
+
+fn bnk_info(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let bank = nfs4_assets::audio::parse_bank(&bytes)?;
+    let mut codecs = std::collections::BTreeMap::new();
+    for slot in &bank.slots {
+        for h in slot {
+            *codecs.entry(h.codec).or_insert(0usize) += 1;
+        }
+    }
+    println!("{}", path.display());
+    println!("  version:  {}", bank.version);
+    println!(
+        "  slots:    {} ({} filled)",
+        bank.slots.len(),
+        bank.filled_slots()
+    );
+    println!("  variants: {}", bank.variants());
+    println!("  codecs:   {codecs:?}");
+    for (i, slot) in bank.slots.iter().enumerate().take(6) {
+        if let Some(h) = slot.first() {
+            println!(
+                "    slot {i}: codec {} {} Hz {} ch {} frames @0x{:X}",
+                h.codec, h.sample_rate, h.channels, h.frames, h.data_offset
+            );
+        }
+    }
+    Ok(())
+}
+
+fn bnk_wav(path: &Path, slot: usize, variant: usize, out: &Path) -> Result<()> {
+    let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let bank = nfs4_assets::audio::parse_bank(&bytes)?;
+    let h = bank
+        .slots
+        .get(slot)
+        .and_then(|s| s.get(variant))
+        .context("no such slot/variant")?
+        .clone();
+    let samples = bank.decode(slot, variant)?;
+    let wav =
+        nfs4_assets::audio::wav_bytes(&samples, h.channels.max(1) as u16, h.sample_rate.max(1));
+    std::fs::write(out, &wav)?;
+    println!(
+        "slot {slot}/{variant}: codec {} {} Hz {} ch {} frames -> {} ({} bytes)",
+        h.codec,
+        h.sample_rate,
+        h.channels,
+        samples.len() / h.channels.max(1) as usize,
+        out.display(),
+        wav.len()
     );
     Ok(())
 }
