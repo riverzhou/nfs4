@@ -258,3 +258,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 实测：OPTIONS → Cameras 打开 CAMERA.MNU（12 控件）、OPTIONS → Audio 打开 AUDIO.MNU（19 控件）；
 - 调试环境变量：`NFS4_MENU_PAGE`/`NFS4_MENU_SEL`/`NFS4_MENU_CONFIRM`；
 - 截图 `docs/images/menu_camera.png`。
+
+### 124 轮：第 124 轮全链路验收
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0：fmt/clippy/build/15 测试二进制（64 tests）/
+  selftest/verify（1,279 文件）/截图；
+- 代码 11,874 行 Rust，154 次提交；
+- 当前验收：R1 ✅；R2/R3/R4/R5/R6/T1/T2/T4/H4/H5 🟡；其余菜单/隧道灯带仍待完善。
