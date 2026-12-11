@@ -629,10 +629,18 @@ impl Engine {
             for v in &car.mesh.vertices {
                 let clip = vp * model * v.position.extend(1.0);
                 let color = match lighting {
-                    Some(l) => crate::scene::modulate_shade(
-                        v.color,
-                        l.shade(glam::Mat3::from_mat4(model) * v.normal),
-                    ),
+                    Some(l) => {
+                        let wn = glam::Mat3::from_mat4(model) * v.normal;
+                        let base = crate::scene::modulate_shade(v.color, l.shade(wn));
+                        let view = (self.camera.position
+                            - (model * v.position.extend(1.0)).truncate())
+                        .normalize_or_zero();
+                        let half = (l.sun + view).normalize_or_zero();
+                        let spec = wn.normalize_or_zero().dot(half).max(0.0).powf(8.0) * 0.8;
+                        let add = (spec * 255.0) as u32;
+                        let ch = |sh: u32| ((base >> sh) & 0xFF).saturating_add(add).min(255);
+                        (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+                    }
                     None => v.color,
                 };
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));

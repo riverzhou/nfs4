@@ -118,7 +118,7 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 ### P1 视觉（100 轮计划，进行中）
 
 - ✅ 方向光 + 环境光（`render.lighting`，ambient 0.75）；默认 gamma 0.65（颜色统计对照参考图校准）；
-- ✅ 车辆使用 FCE 逐顶点法线参与方向光（`modulate_shade`，1 项单测），车身有明暗；
+- ✅ 车辆使用 FCE 逐顶点法线参与方向光 + Blinn 高光（指数 8/强度 0.8）；
 - ✅ UV 世界尺度 4 → 2.5（建筑/墙面细节更接近原版密度）；
 - ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
   `render.billboards`（默认开）与 `render.foliage_alpha_ref`（默认 0.35）可调；
