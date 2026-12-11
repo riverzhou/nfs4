@@ -62,8 +62,14 @@ fn format_time(t: f32) -> String {
     format!("{m}:{s:05.2}")
 }
 
+const RIVAL_NAMES: [&str; 8] = [
+    "Bogey", "Ace", "Wild 1", "Sleepy", "Bully", "Scream", "Gotcha", "River",
+];
+
 struct Rival {
     mesh: Mesh,
+    name: String,
+    laps: u32,
     s: f32,
     speed: f32,
     lane: f32,
@@ -731,6 +737,7 @@ impl Engine {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
             self.draw_hud(lw, lh)?;
+            self.draw_opponent_list(lw, lh)?;
             self.draw_rear_view(lw, lh, ox, oy, lighting)?;
         }
 
@@ -1046,6 +1053,66 @@ impl Engine {
         Ok(())
     }
 
+    fn draw_opponent_list(&mut self, w: f32, h: f32) -> Result<()> {
+        // POS ships OpponentList with zero size, so use the reference layout
+        // (bottom-left, nine rows) — INFERRED.
+        let (x, y, row_h) = (w * 0.01, h * 0.55, h * 0.045);
+        let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
+        let player_s = self
+            .car
+            .as_ref()
+            .and_then(|c| {
+                self.spline
+                    .as_ref()
+                    .map(|sp| sp.arc[sp.nearest_index(c.pos)])
+            })
+            .unwrap_or(0.0);
+        let mut rows: Vec<(String, f32, u32, bool)> = vec![(
+            "PLAYER".to_string(),
+            (self.race.lap.saturating_sub(1)) as f32 * total + player_s,
+            self.race.lap,
+            true,
+        )];
+        for r in &self.rivals {
+            rows.push((
+                r.name.clone(),
+                r.laps as f32 * total + r.s,
+                r.laps + 1,
+                false,
+            ));
+        }
+        rows.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        self.race.position = rows
+            .iter()
+            .position(|r| r.3)
+            .map(|i| i as u32 + 1)
+            .unwrap_or(1);
+        self.race.racers = rows.len() as u32;
+        let panel_w = w * 0.19;
+        let panel_h = row_h * (rows.len() as f32 + 1.6);
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        self.thrash
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xB000_0000, [1.0; 4])?;
+        let scale = (h / 480.0) * 0.62;
+        let leader = rows[0].1.max(1.0);
+        for (i, (name, progress, lap, is_player)) in rows.iter().enumerate() {
+            let ty = y + row_h * (i as f32 + 0.9);
+            let color = if *is_player { 0xFFFF_D040 } else { 0xFFFF_FFFF };
+            let gap = (leader - progress).max(0.0) / 55.0;
+            let t = self.race.time + gap;
+            let text = format!(
+                "{} {}  {:02}:{:05.2}",
+                lap,
+                name,
+                (t / 60.0) as u32,
+                t % 60.0
+            );
+            self.draw_text(&text, x + 8.0, ty, scale, color)?;
+        }
+        Ok(())
+    }
+
     fn draw_needle(
         &mut self,
         cx: f32,
@@ -1305,6 +1372,8 @@ impl Engine {
             let mesh = mesh_clone(&mesh);
             self.rivals.push(Rival {
                 mesh,
+                name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
+                laps: 0,
                 s: arc0 + 30.0 * (i as f32 + 1.0),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
