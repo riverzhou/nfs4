@@ -291,6 +291,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/VULKANA_RE.md](docs/VULKANA_RE.md) | 游戏自带 Vulkan 驱动 vulkana.dll 的逆向结论与地址 |
 | [docs/VULKANA_SHADERS.md](docs/VULKANA_SHADERS.md) | vulkana 的 SPIR-V 着色器接口（雾/alpha test/gamma/仿射 UV/depth bias）与差距 |
 | [docs/EACSND_RE.md](docs/EACSND_RE.md) | 音频驱动 eacsnd.dll 的导出/混音泵/延迟与音画同步契约 |
+| [docs/AUDIO_CALLSITE.md](docs/AUDIO_CALLSITE.md) | 游戏侧音频调用点：独立音频线程、8 回调、dispatch 表 |
 | [docs/FCE_STRUCTS.md](docs/FCE_STRUCTS.md) | FCE 文件/源三角形/运行时三角形布局（修正 132B 误判） |
 | [docs/FCE_LOADER.md](docs/FCE_LOADER.md) | FCE 加载器与默认头证据 |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |

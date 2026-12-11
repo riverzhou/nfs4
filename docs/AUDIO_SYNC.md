@@ -14,6 +14,11 @@
 
 结论：原版**先推进音频时间，再呈现**；时间基准是音频流/声道时间戳，不是单纯墙钟。
 
+补充（见 [AUDIO_CALLSITE.md](AUDIO_CALLSITE.md)）：实际的 DirectSound 混音在
+**eacsnd 自己的线程**里（导入 `CreateThread`），`serve`/`mixlatency` 游戏侧从不直接调用；
+游戏只做音乐/语音事件调度与 3D 声音创建。因此我们的“SDL3 音频回调线程 + AudioClock”
+与原版架构一致，而不是“每帧调 serve”。
+
 ## 设计（本仓库）
 
 - **主时钟 = 音频**：SDL3 音频回调每交出 N 帧，`AudioClock::advance(N)`；
