@@ -28,7 +28,9 @@
 ```
 crates/nfs4-vfs     容器层：BIGF/VIV、QFS、大小写不敏感路径
 crates/nfs4-assets  格式层：FSH、FRD、FCE、BNK/ASF、track 高层组装
-crates/nfs4-gfx     图形层：Vulkan 后端 + THRASH 兼容 API（禁止引入场景图）
+crates/nfs4-gfx     图形层：Vulkan 后端 + THRASH 兼容 API（禁止引入场景图；
+                    架构目标名 nfs4-render，改名在 P5 之后执行）
+crates/nfs4-audio   音频层：确定性混音器、采样级事件队列、BNK 适配、SDL3 设备
 crates/nfs4-engine  玩法层：相机、场景、CPU 变换、加载、循环
 crates/nfs4-tools   资源 CLI（dump/extract/inspect）
 crates/nfs4         应用入口（SDL3 窗口/输入/命令行）
@@ -62,8 +64,8 @@ docs/               文档；docs/research/ 为逐仓库调研
    原版 `TR.INI`/`TRN.INI` 只允许在首次导入时解析一次并写成
    `cache/env/<TRACK>.yaml`，运行时只读 YAML；`nfs4.ini` 属于原版 exe/驱动，本项目不读。
    新增配置一律 YAML，PR 里出现新的 INI 配置即拒绝。
-9. **反编译优先**：游戏逻辑以 `re/decompiled/` 的 Hex-Rays 参考源码为准（该目录为
-   零售二进制衍生内容，已 gitignore，不提交）；Rust 移植遵守 `docs/PORTING.md`，
+9. **反编译优先**：游戏逻辑以 `re/decompiled/` 的 Hex-Rays 参考源码为准（该目录与
+   `re/ida/bin/drivers/` 均为零售/第三方二进制衍生内容，已 gitignore，不提交）；Rust 移植遵守 `docs/PORTING.md`，
    地道、标准、可测试，禁止伪代码直译。原函数地址写进注释/文档。
 10. **体验不缩水**：目标是 1:1 原版体验，可增强不可删减。原版真机截图基准在
    `docs/images/reference/`，渲染/玩法改动必须与其对照。
