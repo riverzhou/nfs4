@@ -651,11 +651,17 @@ impl Engine {
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         self.thrash.state.depth_test = false;
-        for batch in &self.scene.batches {
-            let distance = (batch.center - cam.position).length();
-            if distance > 600.0 {
-                continue;
-            }
+        // No depth buffer for this pass (it holds main-view depths), so sort
+        // batches far-to-near for a painter's-algorithm approximation.
+        let mut batches: Vec<(f32, &crate::scene::Batch)> = self
+            .scene
+            .batches
+            .iter()
+            .map(|b| ((b.center - cam.position).length(), b))
+            .filter(|(d, _)| *d <= 600.0)
+            .collect();
+        batches.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        for (_, batch) in batches {
             let texture = self.textures.get(&batch.texture).copied();
             self.thrash.set_texture(texture);
             self.thrash

@@ -833,3 +833,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 后视镜先画赛道批次、再画对手/交通/警车（无光照、600 m 内），最后恢复主视口；
 - 截图更新 `docs/images/mirror_live.png`（车后赛道 + 若有车在后方的对手）；
 - clippy 0、73 tests、selftest PASS。
+
+### 195 轮：后视镜 painter 排序
+
+- 镜内无独立深度缓冲（主视图深度不可复用），改为按“到镜相机距离”由远到近绘制赛道批次，
+  近似 painter's algorithm，减少前后穿插；
+- 截图更新 `docs/images/mirror_live.png`；clippy 0、73 tests、selftest PASS。
