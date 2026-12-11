@@ -18,7 +18,7 @@
 ### uk_tunnel.jpg（隧道）
 | # | 检查项 | 通过条件 | 当前 |
 |---|---|---|---|
-| T1 | 隧道内壁/顶部 | 红白灯带、结构纹理正常 | 🟡 UK 无 overhead TUB；COASTAL/FRANCE/SNOWY 有。COASTAL 弧长 2200 的**拱廊/棚洞**段（`docs/images/tunnel_gallery.png`）有顶+侧壁+横幅，几何成立；但无红白灯带、纹理/UV 仍差；3367 处只有侧壁（`tunnel_coastal.png`） |
+| T1 | 隧道内壁/顶部 | 红白灯带、结构纹理正常 | 🟡 **UK 也有隧道**：弧长 3500 处可见拱形洞口（`docs/images/uk_tunnel_arc3500.png`）；但洞内路面多边形用的是建筑纹理（0SH1/WIND/TUB1），路面呈无纹理土色 → 洞内材质/分块映射 bug；灯带仍缺 |
 | T2 | 路面明暗 | 隧道内外亮度过渡、雾/伽马正确 | 🟡 GPU 雾已接，gamma 可配 |
 | T3 | HUD 叠加 | LAP/TIME/表盘位置与参考一致 | ✅（HUD1） |
 | T4 | 反光/镜面 | 至少静态高光/环境色 | 🟡 车辆 Blinn 高光（静态太阳）；环境反射/镜面未接 |
