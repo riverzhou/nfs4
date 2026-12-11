@@ -226,7 +226,8 @@ fn main() -> Result<()> {
         if let Some(data) = &data {
             let page = std::env::var("NFS4_MENU_PAGE").unwrap_or_else(|_| "ADVGRPH".into());
             let path = format!("DATA/MENUS/{page}.MNU");
-            if let Err(e) = engine.load_menu_background(data, &cfg.render.menu_language) {
+            if let Err(e) = engine.load_menu_background_for(data, &cfg.render.menu_language, &page)
+            {
                 log::warn!("menu background failed: {e:#}");
             }
             match engine.load_menu_page(data, &path) {

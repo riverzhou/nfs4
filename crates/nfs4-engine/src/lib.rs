@@ -2101,24 +2101,47 @@ impl Engine {
         self.show_opponent_list = on;
     }
 
-    /// Load the frontend title artwork (`DATA/FEART/TITLE_<L>.QFS` -> `back`).
+    /// Load the frontend title artwork for main menus.
     pub fn load_menu_background(&mut self, data: &GameData, language: &str) -> Result<()> {
-        let letter = match language.to_ascii_uppercase().as_str() {
-            "FRE" => "F",
-            "GER" => "G",
-            "ITA" => "I",
-            "SPA" => "S",
-            "SWE" => "W",
-            _ => "E",
+        self.load_menu_background_for(data, language, "")
+    }
+
+    /// Pick the frontend artwork for a page: title art for main menus, the
+    /// MMNU backgrounds for option screens.
+    pub fn load_menu_background_for(
+        &mut self,
+        data: &GameData,
+        language: &str,
+        page: &str,
+    ) -> Result<()> {
+        let upper = page.to_ascii_uppercase();
+        let main = upper.is_empty() || upper.starts_with("MAIN");
+        let (archive, wanted) = if main {
+            let letter = match language.to_ascii_uppercase().as_str() {
+                "FRE" => "F",
+                "GER" => "G",
+                "ITA" => "I",
+                "SPA" => "S",
+                "SWE" => "W",
+                _ => "E",
+            };
+            (format!("DATA/FEART/TITLE_{letter}.QFS"), "back".to_string())
+        } else {
+            let bg = match upper.as_str() {
+                p if p.starts_with("CAR") => "cigb",
+                p if p.starts_with("CED") => "crbg",
+                _ => "gbg2",
+            };
+            ("DATA/FEART/MMNU.QFS".to_string(), bg.to_string())
         };
-        let bytes = data.read(&format!("DATA/FEART/TITLE_{letter}.QFS"))?;
+        let bytes = data.read(&archive)?;
         let raw = nfs4_vfs::decompress_qfs(&bytes).map_err(|e| anyhow::anyhow!("QFS: {e}"))?;
         let fsh = nfs4_assets::fsh::parse(&raw)?;
         let image = fsh
             .images
             .iter()
             .flatten()
-            .find(|i| i.name.eq_ignore_ascii_case("back"))
+            .find(|i| i.name.eq_ignore_ascii_case(&wanted))
             .or_else(|| fsh.images.iter().flatten().next());
         if let Some(img) = image {
             let tex = self
@@ -2126,7 +2149,7 @@ impl Engine {
                 .alloc_texture(img.width, img.height, &img.rgba)?;
             self.menu_background = Some(tex);
             log::info!(
-                "menu background TITLE_{letter}: {}x{}",
+                "menu background {archive}: {wanted} {}x{}",
                 img.width,
                 img.height
             );

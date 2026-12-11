@@ -434,3 +434,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 菜单先画底图（UV 0..1），再叠 25% 暗化与控件；
 - 踩坑：`draw_quad` 的 UV 必须给 `[0,0,1,1]`，之前传全 0 只采样单像素（黑）；
 - 截图 `docs/images/menu_title.png`：NFS High Stakes 标题画面 + 选项。
+
+### 152 轮：按页面选择菜单底图
+
+- 主菜单/空页面 → `FEART/TITLE_<L>.QFS` 的 `back`（NFS 标题画）；
+- 选项/设置页 → `FEART/MMNU.QFS` 的 `gbg2`（蓝色扫描线底图）；
+- 车辆页 → `cigb`，CED 页 → `crbg`（推断映射，后续校正）；
+- 截图 `docs/images/menu_options.png`（ADVANCED GRAPHICS 使用 gbg2）。
