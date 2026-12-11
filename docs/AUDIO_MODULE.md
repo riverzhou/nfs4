@@ -88,3 +88,13 @@ audio:
 - **诚实说明**：slot 语义（哪一声是撞击/哪种滑移）尚未从 eacsnd/GEN.BNK 元数据确认，
   当前 slot 选择是占位，后续按反编译的 SFX 索引表修正。
 - dummy 证据：`impact sfx: speed 0.0 m/s`（出生点强制压墙触发一次）。
+
+## 3D 空间化（本轮新增）
+
+- `nfs4_audio::spatial::{Listener, distance_gain, spatial_gain_pan}`：
+  - 距离衰减 `(1-t)^2`，`near` 内为 1、`far` 外为 0；
+  - 声像 = 声源方向与 listener `right` 的点积（±1）；
+- listener 由相机 `position/forward/right` 构造；
+- 撞击音用 `spatial_gain_pan(car.pos)` 计算距离与声像；滑移音按滑移方向声像；
+- 5 项单测（正前/右侧/远距/超距/后方）；
+- **未做**：多普勒、遮挡、混响区（EAX 环境）——后续按反编译的 `fxinit/fxlevel` 参数补。

@@ -406,8 +406,19 @@ impl Engine {
             self.impact_triggers += 1;
             log::debug!("impact sfx: speed {:.1} m/s", car.speed);
             if let Some(state) = self.audio.clone() {
+                let listener = nfs4_audio::spatial::Listener::new(
+                    self.camera.position.to_array(),
+                    self.camera.forward().to_array(),
+                    self.camera.right().to_array(),
+                );
+                let (dist, pan) = nfs4_audio::spatial::spatial_gain_pan(
+                    &listener,
+                    car.pos.to_array(),
+                    2.0,
+                    200.0,
+                );
                 if let Ok(mut guard) = state.lock() {
-                    guard.play_once("impact", impact_gain(car.speed), 0.0);
+                    guard.play_once("impact", impact_gain(car.speed) * dist.max(0.25), pan);
                 }
             }
         }
@@ -441,6 +452,9 @@ impl Engine {
                     let g = skid_gain(slip, speed);
                     if g > 0.0 {
                         self.skid_triggers += 1;
+                    }
+                    if let Some(v) = guard.mixer.voice_mut(id) {
+                        v.pan = (slip.signum() * 0.6).clamp(-1.0, 1.0);
                     }
                     guard.set_voice(id, 1.0, g);
                 }

@@ -10,6 +10,7 @@
 
 pub mod bank;
 pub mod device;
+pub mod spatial;
 
 use std::collections::BinaryHeap;
 use std::sync::Arc;
