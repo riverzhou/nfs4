@@ -26,8 +26,10 @@ dword_9E7FE0();  // pageflip
 if (dword_7274F4) { dword_9E800C(46, dword_7274F4); dword_7274F4=0; } // setstate(46, ...)
 ```
 
-`setstate(46, value)` 在呈现后恢复某个状态（很可能是帧率/同步或纹理 stage 值），
-Rust 侧目前把它记录进 `u32_states`（`getstate(46)` 可读）。
+`setstate(46, value)` 在呈现后设置 **gamma 修正**（AZHS：`SELECT_GAMMA_CONTROL_STATE`，
+value 是 float 位模式，内部 `Clamp(*(f32*)&value, 0, 4)`），不是帧率/同步；
+帧率/翻转对应 **state 60**（`SELECT_TOGGLE_STATE`/fliprate）。
+Rust 侧目前把它记录进 `u32_states`，语义需按 gamma 处理（见 AUDIO_SYNC/FRAME_LOOP 待办）。
 
 ## 叠加层 / 调试（0x4E74B0）
 

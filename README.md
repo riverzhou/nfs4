@@ -285,6 +285,8 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/MAIN_LOOP.md](docs/MAIN_LOOP.md) | 每帧入口 0x5113E0、状态块与渲染入口 |
 | [docs/DRAW_CHAIN.md](docs/DRAW_CHAIN.md) | 绘制调用链、THRASH 入口使用者与 0x4549C0 顶点语义 |
 | [docs/THRASH_DRIVERS.md](docs/THRASH_DRIVERS.md) | 8 驱动槽位表与 22 个函数指针恢复映射 |
+| [docs/THRASH_STATES.md](docs/THRASH_STATES.md) | THRASH 状态 ID 0..86 全表（AZHS 对照） |
+| [docs/AZHS_CROSSCHECK.md](docs/AZHS_CROSSCHECK.md) | 反编译源码与 AZHS 的逐项校对与偏差 |
 | [docs/FCE_STRUCTS.md](docs/FCE_STRUCTS.md) | FCE 文件/源三角形/运行时三角形布局（修正 132B 误判） |
 | [docs/FCE_LOADER.md](docs/FCE_LOADER.md) | FCE 加载器与默认头证据 |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |

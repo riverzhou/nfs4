@@ -45,7 +45,7 @@ sub_469550();                       // no-op
 | `0x469430` | 每帧状态块：4 / 0x6A=106 / 0x15=21 / 0x68=104 | 与 `docs/THRASH_API.md` 状态 ID 对照 |
 | `0x4693E0` | 状态归零：4 / 0xD=13 / 0x15=21 / 0x68=104 / 2 | 同上 |
 | `0x46CE10` | 呈现：window(2)\[flush]→readrect→\[flip]→window(2)\[clear] | FRAME_LOOP.md |
-| `0x46CF80` | flush + pageflip + setstate(46, v) | FRAME_LOOP.md |
+| `0x46CF80` | flush + pageflip + setstate(46 = gamma, float bits) | FRAME_LOOP.md + AZHS 对照 |
 
 ## 与我们 Rust 结构的映射
 
