@@ -117,11 +117,28 @@ impl AudioState {
 
 struct Callback {
     state: Arc<Mutex<AudioState>>,
+    logged: bool,
 }
 
 impl sdl3::audio::AudioCallback<f32> for Callback {
     fn callback(&mut self, stream: &mut AudioStream, requested: i32) {
-        let frames = (requested.max(0) as usize) / (std::mem::size_of::<f32>() * 2);
+        if !self.logged {
+            self.logged = true;
+            unsafe {
+                let mut src = core::mem::zeroed::<sdl3::sys::audio::SDL_AudioSpec>();
+                let mut dst = core::mem::zeroed::<sdl3::sys::audio::SDL_AudioSpec>();
+                let ok =
+                    sdl3::sys::audio::SDL_GetAudioStreamFormat(stream.raw(), &mut src, &mut dst);
+                log::info!(
+                    "audio: first callback requested={requested} B ok={ok} src={}Hz/{}ch/{} dst={}Hz/{}ch/{}",
+                    src.freq, src.channels, src.format.0,
+                    dst.freq, dst.channels, dst.format.0
+                );
+            }
+        }
+        // Verified via SDL_GetAudioStreamFormat: the stream is F32 stereo
+        // (8 bytes per frame), so the request is expressed in those bytes.
+        let frames = (requested.max(0) as usize) / 8;
         let mut state = match self.state.lock() {
             Ok(s) => s,
             Err(_) => return,
@@ -156,13 +173,17 @@ impl AudioEngine {
                 &spec,
                 Callback {
                     state: state.clone(),
+                    logged: false,
                 },
             )
             .map_err(|e| AudioError::Device(format!("open playback stream: {e}")))?;
         stream
             .resume()
             .map_err(|e| AudioError::Device(format!("resume stream: {e}")))?;
-        log::info!("audio: SDL3 stream started at {rate} Hz");
+        log::info!(
+            "audio: SDL3 stream started at {rate} Hz (driver {})",
+            audio.current_audio_driver()
+        );
         Ok(Self {
             stream,
             state,
