@@ -43,7 +43,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 
 - ✅ 定位并默认跳过 chunk 2（低细节重叠层）与 chunk 6（地平线），路面不再出现棕/灰斑块；
   `NFS4_TRACK_CHUNKS` 可显式覆盖。
-- ⬜ ZR 标线、云层、LOD 选择（按距离切换 chunk 而非固定跳过）。
+- ✅ ZR 路面 UV：U 跨路宽（约 10 m）、V 沿中心线每 8 m 重复；
+- ❌ 云层：CLD* 直接平铺产生竖向条纹，已回退，等待原版 horizon 合成逻辑；
+- ⬜ 真 LOD（按距离切换 chunk 而非固定跳过）。
 
 ### P2 玩法（已开始）
 

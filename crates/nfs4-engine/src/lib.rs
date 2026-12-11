@@ -998,14 +998,10 @@ fn build_sky_image(
             blend_px(&mut img, w, x as usize, y as usize, env.sun_color, a);
         }
     }
-    // NOTE: SKY.QFS CLD* entries are tileable cloud layers, not billboards;
-    // naively stamping them looks wrong. They stay parsed (assets.sky) until
-    // the original horizon/cloud composition is recovered from nfs4.exe.
+    // NOTE: SKY.QFS CLD* entries are tileable detail layers; tiling them
+    // directly produced vertical streaks, so cloud composition still needs the
+    // original horizon code. They stay parsed (assets.sky) for that work.
     let _ = sky;
-    // alpha channel stays 255: the sky is opaque.
-    for px in img.chunks_exact_mut(4) {
-        px[3] = 255;
-    }
     img
 }
 
