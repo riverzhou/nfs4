@@ -1563,6 +1563,33 @@ impl Engine {
         self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names);
         self.tunnel_lights = tunnel_light_positions(&assets.vroad, &self.tunnel_roof);
         log::info!("tunnel lights: {}", self.tunnel_lights.len());
+        {
+            // Log contiguous tunnel arc ranges (same test as inside_tunnel).
+            let mut arc = 0.0f32;
+            let mut start: Option<f32> = None;
+            let mut prev = glam::Vec3::ZERO;
+            for (i, v) in assets.vroad.iter().enumerate() {
+                let p = glam::Vec3::from_array(v.ref_pt);
+                if i > 0 {
+                    arc += (p - prev).length();
+                }
+                prev = p;
+                let roofed = self.tunnel_roof.iter().any(|r| {
+                    (r.x - p.x).abs() < 18.0 && (r.z - p.z).abs() < 18.0 && r.y > p.y + 1.5
+                });
+                match (roofed, start) {
+                    (true, None) => start = Some(arc),
+                    (false, Some(s0)) => {
+                        log::info!("tunnel range {s0:.0}..{arc:.0} m");
+                        start = None;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(s0) = start {
+                log::info!("tunnel range {s0:.0}..{arc:.0} m");
+            }
+        }
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);
