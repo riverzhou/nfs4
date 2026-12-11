@@ -729,3 +729,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 通过暂停菜单 → HUD → Map → Off，实测左上地图面板消失（对比哈希/截图）；
 - 证据 `docs/images/hud_map_off.png`；说明 HUD 子页选项真实生效；
 - 后视镜仍为烘焙图，H4 仍为 🟡。
+
+### 189 轮：190 前验收准备
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0（15 测试二进制、72 tests、selftest、verify、截图）；
+- 刷新 `docs/images/uk_car.png`、`docs/images/menu_options.png`；
+- 画面均值 69/67/77（参考 77/81/90，R2 仍 🟡）；
+- README 参考图进度更新为 189/200。
