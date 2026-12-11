@@ -83,7 +83,9 @@ pub fn option_offset(name: &str) -> Option<usize> {
         "enginesound" => offset::SFX_LEVEL,
         "musictype" => offset::SFX_LEVEL,
         "audiomode" => offset::SFX_LEVEL,
-        "camera1" | "camera4" => offset::VIEW_ANGLE,
+        "camera2" => offset::CAMERA_2,
+        "camera3" => offset::CAMERA_3,
+        "camera4" => offset::CAMERA_4,
         _ => return None,
     })
 }

@@ -383,7 +383,7 @@ impl Engine {
             pending_slider: None,
             lod_near: 600.0,
             lod_far: 900.0,
-            camera_mode: 2,
+            camera_mode: 0,
             menu_data: None,
             quit_requested: false,
             track_data: None,
@@ -785,11 +785,15 @@ impl Engine {
             }
         }
 
+        // Presets follow the camera1..4 lists: None, Bumper, Low, Heli, ...
         let (dist, height) = match self.camera_mode {
-            1 => (4.2, 1.4),
-            3 => (8.0, 2.4),
-            4 => (10.0, 3.0),
-            _ => (6.0, 1.9),
+            1 => (0.4, 0.9),  // bumper cam
+            2 => (3.0, 1.0),  // low cam
+            3 => (11.0, 5.5), // heli cam
+            4 => (7.0, 2.1),
+            5 => (9.0, 2.7),
+            6 => (12.0, 3.5),
+            _ => (6.0, 1.9), // default chase (None)
         };
         self.camera.position = car.pos - forward * dist + glam::Vec3::Y * height;
         self.camera.yaw = forward.x.atan2(-forward.z);
@@ -2228,7 +2232,7 @@ impl Engine {
             .as_ref()
             .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL) != 0)
             .unwrap_or(true);
-        self.camera_mode = 2;
+        self.camera_mode = 0;
         let sfx = self
             .config_dat
             .as_ref()
@@ -2598,9 +2602,9 @@ impl Engine {
                 self.engine_sound_on = choice != 0;
                 log::info!("menu: engine sound -> {}", self.engine_sound_on);
             }
-            "camera1" | "camera4" => {
-                self.camera_mode = (choice as u32 + 1).clamp(1, 4);
-                log::info!("menu: camera mode -> {}", self.camera_mode);
+            "camera1" | "camera2" | "camera3" | "camera4" => {
+                self.camera_mode = choice.min(6) as u32;
+                log::info!("menu: camera preset -> {}", self.camera_mode);
             }
             "opponentlist" => {
                 self.show_opponent_list = choice == 0;

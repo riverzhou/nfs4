@@ -608,3 +608,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   - `lensflare` → 开关光晕；
 - 实测 Wide Screen 选 Off：`menu: widescreen -> false`、`0x154 = 0` 已保存；
 - 截图 `docs/images/menu_graphics.png`。
+
+### 173 轮：Cameras 子页 + 预设相机
+
+- 反查 camera 表项：camera2/3/4 的 var 为 `0x7C3C98/9C/A0` → config.dat 偏移
+  0x94/0x98/0x9C（camera1 是运行时 `0x7273A4`）；
+- 菜单显示真实相机名：None / Bumper cam / Low cam / Heli cam …；
+- 确认后写回偏移并切换相机预设：
+  0 追车、1 保险杠(0.4/0.9)、2 低机位(3/1.0)、3 直升机(11/5.5)、4..6 过渡机位；
+- 实测 camera 3 选第 5 项 → `camera preset -> 5`、0x98 = 4 已保存；
+- 截图 `docs/images/menu_cameras.png`。

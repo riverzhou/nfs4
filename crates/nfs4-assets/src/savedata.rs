@@ -24,6 +24,10 @@ pub mod offset {
     pub const WIDESCREEN: usize = 0x154;
     pub const FOG: usize = 0x158;
     pub const HUD_PLAYER_LIST: usize = 0x160;
+    /// Camera presets 2..4 (camera1 lives at runtime 0x7273A4, not in the file).
+    pub const CAMERA_2: usize = 0x94;
+    pub const CAMERA_3: usize = 0x98;
+    pub const CAMERA_4: usize = 0x9C;
     pub const SFX_LEVEL: usize = 0x128;
     /// 0..127 volume values (getter/setter at 0x470430..0x470560).
     pub const MENU_MUSIC_VOLUME: usize = 0xEC;
