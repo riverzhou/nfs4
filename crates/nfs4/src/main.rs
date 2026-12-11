@@ -144,6 +144,7 @@ fn main() -> Result<()> {
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.demo_speed_kmh = cfg.debug.demo_speed_kmh;
     engine.autodrive = cfg.debug.autodrive;
+    engine.start_s = cfg.debug.start_s;
     engine.camera = Camera::default();
 
     if let (Some(data), Some(track)) = (&data, &track) {

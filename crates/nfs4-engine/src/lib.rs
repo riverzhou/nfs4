@@ -187,6 +187,8 @@ pub struct Engine {
     spline: Option<Spline>,
     drive_mode: bool,
     pub autodrive: bool,
+    /// Start position along the VRoad centreline (metres).
+    pub start_s: f32,
     /// Race state driving the HUD; physics will own this in P2.
     pub race: RaceState,
     env: Option<nfs4_assets::track::TrackEnv>,
@@ -235,6 +237,7 @@ impl Engine {
             spline: None,
             drive_mode: false,
             autodrive: false,
+            start_s: 0.0,
             race: RaceState::default(),
             env: None,
             fog_enabled: true,
@@ -926,12 +929,26 @@ impl Engine {
 
     /// Spawn `car` on the start line of the loaded track.
     pub fn spawn_car_at_start(&mut self, data: &GameData, car: &str) -> Result<()> {
-        let (ref_pt, forward) = self
-            .track_start
-            .ok_or_else(|| anyhow::anyhow!("no track loaded"))?;
+        let (ref_pt, forward) = match self.spline.as_ref() {
+            Some(spline) => {
+                let (p, _, f) = spline.sample(self.start_s);
+                (p, f)
+            }
+            None => self
+                .track_start
+                .ok_or_else(|| anyhow::anyhow!("no track loaded"))?,
+        };
         let yaw = forward.x.atan2(forward.z);
         let position = ref_pt + forward * 7.5 + glam::Vec3::Y * 0.05;
-        self.spawn_car(data, car, position, yaw)
+        self.spawn_car(data, car, position, yaw)?;
+        if let Some(car) = self.car.as_mut() {
+            car.s = self.start_s;
+        }
+        let behind = glam::Vec3::new(forward.x.sin(), 0.0, forward.z.cos());
+        self.camera.position = position - forward * 6.0 + glam::Vec3::Y * 1.9;
+        self.camera.yaw = behind.x.atan2(-behind.z);
+        self.camera.pitch = -0.05;
+        Ok(())
     }
 
     /// Screen-space origin of the 4:3 logical viewport (letterbox offset).

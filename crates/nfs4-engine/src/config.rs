@@ -49,6 +49,8 @@ pub struct DebugConfig {
     pub demo_speed_kmh: f32,
     /// Auto-throttle + gentle steering for the P2 preview.
     pub autodrive: bool,
+    /// Start position along the VRoad centreline (metres).
+    pub start_s: f32,
 }
 
 impl Default for Config {
@@ -93,6 +95,7 @@ impl Default for DebugConfig {
             selftest: false,
             demo_speed_kmh: 0.0,
             autodrive: false,
+            start_s: 0.0,
         }
     }
 }
