@@ -565,7 +565,7 @@ impl Engine {
                     env.sun_color[1] as f32 / 255.0,
                     env.sun_color[2] as f32 / 255.0,
                 ],
-                ambient: 0.55,
+                ambient: 0.75,
             })
         } else {
             None
