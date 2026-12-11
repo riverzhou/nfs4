@@ -224,6 +224,11 @@ fn main() -> Result<()> {
         }
     }
 
+    if std::env::var("NFS4_FINISH_TEST").is_ok() {
+        engine.race.laps = 1;
+        engine.race.finished = true;
+    }
+
     if selftest {
         engine.thrash.enable_readback(true);
         // Exercise the THRASH state register + stage masking.

@@ -347,6 +347,12 @@ impl Engine {
     }
 
     fn update_drive(&mut self, dt: f32, input: &Input) {
+        if self.race.finished {
+            if let Some(car) = self.car.as_mut() {
+                car.speed *= (1.0 - 1.5 * dt).max(0.0);
+            }
+            return;
+        }
         let (Some(car), Some(spline)) = (self.car.as_mut(), self.spline.as_ref()) else {
             return;
         };
@@ -763,7 +769,29 @@ impl Engine {
             let text = "FINISH";
             let scale = (lh / 480.0) * 2.4;
             let tw = self.text_width(text, scale);
-            self.draw_text(text, (lw - tw) * 0.5, lh * 0.42, scale, 0xFFFF_D040)?;
+            self.draw_text(text, (lw - tw) * 0.5, lh * 0.34, scale, 0xFFFF_D040)?;
+            let small = (lh / 480.0) * 0.9;
+            let mut lines = vec![format!(
+                "POSITION {} / {}",
+                self.race.position, self.race.racers
+            )];
+            if let Some(best) = self.race.best {
+                lines.push(format!(
+                    "BEST LAP {:02}:{:05.2}",
+                    (best / 60.0) as u32,
+                    best % 60.0
+                ));
+            }
+            for (i, line) in lines.iter().enumerate() {
+                let tw = self.text_width(line, small);
+                self.draw_text(
+                    line,
+                    (lw - tw) * 0.5,
+                    lh * 0.58 + i as f32 * lh * 0.07,
+                    small,
+                    0xFFFF_FFFF,
+                )?;
+            }
         }
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
