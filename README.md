@@ -85,7 +85,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道调试 | ✅ | `debug.start_s` 可把车/相机放到 VRoad 任意弧长位置，便于逐段核对（`NFS4_TRACK_CHUNKS` 可过滤 chunk） |
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
-| 参考图验收 | 🟡 部分 | 179/200：R1 ✅；R2–R6/T1/T2/T4/H4/H5 🟡；后视镜仍烘焙，菜单已近原版 | 最终：路面色调 Δ≤10；仍缺车道标线/灯带/对手列表；详见 REFERENCE_ACCEPTANCE | `docs/REFERENCE_ACCEPTANCE.md`：R1/R3/R4/R5/R6、T1/T4、H4 为 🟡；R2/T2/H5 仍 ❌；未达“三张参考图标准” |
+| 参考图验收 | 🟡 部分 | 180/200：R1 ✅；R2–R6/T1/T2/T4/H4/H5 🟡；后视镜仍烘焙，菜单已近原版 | 最终：路面色调 Δ≤10；仍缺车道标线/灯带/对手列表；详见 REFERENCE_ACCEPTANCE | `docs/REFERENCE_ACCEPTANCE.md`：R1/R3/R4/R5/R6、T1/T4、H4 为 🟡；R2/T2/H5 仍 ❌；未达“三张参考图标准” |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
 | 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`（0 warning）、61 tests、selftest、verify 全绿；CI 已加入 clippy |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |

@@ -668,3 +668,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   菜单（暂停菜单/子页/滑块/config.dat 写回）；
 - `docs/PLATFORM_VERIFICATION.md` 记录 A/V 漂移测量方法与结果（修复前 2176 ms）；
 - `scripts/verify_platform.sh E:/NFS4` exit 0（15 测试二进制、70 tests、selftest、verify、截图）。
+
+### 180 轮：验收（180/200）
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0：15 测试二进制、70 tests、selftest、verify 1,279 文件；
+- 代码 13,471 行 Rust、221 次提交；
+- 本阶段（161–180）新增：空间分批/距离裁剪/chunk2↔4 LOD、暂停菜单及子页
+  （Audio/Graphics/Cameras/HUD）、音量滑块写回 config.dat、相机预设、
+  HUD 可见性与 CopRadar 修正、**真实设备 A/V 漂移 2176→12–17 ms**；
+- 未达成（诚实清单）：后视镜离屏 RT、MicroTalk、音乐流、混响、回放/幽灵读写、
+  3400 路面材质、建筑 LOD、P5 macOS 26/Ubuntu 26.04 实机。
