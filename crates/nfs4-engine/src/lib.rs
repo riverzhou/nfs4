@@ -79,6 +79,7 @@ struct Rival {
     lane: f32,
     yaw: f32,
     tint: u32,
+    finished: bool,
 }
 
 struct CarInstance {
@@ -1134,12 +1135,8 @@ impl Engine {
             true,
         )];
         for r in &self.rivals {
-            rows.push((
-                r.name.clone(),
-                r.laps as f32 * total + r.s,
-                r.laps + 1,
-                false,
-            ));
+            let s = if r.finished { 0.0 } else { r.s };
+            rows.push((r.name.clone(), r.laps as f32 * total + s, r.laps + 1, false));
         }
         rows.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
         self.race.position = rows
@@ -1439,6 +1436,7 @@ impl Engine {
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
                 tint: [0xFFFF_6060, 0xFF60_FF60, 0xFFFF_FF60, 0xFF60_60FF][i % 4],
+                finished: false,
             });
         }
         self.car = Some(CarInstance {
