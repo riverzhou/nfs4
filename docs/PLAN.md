@@ -120,7 +120,7 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ 方向光 + 环境光（`render.lighting`，ambient 0.75）；默认 gamma 0.65（颜色统计对照参考图校准）；
 - ✅ UV 世界尺度 4 → 2.5（建筑/墙面细节更接近原版密度）；
 - ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
-  `render.billboards`（YAML，默认开）可关闭对比；
+  `render.billboards`（默认开）与 `render.foliage_alpha_ref`（默认 0.35）可调；
 - ✅ ZR 路面恢复 VRoad 帧 UV；`NFS4_ROAD_TEXTURE` 调试开关可强制单张贴片；
 - ❌ “ZR21=车道线”被否定；chunk 9 无贴花层；0x4549C0 已证明只是透明网格提交器
   （drawtrimesh 唯一调用者）；drawtri/quadmesh 调用者多在前端/HUD，剩余候选

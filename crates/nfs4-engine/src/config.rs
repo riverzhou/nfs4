@@ -62,6 +62,8 @@ pub struct RenderConfig {
     pub fog_mode: crate::scene::FogMode,
     /// Exponential fog density (exp/exp2 only).
     pub fog_density: f32,
+    /// Alpha-test reference for foliage cutout (0..1).
+    pub foliage_alpha_ref: f32,
     /// Camera-facing foliage billboards.
     pub billboards: bool,
     /// Directional + ambient lighting from TrackEnv sun.
@@ -152,6 +154,7 @@ impl Default for RenderConfig {
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            foliage_alpha_ref: 0.35,
             billboards: true,
             lighting: true,
             gpu_fog: true,

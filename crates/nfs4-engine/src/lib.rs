@@ -210,6 +210,7 @@ pub struct Engine {
     gpu_fog: bool,
     lighting_enabled: bool,
     billboards_enabled: bool,
+    foliage_alpha_ref: f32,
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
@@ -276,6 +277,7 @@ impl Engine {
             gpu_fog: true,
             lighting_enabled: true,
             billboards_enabled: true,
+            foliage_alpha_ref: 0.35,
             gamma: 1.0,
             alpha_test: None,
             audio: None,
@@ -598,7 +600,7 @@ impl Engine {
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
             if batch.alpha_test {
-                self.thrash.set_alpha_test(7, 0.35);
+                self.thrash.set_alpha_test(7, self.foliage_alpha_ref);
             } else {
                 self.thrash.set_alpha_test(0, 0.0);
             }
@@ -1284,6 +1286,10 @@ impl Engine {
         }
         self.thrash.state.depth_test = true;
         Ok(())
+    }
+
+    pub fn set_foliage_alpha_ref(&mut self, value: f32) {
+        self.foliage_alpha_ref = value.clamp(0.0, 1.0);
     }
 
     pub fn set_billboards(&mut self, on: bool) {
