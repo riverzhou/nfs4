@@ -514,6 +514,7 @@ dependencies = [
  "glam",
  "log",
  "nfs4-assets",
+ "nfs4-audio",
  "nfs4-engine",
  "nfs4-gfx",
  "nfs4-vfs",
@@ -541,6 +542,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "nfs4-assets",
+ "sdl3",
  "thiserror",
 ]
 
@@ -552,6 +554,7 @@ dependencies = [
  "glam",
  "log",
  "nfs4-assets",
+ "nfs4-audio",
  "nfs4-gfx",
  "nfs4-vfs",
  "sdl3",

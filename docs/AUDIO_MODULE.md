@@ -48,3 +48,20 @@ mixer.render(&mut out);                // 推进 frame_clock（音频主时钟�
 - `nfs4_audio::bank::load_bnk(bytes, target_rate)`：解析 BNK（复用 `nfs4-assets`），
   每个 slot/variant 转成 `Sample`；
 - 5 项单测：mono 复制、立体声顺序、重采样长度/循环点、零采样率、空数据。
+
+## SDL3 设备（本轮新增）
+
+```yaml
+audio:
+  enabled: true
+  sample_rate: 48000
+  demo_tone: true    # 220 Hz 循环，用于设备冒烟
+```
+
+- `device::AudioEngine::start(&sdl, rate)`：`open_playback_stream` + `resume`，
+  回调里锁 `AudioState` → 应用到期事件 → `Mixer::render` → `put_data_f32`；
+- `AudioEngine::{add_clip, push, latency_ms, frame_clock}`；
+- `latency_ms` = 流中排队字节 / (rate×8)（设备缓冲未计，dummy 驱动下为 0）；
+- 事件当前按回调缓冲区粒度生效（下一步做到子缓冲区采样精度）；
+- 冒烟证据（`SDL_AUDIODRIVER=dummy`）：`audio: SDL3 stream started`、
+  `13056 frames mixed`，说明回调与混音链路真实运行。

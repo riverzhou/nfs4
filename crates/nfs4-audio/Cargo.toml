@@ -9,3 +9,4 @@ description = "Offline mixer and sample-accurate event queue for the NFS4 rebuil
 log.workspace = true
 thiserror.workspace = true
 nfs4-assets = { path = "../nfs4-assets" }
+sdl3 = { version = "0.23.0", features = ["build-from-source-static"] }

@@ -6,6 +6,7 @@
 //! or driver layers.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
@@ -120,6 +121,33 @@ fn main() -> Result<()> {
     }
 
     let sdl = sdl3::init().map_err(|e| anyhow::anyhow!("SDL_Init: {e}"))?;
+    let audio_engine = if cfg.audio.enabled {
+        match nfs4_audio::device::AudioEngine::start(&sdl, cfg.audio.sample_rate) {
+            Ok(engine) => {
+                if cfg.audio.demo_tone {
+                    let clip = nfs4_audio::device::sine_clip(220.0, 1.0, cfg.audio.sample_rate)?;
+                    engine.add_clip("tone", Arc::new(clip));
+                    engine.push(nfs4_audio::AudioEvent {
+                        at_frame: 0,
+                        command: nfs4_audio::AudioCommand::Play {
+                            name: "tone".into(),
+                            gain: 0.5,
+                            pan: 0.0,
+                            looping: true,
+                        },
+                    });
+                }
+                log::info!("audio engine ready ({} Hz)", engine.rate);
+                Some(engine)
+            }
+            Err(err) => {
+                log::warn!("audio disabled: {err}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let video = sdl
         .video()
         .map_err(|e| anyhow::anyhow!("SDL_VideoInit: {e}"))?;
@@ -335,6 +363,13 @@ fn main() -> Result<()> {
         }
     }
 
+    if let Some(audio) = &audio_engine {
+        log::info!(
+            "audio: {} frames mixed, latency {:.1} ms",
+            audio.frame_clock(),
+            audio.latency_ms()
+        );
+    }
     log::info!("shutting down");
     Ok(())
 }

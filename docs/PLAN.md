@@ -94,7 +94,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ `nfs4-audio`：`Mixer/Sample/Voice/EventQueue`，等功率声像、线性插值、循环、
   `frame_clock`（音频主时钟），8 项单测（`docs/AUDIO_MODULE.md`）；
 - ✅ BNK 适配：i16→f32、线性重采样、循环点缩放、`load_bnk`（13 项音频单测）；
-- ⬜ SDL3 设备、3D 衰减、`mix_latency`、漂移断言。
+- ✅ SDL3 设备：`AudioEngine`（open_playback_stream + 回调驱动 Mixer）、
+  `latency_ms`/`frame_clock`、YAML `audio.enabled/demo_tone`；dummy 驱动冒烟通过；
+- ⬜ 3D 衰减、子缓冲区事件精度、漂移断言。
 
 ### P3 音频（完整）
 

@@ -14,6 +14,8 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(default)]
     pub sync: SyncConfig,
+    #[serde(default)]
+    pub audio: AudioConfig,
     pub game: Option<String>,
     pub track: Option<String>,
     pub car: Option<String>,
@@ -68,6 +70,26 @@ pub struct RenderConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
+pub struct AudioConfig {
+    /// Open the SDL3 playback device.
+    pub enabled: bool,
+    pub sample_rate: u32,
+    /// Play a 220 Hz loop (device smoke test).
+    pub demo_tone: bool,
+}
+
+impl Default for AudioConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            sample_rate: nfs4_audio::DEFAULT_SAMPLE_RATE,
+            demo_tone: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
 pub struct SyncConfig {
     /// `audio_master` (default), `fixed`, or `off`.
     pub mode: crate::timing::SyncMode,
@@ -111,6 +133,7 @@ impl Default for Config {
             window: WindowConfig::default(),
             render: RenderConfig::default(),
             sync: SyncConfig::default(),
+            audio: AudioConfig::default(),
             debug: DebugConfig::default(),
         }
     }

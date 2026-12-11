@@ -9,6 +9,7 @@
 //! rendered to a WAV in CI without an audio device.
 
 pub mod bank;
+pub mod device;
 
 use std::collections::BinaryHeap;
 use std::sync::Arc;
@@ -29,6 +30,8 @@ pub enum AudioError {
     BadRate,
     #[error(transparent)]
     Asset(#[from] nfs4_assets::AssetError),
+    #[error("audio device: {0}")]
+    Device(String),
 }
 
 /// A decoded, loopable stereo sample at the mixer rate.

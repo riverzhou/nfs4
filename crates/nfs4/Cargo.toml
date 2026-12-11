@@ -22,3 +22,4 @@ nfs4-vfs = { path = "../nfs4-vfs" }
 nfs4-assets = { path = "../nfs4-assets" }
 nfs4-gfx = { path = "../nfs4-gfx" }
 nfs4-engine = { path = "../nfs4-engine" }
+nfs4-audio = { path = "../nfs4-audio" }
