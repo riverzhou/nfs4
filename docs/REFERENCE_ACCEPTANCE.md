@@ -89,3 +89,10 @@
 3. **植被公告板 + alpha test**（R3）；
 4. **chunk LOD + kind 3/6 对象**（R2/R4）；
 5. **云层合成**（R5）；6. 车辆细节/后视镜（H4/T4）。
+
+### H4 更新（187 轮）
+
+- HUD 子页 Options 实际控制可见性；
+- 实测：Map 设为 Off → 左上地图面板消失（`docs/images/hud_map_off.png`），
+  LAP/TIME/对手列表仍显示；
+- 后视镜仍是 HUD.QFS 烘焙图（真实后视需离屏 RT，未完成）。

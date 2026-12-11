@@ -723,3 +723,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   判定逆行；`NFS4_WRONG_WAY=1` 可强制验证；
 - 画面顶部闪烁红色 “WRONG WAY”（2 Hz 占空 70%）；
 - 截图 `docs/images/wrong_way.png`；clippy 0、72 tests、selftest PASS。
+
+### 187 轮：HUD 开关实测（Map Off）
+
+- 通过暂停菜单 → HUD → Map → Off，实测左上地图面板消失（对比哈希/截图）；
+- 证据 `docs/images/hud_map_off.png`；说明 HUD 子页选项真实生效；
+- 后视镜仍为烘焙图，H4 仍为 🟡。
