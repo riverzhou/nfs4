@@ -272,6 +272,7 @@ pub struct Engine {
     audio_engine_scale: f32,
     audio_sfx_scale: f32,
     audio_master: f32,
+    audio_speech_scale: f32,
     pending_slider: Option<(String, f32)>,
     lod_near: f32,
     lod_far: f32,
@@ -378,6 +379,7 @@ impl Engine {
             audio_engine_scale: 1.0,
             audio_sfx_scale: 1.0,
             audio_master: 1.0,
+            audio_speech_scale: 1.0,
             pending_slider: None,
             lod_near: 600.0,
             lod_far: 900.0,
@@ -2045,6 +2047,9 @@ impl Engine {
         &mut self,
         state: std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>,
     ) {
+        if let Ok(mut st) = state.lock() {
+            st.mixer.master_gain = self.audio_master;
+        }
         self.audio = Some(state);
     }
 
@@ -2231,6 +2236,13 @@ impl Engine {
             .unwrap_or(2)
             .min(2);
         self.sfx_scale = [0.5, 0.75, 1.0][sfx as usize];
+        if let Some(cfg) = &self.config_dat {
+            let v = |off: usize| cfg.get_u32(off).min(127) as f32 / 127.0;
+            self.audio_master = v(nfs4_assets::savedata::offset::RACE_MUSIC_VOLUME);
+            self.audio_engine_scale = v(nfs4_assets::savedata::offset::ENGINE_VOLUME);
+            self.audio_sfx_scale = v(nfs4_assets::savedata::offset::SOUND_FX_VOLUME);
+            self.audio_speech_scale = v(nfs4_assets::savedata::offset::SPEECH_VOLUME);
+        }
         self.lens_flare = self
             .config_dat
             .as_ref()
@@ -2264,6 +2276,18 @@ impl Engine {
     }
 
     fn apply_slider(&mut self, link: &str, value: f32) {
+        let stored = (value * 127.0).round() as u32;
+        let offset = match link.to_ascii_uppercase().as_str() {
+            "ASLD_MENUMUSIC" => Some(nfs4_assets::savedata::offset::MENU_MUSIC_VOLUME),
+            "ASLD_RACEMUSIC" => Some(nfs4_assets::savedata::offset::RACE_MUSIC_VOLUME),
+            "ASLD_SOUNDFX" => Some(nfs4_assets::savedata::offset::SOUND_FX_VOLUME),
+            "ASLD_ENGINEVOLUME" => Some(nfs4_assets::savedata::offset::ENGINE_VOLUME),
+            "ASLD_SPEECHVOLUME" => Some(nfs4_assets::savedata::offset::SPEECH_VOLUME),
+            _ => None,
+        };
+        if let (Some(off), Some(cfg)) = (offset, self.config_dat.as_mut()) {
+            cfg.set_u32(off, stored);
+        }
         match link.to_ascii_uppercase().as_str() {
             "ASLD_ENGINEVOLUME" => {
                 self.audio_engine_scale = value;
@@ -2280,6 +2304,10 @@ impl Engine {
                         st.mixer.master_gain = value;
                     }
                 }
+                log::info!("slider {link} = {:.0}%", value * 100.0);
+            }
+            "ASLD_SPEECHVOLUME" => {
+                self.audio_speech_scale = value;
                 log::info!("slider {link} = {:.0}%", value * 100.0);
             }
             other => log::info!("slider {other} = {:.0}% (not wired)", value * 100.0),

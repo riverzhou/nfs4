@@ -590,3 +590,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   - `ASLD_MENUMUSIC`/`ASLD_RACEMUSIC` → 混音器 master gain；
 - 滑块行加进度条（底槽 + 填充），选中为黄色；
 - 实测 `confirm,down,right,right` → `slider ASLD_RACEMUSIC = 60%`，截图 `docs/images/menu_audio.png`。
+
+### 171 轮：音量写回 config.dat
+
+- 由滑块 getter/setter 反推 5 个音量字段（0xEC/0xF8/0xFC/0x100/0x104，0..127）；
+- 滑块调整写回字段，退出时 `config.dat` 保存；加载时应用到 master/引擎/音效/语音增益；
+- 实测 Racing Music 60% → 0x0F8 = 76，engine 保持 97；
+- clippy 0、70 tests、selftest PASS。

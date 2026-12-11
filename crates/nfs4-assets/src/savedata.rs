@@ -25,6 +25,12 @@ pub mod offset {
     pub const FOG: usize = 0x158;
     pub const HUD_PLAYER_LIST: usize = 0x160;
     pub const SFX_LEVEL: usize = 0x128;
+    /// 0..127 volume values (getter/setter at 0x470430..0x470560).
+    pub const MENU_MUSIC_VOLUME: usize = 0xEC;
+    pub const RACE_MUSIC_VOLUME: usize = 0xF8;
+    pub const SOUND_FX_VOLUME: usize = 0xFC;
+    pub const ENGINE_VOLUME: usize = 0x100;
+    pub const SPEECH_VOLUME: usize = 0x104;
 }
 
 /// Raw settings blob with typed accessors.

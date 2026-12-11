@@ -109,3 +109,18 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
 | hudPlayerList | 0x160 | 965/966 |
 
 菜单现在显示真实值：View Distance=Full、Z Buffer=Off、View Angle=Narrow、Fog=On。
+
+## 音量字段（171 轮）
+
+音频滑块 getter/setter（`0x470430/0x4702d0` 等）使用 0..127 的整数，缩放 `1/127`：
+
+| 滑块 | codelink | 偏移 |
+|---|---|---|
+| Menu music | ASLD_MENUMUSIC | 0x0EC |
+| Racing music | ASLD_RACEMUSIC | 0x0F8 |
+| Sound effects | ASLD_SOUNDFX | 0x0FC |
+| Engine volume | ASLD_ENGINEVOLUME | 0x100 |
+| Speech volume | ASLD_SPEECHVOLUME | 0x104 |
+
+菜单左右键调整后写入这些字段，退出时随 `config.dat` 保存；启动时读回并应用到
+混音器 master gain / 引擎声 / 音效增益。实测 Racing music 60% → 0x0F8 = 76。
