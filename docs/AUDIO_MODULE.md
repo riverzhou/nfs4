@@ -72,6 +72,8 @@ audio:
 - `AudioState::play_looping(name, gain, pan) -> Option<u64>`、`set_voice(id, rate, gain)`；
 - 引擎在 `spawn_car_at_start` 读取 `DATA/CARS/<CAR>/CAR.VIV` 内的 `careng.bnk`，
   用 `bank::load_bnk` 转成 48 kHz 样本，播放第一个 slot 的循环；
-- `update_drive` 每 tick 按 `rpm` 设 `rate`（0.55..2.4）、按速度设 `gain`；
-- B911 实测：**15 个 slot**，dummy 驱动下 `engine sound: 15 slots, voice Some(1)`，
-  行驶 240 帧期间混音 **5,376 帧**。
+- `update_drive` 每 tick 用 `engine_slot_mix(rpm, slots)` 在 15 个 slot 间
+  **交叉淡化**（相邻两路增益和恒为 1），`rate = rpm/4000`（0.55..2.4），
+  按速度叠加负载增益；其余 voice 增益置 0（常驻、无重新分配）；
+- `engine_slot_mix` 有 4 项单测（空 bank、单 slot、交叉和、红线钳制）；
+- B911 实测：**15 bank slots → 15 voices**，dummy 驱动下行驶 240 帧混音 **5,632 帧**。

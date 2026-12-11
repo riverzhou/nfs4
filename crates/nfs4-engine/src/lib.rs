@@ -210,7 +210,8 @@ pub struct Engine {
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
-    engine_voice: Option<u64>,
+    engine_voices: Vec<u64>,
+    engine_slots: usize,
     sky_enabled: bool,
     start: Instant,
     last_log: Instant,
@@ -267,7 +268,8 @@ impl Engine {
             gamma: 1.0,
             alpha_test: None,
             audio: None,
-            engine_voice: None,
+            engine_voices: Vec::new(),
+            engine_slots: 0,
             sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
@@ -394,13 +396,23 @@ impl Engine {
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
 
-        // Engine loop follows rpm and load.
-        if let (Some(voice), Some(state)) = (self.engine_voice, self.audio.clone()) {
+        // Engine sound: crossfade adjacent rpm slots, pitch follows rpm.
+        if let Some(state) = self.audio.clone() {
             let rpm = car.rpm.max(800.0);
+            let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
             let rate = (rpm / 4000.0).clamp(0.55, 2.4);
-            let speed_ratio = (car.speed / 60.0).clamp(0.0, 1.0);
+            let load = 0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0);
             if let Ok(mut guard) = state.lock() {
-                guard.set_voice(voice, rate, 0.25 + 0.35 * speed_ratio);
+                for (i, id) in self.engine_voices.iter().enumerate() {
+                    let gain = if i == slot {
+                        g0 * load
+                    } else if i == slot + 1 {
+                        g1 * load
+                    } else {
+                        0.0
+                    };
+                    guard.set_voice(*id, rate, gain);
+                }
             }
         }
     }
@@ -1087,21 +1099,27 @@ impl Engine {
             data.read_archive_member(&format!("DATA/CARS/{car}/CAR.VIV"), "careng.bnk")?;
         let bank = nfs4_audio::bank::load_bnk(&bank_bytes, 48_000)
             .map_err(|e| anyhow::anyhow!("careng.bnk: {e}"))?;
-        let clip = bank
-            .clips
-            .iter()
-            .find_map(|variants| variants.first())
-            .map(|c| c.sample.clone())
-            .ok_or_else(|| anyhow::anyhow!("careng.bnk has no samples"))?;
         let mut guard = state
             .lock()
             .map_err(|_| anyhow::anyhow!("audio state poisoned"))?;
-        guard.add_clip("engine", clip);
-        self.engine_voice = guard.play_looping("engine", 0.35, 0.0);
+        self.engine_voices.clear();
+        let mut slots = 0usize;
+        for (i, variants) in bank.clips.iter().enumerate() {
+            let Some(clip) = variants.first() else {
+                continue;
+            };
+            let name = format!("eng{i}");
+            guard.add_clip(name.clone(), clip.sample.clone());
+            if let Some(id) = guard.play_looping(&name, 0.0, 0.0) {
+                self.engine_voices.push(id);
+                slots += 1;
+            }
+        }
+        self.engine_slots = slots;
         log::info!(
-            "engine sound: {} slots, voice {:?}",
+            "engine sound: {} bank slots, {} voices",
             bank.filled_slots(),
-            self.engine_voice
+            slots
         );
         Ok(())
     }
@@ -1229,4 +1247,53 @@ fn make_checker_texture(w: u32, h: u32) -> Vec<u8> {
         }
     }
     data
+}
+
+/// Map rpm to an engine-slot crossfade: returns (slot, gain_a, gain_b).
+///
+/// The retail bank exposes 15 rpm/load variants; we crossfade adjacent ones
+/// instead of hard-switching, so pitch rises smoothly with engine speed.
+pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
+    if slots == 0 {
+        return (0, 0.0, 0.0);
+    }
+    if slots == 1 {
+        return (0, 1.0, 0.0);
+    }
+    let t = ((rpm - 800.0) / (9000.0 - 800.0)).clamp(0.0, 1.0) * (slots - 1) as f32;
+    let i = t.floor() as usize;
+    let frac = t - i as f32;
+    if i + 1 >= slots {
+        (slots - 1, 1.0, 0.0)
+    } else {
+        (i, 1.0 - frac, frac)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn engine_mix_handles_empty_bank() {
+        assert_eq!(engine_slot_mix(3000.0, 0), (0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn engine_mix_single_slot_is_full_gain() {
+        assert_eq!(engine_slot_mix(5000.0, 1), (0, 1.0, 0.0));
+    }
+
+    #[test]
+    fn engine_mix_crossfades_and_sums_to_one() {
+        let (slot, a, b) = engine_slot_mix(4500.0, 15);
+        assert!(slot + 1 < 15);
+        assert!((a + b - 1.0).abs() < 1e-5, "gains {a}+{b}");
+        assert!(a > 0.0 && b > 0.0);
+    }
+
+    #[test]
+    fn engine_mix_clamps_at_redline() {
+        assert_eq!(engine_slot_mix(9000.0, 15), (14, 1.0, 0.0));
+    }
 }
