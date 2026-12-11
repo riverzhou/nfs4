@@ -2364,8 +2364,6 @@ impl Engine {
             // MNU y (buttons/cascades often share a y and collide otherwise).
             let scale = (h / 480.0) * 0.62;
             let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
-            let top = 92.0f32;
-            let step = (450.0 - top) / rows.len().max(1) as f32;
             let is_footer = |label: &str| {
                 matches!(
                     label.to_ascii_lowercase().as_str(),
