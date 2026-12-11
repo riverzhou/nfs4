@@ -127,7 +127,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   （drawtrimesh 唯一调用者）；drawtri/quadmesh 调用者多在前端/HUD，剩余候选
   `0x4D2F10` 与 drawtristrip 调用者待查；
 - ✅ `SKY.QFS` 云层：CH* 贴图平铺 + 亮度 alpha + 地平线淡出；
-- ⬜ 逐多边形 UV（建筑）、chunk LOD、kind 3/6。
+- ✅ 对象类型 3/6 纳入渲染（按静态，动画关键帧未播）；
+- ⬜ 逐多边形 UV（建筑）、chunk LOD、对象动画。
 
 ### P5 平台（准备）
 

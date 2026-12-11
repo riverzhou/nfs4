@@ -228,7 +228,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         for obj in &block.objects {
             // Static props only for now; animated/special carry extra prefixes
             // and are still parsed so the block walk stays in sync.
-            if obj.kind == 2 || obj.kind == 4 {
+            if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
                 for poly in &obj.polygons {
                     emit_polygon(
@@ -247,7 +247,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
     }
     for obj in &track.global_objects {
-        if obj.kind == 2 || obj.kind == 4 {
+        if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
             objects += 1;
             for poly in &obj.polygons {
                 emit_polygon(
