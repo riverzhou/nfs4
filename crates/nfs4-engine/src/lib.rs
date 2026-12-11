@@ -2143,7 +2143,7 @@ impl Engine {
             let bg = match upper.as_str() {
                 p if p.starts_with("CAR") => "cigb",
                 p if p.starts_with("CED") => "crbg",
-                _ => "gbg2",
+                _ => "gnbg",
             };
             ("DATA/FEART/MMNU.QFS".to_string(), bg.to_string())
         };

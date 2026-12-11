@@ -449,3 +449,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 字距修复：该字体中 `i/t` 等窄字形 advance < 绘制宽度，之前重叠成 "correcyon/Headlight9"；
   改为 `max(advance, width) + 1`，文字正常；
 - 截图 `docs/images/menu_options.png`。
+
+### 154 轮：设置页底图改用 gnbg + 底部分离尝试记录
+
+- 对照原版 game setup 截图，设置页背景从 `gbg2` 改为 `gnbg`（带右侧圆角面板框）；
+- 尝试把 Done/Cancel/Exit 移到底部按钮区（446 行、多列）导致列表错位，
+  已整体回退（HEAD 菜单保持胶囊列表）；
+- 截图 `docs/images/menu_options.png`。
