@@ -539,3 +539,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 菜单项：Audio/Controllers/Cameras/Graphics/Heads Up Display/Player HUD/Save replay/Save game/Continue/Race Again，右下 Quit；
 - Continue/Back/Done/Cancel/Escape 关闭菜单恢复比赛；Quit（codelink=exitprogram）设置 `quit_requested` 并退出主循环；
 - 调试 `NFS4_PAUSE_TEST=1` 可直接截图；截图 `docs/images/menu_pause.png`。
+
+### 166 轮：暂停菜单动作
+
+- 按 PAUSE.MNU 的 codelink 实现真实动作：
+  - `PSE_CONTINUE` → 关菜单恢复；
+  - `PSE_RESTARTBUTTON`（Race Again）→ `restart_race()`：重置计时/圈数/胎痕，
+    重新在起点生成车辆、对手、交通与警车；
+  - `PSE_QUITBUTTON` → `quit_requested` 退出；
+  - `SAVE_REPLAY` → 记录“未实现”（待 rp4 格式）；
+- `Engine` 记录 track data/car name 以便重开。

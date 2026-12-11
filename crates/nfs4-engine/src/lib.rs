@@ -274,6 +274,8 @@ pub struct Engine {
     camera_mode: u32,
     menu_data: Option<GameData>,
     quit_requested: bool,
+    track_data: Option<GameData>,
+    car_name: Option<String>,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
     rivals: Vec<Rival>,
@@ -374,6 +376,8 @@ impl Engine {
             camera_mode: 2,
             menu_data: None,
             quit_requested: false,
+            track_data: None,
+            car_name: None,
             texts: None,
             menu_language: "ENG".into(),
             rivals: Vec::new(),
@@ -1239,6 +1243,7 @@ impl Engine {
 
     /// Replace the demo scene with a real track loaded from the retail data.
     pub fn load_track(&mut self, data: &GameData, name: &str) -> Result<()> {
+        self.track_data = Some(data.clone());
         let assets = nfs4_assets::track::load(data, name)?;
         let mut textures = HashMap::new();
         for (i, image) in assets.fsh.images.iter().enumerate() {
@@ -1943,6 +1948,7 @@ impl Engine {
 
     /// Spawn `car` on the start line of the loaded track.
     pub fn spawn_car_at_start(&mut self, data: &GameData, car: &str) -> Result<()> {
+        self.car_name = Some(car.to_string());
         let (ref_pt, forward) = match self.spline.as_ref() {
             Some(spline) => {
                 let (p, _, f) = spline.sample(self.start_s);
@@ -2247,6 +2253,18 @@ impl Engine {
         self.quit_requested
     }
 
+    /// Restart the current race (Race Again).
+    pub fn restart_race(&mut self) -> Result<()> {
+        self.race = RaceState::default();
+        self.skid_marks.clear();
+        self.last_player_s = 0.0;
+        if let (Some(data), Some(car)) = (self.track_data.clone(), self.car_name.clone()) {
+            self.spawn_car_at_start(&data, &car)?;
+        }
+        self.close_menu();
+        Ok(())
+    }
+
     pub fn close_menu(&mut self) {
         self.menu_page = None;
         self.menu_lines.clear();
@@ -2423,8 +2441,20 @@ impl Engine {
                     }
                     targets.extend(menu_target_pages(&link));
                     let lower = w.label.to_ascii_lowercase();
-                    if link.eq_ignore_ascii_case("exitprogram") {
+                    if link.eq_ignore_ascii_case("exitprogram")
+                        || link.eq_ignore_ascii_case("PSE_QUITBUTTON")
+                    {
                         self.quit_requested = true;
+                        return true;
+                    }
+                    if link.eq_ignore_ascii_case("PSE_RESTARTBUTTON") {
+                        if let Err(e) = self.restart_race() {
+                            log::warn!("restart failed: {e:#}");
+                        }
+                        return true;
+                    }
+                    if link.eq_ignore_ascii_case("SAVE_REPLAY") {
+                        log::info!("save replay requested (not implemented yet)");
                         return true;
                     }
                     if lower == "resume"
