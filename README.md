@@ -76,7 +76,8 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 |---|---|---|
 | IDA Pro 9.4 无头分析 | ✅ 已实现 | `tools/ida/export_re.py`：6,369 函数、5,932 字符串、14,160 调用边、80 个 Hex-Rays 种子函数 → `re/ida/out/` |
 | THRASH ABI 还原 | ✅ 已实现 | 48 个导出（含 `@N` 参数）、33 个零售 `nfs4.exe` 实际解析、`thrash.ini` 加载链、状态机、`RVX`/`RendererTexture` 布局 → [docs/THRASH_API.md](docs/THRASH_API.md) |
-| 现有 `vulkana.dll` 分析 | ✅ 已实现 | 直连 Vulkan 的 THRASH 实现（非代理），可作行为 oracle → [docs/THRASH_EXISTING_DRIVER.md](docs/THRASH_EXISTING_DRIVER.md) |
+| vulkana.dll 全量逆向 | ✅ 已实现 | 1,525 函数反编译（17 asm 兜底）、1,666 字符串、THRASH 全套导出；SPIR-V 反汇编出雾/alpha/gamma/depth bias/仿射 UV → [docs/VULKANA_RE.md](docs/VULKANA_RE.md)、[docs/VULKANA_SHADERS.md](docs/VULKANA_SHADERS.md) |
+| eacsnd.dll 全量逆向 | ✅ 已实现 | 296 函数（0 失败）、19 导出；serve/混音线程/延迟/8 回调契约 → [docs/EACSND_RE.md](docs/EACSND_RE.md)、[docs/AUDIO_CALLSITE.md](docs/AUDIO_CALLSITE.md) |
 | BIGF/VIV 容器 | ✅ 已实现 | `nfs4-vfs`；92/92 容器、2,827 条目精确解析 |
 | QFS 解压 | ✅ 已实现 | 317/331 个 `.QFS`（其余是占位/非 QFS），LZ77 变体 |
 | FSH 纹理 | ✅ 已实现 | `SHPI`，5 种像素格式 + ARGB1555 调色板；UK 169/169 张解码并上传 |
@@ -92,15 +93,15 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | HUD / 布局 | 🟡 部分 | `HUD.QFS` 24 精灵 + `GAMEART/*.POS` 已解析并绘制（HUD1：大表盘右下、Lap/Map/Time/后视镜/损坏面板），4:3 letterbox；FFN 文本 + 指针（速度/转速，键控 `debug.demo_speed_kmh`）+ 档位占位；圈速/名次等动态数值待物理接入 |
 | 引擎元数据 | 🟡 部分 | `.ltb/.ctb`（CRDl v2）：8 块重定位表 + 稀疏 BNK slot 分组（2/36-40/69-72/117-120）+ 曲线采样工具（`curve-dump`） |
 | 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；采样级事件调度；22 项音频测试 |
-| 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；雾三模式（linear/exp/exp2）已**迁入 shader**（vulkana 公式，`render.gpu_fog`，可回退 CPU）；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入**； |
+| 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；雾三模式（linear/exp/exp2）已**迁入 shader**（vulkana 公式，`render.gpu_fog`，可回退 CPU）；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入** |
 | 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |
 | 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
-| 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
-| 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
+| 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；MicroTalk（codec 9）与音乐流式未接 |
+| 菜单 / 生涯 / 网络 / 电影 | 🟡 菜单预览 | `--menu` 覆盖层（FFN 文本、Enter 进入）已可用；`.MNU`/`FEART`/`TEXT.*` 选项树、生涯/CDB、网络、MAD 未接 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |
-| macOS / Linux | 🟡 待实机验证 | 代码路径与构建文档就绪；本机仅在 Windows 11 + RTX 4090 验证 |
-| 原版 THRASH 直到菜单 | ✅ 已复现 | 用现有 `vulkana.dll` + 原版 `nfs4.exe` 启动到设备/交换链创建（Vulkan 1.4，MAILBOX），未进入 gameplay |
+| macOS / Linux | 🟡 待实机验证 | `scripts/verify_platform.sh` 一键验收（Windows 全绿）；macOS 26/KosmicKrisp、Ubuntu 26.04/lavapipe 未实机，见 [PLATFORM_VERIFICATION.md](docs/PLATFORM_VERIFICATION.md) |
+| 原版 exe + vulkana 启动 | ✅ 已复现 | 启动到设备/交换链创建（Vulkan 1.4，MAILBOX）；未进入 gameplay（需原版菜单流程） |
 
 ---
 
