@@ -184,7 +184,7 @@ impl Default for RenderConfig {
             billboards: true,
             lighting: true,
             gpu_fog: true,
-            gamma: 0.65,
+            gamma: 0.55,
             alpha_test: None,
         }
     }
