@@ -276,6 +276,7 @@ pub struct Engine {
     sfx_scale: f32,
     cull_distance: f32,
     menu_text_bias: f32,
+    menu_text_align: u8,
     audio_engine_scale: f32,
     audio_sfx_scale: f32,
     audio_master: f32,
@@ -390,6 +391,7 @@ impl Engine {
             sfx_scale: 1.0,
             cull_distance: 1500.0,
             menu_text_bias: 0.0,
+            menu_text_align: 1,
             audio_engine_scale: 1.0,
             audio_sfx_scale: 1.0,
             audio_master: 1.0,
@@ -2375,6 +2377,14 @@ impl Engine {
         self.menu_text_bias = bias;
     }
 
+    pub fn set_menu_text_align(&mut self, align: &str) {
+        self.menu_text_align = match align.to_ascii_lowercase().as_str() {
+            "top" => 0,
+            "bottom" => 2,
+            _ => 1,
+        };
+    }
+
     pub fn set_lod_distances(&mut self, near: f32, far: f32) {
         self.lod_near = near.max(0.0);
         self.lod_far = far.max(near + 1.0);
@@ -2688,6 +2698,19 @@ impl Engine {
             .glyph('A')
             .map(|g| g.height as f32 * scale)
             .unwrap_or(scale * 8.0)
+    }
+
+    /// Vertical position of a label inside an 18 px capsule.
+    fn menu_text_y(&self, ly: f32, sy: f32, scale: f32) -> f32 {
+        let th = self.text_height(scale);
+        let top = ly - 3.0 * sy;
+        let h = 18.0 * sy;
+        let base = match self.menu_text_align {
+            0 => top + 1.0 * sy,
+            2 => top + h - th - 1.0 * sy,
+            _ => top + (h - th) * 0.5,
+        };
+        base + self.menu_text_bias * sy
     }
 
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {

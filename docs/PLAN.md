@@ -628,3 +628,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 选项即时控制 HUD 元素可见性（Speedo/Tach/Map/Mirror/Times/Damage/CopRadar/Opponent）；
 - 持久化待接：这些变量由 `0x48B890/0x48C020` 序列化到另一处结构，格式未解；
 - 截图 `docs/images/menu_hud.png`。
+
+### 175 轮：菜单文字对齐可配置 + 对照图
+
+- 新增 `render.menu_text_align: top|center|bottom`（默认 center）与已有 `menu_text_bias`；
+- 生成三档对照图 `docs/images/menu_text_align.png`（TOP / CENTER / BOTTOM），
+  便于确认期望的基准；
+- 说明：此前反复调整的是“胶囊内文字”的垂直位置；若用户指的是 HUD/标题/底栏，
+  需要另一处锚点。

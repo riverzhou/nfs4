@@ -65,6 +65,8 @@ pub struct RenderConfig {
     pub cull_distance: f32,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
+    /// Label alignment inside a button: top / center / bottom.
+    pub menu_text_align: String,
     /// LOD switch distances for chunk 2 (low) / chunk 4 (high).
     pub lod_near: f32,
     pub lod_far: f32,
@@ -168,6 +170,7 @@ impl Default for RenderConfig {
             hud: true,
             cull_distance: 1500.0,
             menu_text_bias: 0.0,
+            menu_text_align: "center".into(),
             lod_near: 600.0,
             lod_far: 900.0,
             menu_language: "ENG".into(),
