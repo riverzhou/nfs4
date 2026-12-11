@@ -795,3 +795,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 
 - `docs/HANDOVER.md` 从 round 58 更新到 195：可运行命令、证据位置、仍缺项、下一阶段入口；
 - 强调 `race.police`、gamma 0.55、混响/漂移等新状态。
+
+### 197 轮：AGENTS/README 状态同步
+
+- AGENTS 第 8 节更新到 195 轮（视觉/玩法/音频/菜单/平台 + 下一步优先级）；
+- README 音频行补充 MicroTalk。

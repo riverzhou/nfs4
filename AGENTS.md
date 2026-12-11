@@ -149,21 +149,20 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
   部件表只有前 `nParts` 项有效（B911 的 20–23 是脏数据）。
 - 所有解析器必须拒绝越界计数（见各文件中的 sanity limits），不得 panic。
 
-## 8. 当前交接（按优先级）
+## 8. 当前交接（195/200 轮）
 
-1. `nfs4-tools` 已落地 `viv-list/viv-extract/fsh-png/track-info/car-info/
-   track-obj/car-obj/bnk-info/bnk-wav/asf-wav/text-dump/verify`；`verify` 在 1,279 个原版文件上
-   全量跑通（1.6 s，含 18,904 条本地化字符串）。后续补 `--verify` 的更细粒度报告。
-2. THRASH：`clip`/`readrect`/`writerect`/`tupdate`/`tupdaterect`/`treset`/
-   `lockwindow/unlockwindow` 已实现；`--selftest` 验证 writerect→readrect 与
-   lockwindow→unlockwindow 回读。`setstate/getstate` 已按原版 ID（texture=1/cull=2/
-   depth=4/filter=7/alpha=10/fog=21/alphaTest=36/zwrite=57/guard=63）+ stage 高 16 位
-   记录；剩完整状态语义（光照/逐顶点雾/纹理 stage）对照 `vulkana.dll` 48 导出。
-3. 赛道表现：TR.INI 天空渐变 + 太阳 + 距离雾已接；`SKY.QFS` 云层已加载但合成
-   语义待还原。下一步道具动画/LOD，以及从 IDA 恢复精确 UV（绘制路径反编译）。
-4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。
-5. 音频：BNK/ASF + EA ADPCM 已在 Rust 解码（与参考逐字节一致）；下一步 MicroTalk(codec 9)、SDL3 音频回调、3D/引擎声混音。
-6. 平台：macOS 26 + KosmicKrisp 实机、Ubuntu 26.04 + lavapipe CI 截图回归。
+1. 视觉：FRD 全解析、chunk2/4 LOD、距离裁剪、车道标线/胎痕/隧道灯、动态小地图、
+   太阳光晕；gamma 0.55 已对齐参考图 R2；**后视镜仍为烘焙图（需离屏 RT）**。
+2. 玩法：悬挂/滑移率/OBB 碰撞/圈数/对手/交通；3-2-1-GO；逆行警告；
+   `race.police: true` 才生成警车/警笛/雷达。
+3. 音频：BNK（PCM/ADPCM/**MicroTalk**）全量解码（6,998/6,998 变体）、混音器、
+   隧道 Schroeder 混响、ASF 音乐循环；真实设备 A/V 漂移 12–17 ms；
+   仍缺流式播放、EAX、语音事件映射。
+4. 菜单/存档：`.MNU`/`FEART`/`TEXT`、暂停菜单、Audio/Graphics/Cameras/HUD 子页、
+   音量写回 `SAVEDATA/config.dat`；CDB 记录字段、回放/幽灵格式未解。
+5. 平台：vfs/assets 交叉 `cargo check` 通过 Linux/macOS；gfx/engine 需实机工具链，
+   P5 未达标。
+6. 下一步优先级：离屏后视镜 → 回放/幽灵格式 → 建筑 LOD → 音乐流式 → P5 实机。
 
 ## 9. 完成定义（Definition of Done）
 
