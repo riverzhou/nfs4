@@ -305,14 +305,15 @@ impl EventQueue {
         self.events.is_empty()
     }
 
-    /// Pop every event due at or before `frame` (inclusive).
-    pub fn pop_due(&mut self, frame: u64) -> Vec<AudioCommand> {
+    /// Pop every event due at or before `frame` (inclusive), with timestamps.
+    pub fn pop_due(&mut self, frame: u64) -> Vec<(u64, AudioCommand)> {
         let mut due = Vec::new();
         while let Some(top) = self.events.peek() {
             if top.at_frame > frame {
                 break;
             }
-            due.push(self.events.pop().expect("peeked").command);
+            let event = self.events.pop().expect("peeked");
+            due.push((event.at_frame, event.command));
         }
         due
     }

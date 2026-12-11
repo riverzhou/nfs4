@@ -62,7 +62,9 @@ audio:
   回调里锁 `AudioState` → 应用到期事件 → `Mixer::render` → `put_data_f32`；
 - `AudioEngine::{add_clip, push, latency_ms, frame_clock}`；
 - `latency_ms` = 流中排队字节 / (rate×8)（设备缓冲未计，dummy 驱动下为 0）；
-- 事件当前按回调缓冲区粒度生效（下一步做到子缓冲区采样精度）；
+- 事件**采样级生效**：`AudioState::process` 在事件帧处切分缓冲区，
+  `EventQueue::pop_due` 返回 `(at_frame, command)`；两项集成测试验证
+  “事件帧之前静音、之后精确起播”和“边界前后混音”；
 - 冒烟证据（`SDL_AUDIODRIVER=dummy`）：`audio: SDL3 stream started`、
   `13056 frames mixed`，说明回调与混音链路真实运行。
 

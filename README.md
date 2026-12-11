@@ -88,7 +88,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | FCE 车辆网格 | 🟡 部分 | B911 完整车身/车轮/涂装正确渲染（UV 修复，1,818 三角形）；损伤/LOD/多涂装/内饰细节待接 |
 | HUD / 动态值 | 🟡 部分 | `RaceState` 驱动圈数/圈速/名次/速度/档位，FFN 文本绘制；数值目前是演示状态（物理 P2 接入后替换） |
 | HUD / 布局 | 🟡 部分 | `HUD.QFS` 24 精灵 + `GAMEART/*.POS` 已解析并绘制（HUD1：大表盘右下、Lap/Map/Time/后视镜/损坏面板），4:3 letterbox；FFN 文本 + 指针（速度/转速，键控 `debug.demo_speed_kmh`）+ 档位占位；圈速/名次等动态数值待物理接入 |
-| 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；20 项单测 |
+| 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；采样级事件调度；22 项音频测试 |
 | 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；**雾三模式（linear/exp/exp2，vulkana 公式）已实现**并可由 `render.fog_mode/fog_density` 配置；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入**； |
 | 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |

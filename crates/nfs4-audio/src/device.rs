@@ -68,33 +68,50 @@ impl AudioState {
         }
     }
 
-    /// Apply due events for the next `frames` and render interleaved stereo.
+    /// Apply due events sample-accurately and render interleaved stereo.
+    ///
+    /// The buffer is split at each event frame, so a command scheduled at
+    /// `frame_clock + 5` starts exactly 5 frames into the callback.
     pub fn process(&mut self, frames: usize) -> &[f32] {
-        let due_frame = self.mixer.frame_clock + frames as u64;
-        for command in self.queue.pop_due(due_frame) {
-            match command {
-                AudioCommand::Play {
-                    name,
-                    gain,
-                    pan,
-                    looping,
-                } => {
-                    if let Some(sample) = self.clips.get(&name).cloned() {
-                        let mut voice = Voice::new(sample);
-                        voice.gain = gain;
-                        voice.pan = pan;
-                        voice.looping = looping;
-                        self.mixer.add(voice);
-                    } else {
-                        log::warn!("audio: missing clip {name}");
-                    }
-                }
-                AudioCommand::StopAll => self.mixer.stop_all(),
-            }
-        }
         self.scratch.resize(frames * 2, 0.0);
-        self.mixer.render(&mut self.scratch);
+        let start = self.mixer.frame_clock;
+        let end = start + frames as u64;
+        let due = self.queue.pop_due(end);
+        let mut cursor = 0usize;
+        for (at, command) in due {
+            let offset = at.saturating_sub(start).min(frames as u64) as usize;
+            if offset > cursor {
+                self.mixer.render(&mut self.scratch[cursor * 2..offset * 2]);
+                cursor = offset;
+            }
+            self.apply(command);
+        }
+        if cursor < frames {
+            self.mixer.render(&mut self.scratch[cursor * 2..frames * 2]);
+        }
         &self.scratch
+    }
+
+    fn apply(&mut self, command: AudioCommand) {
+        match command {
+            AudioCommand::Play {
+                name,
+                gain,
+                pan,
+                looping,
+            } => {
+                if let Some(sample) = self.clips.get(&name).cloned() {
+                    let mut voice = Voice::new(sample);
+                    voice.gain = gain;
+                    voice.pan = pan;
+                    voice.looping = looping;
+                    self.mixer.add(voice);
+                } else {
+                    log::warn!("audio: missing clip {name}");
+                }
+            }
+            AudioCommand::StopAll => self.mixer.stop_all(),
+        }
     }
 }
 
