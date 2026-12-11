@@ -264,6 +264,8 @@ pub struct Engine {
     menu_atlas: std::collections::HashMap<String, Texture>,
     engine_sound_on: bool,
     widescreen: bool,
+    lens_flare: bool,
+    glow_texture: Option<Texture>,
     camera_mode: u32,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
@@ -356,6 +358,8 @@ impl Engine {
             menu_atlas: std::collections::HashMap::new(),
             engine_sound_on: true,
             widescreen: false,
+            lens_flare: true,
+            glow_texture: None,
             camera_mode: 2,
             menu_data: None,
             texts: None,
@@ -442,6 +446,51 @@ impl Engine {
         self.thrash.state.depth_test = true;
         self.thrash.set_texture(None);
         self.thrash.draw_indices(first, &indices, [1.0; 4])?;
+        Ok(())
+    }
+
+    /// Screen-space sun glare + ghosts when the sun is in view.
+    fn draw_lens_flare(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
+        let Some(env) = self.env else { return Ok(()) };
+        let Some(glow) = self.glow_texture else {
+            return Ok(());
+        };
+        let dir =
+            glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos()).normalize_or_zero();
+        let clip = *vp * (dir * 900.0).extend(1.0);
+        if clip.w <= 0.0 {
+            return Ok(());
+        }
+        let ndc = clip.truncate() / clip.w;
+        if ndc.x.abs() > 1.2 || ndc.y.abs() > 1.2 {
+            return Ok(());
+        }
+        let sx = (0.5 + ndc.x * 0.5) * lw;
+        let sy = (0.5 + ndc.y * 0.5) * lh;
+        let cxs = lw * 0.5;
+        let cys = lh * 0.5;
+        let vec = glam::Vec2::new(cxs - sx, cys - sy);
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(Some(glow));
+        for (t, size, alpha) in [
+            (0.0f32, 220.0f32, 0x70FF_E8B0u32),
+            (0.45, 90.0, 0x40FF_E8B0),
+            (0.75, 55.0, 0x30FF_C890),
+            (1.15, 130.0, 0x28FF_E8B0),
+        ] {
+            let gx = sx + vec.x * t;
+            let gy = sy + vec.y * t;
+            self.thrash.draw_quad(
+                gx - size * 0.5,
+                gy - size * 0.5,
+                size,
+                size,
+                [0.0, 0.0, 1.0, 1.0],
+                alpha,
+                [1.0; 4],
+            )?;
+        }
+        self.thrash.set_texture(None);
         Ok(())
     }
 
@@ -1101,6 +1150,10 @@ impl Engine {
                 )?;
             }
         }
+        if self.lens_flare && !self.menu_active() {
+            self.draw_lens_flare(&vp, lw, lh)?;
+        }
+
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
@@ -1176,6 +1229,26 @@ impl Engine {
             assets.fsh.len()
         );
 
+        if self.glow_texture.is_none() {
+            if let Ok(bytes) = data.read("DATA/FEART/MMNU.QFS") {
+                if let Ok(raw) = nfs4_vfs::decompress_qfs(&bytes) {
+                    if let Ok(fsh) = nfs4_assets::fsh::parse(&raw) {
+                        if let Some(img) = fsh
+                            .images
+                            .iter()
+                            .flatten()
+                            .find(|i| i.name.eq_ignore_ascii_case("plag"))
+                        {
+                            if let Ok(tex) =
+                                self.thrash.alloc_texture(img.width, img.height, &img.rgba)
+                            {
+                                self.glow_texture = Some(tex);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let mut mesh = Mesh::default();
         mesh.vertices = assets
             .mesh
@@ -1681,6 +1754,26 @@ impl Engine {
             .map(|v| v[1])
             .fold(f32::INFINITY, f32::min);
         let position = position + glam::Vec3::Y * lift;
+        if self.glow_texture.is_none() {
+            if let Ok(bytes) = data.read("DATA/FEART/MMNU.QFS") {
+                if let Ok(raw) = nfs4_vfs::decompress_qfs(&bytes) {
+                    if let Ok(fsh) = nfs4_assets::fsh::parse(&raw) {
+                        if let Some(img) = fsh
+                            .images
+                            .iter()
+                            .flatten()
+                            .find(|i| i.name.eq_ignore_ascii_case("plag"))
+                        {
+                            if let Ok(tex) =
+                                self.thrash.alloc_texture(img.width, img.height, &img.rgba)
+                            {
+                                self.glow_texture = Some(tex);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let mut mesh = Mesh::default();
         let mut added = 0usize;
         for tri in &car.fce.triangles {
@@ -2078,6 +2171,11 @@ impl Engine {
             .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL) != 0)
             .unwrap_or(true);
         self.camera_mode = 2;
+        self.lens_flare = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::LENS_FLARE) != 0)
+            .unwrap_or(true);
         self.widescreen = self
             .config_dat
             .as_ref()
@@ -2172,7 +2270,7 @@ impl Engine {
             );
         }
         if archive.ends_with("MMNU.QFS") && self.menu_atlas.len() < 4 {
-            for want in ["ib01", "ib02", "B_no", "B_hi"] {
+            for want in ["ib01", "ib02", "B_no", "B_hi", "plag"] {
                 if let Some(img) = fsh
                     .images
                     .iter()

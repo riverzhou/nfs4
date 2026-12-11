@@ -478,3 +478,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - `widescreen`（config.dat 0x154）：0 → 4:3 letterbox（黑边），1 → 填满 16:9 窗口；
 - 实测两种值截图哈希不同，画面分别为黑边/满屏；
 - 其余选项（lens flare/车辆细节/音效等级）仍仅落盘。
+
+### 158 轮：镜头光晕（lens flare）
+
+- `lensflare`（config.dat 0x12C）开启时：由 `TR.INI hrzAngle` 得到太阳方向，
+  投影到屏幕；太阳在视野内则沿「太阳→屏幕中心」连线画 4 层 `plag` 柔光（暖色）；
+- `plag` 从 `FEART/MMNU.QFS` 加载（不依赖菜单打开）；
+- 验证：把方向临时对准相机前方可见暖色光斑（哈希变化）；恢复真实太阳方向后
+  起点朝背阳方向时不显示（符合预期）。
