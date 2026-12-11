@@ -845,3 +845,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 修正 FINAL_REPORT/AGENTS/README/REFERENCE_ACCEPTANCE 中“后视镜仍烘焙”的旧描述，
   统一为“实时重绘、无独立深度”；
 - README 参考图行更新为 196/200 与准确 🟡 列表；指标 14,284 行 / 247 提交。
+
+### 197 轮：最终复测
+
+- verify exit 0；bnk-stats 6998/6998；WASAPI 漂移 18.3 ms；
+- `uk_car` 均值 78/76/86（Δ 1.3/4.3/3.7，R2 保持）；截图刷新。
