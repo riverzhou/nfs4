@@ -509,6 +509,7 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
 }
 
 #[allow(clippy::chunks_exact_to_as_chunks)]
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn bnk_stats(dir: &Path) -> Result<()> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         if let Ok(rd) = std::fs::read_dir(dir) {
