@@ -135,7 +135,7 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 ## 8. 当前交接（按优先级）
 
 1. `nfs4-tools` 已落地 `viv-list/viv-extract/fsh-png/track-info/car-info/
-   track-obj/car-obj/bnk-info/bnk-wav/asf-wav/verify`；`verify` 在 1,279 个原版文件上
+   track-obj/car-obj/bnk-info/bnk-wav/asf-wav/text-dump/verify`；`verify` 在 1,279 个原版文件上
    全量跑通（1.6 s）。后续补 `text-dump` 与 `--verify` 的更细粒度报告。
 2. THRASH：`clip`/`readrect`/`writerect`/`tupdate`/`tupdaterect`/`treset`/
    `lockwindow/unlockwindow` 已实现；`--selftest` 验证 writerect→readrect 与

@@ -60,6 +60,13 @@ enum Cmd {
     AsfWav { file: PathBuf, out: PathBuf },
     /// Walk the whole installation and verify every parser (exit 1 on failure).
     Verify { game: PathBuf },
+    /// Dump a localisation table (`TEXT.ENG`, ...) to text.
+    TextDump {
+        game: PathBuf,
+        lang: String,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
 }
 
 fn main() -> Result<()> {
@@ -75,6 +82,7 @@ fn main() -> Result<()> {
         Cmd::BnkInfo { file } => bnk_info(&file),
         Cmd::AsfWav { file, out } => asf_wav(&file, &out),
         Cmd::Verify { game } => verify(&game),
+        Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::BnkWav {
             file,
             slot,
@@ -398,6 +406,29 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+fn text_dump(game: &Path, lang: &str, out: Option<&Path>) -> Result<()> {
+    let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
+    let path = format!("DATA/TEXT/TEXT.{}", lang.to_ascii_uppercase());
+    let bytes = data.read(&path)?;
+    let table = nfs4_assets::text::parse(&bytes)?;
+    println!("{}: {} strings", path, table.strings.len());
+    for (i, s) in table.strings.iter().take(10).enumerate() {
+        println!("  [{i}] {s}");
+    }
+    if let Some(out) = out {
+        let mut text = String::new();
+        for (i, s) in table.strings.iter().enumerate() {
+            text.push_str(&format!(
+                "{i}	{s}
+"
+            ));
+        }
+        std::fs::write(out, text)?;
+        println!("wrote {}", out.display());
+    }
+    Ok(())
+}
+
 fn read_parse<T>(
     path: &Path,
     f: impl Fn(&[u8]) -> std::result::Result<T, nfs4_assets::AssetError>,
@@ -428,6 +459,13 @@ fn verify(game: &Path) -> Result<()> {
             .unwrap_or("")
             .to_ascii_lowercase();
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+        if name.to_ascii_uppercase().starts_with("TEXT.") {
+            match read_parse(path, nfs4_assets::text::parse) {
+                Ok(t) => *stats.entry("text-strings").or_default() += t.strings.len(),
+                Err(err) => errors.push(format!("{name}: {err}")),
+            }
+            continue;
+        }
         match ext.as_str() {
             "viv" => match std::fs::read(path).ok().map(VivArchive::parse) {
                 Some(Ok(viv)) => {
