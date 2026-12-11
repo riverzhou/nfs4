@@ -96,7 +96,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 引擎元数据 | 🟡 部分 | `.ltb/.ctb`（CRDl v2）：8 块重定位表 + 稀疏 BNK slot 分组（2/36-40/69-72/117-120）+ 曲线采样工具（`curve-dump`） |
 | 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；采样级事件调度；22 项音频测试 |
 | 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；雾三模式（linear/exp/exp2）已**迁入 shader**（vulkana 公式，`render.gpu_fog`，可回退 CPU）；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入** |
-| 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
+| 纹理质量 | 🟡 部分 | mip 链（linear blit）+ **各向异性 8×（设备支持时）**；远景锐度改善，摩尔纹降低 |
 | UV/纹理密度 | 🟡 部分 | 世界平面投影 + 2.5m 重复；建筑细节改善，但仍非原版逐多边形 UV |
 | 光照 | 🟡 部分 | 方向光 + 环境光（TrackEnv `sunAngle/sunColor`，`render.lighting`，CPU 逐顶点）；车辆已用 FCE 法线参与光照 + Blinn 高光（指数 8，强度 0.8）；环境反射/阴影未接 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已合成（CH* 平铺），车道多边形纹理未明（跳过），道具动画/LOD 未接 |

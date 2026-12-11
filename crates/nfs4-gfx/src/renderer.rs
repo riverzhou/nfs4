@@ -27,6 +27,9 @@ const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
 /// 48 bytes: viewport.xy + pad + tint.rgba + params.xyzw (x = depth bias), delivered through a dynamically
 /// offset uniform buffer (WGSL has no push-constant address space).
 const UNIFORM_DATA_SIZE: u64 = 80;
+
+static ANISOTROPY_ENABLED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 const MAX_DRAWS_PER_FRAME: u64 = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -305,9 +308,17 @@ impl Renderer {
 
         let queue_infos = [queue_info];
         let device_ext_ptrs: Vec<*const c_char> = device_exts.iter().map(|c| c.as_ptr()).collect();
+        let supported = unsafe { instance.get_physical_device_features(physical) };
+        let aniso = supported.sampler_anisotropy == vk::TRUE;
+        let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(aniso);
+        if aniso {
+            ANISOTROPY_ENABLED.store(true, std::sync::atomic::Ordering::Relaxed);
+            log::info!("sampler anisotropy enabled (max 8)");
+        }
         let device_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_infos)
-            .enabled_extension_names(&device_ext_ptrs);
+            .enabled_extension_names(&device_ext_ptrs)
+            .enabled_features(&features);
         let device = instance
             .create_device(physical, &device_info, None)
             .context("vkCreateDevice")?;
@@ -461,6 +472,7 @@ impl Renderer {
             in_flight.push(device.create_fence(&fence_info, None)?);
         }
 
+        let anisotropy = ANISOTROPY_ENABLED.load(std::sync::atomic::Ordering::Relaxed);
         let sampler_info = vk::SamplerCreateInfo::default()
             .mag_filter(vk::Filter::LINEAR)
             .min_filter(vk::Filter::LINEAR)
@@ -468,7 +480,8 @@ impl Renderer {
             .address_mode_u(vk::SamplerAddressMode::REPEAT)
             .address_mode_v(vk::SamplerAddressMode::REPEAT)
             .address_mode_w(vk::SamplerAddressMode::REPEAT)
-            .anisotropy_enable(false)
+            .anisotropy_enable(anisotropy)
+            .max_anisotropy(if anisotropy { 8.0 } else { 1.0 })
             .min_lod(0.0)
             .max_lod(12.0);
         let default_sampler = device.create_sampler(&sampler_info, None)?;
