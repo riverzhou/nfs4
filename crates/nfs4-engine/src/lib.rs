@@ -205,6 +205,8 @@ pub struct Engine {
     pub race: RaceState,
     env: Option<nfs4_assets::track::TrackEnv>,
     fog_enabled: bool,
+    fog_mode: crate::scene::FogMode,
+    fog_density: f32,
     sky_enabled: bool,
     start: Instant,
     last_log: Instant,
@@ -256,6 +258,8 @@ impl Engine {
             race: RaceState::default(),
             env: None,
             fog_enabled: true,
+            fog_mode: crate::scene::FogMode::Linear,
+            fog_density: 0.006,
             sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
@@ -451,6 +455,8 @@ impl Engine {
                 ],
                 start: 300.0,
                 end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
+                mode: self.fog_mode,
+                density: self.fog_density,
             })
         } else {
             None
@@ -1030,6 +1036,12 @@ impl Engine {
     }
 
     /// Toggle the environment layers (YAML `render.sky` / `render.fog`).
+    /// Fog falloff mode and exponential density (YAML `render.fog_mode`).
+    pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {
+        self.fog_mode = mode;
+        self.fog_density = density.max(0.0);
+    }
+
     pub fn set_environment(&mut self, fog: bool, sky: bool) {
         self.fog_enabled = fog;
         self.sky_enabled = sky;

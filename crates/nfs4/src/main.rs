@@ -142,6 +142,7 @@ fn main() -> Result<()> {
     engine.show_hud = hud;
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
+    engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.demo_speed_kmh = cfg.debug.demo_speed_kmh;
     engine.autodrive = cfg.debug.autodrive;
     engine.start_s = cfg.debug.start_s;

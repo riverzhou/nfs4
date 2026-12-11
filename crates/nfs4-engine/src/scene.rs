@@ -61,7 +61,7 @@ impl Mesh {
             let mut color = v.color;
             if let Some(f) = fog {
                 let d = (v.position - f.camera).length();
-                let t = ((d - f.start) / (f.end - f.start).max(1.0)).clamp(0.0, 1.0);
+                let t = f.factor(d);
                 if t > 0.0 {
                     color = lerp_color(color, f.color, t);
                 }
@@ -75,6 +75,19 @@ impl Mesh {
     }
 }
 
+/// Fog falloff, mirroring vulkana's fragment fog modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FogMode {
+    /// D3D FOG_LINEAR: (d - start) / (end - start).
+    #[default]
+    Linear,
+    /// D3D FOG_EXP: 1 - exp(-density * d).
+    Exp,
+    /// D3D FOG_EXP2: 1 - exp(-(density * d)^2).
+    Exp2,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Fog {
     /// Camera position in world space.
@@ -82,6 +95,26 @@ pub struct Fog {
     pub color: [f32; 3],
     pub start: f32,
     pub end: f32,
+    pub mode: FogMode,
+    /// Exponential fog density (ignored by `Linear`).
+    pub density: f32,
+}
+
+impl Fog {
+    /// Blend factor in `[0, 1]`: 0 = clear, 1 = fully fogged.
+    pub fn factor(&self, distance: f32) -> f32 {
+        let d = distance.max(0.0);
+        match self.mode {
+            FogMode::Linear => {
+                ((d - self.start) / (self.end - self.start).max(1.0)).clamp(0.0, 1.0)
+            }
+            FogMode::Exp => (1.0 - (-self.density * d).exp()).clamp(0.0, 1.0),
+            FogMode::Exp2 => {
+                let x = self.density * d;
+                (1.0 - (-x * x).exp()).clamp(0.0, 1.0)
+            }
+        }
+    }
 }
 
 fn lerp_color(c: u32, target: [f32; 3], t: f32) -> u32 {
@@ -194,4 +227,43 @@ pub fn demo_scene() -> Mesh {
         decal: false,
     });
     mesh
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fog(mode: FogMode) -> Fog {
+        Fog {
+            camera: Vec3::ZERO,
+            color: [0.0; 3],
+            start: 100.0,
+            end: 300.0,
+            mode,
+            density: 0.01,
+        }
+    }
+
+    #[test]
+    fn linear_fog_clamps() {
+        let f = fog(FogMode::Linear);
+        assert_eq!(f.factor(0.0), 0.0);
+        assert!((f.factor(200.0) - 0.5).abs() < 1e-6);
+        assert_eq!(f.factor(1000.0), 1.0);
+    }
+
+    #[test]
+    fn exp_fog_is_monotonic() {
+        let f = fog(FogMode::Exp);
+        let a = f.factor(50.0);
+        let b = f.factor(150.0);
+        assert!(a > 0.0 && b > a && b < 1.0);
+    }
+
+    #[test]
+    fn exp2_starts_slower_than_exp() {
+        let e = fog(FogMode::Exp).factor(50.0);
+        let e2 = fog(FogMode::Exp2).factor(50.0);
+        assert!(e2 < e, "exp2={e2} exp={e}");
+    }
 }

@@ -39,6 +39,10 @@ pub struct RenderConfig {
     /// HUD layout file under DATA/GAMEART (HUD0 4:3 top dials, HUD1 widescreen
     /// with big dials bottom-right, HUD2 alternate).
     pub hud_layout: String,
+    /// Fog falloff: linear / exp / exp2.
+    pub fog_mode: crate::scene::FogMode,
+    /// Exponential fog density (exp/exp2 only).
+    pub fog_density: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -108,6 +112,8 @@ impl Default for RenderConfig {
             fog: true,
             hud: true,
             hud_layout: "HUD1".into(),
+            fog_mode: crate::scene::FogMode::Linear,
+            fog_density: 0.006,
         }
     }
 }
