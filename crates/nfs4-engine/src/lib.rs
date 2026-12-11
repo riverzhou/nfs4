@@ -2473,7 +2473,10 @@ impl Engine {
             }
             if let Some(index) = page.list_edit {
                 if let Some(w) = rows.get(index) {
-                    let ly = (top + step * index as f32) * sy;
+                    let ly = match list_idx.iter().position(|&i| i == index) {
+                        Some(p) => (start_y + step * p as f32) * sy,
+                        None => 450.0 * sy,
+                    };
                     let x = 330.0 * sx;
                     for (k, opt) in w.options.iter().enumerate() {
                         let ty = ly + 18.0 * sy * (k as f32 + 1.0);
