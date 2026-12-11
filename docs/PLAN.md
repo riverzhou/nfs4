@@ -783,3 +783,10 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 默认比赛不再出现左侧大黑块（CopRadar），与参考图一致；
 - 开启后：`police enabled: true`，左侧雷达出现、警车/警笛生效；
 - YAML：`race: { police: true }`。
+
+### 195 轮：最终验收数据刷新
+
+- verify exit 0（15 测试二进制、73 tests、selftest、verify、截图）；
+- gamma 0.55 下参考图 Δ = 1.3/4.3/3.7（R2 ✅）；
+- FINAL_REPORT 更新为 195/200 的最终数据（73 tests、14.1k 行、R2 ✅、混响 🟡）；
+- README 参考图进度 195/200。

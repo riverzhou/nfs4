@@ -1,4 +1,4 @@
-# NFS4 "原版观感" 重建 — 阶段报告（190/200 轮）
+# NFS4 "原版观感" 重建 — 最终报告（195/200 轮）
 
 > 目标：以 Rust + 裸 Vulkan（THRASH ABI）+ SDL3 重建 Need for Speed: High Stakes 4.50，
 > 复用玩家自有资源，覆盖 Windows 10/11、macOS 26（Kosmickrisp）、Ubuntu 26.04。
@@ -8,15 +8,15 @@
 
 ```bash
 cargo build --workspace --locked
-cargo test --workspace            # 72 tests
+cargo test --workspace            # 73 tests
 ./target/debug/nfs4.exe --selftest --frames 10
 ./target/debug/nfs4-tools.exe verify E:/NFS4          # 1,279 files
 ./target/debug/nfs4-tools.exe bnk-stats E:/NFS4/DATA/AUDIO  # 6,998/6,998
 bash scripts/verify_platform.sh E:/NFS4               # exit 0
 ```
 
-- 代码：约 13.6k 行 Rust；226+ 次提交；
-- 质量门：`cargo clippy --workspace --all-targets` **0 warning**；72 测试全绿；
+- 代码：约 14.1k 行 Rust；240+ 次提交；
+- 质量门：`cargo clippy --workspace --all-targets` **0 warning**；73 测试全绿；
 - 自测：`writerect/readrect` + `lockwindow/unlockwindow` 回读 PASS。
 
 ## 2. 已完成（有证据）
@@ -55,7 +55,7 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 | 项 | 状态 |
 |---|---|
 | R1 车道标线 | ✅ |
-| R2 路面色调（Δ≤10） | 🟡 均值 67/66/76 vs 77/81/90 |
+| R2 路面色调（Δ≤10） | ✅ 78/76/86 vs 77/81/90 → Δ 1.3/4.3/3.7（gamma 0.55） |
 | R3 护栏/路缘 | 🟡 |
 | R4 建筑 UV/细节 | 🟡（重复纹理、远景 LOD 简化） |
 | R5 天空/雾 | 🟡 |
