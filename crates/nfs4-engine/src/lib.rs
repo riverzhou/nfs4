@@ -62,6 +62,15 @@ fn format_time(t: f32) -> String {
     format!("{m}:{s:05.2}")
 }
 
+struct Rival {
+    mesh: Mesh,
+    s: f32,
+    speed: f32,
+    lane: f32,
+    yaw: f32,
+    tint: u32,
+}
+
 struct CarInstance {
     mesh: Mesh,
     pos: glam::Vec3,
@@ -78,6 +87,7 @@ struct CarInstance {
     pitch: f32,
 }
 
+#[derive(Clone)]
 struct Spline {
     pts: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     arc: Vec<f32>,
@@ -198,6 +208,7 @@ pub struct Engine {
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
     menu_lines: Vec<String>,
+    rivals: Vec<Rival>,
     pub steer_bias: f32,
     pub lateral_offset: f32,
     pub wall_hits: u64,
@@ -266,6 +277,7 @@ impl Engine {
             autodrive: false,
             start_s: 0.0,
             menu_lines: Vec::new(),
+            rivals: Vec::new(),
             steer_bias: 0.0,
             lateral_offset: 0.0,
             wall_hits: 0,
@@ -298,6 +310,28 @@ impl Engine {
 
     pub fn set_drive_mode(&mut self, on: bool) {
         self.drive_mode = on;
+    }
+
+    fn update_rivals(&mut self, dt: f32) {
+        let Some(sp) = self.spline.clone() else {
+            return;
+        };
+        let player_s = self
+            .car
+            .as_ref()
+            .map(|c| sp.arc[sp.nearest_index(c.pos)])
+            .unwrap_or(0.0);
+        let player_speed = self.car.as_ref().map(|c| c.speed).unwrap_or(0.0);
+        for r in &mut self.rivals {
+            let rel = (r.s - player_s).rem_euclid(sp.total());
+            // Rubber band: rivals behind speed up, those far ahead ease off.
+            let target = player_speed + (60.0 - rel).clamp(-12.0, 12.0) * 0.6;
+            r.speed += (target - r.speed).clamp(-20.0, 20.0) * dt.min(0.1);
+            r.speed = r.speed.clamp(20.0, 95.0);
+            r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
+            let (_, _, f) = sp.sample(r.s);
+            r.yaw = f.x.atan2(-f.z);
+        }
     }
 
     fn update_drive(&mut self, dt: f32, input: &Input) {
@@ -474,6 +508,7 @@ impl Engine {
         self.race.time += dt;
         if self.drive_mode {
             self.update_drive(dt, input);
+            self.update_rivals(dt);
             return;
         }
         let speed = if input.boost { 120.0 } else { 25.0 };
@@ -658,6 +693,37 @@ impl Engine {
                 self.thrash.set_texture(tex);
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+            }
+        }
+
+        if !self.rivals.is_empty() {
+            let sp = self.spline.clone();
+            if let Some(sp) = sp {
+                for r in &self.rivals {
+                    let (p, right, _) = sp.sample(r.s);
+                    let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
+                    let model =
+                        glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
+                    let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
+                    for v in &r.mesh.vertices {
+                        let clip = vp * model * v.position.extend(1.0);
+                        let color = match lighting {
+                            Some(l) => {
+                                let wn = glam::Mat3::from_mat4(model) * v.normal;
+                                crate::scene::modulate_shade(v.color, l.shade(wn))
+                            }
+                            None => v.color,
+                        };
+                        let color = crate::scene::modulate(color, r.tint);
+                        rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
+                    }
+                    let first = self.thrash.upload_vertices(&rvx);
+                    for batch in &r.mesh.batches {
+                        let tex = self.textures.get(&batch.texture).copied();
+                        self.thrash.set_texture(tex);
+                        self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+                    }
+                }
             }
         }
 
@@ -1229,6 +1295,23 @@ impl Engine {
             );
         }
         let verts = mesh.vertices.len();
+        self.rivals.clear();
+        let arc0 = self
+            .spline
+            .as_ref()
+            .map(|sp| sp.arc[self_car_index(sp, position)])
+            .unwrap_or(0.0);
+        for i in 0..7 {
+            let mesh = mesh_clone(&mesh);
+            self.rivals.push(Rival {
+                mesh,
+                s: arc0 + 30.0 * (i as f32 + 1.0),
+                speed: 52.0 + (i % 3) as f32 * 4.0,
+                lane: [-1.75, 1.75, 0.0][i % 3],
+                yaw: 0.0,
+                tint: [0xFFFF_6060, 0xFF60_FF60, 0xFFFF_FF60, 0xFF60_60FF][i % 4],
+            });
+        }
         self.car = Some(CarInstance {
             mesh,
             pos: position,
@@ -1590,6 +1673,14 @@ fn add_road_markings(
             alpha_test: false,
         });
     }
+}
+
+fn self_car_index(sp: &Spline, p: glam::Vec3) -> usize {
+    sp.nearest_index(p)
+}
+
+fn mesh_clone(m: &Mesh) -> Mesh {
+    m.clone()
 }
 
 fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha: f32) {
