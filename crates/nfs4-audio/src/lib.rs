@@ -8,6 +8,8 @@
 //! The module is deterministic and device-free, so it can be unit-tested and
 //! rendered to a WAV in CI without an audio device.
 
+pub mod bank;
+
 use std::collections::BinaryHeap;
 use std::sync::Arc;
 
@@ -23,6 +25,10 @@ pub enum AudioError {
         end: usize,
         len: usize,
     },
+    #[error("sample rate must be positive")]
+    BadRate,
+    #[error(transparent)]
+    Asset(#[from] nfs4_assets::AssetError),
 }
 
 /// A decoded, loopable stereo sample at the mixer rate.

@@ -40,3 +40,11 @@ mixer.render(&mut out);                // 推进 frame_clock（音频主时钟�
 2. `AudioBank`：BNK/EA ADPCM/MicroTalk/ASF → `Sample`（含循环点）；
 3. 3D 声源与 `mix_latency_ms()`；
 4. `--selftest` 增加音频/视频漂移断言（≤10 ms）。
+
+## BNK 适配（本轮新增）
+
+- `nfs4_audio::bank::pcm_to_sample(pcm, channels, rate, target_rate, loop_start, loop_end)`：
+  i16 → `f32` 立体声，线性重采样到设备率，循环点按比例缩放；
+- `nfs4_audio::bank::load_bnk(bytes, target_rate)`：解析 BNK（复用 `nfs4-assets`），
+  每个 slot/variant 转成 `Sample`；
+- 5 项单测：mono 复制、立体声顺序、重采样长度/循环点、零采样率、空数据。
