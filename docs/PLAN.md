@@ -736,3 +736,20 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 刷新 `docs/images/uk_car.png`、`docs/images/menu_options.png`；
 - 画面均值 69/67/77（参考 77/81/90，R2 仍 🟡）；
 - README 参考图进度更新为 189/200。
+
+### 190 轮：中途验收快照
+
+| 指标 | 值 |
+|---|---|
+| Rust 代码 | 14,015 行 |
+| 提交 | 233 |
+| 测试 | 72（全绿） |
+| clippy | 0 warning |
+| selftest | PASS |
+| verify | 1,279 文件 OK |
+| BNK 解码 | 6,998/6,998 变体，0 失败 |
+| A/V 漂移（WASAPI） | 12–17 ms |
+| 参考图均值 | 69/67/77（参考 77/81/90） |
+
+仍未达标：后视镜离屏 RT、音乐流式、混响、MicroTalk 语音事件、回放/幽灵、
+CDB 字段、3400 路面、建筑 LOD、P5 实机。

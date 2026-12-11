@@ -1,4 +1,4 @@
-# NFS4 "原版观感" 重建 — 阶段报告（188/200 轮）
+# NFS4 "原版观感" 重建 — 阶段报告（190/200 轮）
 
 > 目标：以 Rust + 裸 Vulkan（THRASH ABI）+ SDL3 重建 Need for Speed: High Stakes 4.50，
 > 复用玩家自有资源，覆盖 Windows 10/11、macOS 26（Kosmickrisp）、Ubuntu 26.04。
