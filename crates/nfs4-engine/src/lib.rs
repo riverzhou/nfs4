@@ -2670,7 +2670,7 @@ fn tunnel_light_positions(
     for r in roof {
         for (i, v) in vroad.iter().enumerate() {
             let b = glam::Vec3::from_array(v.ref_pt);
-            if (r.x - b.x).abs() < 12.0 && (r.z - b.z).abs() < 12.0 && r.y > b.y + 2.5 {
+            if (r.x - b.x).abs() < 18.0 && (r.z - b.z).abs() < 18.0 && r.y > b.y + 1.5 {
                 covered[i] = true;
             }
         }
@@ -2689,7 +2689,7 @@ fn tunnel_light_positions(
         if !covered[i] || arc < next_light {
             continue;
         }
-        next_light = arc + 10.0;
+        next_light = arc + 8.0;
         let base = glam::Vec3::from_array(v.ref_pt);
         let right = glam::Vec3::from_array(v.right).normalize_or_zero();
         let warm = if (out.len() / 2) % 2 == 0 {
