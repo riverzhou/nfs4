@@ -258,6 +258,7 @@ pub struct Engine {
     traffic: Vec<Rival>,
     police: Option<Rival>,
     police_pos: glam::Vec3,
+    siren_voice: Option<u64>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
     tunnel_lights: Vec<(glam::Vec3, u32)>,
@@ -339,6 +340,7 @@ impl Engine {
             traffic: Vec::new(),
             police: None,
             police_pos: glam::Vec3::ZERO,
+            siren_voice: None,
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
             tunnel_lights: Vec::new(),
@@ -433,7 +435,7 @@ impl Engine {
             let target_speed = self
                 .car
                 .as_ref()
-                .map(|c| c.speed + 6.0)
+                .map(|c| c.speed + 8.0)
                 .unwrap_or(50.0)
                 .clamp(20.0, 95.0);
             cop.speed += (target_speed - cop.speed).clamp(-20.0, 20.0) * dt.min(0.1);
@@ -446,6 +448,18 @@ impl Engine {
                 cop.lane += (want - cop.lane) * (1.0 - (-3.0 * dt).exp());
             }
             self.police_pos = p + right * cop.lane;
+            if let (Some(state), Some(id)) = (self.audio.clone(), self.siren_voice) {
+                let car = self.car.as_ref().map(|c| c.pos).unwrap_or(glam::Vec3::ZERO);
+                let d = (self.police_pos - car).length();
+                let gain = (1.0 - d / 70.0).clamp(0.0, 0.55);
+                let lateral = (car - self.police_pos).dot(right).signum() * 0.5;
+                if let Ok(mut guard) = state.lock() {
+                    guard.set_voice(id, 1.0, gain);
+                    if let Some(v) = guard.mixer.voice_mut(id) {
+                        v.pan = lateral.clamp(-1.0, 1.0);
+                    }
+                }
+            }
         }
         for r in &mut self.traffic {
             r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
@@ -1664,13 +1678,23 @@ impl Engine {
                 finished: false,
             });
         }
+        if let Some(state) = self.audio.clone() {
+            if self.siren_voice.is_none() {
+                let sample = siren_clip(self.audio_rate);
+                if let Ok(mut guard) = state.lock() {
+                    guard.add_clip("siren", std::sync::Arc::new(sample));
+                    self.siren_voice = guard.play_looping("siren", 0.0, 0.0);
+                    log::info!("siren voice {:?}", self.siren_voice);
+                }
+            }
+        }
         let police_mesh = mesh_clone(&mesh);
         self.police = Some(Rival {
             mesh: police_mesh,
             name: "Police".into(),
             laps: 0,
-            s: (arc0 - 45.0).rem_euclid(1.0e6),
-            speed: 55.0,
+            s: (arc0 - 25.0).rem_euclid(1.0e6),
+            speed: 60.0,
             lane: -1.75,
             yaw: 0.0,
             tint: 0xFFE0_E8FF,
@@ -2342,6 +2366,24 @@ fn obb_overlap(
         }
     }
     true
+}
+
+/// Two-tone siren loop (700/950 Hz alternating every 0.35 s).
+fn siren_clip(rate: u32) -> nfs4_audio::Sample {
+    let frames = rate as usize;
+    let mut data = Vec::with_capacity(frames * 2);
+    for i in 0..frames {
+        let t = i as f32 / rate as f32;
+        let freq = if ((t / 0.35) as u32) % 2 == 0 {
+            700.0
+        } else {
+            950.0
+        };
+        let s = (t * freq * std::f32::consts::TAU).sin() * 0.22;
+        data.push(s);
+        data.push(s);
+    }
+    nfs4_audio::Sample::new(data).expect("siren sample")
 }
 
 /// Longitudinal slip ratio: how much the driven wheels spin faster than the
