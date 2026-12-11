@@ -96,6 +96,7 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ BNK 适配：i16→f32、线性重采样、循环点缩放、`load_bnk`（13 项音频单测）；
 - ✅ SDL3 设备：`AudioEngine`（open_playback_stream + 回调驱动 Mixer）、
   `latency_ms`/`frame_clock`、YAML `audio.enabled/demo_tone`；dummy 驱动冒烟通过；
+- ✅ 引擎声：`careng.bnk`（15 slot）→ 循环 voice，rpm→rate、速度→gain；dummy 驱动验证；
 - ⬜ 3D 衰减、子缓冲区事件精度、漂移断言。
 
 ### P3 音频（完整）

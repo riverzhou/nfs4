@@ -65,3 +65,13 @@ audio:
 - 事件当前按回调缓冲区粒度生效（下一步做到子缓冲区采样精度）；
 - 冒烟证据（`SDL_AUDIODRIVER=dummy`）：`audio: SDL3 stream started`、
   `13056 frames mixed`，说明回调与混音链路真实运行。
+
+## 引擎声（本轮新增）
+
+- `Mixer::add_tracked` / `voice_mut` / `stop_voice`：可连续控制同一 voice；
+- `AudioState::play_looping(name, gain, pan) -> Option<u64>`、`set_voice(id, rate, gain)`；
+- 引擎在 `spawn_car_at_start` 读取 `DATA/CARS/<CAR>/CAR.VIV` 内的 `careng.bnk`，
+  用 `bank::load_bnk` 转成 48 kHz 样本，播放第一个 slot 的循环；
+- `update_drive` 每 tick 按 `rpm` 设 `rate`（0.55..2.4）、按速度设 `gain`；
+- B911 实测：**15 个 slot**，dummy 驱动下 `engine sound: 15 slots, voice Some(1)`，
+  行驶 240 帧期间混音 **5,376 帧**。

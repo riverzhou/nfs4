@@ -209,6 +209,8 @@ pub struct Engine {
     fog_density: f32,
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
+    audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
+    engine_voice: Option<u64>,
     sky_enabled: bool,
     start: Instant,
     last_log: Instant,
@@ -264,6 +266,8 @@ impl Engine {
             fog_density: 0.006,
             gamma: 1.0,
             alpha_test: None,
+            audio: None,
+            engine_voice: None,
             sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
@@ -389,6 +393,16 @@ impl Engine {
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
+
+        // Engine loop follows rpm and load.
+        if let (Some(voice), Some(state)) = (self.engine_voice, self.audio.clone()) {
+            let rpm = car.rpm.max(800.0);
+            let rate = (rpm / 4000.0).clamp(0.55, 2.4);
+            let speed_ratio = (car.speed / 60.0).clamp(0.0, 1.0);
+            if let Ok(mut guard) = state.lock() {
+                guard.set_voice(voice, rate, 0.25 + 0.35 * speed_ratio);
+            }
+        }
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
@@ -1030,6 +1044,9 @@ impl Engine {
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
         }
+        if let Err(err) = self.start_engine_sound(data, car) {
+            log::warn!("engine sound unavailable: {err}");
+        }
         self.camera.position = position - forward * 6.0 + glam::Vec3::Y * 1.9;
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
@@ -1051,6 +1068,42 @@ impl Engine {
     pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
+    }
+
+    /// Share the audio state with the engine so car sounds can be driven.
+    pub fn attach_audio(
+        &mut self,
+        state: std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>,
+    ) {
+        self.audio = Some(state);
+    }
+
+    /// Load `careng.bnk` from the car VIV and start the engine loop.
+    fn start_engine_sound(&mut self, data: &GameData, car: &str) -> Result<()> {
+        let Some(state) = self.audio.clone() else {
+            return Ok(());
+        };
+        let bank_bytes =
+            data.read_archive_member(&format!("DATA/CARS/{car}/CAR.VIV"), "careng.bnk")?;
+        let bank = nfs4_audio::bank::load_bnk(&bank_bytes, 48_000)
+            .map_err(|e| anyhow::anyhow!("careng.bnk: {e}"))?;
+        let clip = bank
+            .clips
+            .iter()
+            .find_map(|variants| variants.first())
+            .map(|c| c.sample.clone())
+            .ok_or_else(|| anyhow::anyhow!("careng.bnk has no samples"))?;
+        let mut guard = state
+            .lock()
+            .map_err(|_| anyhow::anyhow!("audio state poisoned"))?;
+        guard.add_clip("engine", clip);
+        self.engine_voice = guard.play_looping("engine", 0.35, 0.0);
+        log::info!(
+            "engine sound: {} slots, voice {:?}",
+            bank.filled_slots(),
+            self.engine_voice
+        );
+        Ok(())
     }
 
     /// Output gamma and optional alpha test (renderer states 46/36/64).

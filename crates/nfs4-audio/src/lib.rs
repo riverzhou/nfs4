@@ -90,6 +90,7 @@ impl Sample {
 /// One playing voice. `position` is in sample frames (fractional for pitch).
 #[derive(Debug, Clone)]
 pub struct Voice {
+    pub id: u64,
     pub sample: Arc<Sample>,
     pub position: f64,
     /// Playback rate multiplier (1.0 = original pitch).
@@ -104,6 +105,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(sample: Arc<Sample>) -> Self {
         Self {
+            id: 0,
             sample,
             position: 0.0,
             rate: 1.0,
@@ -125,6 +127,7 @@ pub fn pan_gains(pan: f32) -> (f32, f32) {
 #[derive(Debug, Default)]
 pub struct Mixer {
     voices: Vec<Voice>,
+    next_voice_id: u64,
     pub master_gain: f32,
     /// Frames rendered so far; the authoritative audio clock.
     pub frame_clock: u64,
@@ -134,6 +137,7 @@ impl Mixer {
     pub fn new() -> Self {
         Self {
             voices: Vec::new(),
+            next_voice_id: 1,
             master_gain: 1.0,
             frame_clock: 0,
         }
@@ -145,6 +149,26 @@ impl Mixer {
 
     pub fn add(&mut self, voice: Voice) {
         self.voices.push(voice);
+    }
+
+    /// Add a voice and return its stable id.
+    pub fn add_tracked(&mut self, mut voice: Voice) -> u64 {
+        let id = self.next_voice_id;
+        self.next_voice_id += 1;
+        voice.id = id;
+        self.voices.push(voice);
+        id
+    }
+
+    /// Mutate a voice by id (rate/gain for engine loops).
+    pub fn voice_mut(&mut self, id: u64) -> Option<&mut Voice> {
+        self.voices.iter_mut().find(|v| v.id == id)
+    }
+
+    pub fn stop_voice(&mut self, id: u64) {
+        if let Some(v) = self.voice_mut(id) {
+            v.playing = false;
+        }
     }
 
     pub fn stop_all(&mut self) {

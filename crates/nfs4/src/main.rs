@@ -138,6 +138,7 @@ fn main() -> Result<()> {
                     });
                 }
                 log::info!("audio engine ready ({} Hz)", engine.rate);
+
                 Some(engine)
             }
             Err(err) => {
@@ -167,6 +168,9 @@ fn main() -> Result<()> {
 
     let (pw, ph) = window.size_in_pixels();
     let mut engine = Engine::new(&window, pw, ph)?;
+    if let Some(audio) = &audio_engine {
+        engine.attach_audio(audio.state.clone());
+    }
     engine.show_hud = hud;
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());

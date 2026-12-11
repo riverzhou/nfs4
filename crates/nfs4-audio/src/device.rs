@@ -41,6 +41,23 @@ impl AudioState {
         self.queue.push(event);
     }
 
+    /// Start a looping clip immediately and return its voice id.
+    pub fn play_looping(&mut self, name: &str, gain: f32, pan: f32) -> Option<u64> {
+        let sample = self.clips.get(name).cloned()?;
+        let mut voice = Voice::new(sample);
+        voice.gain = gain;
+        voice.pan = pan;
+        voice.looping = true;
+        Some(self.mixer.add_tracked(voice))
+    }
+
+    pub fn set_voice(&mut self, id: u64, rate: f32, gain: f32) {
+        if let Some(v) = self.mixer.voice_mut(id) {
+            v.rate = rate.clamp(0.25, 4.0) as f64;
+            v.gain = gain.clamp(0.0, 1.0);
+        }
+    }
+
     /// Apply due events for the next `frames` and render interleaved stereo.
     pub fn process(&mut self, frames: usize) -> &[f32] {
         let due_frame = self.mixer.frame_clock + frames as u64;
