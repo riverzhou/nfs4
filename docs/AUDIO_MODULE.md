@@ -95,7 +95,8 @@ audio:
 
 见 [ENGINE_METADATA.md](ENGINE_METADATA.md)：`CRDl` v2 头、6 个参数、8520 B 数据区；
 `params16` 中的 15 与 15 个引擎 slot 一致，slot 前缀为升序索引。当前 rpm→slot
-仍是近似映射，待分段格式确认后替换。
+仍是近似映射；LTB/CTB 的 8 块×（CTB 512B + LTB 512B）表布局与重定位规则已解出
+（见 ENGINE_METADATA.md），下一步按表查 slot。
 
 ## 3D 空间化
 

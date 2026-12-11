@@ -494,6 +494,17 @@ fn ltb_info(path: &Path) -> Result<()> {
     println!("  params:  {:08X?}", ltb.params);
     println!("  params16: {:?}", ltb.params_u16());
     println!("  slots:   {:?}", ltb.slot_prefix());
+    let (ctb, ltb_tables) = ltb.table_offsets();
+    println!("  ctb tables: {:04X?}", ctb);
+    println!("  ltb tables: {:04X?}", ltb_tables);
+    if let Some(&off) = ctb.first() {
+        let bytes = ltb.table(off, 16);
+        println!("  ctb[0]:  {bytes:02X?}");
+    }
+    if let Some(&off) = ltb_tables.first() {
+        let bytes = ltb.table(off, 16);
+        println!("  ltb[0]:  {bytes:02X?}");
+    }
     println!("  data:    {} bytes", ltb.data.len());
     Ok(())
 }

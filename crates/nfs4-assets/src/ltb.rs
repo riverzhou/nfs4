@@ -27,6 +27,38 @@ impl Ltb {
         self.data.iter().copied().take_while(|b| *b != 0).collect()
     }
 
+    /// Relocated table offsets for the 8 CTB (`0x128`) and 8 LTB (`0x148`)
+    /// pointer slots. In the file each entry is stored relative to its own slot
+    /// address; the loader adds `slot_address` (verified in `0x42FA90`).
+    pub fn table_offsets(&self) -> (Vec<usize>, Vec<usize>) {
+        let raw = |base: usize| -> Vec<usize> {
+            (0..8)
+                .map(|j| {
+                    let o = base + j * 4;
+                    let v = u32::from_le_bytes([
+                        self.data[o - 32],
+                        self.data[o - 32 + 1],
+                        self.data[o - 32 + 2],
+                        self.data[o - 32 + 3],
+                    ]) as usize;
+                    v + o
+                })
+                .collect()
+        };
+        (raw(296), raw(328))
+    }
+
+    /// One 512-byte CTB table and one 512-byte LTB table per block.
+    ///
+    /// B911: tables are interleaved in 1 KiB blocks starting at 0x168
+    /// (CTB at `0x168 + k*0x400`, LTB at `0x368 + k*0x400`), ending exactly at
+    /// the 8,552-byte EOF.
+    pub fn table(&self, offset: usize, len: usize) -> &[u8] {
+        let start = offset.saturating_sub(32).min(self.data.len());
+        let end = (start + len).min(self.data.len());
+        &self.data[start..end]
+    }
+
     pub fn params_u16(&self) -> Vec<u16> {
         self.params
             .iter()
@@ -79,6 +111,17 @@ mod tests {
         assert_eq!(ltb.version, 2);
         assert_eq!(ltb.params[2], 200);
         assert_eq!(ltb.slot_prefix(), vec![0x25, 0x26, 0x27]);
+    }
+
+    #[test]
+    fn table_offsets_are_relocated() {
+        let mut payload = vec![0u8; 0x400];
+        // One CTB slot at file offset 296 stores 0x40, relocated to 0x168.
+        payload[296 - 32..296 - 32 + 4].copy_from_slice(&0x40u32.to_le_bytes());
+        let ltb = parse(&fake(&payload)).unwrap();
+        let (ctb, _ltb) = ltb.table_offsets();
+        assert_eq!(ctb[0], 0x168);
+        assert_eq!(ltb.table(0x168, 4).len(), 4);
     }
 
     #[test]
