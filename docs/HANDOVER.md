@@ -84,7 +84,7 @@ UK 截图 target/platform.png
 - 后视镜：反向相机 + scissor 第二场景 + NDC X 镜像翻转（真实反射）；
 - 负结果：ZR21/TRK*/chunk 9/0x4549C0 均被排除或定位，记录在各文档；
 - 当前：🟡 R1/R3/R4/R5/R6/T1/T4/H4；❌ R2/T2/H5；**未达参考图标准**；
-- 最终数字：10,946 行 Rust、15 测试二进制 / 61 tests、clippy 0、verify 1,279 文件。
+- 最终数字：10,953 行 Rust、15 测试二进制 / 61 tests、clippy 0、verify 1,279 文件。
 
 ## 8. 工程约束（不变）
 
