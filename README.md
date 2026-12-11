@@ -96,7 +96,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；雾三模式（linear/exp/exp2）已**迁入 shader**（vulkana 公式，`render.gpu_fog`，可回退 CPU）；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入** |
 | 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
 | UV/纹理密度 | 🟡 部分 | 世界平面投影 + 2.5m 重复；建筑细节改善，但仍非原版逐多边形 UV |
-| 光照 | 🟡 部分 | 方向光 + 环境光（TrackEnv `sunAngle/sunColor`，`render.lighting`，CPU 逐顶点）；高光/阴影/动态光照未接 |
+| 光照 | 🟡 部分 | 方向光 + 环境光（TrackEnv `sunAngle/sunColor`，`render.lighting`，CPU 逐顶点）；车辆已用 FCE 法线参与光照；高光/阴影未接 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |
 | 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；MicroTalk（codec 9）与音乐流式未接 |

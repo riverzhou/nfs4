@@ -628,7 +628,14 @@ impl Engine {
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
             for v in &car.mesh.vertices {
                 let clip = vp * model * v.position.extend(1.0);
-                car_rvx.push(Rvx::from_clip(clip, lw, lh, v.color, v.uv[0], v.uv[1]));
+                let color = match lighting {
+                    Some(l) => crate::scene::modulate_shade(
+                        v.color,
+                        l.shade(glam::Mat3::from_mat4(model) * v.normal),
+                    ),
+                    None => v.color,
+                };
+                car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
             for batch in &car.mesh.batches {

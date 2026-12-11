@@ -98,17 +98,7 @@ impl Mesh {
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting {
-                let s = l.shade(v.normal);
-                let ch = |shift: u32| -> u32 {
-                    let c = ((color >> shift) & 0xFF) as f32 / 255.0;
-                    let idx = match shift {
-                        16 => 0,
-                        8 => 1,
-                        _ => 2,
-                    };
-                    (c * s[idx]).clamp(0.0, 1.0).mul_add(255.0, 0.5) as u32
-                };
-                color = (color & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+                color = modulate_shade(color, l.shade(v.normal));
             }
             if let Some(f) = fog {
                 let d = (world - f.camera).length();
@@ -160,6 +150,15 @@ impl Lighting {
         }
         out
     }
+}
+
+/// Multiply an ARGB colour by per-channel lighting factors.
+pub fn modulate_shade(color: u32, shade: [f32; 3]) -> u32 {
+    let ch = |shift: u32, idx: usize| -> u32 {
+        let c = ((color >> shift) & 0xFF) as f32 / 255.0;
+        (c * shade[idx]).clamp(0.0, 1.0).mul_add(255.0, 0.5) as u32
+    };
+    (color & 0xFF00_0000) | (ch(16, 0) << 16) | (ch(8, 1) << 8) | ch(0, 2)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -344,6 +343,20 @@ mod tests {
         let e = fog(FogMode::Exp).factor(50.0);
         let e2 = fog(FogMode::Exp2).factor(50.0);
         assert!(e2 < e, "exp2={e2} exp={e}");
+    }
+}
+
+#[cfg(test)]
+mod modulate_tests {
+    use super::*;
+
+    #[test]
+    fn modulate_scales_rgb_and_keeps_alpha() {
+        let c = modulate_shade(0xFFFF_FFFF, [0.5, 0.25, 0.0]);
+        assert_eq!(c >> 24, 0xFF);
+        assert_eq!((c >> 16) & 0xFF, 128);
+        assert_eq!((c >> 8) & 0xFF, 64);
+        assert_eq!(c & 0xFF, 0);
     }
 }
 
