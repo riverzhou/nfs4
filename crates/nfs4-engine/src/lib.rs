@@ -79,11 +79,15 @@ struct MenuWidget {
     percent: f32,
     codelink: String,
     nextmenu: String,
+    listname: String,
+    options: Vec<String>,
+    choice: usize,
 }
 
 struct MenuPage {
     widgets: Vec<MenuWidget>,
     selected: usize,
+    list_edit: Option<usize>,
 }
 
 /// Discrete menu navigation events (edge-triggered by the app).
@@ -1901,6 +1905,15 @@ impl Engine {
                 .get_f32("r0_val")
                 .map(|v| (v / 100.0).clamp(0.0, 1.0))
                 .unwrap_or(0.5);
+            let listname = section.get("listname").unwrap_or("").to_string();
+            let options = nfs4_assets::menulists::option_ids(&listname)
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(|id| self.texts.as_ref().and_then(|t| t.get(*id as usize)))
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
             widgets.push(MenuWidget {
                 kind,
                 x: section.get_f32("x").unwrap_or(0.0),
@@ -1909,6 +1922,9 @@ impl Engine {
                 percent,
                 codelink: section.get("codelink").unwrap_or("").to_string(),
                 nextmenu: section.get("nextmenu").unwrap_or("").to_string(),
+                listname,
+                options,
+                choice: 0,
             });
         }
         // MNU pages list a value/caption section right after each widget; drop
@@ -1923,11 +1939,13 @@ impl Engine {
         });
         for (i, w) in widgets.iter().enumerate() {
             log::info!(
-                "  [{i}] {} ({}) link={} next={}",
+                "  [{i}] {} ({}) link={} next={} list={} opts={}",
                 w.label,
                 w.kind,
                 w.codelink,
-                w.nextmenu
+                w.nextmenu,
+                w.listname,
+                w.options.len()
             );
         }
         log::info!("menu page {path}: {} widgets", widgets.len());
@@ -1936,7 +1954,11 @@ impl Engine {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0usize)
             .min(widgets.len().saturating_sub(1));
-        self.menu_page = Some(MenuPage { widgets, selected });
+        self.menu_page = Some(MenuPage {
+            widgets,
+            selected,
+            list_edit: None,
+        });
         Ok(())
     }
 
@@ -1947,6 +1969,27 @@ impl Engine {
         };
         if page.widgets.is_empty() {
             return false;
+        }
+        if let Some(index) = page.list_edit {
+            match key {
+                MenuKey::Up => {
+                    if let Some(w) = page.widgets.get_mut(index) {
+                        if !w.options.is_empty() {
+                            w.choice = (w.choice + w.options.len() - 1) % w.options.len();
+                        }
+                    }
+                }
+                MenuKey::Down => {
+                    if let Some(w) = page.widgets.get_mut(index) {
+                        if !w.options.is_empty() {
+                            w.choice = (w.choice + 1) % w.options.len();
+                        }
+                    }
+                }
+                MenuKey::Confirm | MenuKey::Cancel => page.list_edit = None,
+                _ => {}
+            }
+            return true;
         }
         match key {
             MenuKey::Up | MenuKey::Down => {
@@ -1967,12 +2010,17 @@ impl Engine {
             }
             MenuKey::Confirm => {
                 if let Some(w) = page.widgets.get(page.selected) {
+                    if !w.options.is_empty() {
+                        page.list_edit = Some(page.selected);
+                        return true;
+                    }
                     let link = w.codelink.clone();
                     let next = w.nextmenu.clone();
                     log::info!(
-                        "menu activate: {} ({}) codelink={link} nextmenu={next}",
+                        "menu activate: {} ({}) codelink={link} nextmenu={next} list={}",
                         w.label,
-                        w.kind
+                        w.kind,
+                        w.listname
                     );
                     let mut targets = Vec::new();
                     if !next.is_empty() {
@@ -2083,6 +2131,34 @@ impl Engine {
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
                 self.draw_text(&widget.label, x, y, scale, color)?;
+                if let Some(opt) = widget.options.get(widget.choice) {
+                    self.draw_text(opt, x + 150.0 * sx, y, scale, 0xFFFF_FFFF)?;
+                }
+            }
+            if let Some(index) = page.list_edit {
+                if let Some(w) = page.widgets.get(index) {
+                    let x = w.x * sx + 150.0 * sx;
+                    let y = w.y * sy;
+                    let row = 16.0 * sy;
+                    for (k, opt) in w.options.iter().enumerate() {
+                        let ty = y + row * k as f32;
+                        self.thrash.set_texture(None);
+                        self.thrash.draw_quad(
+                            x - 4.0 * sx,
+                            ty - 2.0 * sy,
+                            150.0 * sx,
+                            row,
+                            [0.0; 4],
+                            if k == w.choice {
+                                0x80FF_D040
+                            } else {
+                                0x8010_2030
+                            },
+                            [1.0; 4],
+                        )?;
+                        self.draw_text(opt, x, ty, scale, 0xFFFF_FFFF)?;
+                    }
+                }
             }
             self.menu_page = Some(page);
             return Ok(());

@@ -376,3 +376,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 每条胎痕记录出生时间，8 秒内按线性透明度淡出，过期不参与绘制；
 - 同时在左右后轮（±0.75 m）各留一条，上限 600 条；
 - 修正过期过滤后索引错位（active 列表单独构建索引）。
+
+### 141 轮：菜单选项列表（真实候选项）
+
+- 从 exe 表 `0x5B4C8C`（20 字节项：`name*, u16 ids*, 0, 0, value*`）提取
+  28 组选项列表（tbuffer/foglist/speedoList/camera1..4/reclk/...），id 指向
+  `TEXT.<LANG>`；
+- `nfs4_assets::menulists` 保存这份小索引（不含 exe 本体）；
+- 菜单：确认打开选项浮层（Off/On 等真实文本），上下选择、确认写入当前值并关闭；
+  行尾显示当前值（Lens flare: Off / Fog: Off）；
+- 截图 `docs/images/menu_options.png`。
