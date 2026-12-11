@@ -215,7 +215,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
         .ok()
         .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
-        .or_else(|| Some((0u8..11).filter(|c| *c != 2 && *c != 6).collect()));
+        .or_else(|| Some((0u8..11).filter(|c| *c != 2).collect()));
     for block in &track.blocks {
         for poly in &block.polygons {
             chunk_counts[poly.chunk as usize] += 1;
@@ -281,7 +281,9 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         .map(|(texture, indices)| {
             let decal = texture_names
                 .get(texture as usize)
-                .map(|n| n.starts_with("ZR") && !n.eq_ignore_ascii_case("ZR01"))
+                .map(|n| {
+                    (n.starts_with("ZR") && !n.eq_ignore_ascii_case("ZR01")) || n.starts_with("HZ")
+                })
                 .unwrap_or(false);
             let alpha_test = texture_names
                 .get(texture as usize)

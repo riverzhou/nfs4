@@ -138,9 +138,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
   `code>>8` 是到下一个附件的**相对偏移**；调色板是附件（0x2D ARGB1555）；
   无 DXT、无 mip。
 - FRD：`nBlocks = u32@0x1C + 1`，`((numVRoad+7)/8)==nBlocks`；块头 1512 字节；
-  多边形 13 字节，`texture & 0x7FF` 是 FSH 索引；bit 11 = 地平线条带 chunk 6
-  （UK 的 1 323 个 bit-11 多边形全部在该 chunk，低 bits 指向 HZ/MSC2 1×1 色块），
-  不是道路车道；当前渲染跳过 chunk 6，天空由 TR.INI 渐变承担；
+  多边形 13 字节，`texture & 0x7FF` 是 FSH 索引；chunk 6 是**地面/道具细节层**
+  （UK 1 323 个多边形：路面色块 + 树/围栏 billboard，低 bits 指向 HZ/MSC2 1×1
+  色块），不是地平线；默认已渲染（HZ 批次带 depth bias），天空由 TR.INI 渐变承担；
   `XObjHeader.nPolygons` 在 **+44**（不是 +40）；对象类型 3/6 有额外前缀。
 - FCE：头 8248 字节；三角形 56 字节；顶点索引是部件内局部索引；
   部件表只有前 `nParts` 项有效（B911 的 20–23 是脏数据）。
