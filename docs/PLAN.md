@@ -636,3 +636,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   便于确认期望的基准；
 - 说明：此前反复调整的是“胶囊内文字”的垂直位置；若用户指的是 HUD/标题/底栏，
   需要另一处锚点。
+
+### 176 轮：对齐开关真正生效（根因）
+
+- 根因：`menu_text_y` 已定义但调用处仍用旧公式，`render.menu_text_align` 完全没生效，
+  所以三种设置看起来一样“上对齐”；
+- 现已把列表与底栏的文字位置统一走 `menu_text_y`（top/center/bottom + bias）；
+- 默认 `center` + `menu_text_bias: 3.5`（约 8 px 下移，视觉贴底，与用户期望一致）；
+- clippy 0、70 tests、selftest PASS。

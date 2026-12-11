@@ -169,7 +169,7 @@ impl Default for RenderConfig {
             fog: true,
             hud: true,
             cull_distance: 1500.0,
-            menu_text_bias: 0.0,
+            menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 600.0,
             lod_far: 900.0,
