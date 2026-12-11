@@ -426,12 +426,33 @@ impl Engine {
         let player_speed = self.car.as_ref().map(|c| c.speed).unwrap_or(0.0);
         for r in &mut self.traffic {
             r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
-            let (p, _, f) = sp.sample(r.s);
+            let (p, right, f) = sp.sample(r.s);
             r.yaw = f.x.atan2(-f.z);
             if let Some(car) = self.car.as_mut() {
                 let d = glam::Vec2::new(p.x - car.pos.x, p.z - car.pos.z).length();
-                if d < 5.0 {
-                    r.speed = r.speed.min(car.speed.max(6.0)) * 0.98;
+                if d < 12.0 {
+                    // Steer away from the player into the far lane.
+                    let lateral = (car.pos - p).dot(right);
+                    let away = if lateral >= 0.0 { -1.0 } else { 1.0 };
+                    r.lane += (away * 2.6 - r.lane) * (1.0 - (-2.0 * dt).exp());
+                }
+                if d < 6.0 && obb_overlap(car.pos, car.yaw, p + right * r.lane, r.yaw, 2.2, 0.9) {
+                    r.s -= 1.5 * dt;
+                    r.speed = r.speed.min(car.speed.max(6.0)) * 0.96;
+                    car.speed *= 0.985;
+                }
+            }
+        }
+        // Traffic spacing: rear car yields to the one ahead in the same lane.
+        for i in 0..self.traffic.len() {
+            for j in 0..self.traffic.len() {
+                if i == j {
+                    continue;
+                }
+                let (si, sj) = (self.traffic[i].s, self.traffic[j].s);
+                let (li, lj) = (self.traffic[i].lane, self.traffic[j].lane);
+                if (li - lj).abs() < 1.2 && (sj - si).rem_euclid(sp.total()) < 8.0 {
+                    self.traffic[i].speed *= 0.995;
                 }
             }
         }
