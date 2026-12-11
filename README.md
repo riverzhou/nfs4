@@ -85,7 +85,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道调试 | ✅ | `debug.start_s` 可把车/相机放到 VRoad 任意弧长位置，便于逐段核对（`NFS4_TRACK_CHUNKS` 可过滤 chunk） |
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
-| 参考图验收 | 🟡 部分 | 160/200：R1 ✅；R2–R6/T1/T2/T4/H4/H5 🟡；后视镜仍烘焙，菜单已近原版 | 最终：路面色调 Δ≤10；仍缺车道标线/灯带/对手列表；详见 REFERENCE_ACCEPTANCE | `docs/REFERENCE_ACCEPTANCE.md`：R1/R3/R4/R5/R6、T1/T4、H4 为 🟡；R2/T2/H5 仍 ❌；未达“三张参考图标准” |
+| 参考图验收 | 🟡 部分 | 179/200：R1 ✅；R2–R6/T1/T2/T4/H4/H5 🟡；后视镜仍烘焙，菜单已近原版 | 最终：路面色调 Δ≤10；仍缺车道标线/灯带/对手列表；详见 REFERENCE_ACCEPTANCE | `docs/REFERENCE_ACCEPTANCE.md`：R1/R3/R4/R5/R6、T1/T4、H4 为 🟡；R2/T2/H5 仍 ❌；未达“三张参考图标准” |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
 | 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`（0 warning）、61 tests、selftest、verify 全绿；CI 已加入 clippy |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
@@ -103,8 +103,8 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 对手 AI | 🟡 部分 | 7 台对手沿 VRoad 样条行驶（橡皮筋配速、车道偏移、4 种车色）；无碰撞/超车逻辑，HUD 名次列表未接 |
 | 比赛规则 | 🟡 部分 | 圈数/最佳圈速/终点覆盖层（FINISH + POSITION + BEST LAP）已接（回绕判定，1 单测；`NFS4_FINISH_TEST=1` 可预览）；名次结算/对手完赛未做 |
 | 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
-| 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；ASF 背景音乐循环已接（`audio.music`）；MicroTalk 与流式未接 |
-| 菜单 / 生涯 / 网络 / 电影 | 🟡 菜单预览 | `--menu` 覆盖层（FFN 文本、Enter 进入）已可用；`.MNU`/`FEART`/`TEXT.*` 选项树、生涯/CDB、网络、MAD 未接 |
+| 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；ASF 音乐循环；**真实设备 A/V 漂移 12–17 ms**（阈值 100 ms，WASAPI 实测）；MicroTalk/流式/混响未接 |
+| 菜单 / 生涯 / 网络 / 电影 | 🟡 菜单可用 | `.MNU`/`FEART` 标题与 gnbg 底图、胶囊按钮、真实选项值、Audio/Graphics/Cameras/HUD 子页、音量滑块写回 `config.dat`、暂停菜单（继续/重开/退出）；生涯/CDB、网络、MAD 未接 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |
 | macOS / Linux | 🟡 待实机验证 | `scripts/verify_platform.sh` 一键验收（Windows 全绿）；macOS 26/KosmicKrisp、Ubuntu 26.04/lavapipe 未实机，见 [PLATFORM_VERIFICATION.md](docs/PLATFORM_VERIFICATION.md) |
 | 原版 exe + vulkana 启动 | ✅ 已复现 | 启动到设备/交换链创建（Vulkan 1.4，MAILBOX）；未进入 gameplay（需原版菜单流程） |

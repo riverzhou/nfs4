@@ -63,3 +63,15 @@ scripts/verify_platform.sh /path/to/NFS4
 （GitHub 目前没有 26.04/26 的公共镜像）；目标 OS 的验证需：
 - 自托管 runner（26.04 / macOS 26），或
 - 本地按上表执行并附日志/截图。
+
+## 音频 A/V 漂移（179 轮，Windows 11 + WASAPI）
+
+| 项 | 值 |
+|---|---|
+| 设备 | SDL3 `wasapi`，48 kHz / 2ch / f32 |
+| 回调 | `requested` = 960 帧（**帧数，不是字节**） |
+| 混音帧率 | 约 144k 帧 / 3 s ≈ 实时 |
+| max A/V drift | **12.4 ms / 17.1 ms**（连续两次 600 帧） |
+| 周期日志 | `audio drift: ~25–37 ms`（每 120 帧） |
+
+修复前同一测量为 **2176 ms**（回调按字节/8 产帧，设备欠载）。

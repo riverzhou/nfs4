@@ -661,3 +661,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 漂移统计改为“相对首个采样点的增量差”，排除设备预热；
 - 实测（WASAPI 真实设备，600 帧）：**max A/V drift 12.4 / 17.1 ms**（阈值 100 ms）；
 - 每 120 帧输出 `audio drift: ~25–37 ms` 便于回归。
+
+### 179 轮：README/平台文档更新 + 验收
+
+- README 状态矩阵更新：参考图 179/200、音频（真实设备漂移 12–17 ms）、
+  菜单（暂停菜单/子页/滑块/config.dat 写回）；
+- `docs/PLATFORM_VERIFICATION.md` 记录 A/V 漂移测量方法与结果（修复前 2176 ms）；
+- `scripts/verify_platform.sh E:/NFS4` exit 0（15 测试二进制、70 tests、selftest、verify、截图）。
