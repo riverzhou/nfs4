@@ -65,7 +65,15 @@ UK 截图 target/platform.png
 | 渲染状态 | `THRASH_STATES.md`、`RENDERER_VALUES.md`、`VULKANA_SHADERS.md` |
 | 菜单/本地化 | `ENGINE_MAP.md`（FEART/TEXT 线索）、`ASSET_FORMATS_STATUS.md` |
 
-## 6. 工程约束（不变）
+## 6. 61–71 轮补充（视觉保真）
+
+- 新增 `docs/REFERENCE_ACCEPTANCE.md`（三张原版图逐项验收：R1–R6 / T1–T4 / H1–H5）；
+- 方向光 + 环境光（`render.lighting`）、UV 尺度 2.5m、植被公告板（`render.billboards`）、
+  ZR 路面 VRoad UV 恢复、alpha test；
+- 负结果已记录：ZR21 不是车道线；chunk 9 无贴花层；0x4549C0 只是透明网格提交器；
+- 当前状态：R1/R3/R4/R6 🟡，其余 ❌；赛道绘制入口仍在 0x4D2F10/drawtristrip 候选中。
+
+## 7. 工程约束（不变）
 
 - 不提交游戏数据/反编译产物；`re/decompiled/`、`re/ida/bin/drivers/` 均 gitignore；
 - 只改 YAML 配置；INi 仅导入；
