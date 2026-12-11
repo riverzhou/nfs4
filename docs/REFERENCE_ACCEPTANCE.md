@@ -43,6 +43,14 @@
 - `verify`：OK（1,279 文件）；`--selftest`：PASS；UK 截图与 `docs/images/uk_car.png` 一致；
 - 状态：R1🟡 R3🟡 R4🟡 R6🟡；R2/R5/T1/T2/H4/H5 仍 ❌；无新增 ✅。
 
+## 最终核对（round 98）
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0：15 个测试二进制 / 61 tests / selftest /
+  verify（1,279 文件）/ 截图全绿；
+- 路面色调已对齐（Δ≤10）；
+- 状态：🟡 R1/R3/R4/R5/R6/T1/T4/H4；❌ R2/T2/H5；
+- **未达到三张参考图标准**：标线、护栏细节、隧道灯带/明暗、对手列表仍是硬缺口。
+
 ## 路面区域颜色对照（round 96）
 
 取画面左下路面区域（x 25–45%、y 62–80%）平均 RGB：
