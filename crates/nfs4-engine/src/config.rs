@@ -63,6 +63,8 @@ pub struct RenderConfig {
     pub hud_layout: String,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
+    /// Extra vertical offset (pixels at 480p) for menu labels.
+    pub menu_text_bias: f32,
     /// LOD switch distances for chunk 2 (low) / chunk 4 (high).
     pub lod_near: f32,
     pub lod_far: f32,
@@ -165,6 +167,7 @@ impl Default for RenderConfig {
             fog: true,
             hud: true,
             cull_distance: 1500.0,
+            menu_text_bias: 0.0,
             lod_near: 600.0,
             lod_far: 900.0,
             menu_language: "ENG".into(),

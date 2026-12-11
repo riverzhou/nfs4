@@ -268,6 +268,7 @@ pub struct Engine {
     glow_texture: Option<Texture>,
     sfx_scale: f32,
     cull_distance: f32,
+    menu_text_bias: f32,
     lod_near: f32,
     lod_far: f32,
     camera_mode: u32,
@@ -366,6 +367,7 @@ impl Engine {
             glow_texture: None,
             sfx_scale: 1.0,
             cull_distance: 1500.0,
+            menu_text_bias: 0.0,
             lod_near: 600.0,
             lod_far: 900.0,
             camera_mode: 2,
@@ -2240,6 +2242,10 @@ impl Engine {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
     }
 
+    pub fn set_menu_text_bias(&mut self, bias: f32) {
+        self.menu_text_bias = bias;
+    }
+
     pub fn set_lod_distances(&mut self, near: f32, far: f32) {
         self.lod_near = near.max(0.0);
         self.lod_far = far.max(near + 1.0);
@@ -2515,7 +2521,7 @@ impl Engine {
 
             // Two-column layout: labels left, values right, one row per distinct
             // MNU y (buttons/cascades often share a y and collide otherwise).
-            let scale = (h / 480.0) * 0.85;
+            let scale = (h / 480.0) * 0.70;
             let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
             let is_footer = |label: &str| {
                 matches!(
@@ -2538,9 +2544,11 @@ impl Engine {
             // Vertically centre the option list between the title and the
             // footer buttons (the original page centres its list, it is not
             // top-aligned).
+            // Bottom-anchor the list just above the footer row (the block reads
+            // as aligned to the bottom of the page, not the top).
             let step = (34.0f32).min(300.0 / list_idx.len().max(1) as f32);
-            let total_h = step * list_idx.len() as f32;
-            let start_y = 112.0 + (300.0 - total_h).max(0.0) * 0.5;
+            let total_h = step * (list_idx.len().saturating_sub(1)) as f32;
+            let start_y = 424.0 - total_h;
             for (pos, &index) in list_idx.iter().enumerate() {
                 let w = rows[index];
                 let y = start_y + step * pos as f32;
@@ -2575,8 +2583,9 @@ impl Engine {
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
                 // Centre on the glyph ink (FFN heights include padding), biased
                 // slightly down so labels sit on the capsule baseline.
-                let text_y =
-                    ly - 3.0 * sy + (18.0 * sy - self.text_height(scale) * 0.82) * 0.5 + 3.0 * sy;
+                let text_y = ly - 3.0 * sy
+                    + (18.0 * sy - self.text_height(scale)) * 0.5
+                    + self.menu_text_bias * sy;
                 self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
@@ -2626,8 +2635,9 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                let text_y =
-                    ly - 3.0 * sy + (18.0 * sy - self.text_height(scale) * 0.82) * 0.5 + 3.0 * sy;
+                let text_y = ly - 3.0 * sy
+                    + (18.0 * sy - self.text_height(scale)) * 0.5
+                    + self.menu_text_bias * sy;
                 self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
             }
             if let Some(index) = page.list_edit {

@@ -187,6 +187,7 @@ fn main() -> Result<()> {
     engine.set_menu_language(cfg.render.menu_language.clone());
     engine.set_cull_distance(cfg.render.cull_distance);
     engine.set_lod_distances(cfg.render.lod_near, cfg.render.lod_far);
+    engine.set_menu_text_bias(cfg.render.menu_text_bias);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);
     engine.set_lighting(cfg.render.lighting);
