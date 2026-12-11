@@ -33,6 +33,19 @@ impl AudioBank {
     pub fn filled_slots(&self) -> usize {
         self.clips.iter().filter(|s| !s.is_empty()).count()
     }
+
+    /// Bank slot numbers that contain at least one variant.
+    ///
+    /// `careng.bnk` uses sparse ids: `2, 3, 36..40, 69..72, 117..120` — the
+    /// groups matter when mapping the LTB/CTB curves to samples.
+    pub fn filled_slot_ids(&self) -> Vec<usize> {
+        self.clips
+            .iter()
+            .enumerate()
+            .filter(|(_, variants)| !variants.is_empty())
+            .map(|(slot, _)| slot)
+            .collect()
+    }
 }
 
 /// Convert interleaved i16 PCM to a stereo `Sample` at `target_rate`.

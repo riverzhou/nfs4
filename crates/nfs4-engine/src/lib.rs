@@ -1148,9 +1148,11 @@ impl Engine {
             .lock()
             .map_err(|_| anyhow::anyhow!("audio state poisoned"))?;
         self.engine_voices.clear();
+        let slot_ids = bank.filled_slot_ids();
+        log::info!("engine bank slot ids: {slot_ids:?}");
         let mut slots = 0usize;
-        for (i, variants) in bank.clips.iter().enumerate() {
-            let Some(clip) = variants.first() else {
+        for (i, slot) in slot_ids.iter().enumerate() {
+            let Some(clip) = bank.clips.get(*slot).and_then(|v| v.first()) else {
                 continue;
             };
             let name = format!("eng{i}");
