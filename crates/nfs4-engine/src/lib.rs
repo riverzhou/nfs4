@@ -269,6 +269,10 @@ pub struct Engine {
     sfx_scale: f32,
     cull_distance: f32,
     menu_text_bias: f32,
+    audio_engine_scale: f32,
+    audio_sfx_scale: f32,
+    audio_master: f32,
+    pending_slider: Option<(String, f32)>,
     lod_near: f32,
     lod_far: f32,
     camera_mode: u32,
@@ -371,6 +375,10 @@ impl Engine {
             sfx_scale: 1.0,
             cull_distance: 1500.0,
             menu_text_bias: 0.0,
+            audio_engine_scale: 1.0,
+            audio_sfx_scale: 1.0,
+            audio_master: 1.0,
+            pending_slider: None,
             lod_near: 600.0,
             lod_far: 900.0,
             camera_mode: 2,
@@ -795,7 +803,9 @@ impl Engine {
             let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
             let rate = (rpm / 4000.0).clamp(0.55, 2.4);
             let load = if self.engine_sound_on {
-                (0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0)) * self.sfx_scale
+                (0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0))
+                    * self.sfx_scale
+                    * self.audio_engine_scale
             } else {
                 0.0
             };
@@ -811,7 +821,9 @@ impl Engine {
                     guard.set_voice(*id, rate, gain);
                 }
                 if let Some(id) = self.skid_voice {
-                    let g = skid_gain(slip, speed).max(car.slip_ratio * 0.35) * self.sfx_scale;
+                    let g = skid_gain(slip, speed).max(car.slip_ratio * 0.35)
+                        * self.sfx_scale
+                        * self.audio_sfx_scale;
                     if g > 0.0 {
                         self.skid_triggers += 1;
                     }
@@ -841,13 +853,16 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        if let Some((list, choice)) = self.pending_menu_choice.take() {
+            self.apply_menu_choice(&list, choice);
+        }
+        if let Some((link, value)) = self.pending_slider.take() {
+            self.apply_slider(&link, value);
+        }
         if self.menu_active() {
             return;
         }
         self.race.time += dt;
-        if let Some((list, choice)) = self.pending_menu_choice.take() {
-            self.apply_menu_choice(&list, choice);
-        }
         if self.drive_mode {
             self.update_drive(dt, input);
             self.update_rivals(dt);
@@ -2124,7 +2139,7 @@ impl Engine {
             };
             let percent = section
                 .get_f32("r0_val")
-                .map(|v| (v / 100.0).clamp(0.0, 1.0))
+                .map(|v| if v <= 1.0 { v } else { v / 100.0 }.clamp(0.0, 1.0))
                 .unwrap_or(0.5);
             let listname = section.get("listname").unwrap_or("").to_string();
             let options = nfs4_assets::menulists::option_ids(&listname)
@@ -2246,6 +2261,29 @@ impl Engine {
 
     pub fn config_dat_bytes(&self) -> Option<Vec<u8>> {
         self.config_dat.as_ref().map(|c| c.normalized_for_save())
+    }
+
+    fn apply_slider(&mut self, link: &str, value: f32) {
+        match link.to_ascii_uppercase().as_str() {
+            "ASLD_ENGINEVOLUME" => {
+                self.audio_engine_scale = value;
+                log::info!("slider {link} = {:.0}%", value * 100.0);
+            }
+            "ASLD_SOUNDFX" => {
+                self.audio_sfx_scale = value;
+                log::info!("slider {link} = {:.0}%", value * 100.0);
+            }
+            "ASLD_MENUMUSIC" | "ASLD_RACEMUSIC" => {
+                self.audio_master = value;
+                if let Some(audio) = &self.audio {
+                    if let Ok(mut st) = audio.lock() {
+                        st.mixer.master_gain = value;
+                    }
+                }
+                log::info!("slider {link} = {:.0}%", value * 100.0);
+            }
+            other => log::info!("slider {other} = {:.0}% (not wired)", value * 100.0),
+        }
     }
 
     /// Current player-facing settings changed through menus.
@@ -2414,6 +2452,18 @@ impl Engine {
                 page.selected = (page.selected + step) % page.widgets.len();
             }
             MenuKey::Left | MenuKey::Right => {
+                if let Some(w) = page.widgets.get_mut(page.selected) {
+                    if w.kind == "slider" {
+                        let delta = if matches!(key, MenuKey::Left) {
+                            -0.05
+                        } else {
+                            0.05
+                        };
+                        w.percent = (w.percent + delta).clamp(0.0, 1.0);
+                        self.pending_slider = Some((w.codelink.clone(), w.percent));
+                        return true;
+                    }
+                }
                 if let Some(w) = page.widgets.get_mut(page.selected) {
                     if w.kind == "slider" {
                         let delta = if key == MenuKey::Left { -0.05 } else { 0.05 };
@@ -2654,6 +2704,30 @@ impl Engine {
                         String::new()
                     }
                 });
+                if w.kind == "slider" {
+                    let bar_x = 470.0 * sx;
+                    let bar_w = 120.0 * sx;
+                    let bar_y = ly + 4.0 * sy;
+                    self.thrash.set_texture(None);
+                    self.thrash.draw_quad(
+                        bar_x,
+                        bar_y,
+                        bar_w,
+                        6.0 * sy,
+                        [0.0; 4],
+                        0xFF10_2030,
+                        [1.0; 4],
+                    )?;
+                    self.thrash.draw_quad(
+                        bar_x,
+                        bar_y,
+                        bar_w * w.percent.clamp(0.0, 1.0),
+                        6.0 * sy,
+                        [0.0; 4],
+                        if selected { 0xFFFF_E060 } else { 0xFF40_C0E0 },
+                        [1.0; 4],
+                    )?;
+                }
                 if !value.is_empty() {
                     self.draw_text(&value, 336.0 * sx, text_y, scale, color)?;
                 }

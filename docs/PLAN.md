@@ -580,3 +580,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   `text_y = capsule_bottom - text_height - 1px + menu_text_bias`；
 - 像素实测：文字底 534，胶囊底 534，底部间隙 = 0（1 px 内）；
 - `render.menu_text_bias` 可继续上下微调（正数下移，但现在会溢出，负数上移）。
+
+### 170 轮：菜单滑块（音量）真实生效
+
+- `r0_val` 是 0..1 分数（0.5=50%），修正此前“1%”的换算；
+- 左右方向键调整选中滑块 ±5%，经 `pending_slider` 在冻结前应用：
+  - `ASLD_ENGINEVOLUME` → 引擎声音量；
+  - `ASLD_SOUNDFX` → 滑移/碰撞音效音量；
+  - `ASLD_MENUMUSIC`/`ASLD_RACEMUSIC` → 混音器 master gain；
+- 滑块行加进度条（底槽 + 填充），选中为黄色；
+- 实测 `confirm,down,right,right` → `slider ASLD_RACEMUSIC = 60%`，截图 `docs/images/menu_audio.png`。
