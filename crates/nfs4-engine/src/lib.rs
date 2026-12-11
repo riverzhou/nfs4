@@ -284,6 +284,7 @@ pub struct Engine {
     wrong_way_timer: f32,
     wrong_way: bool,
     tunnel_reverb: f32,
+    police_enabled: bool,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -403,6 +404,7 @@ impl Engine {
             wrong_way_timer: 0.0,
             wrong_way: false,
             tunnel_reverb: 0.35,
+            police_enabled: false,
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -1703,7 +1705,7 @@ impl Engine {
                 "RearView" => self.hud_mirror,
                 "Times" => self.hud_times,
                 "DamageMeter" => self.hud_damage,
-                "CopRadar" => self.hud_cop && self.police.is_some(),
+                "CopRadar" => self.police.is_some(),
                 _ => true,
             };
             if !visible {
@@ -2043,28 +2045,35 @@ impl Engine {
                 finished: false,
             });
         }
-        if let Some(state) = self.audio.clone() {
-            if self.siren_voice.is_none() {
-                let sample = siren_clip(self.audio_rate);
-                if let Ok(mut guard) = state.lock() {
-                    guard.add_clip("siren", std::sync::Arc::new(sample));
-                    self.siren_voice = guard.play_looping("siren", 0.0, 0.0);
-                    log::info!("siren voice {:?}", self.siren_voice);
+        if self.police_enabled {
+            if let Some(state) = self.audio.clone() {
+                if self.siren_voice.is_none() {
+                    let sample = siren_clip(self.audio_rate);
+                    if let Ok(mut guard) = state.lock() {
+                        guard.add_clip("siren", std::sync::Arc::new(sample));
+                        self.siren_voice = guard.play_looping("siren", 0.0, 0.0);
+                        log::info!("siren voice {:?}", self.siren_voice);
+                    }
                 }
             }
         }
-        let police_mesh = mesh_clone(&mesh);
-        self.police = Some(Rival {
-            mesh: police_mesh,
-            name: "Police".into(),
-            laps: 0,
-            s: (arc0 - 25.0).rem_euclid(1.0e6),
-            speed: 60.0,
-            lane: -1.75,
-            yaw: 0.0,
-            tint: 0xFFE0_E8FF,
-            finished: false,
-        });
+        if self.police_enabled {
+            let police_mesh = mesh_clone(&mesh);
+            self.police = Some(Rival {
+                mesh: police_mesh,
+                name: "Police".into(),
+                laps: 0,
+                s: (arc0 - 25.0).rem_euclid(1.0e6),
+                speed: 60.0,
+                lane: -1.75,
+                yaw: 0.0,
+                tint: 0xFFE0_E8FF,
+                finished: false,
+            });
+        } else {
+            self.police = None;
+        }
+        log::info!("police enabled: {}", self.police_enabled);
         self.car = Some(CarInstance {
             mesh,
             pos: position,
@@ -2481,6 +2490,10 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_police_enabled(&mut self, on: bool) {
+        self.police_enabled = on;
     }
 
     pub fn set_tunnel_reverb(&mut self, wet: f32) {

@@ -776,3 +776,10 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
   0.55 → **78/76/86（Δ 1.3/4.3/3.7）**；0.50 → 83/82/91（Δ 6.4/1.0/1.4）；
 - 默认 `render.gamma` 改为 **0.55**，R2（Δ≤10）达成；
 - 刷新 `docs/images/uk_car.png`；clippy 0、73 tests、selftest PASS。
+
+### 194 轮：警车模式开关（P2）
+
+- 新增 `race.police`（默认 false）：只有开启时才生成警车、警笛与 CopRadar；
+- 默认比赛不再出现左侧大黑块（CopRadar），与参考图一致；
+- 开启后：`police enabled: true`，左侧雷达出现、警车/警笛生效；
+- YAML：`race: { police: true }`。
