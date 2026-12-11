@@ -70,9 +70,9 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 
 | 项 | 原因 / 现状 |
 |---|---|
-| 后视镜 | ✅ 实时重绘（车后相机 + 单 pass 视口切换，`render.live_mirror`），赛道+对手；无独立深度（按距离排序） |
+| 后视镜独立深度 | 🟡 已实时重绘（车后相机+对手，单 pass 视口切换）；离屏 RT/独立深度未做，用距离排序近似 |
 | 音乐流式播放 | 仍整段加载 |
-| 混响 / EAX | 未实现 |
+| 混响 / EAX | 🟡 Schroeder 混响已接（隧道 wet 0.35）；EAX 未实现 |
 | MicroTalk 语音事件映射 | 解码已通，警用电台/计时语音触发逻辑未接 |
 | 回放 `replay.rp4` / 幽灵 `ghost.gst` | 仅定位读写入口（0x485640/0x4C6660），格式未解 |
 | 生涯 CDB 记录字段 | 仅头部勘察，未解字段语义 |
@@ -99,5 +99,5 @@ P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致�
 - 参考图：R1 ✅、R2 ✅；R3–R6/T1/T2/T4/H2–H5 🟡；H1/T3 ✅；
 - 可复现验收：verify exit 0、73 tests、selftest PASS、bnk-stats 0 失败、
   WASAPI 漂移 12.3 ms；
-- **不声明目标完成**：后视镜离屏 RT、音乐流式、EAX、MicroTalk 语音事件、
+- **不声明目标完成**：后视镜独立深度/离屏 RT、音乐流式、EAX、MicroTalk 语音事件、
   回放/幽灵、CDB 字段、建筑 LOD、P5 实机仍未达成。
