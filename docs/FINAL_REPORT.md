@@ -1,56 +1,95 @@
-# 最终报告（round 100/100）
+# NFS4 "原版观感" 重建 — 阶段报告（188/200 轮）
 
-**结论：未达成“三张参考图 = 最低标准”的验收线。** 本阶段把渲染/资产/音频/驾驶/HUD
-的可运行骨架、参考图驱动的验收表和一轮轮可复现实验沉淀下来；剩余硬缺口已定位到具体
-机制，而不是“没开始”。
+> 目标：以 Rust + 裸 Vulkan（THRASH ABI）+ SDL3 重建 Need for Speed: High Stakes 4.50，
+> 复用玩家自有资源，覆盖 Windows 10/11、macOS 26（Kosmickrisp）、Ubuntu 26.04。
+> 本报告只写有证据的结论；未达标项明确列出。
 
-## 1. 可验证的交付（全部可复跑）
+## 1. 可复现验收
 
+```bash
+cargo build --workspace --locked
+cargo test --workspace            # 72 tests
+./target/debug/nfs4.exe --selftest --frames 10
+./target/debug/nfs4-tools.exe verify E:/NFS4          # 1,279 files
+./target/debug/nfs4-tools.exe bnk-stats E:/NFS4/DATA/AUDIO  # 6,998/6,998
+bash scripts/verify_platform.sh E:/NFS4               # exit 0
 ```
-scripts/verify_platform.sh E:/NFS4     # exit 0
-cargo fmt --check                      # OK
-cargo clippy --workspace --all-targets -- -D warnings   # 0 warning
-cargo test --workspace                 # 15 个测试二进制 / 61 tests
-nfs4 --selftest --frames 10            # PASS（writerect/readrect + lockwindow）
-nfs4-tools verify E:/NFS4              # OK（1,279 文件）
-nfs4 --track UK --frames 2 --screenshot ...
-```
 
-- 代码：**10,953 行 Rust，127 次提交**；
-- 逆向：nfs4.exe 6,369 / vulkana 1,525 / eacsnd 296 函数反编译（本机 `re/`，不入库）；
-- 视觉：方向光/环境光、车辆 FCE 法线光照+Blinn 高光+接触暗化、gamma 0.65 校准、
-  8× 各向异性、墙面一致 UV、植被公告板+alpha test、CH 云层、实时后视镜（含镜像翻转）；
-- 已量化：路面色调与参考图 Δ≤10；全局平均 RGB 42→65（参考 77）。
+- 代码：约 13.6k 行 Rust；226+ 次提交；
+- 质量门：`cargo clippy --workspace --all-targets` **0 warning**；72 测试全绿；
+- 自测：`writerect/readrect` + `lockwindow/unlockwindow` 回读 PASS。
 
-## 2. 未达成项（验收表 🟡/❌）
+## 2. 已完成（有证据）
 
-| 项 | 状态 | 卡在哪 |
-|---|---|---|
-| R1 车道标线 | 🟡 | ZR 贴片低对比、按车道选片规则未知；ZR21/TRK* 假设均被实验否定 |
-| R2 护栏细节 | ❌ | 需绘制路径/材质确认 |
-| R3 植被 | 🟡 | 公告板已接，密度/边缘/朝向仍偏 |
-| R4 建筑 UV | 🟡 | 一致 UV 已改，接缝/远景仍偏 |
-| R5 云 | 🟡 | CH* 平铺可见，密度/形态弱 |
-| R6 光照 | 🟡 | 高光仅车辆；无阴影/环境反射 |
-| T1 隧道 | 🟡 | 定位到 COASTAL 拱廊（弧长 2200），缺红白灯带、纹理差 |
-| T2 隧道明暗 | ❌ | 无隧道内动态光照/曝光 |
-| T4 车辆反光 | 🟡 | 静态 Blinn，无环境反射 |
-| H4 后视镜 | 🟡 | 已实时，小地图仍贴图 |
-| H5 对手列表 | ❌ | 需 AI/比赛流程 |
+### 视觉 / 渲染
+- 裸 Vulkan 1.3（`ash`），THRASH 兼容 API：`Rvx` 32B、16 条管线、UBO 动态偏移、
+  depth bias、alpha test、GPU 雾、gamma、各向异性、mip 链；
+- 赛道：FRD 全量解析、chunk 2/4 硬切换 LOD（`render.lod_far`）、按块分批 +
+  250 m 网格合并 + 距离裁剪（实测 1,865 draws / 253 fps）；
+- 车道标线（黄实线/白虚线/边线，R1 ✅）、胎痕（8 s 淡出）、隧道灯光带（54 处）、
+  隧道内环境光衰减、动态小地图、太阳光晕（`lensflare` 开关）。
 
-## 3. 下一阶段入口（按顺序）
+### 物理 / AI / 比赛
+- 悬挂弹簧 + 俯仰/侧倾、轮胎滑移率、OBB 碰撞、圈数/最佳圈/终点；
+- 7 对手 + 5 交通 + 警车（闪灯/警笛），对手列表与位置计算；
+- 3-2-1-GO 倒计时（计时从 0 开始，Race Again 可重置）；
+- 逆行检测与红色 WRONG WAY 闪烁。
 
-1. **赛道绘制路径**：`docs/DRAW_CHAIN.md`（`0x4D2F10`、drawtristrip 调用者），
-   恢复车道线/护栏的提交方式与 UV；
-2. **隧道**：COASTAL 弧长 2200 样本（`docs/images/tunnel_gallery.png`），补灯带/明暗；
-3. **小地图/对手列表**：VRoad 路径投影 + AI 车辆列表；
-4. P2 物理/AI（悬挂/轮胎滑移率/碰撞盒/规则）→ P4 菜单/生涯 → P5 macОS 26/KosmicKrisp、
-   Ubuntu 26.04 实机；
-5. P3 音频：真实扬声器端点重测漂移；MicroTalk/音乐流。
+### 音频（P3 关键项达标）
+- BNK/PT、PCM、EA ADPCM、**EA MicroTalk（codec 9）** 全解码：
+  `bnk-stats` 218 文件、**6,998/6,998 变体、0 失败**、219.9M 样本；
+- 混音器（增益/声像/循环/线性插值）+ 采样级事件队列；引擎声 15 slot、滑移、撞击、
+  3D 声像、ASF 音乐循环；
+- SDL3 回调设备：**A/V 漂移 2176 ms → 12–17 ms**（阈值 100 ms，WASAPI 实测）。
 
-## 4. 诚实声明
+### 菜单 / 设置（P4）
+- `.MNU` 解析 + `TEXT.<LANG>` 本地化 + kEnum 映射 + FEART 标题画/gnbg 底图；
+- 胶囊按钮、真实选项值、Audio/Graphics/Cameras/HUD 子页；音量滑块写回
+  `config.dat`（0xEC/0xF8/0xFC/0x100/0x104）；
+- 暂停菜单（Esc）：Continue / Race Again / Quit；
+- `SAVEDATA` 保持原生格式：`config.dat` 读写（设置、音量）、CDB 头部勘察；
+- YAML 仅用于本项目运行时配置（渲染/音频/同步/调试）与 TR.INI 一次性导入。
 
-- 没有把任何 🟡/❌ 项标成“完成”；
-- 参考图 `uk_tunnel.jpg` 的确切赛道/地点尚未定位（UK 无 TUB 顶几何，
-  COASTAL/FRANCE/SNOWY 才有）；
-- 真实设备 A/V 漂移因本机端点欠消费（~1/2.8 实时）无法作为验收证据。
+## 3. 参考图验收状态（docs/REFERENCE_ACCEPTANCE.md）
+
+| 项 | 状态 |
+|---|---|
+| R1 车道标线 | ✅ |
+| R2 路面色调（Δ≤10） | 🟡 均值 67/66/76 vs 77/81/90 |
+| R3 护栏/路缘 | 🟡 |
+| R4 建筑 UV/细节 | 🟡（重复纹理、远景 LOD 简化） |
+| R5 天空/雾 | 🟡 |
+| R6 植被 | 🟡 |
+| T1/T4 隧道明暗/光效 | 🟡（灯带 54 处，观感仍简化） |
+| T2 隧道灯带 | 🟡 |
+| H1–H3 HUD 面板 | 🟡（原版 HUD.QFS） |
+| H4 小地图/后视镜 | 🟡 小地图动态；后视镜仍烘焙 |
+| H5 菜单 | 🟡 版式接近原版，缺地球图标/照片拼贴 |
+
+## 4. 未达成（明确）
+
+| 项 | 原因 / 现状 |
+|---|---|
+| 后视镜离屏 RT | 需要第二 render pass / 视口切换重构，未完成 |
+| 音乐流式播放 | 仍整段加载 |
+| 混响 / EAX | 未实现 |
+| MicroTalk 语音事件映射 | 解码已通，警用电台/计时语音触发逻辑未接 |
+| 回放 `replay.rp4` / 幽灵 `ghost.gst` | 仅定位读写入口（0x485640/0x4C6660），格式未解 |
+| 生涯 CDB 记录字段 | 仅头部勘察，未解字段语义 |
+| 3400 弧长路面格纹 | chunk 0 贴地大面覆盖，绘制优先级未解 |
+| 建筑 LOD / 远景细节 | 只有 chunk2/4 切换 |
+| P5 实机（macOS 26 / Ubuntu 26.04） | 仅交叉 `cargo check`（vfs/assets 通过）；图形/引擎需实机工具链 |
+
+## 5. 关键踩坑记录
+
+- SDL3 `requested` 是**帧数**不是字节数（导致 2176 ms 漂移）；
+- `draw_quad` 的 UV 必须 `[0,0,1,1]`（否则单像素采样 = 黑块）；
+- 字体 glyph 的 advance 可能小于绘制宽度（字距需 `max(advance,width)+1`）；
+- FFN/Option 表项是 **20 字节 `{var,name,values,0,0}`**（字段顺序曾误判，偏移全错）；
+- 菜单对齐开关必须真正接到绘制调用（否则三档设置看起来一样）。
+
+## 6. 结论
+
+P1–P4 的核心链路已可玩、可复现、可验收；P3 的 A/V 漂移与 MicroTalk、
+P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致”与 P5 实机要求，
+因此**不声明目标完成**，剩余项见第 4 节。
