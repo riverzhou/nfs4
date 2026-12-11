@@ -58,6 +58,8 @@ enum Cmd {
     },
     /// Decode an ASF (SCHl/SCDl) music stream to WAV.
     AsfWav { file: PathBuf, out: PathBuf },
+    /// Walk the whole installation and verify every parser (exit 1 on failure).
+    Verify { game: PathBuf },
 }
 
 fn main() -> Result<()> {
@@ -72,6 +74,7 @@ fn main() -> Result<()> {
         Cmd::CarObj { game, car, out } => car_obj(&game, &car, &out),
         Cmd::BnkInfo { file } => bnk_info(&file),
         Cmd::AsfWav { file, out } => asf_wav(&file, &out),
+        Cmd::Verify { game } => verify(&game),
         Cmd::BnkWav {
             file,
             slot,
@@ -379,6 +382,181 @@ vt ",
         out.display()
     );
     Ok(())
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            walk(&path, out);
+        } else {
+            out.push(path);
+        }
+    }
+}
+
+fn read_parse<T>(
+    path: &Path,
+    f: impl Fn(&[u8]) -> std::result::Result<T, nfs4_assets::AssetError>,
+) -> Result<T> {
+    let bytes = std::fs::read(path)?;
+    Ok(f(&bytes)?)
+}
+
+fn verify(game: &Path) -> Result<()> {
+    let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
+    let mut files = Vec::new();
+    walk(&data.root().join("DATA"), &mut files);
+    files.sort();
+    println!(
+        "{} files under {}",
+        files.len(),
+        data.root().join("DATA").display()
+    );
+
+    let mut stats = std::collections::BTreeMap::<&str, usize>::new();
+    let mut errors = Vec::new();
+
+    let mut viv_count = 0;
+    for path in &files {
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+        match ext.as_str() {
+            "viv" => match std::fs::read(path).ok().map(VivArchive::parse) {
+                Some(Ok(viv)) => {
+                    viv_count += 1;
+                    *stats.entry("viv").or_default() += viv.len();
+                    for e in viv.entries() {
+                        if is_qfs(viv.entry_bytes(e)) {
+                            match decompress_qfs(viv.entry_bytes(e)) {
+                                Ok(d) => {
+                                    *stats.entry("qfs-member").or_default() += 1;
+                                    if d.starts_with(b"SHPI") {
+                                        match fsh::parse(&d) {
+                                            Ok(f) => {
+                                                *stats.entry("fsh").or_default() += f.len();
+                                            }
+                                            Err(err) => {
+                                                errors.push(format!("{name}:{}: {err}", e.name))
+                                            }
+                                        }
+                                    }
+                                }
+                                Err(err) => errors.push(format!("{name}:{}: {err}", e.name)),
+                            }
+                        }
+                    }
+                }
+                Some(Err(err)) => errors.push(format!("{name}: {err}")),
+                None => errors.push(format!("{name}: unreadable")),
+            },
+            "qfs" => {
+                let bytes = std::fs::read(path)?;
+                if is_qfs(&bytes) {
+                    match decompress_qfs(&bytes) {
+                        Ok(d) => {
+                            *stats.entry("qfs").or_default() += 1;
+                            if d.starts_with(b"SHPI") {
+                                match fsh::parse(&d) {
+                                    Ok(f) => *stats.entry("fsh").or_default() += f.len(),
+                                    Err(err) => errors.push(format!("{name}: {err}")),
+                                }
+                            }
+                        }
+                        Err(err) => errors.push(format!("{name}: {err}")),
+                    }
+                }
+            }
+            "fsh" => match read_parse(path, fsh::parse) {
+                Ok(f) => *stats.entry("fsh").or_default() += f.len(),
+                Err(err) => errors.push(format!("{name}: {err}")),
+            },
+            "frd" => match read_parse(path, nfs4_assets::frd::parse) {
+                Ok(t) => {
+                    *stats.entry("frd").or_default() += t.blocks.len();
+                    *stats.entry("frd-poly").or_default() +=
+                        t.blocks.iter().map(|b| b.polygons.len()).sum::<usize>();
+                }
+                Err(err) => errors.push(format!("{name}: {err}")),
+            },
+            "bnk" => match read_parse(path, nfs4_assets::audio::parse_bank) {
+                Ok(b) => *stats.entry("bnk-slots").or_default() += b.variants(),
+                Err(err) => errors.push(format!("{name}: {err}")),
+            },
+            "asf" => match read_parse(path, nfs4_assets::audio::parse_asf) {
+                Ok(a) => *stats.entry("asf-sections").or_default() += a.sections.len(),
+                Err(err) => errors.push(format!("{name}: {err}")),
+            },
+            _ => {}
+        }
+    }
+
+    // High-level loaders: every track and car.
+    let mut tracks = 0;
+    let mut cars = 0;
+    if let Ok(entries) = std::fs::read_dir(data.root().join("DATA/TRACKS")) {
+        for entry in entries.flatten() {
+            if !entry.path().is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !entry.path().join("TR.FRD").exists() {
+                continue;
+            }
+            match track::load(&data, &name) {
+                Ok(t) => {
+                    tracks += 1;
+                    let _ = t.mesh.triangle_count();
+                }
+                Err(err) => errors.push(format!("track {name}: {err}")),
+            }
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(data.root().join("DATA/CARS")) {
+        for entry in entries.flatten() {
+            if !entry.path().is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !entry.path().join("CAR.VIV").exists() {
+                continue;
+            }
+            match nfs4_assets::car::load(&data, &name) {
+                Ok(c) => {
+                    cars += 1;
+                    let _ = c.triangle_count();
+                }
+                Err(err) => errors.push(format!("car {name}: {err}")),
+            }
+        }
+    }
+
+    println!("VIV archives: {viv_count}");
+    println!("tracks:       {tracks}");
+    println!("cars:         {cars}");
+    for (k, v) in &stats {
+        println!("  {k:<14} {v}");
+    }
+    if errors.is_empty() {
+        println!("OK: all parsers accepted the shipment");
+        Ok(())
+    } else {
+        for e in errors.iter().take(40) {
+            eprintln!("FAIL {e}");
+        }
+        bail!(
+            "{} checks failed ({} shown)",
+            errors.len(),
+            errors.len().min(40)
+        );
+    }
 }
 
 fn asf_wav(path: &Path, out: &Path) -> Result<()> {

@@ -56,6 +56,7 @@ nfs4-tools car-obj E:/NFS4 B911 build/b911_obj # 车身 OBJ + 车漆 PNG
 nfs4-tools bnk-info E:/NFS4/DATA/AUDIO/SFX/ENGINE.BNK
 nfs4-tools bnk-wav  E:/NFS4/DATA/AUDIO/SFX/GEN.BNK 5 build/gen.wav
 nfs4-tools asf-wav  E:/NFS4/DATA/AUDIO/MUSIC/GAME1.ASF build/game1.wav
+nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s）
 ```
 
 不带 `--track` 时进入内置的棋盘格调试场景；带 `--track` 但没有找到游戏目录时只打印警告并回退。
@@ -76,6 +77,7 @@ nfs4-tools asf-wav  E:/NFS4/DATA/AUDIO/MUSIC/GAME1.ASF build/game1.wav
 | QFS 解压 | ✅ 已实现 | 317/331 个 `.QFS`（其余是占位/非 QFS），LZ77 变体 |
 | FSH 纹理 | ✅ 已实现 | `SHPI`，5 种像素格式 + ARGB1555 调色板；UK 169/169 张解码并上传 |
 | TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 52,795 三角形、124 个纹理批次 |
+| 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | 解析 + 车漆 TGA 已完成，B911 车身已渲染到赛道（1,818 三角形）；轮/内饰/损伤/LOD/多涂装切换待接线 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身渲染；车道多边形纹理语义未明（跳过），道具动画、天空/雾/云尚未接线 |
