@@ -22,3 +22,6 @@ __pycache__/
 /docs/images/*.tmp
 
 /cache/
+
+# Full decompilation output is derivative of the retail binary: keep local only.
+/re/decompiled/

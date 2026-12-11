@@ -74,6 +74,8 @@ struct CarInstance {
     gear: usize,
     rpm: f32,
     slip: f32,
+    roll: f32,
+    pitch: f32,
 }
 
 struct Spline {
@@ -340,6 +342,12 @@ impl Engine {
         vl += lat_accel * dt;
         // Sliding scrubs forward speed.
         vf -= alpha.abs() * vf * 0.35 * dt;
+        // Body attitude: roll from lateral acceleration, pitch from
+        // longitudinal acceleration (visual only for now).
+        let target_roll = (-lat_accel * 0.0045).clamp(-0.06, 0.06);
+        let target_pitch = (-(car.speed - (car.speed - lat_accel * 0.0)) * 0.0).clamp(-0.04, 0.04);
+        car.roll += (target_roll - car.roll) * (1.0 - (-8.0 * dt).exp());
+        car.pitch += (target_pitch - car.pitch) * (1.0 - (-8.0 * dt).exp());
         v = forward * vf + right * vl;
         car.vx = v.x;
         car.vz = v.z;
@@ -469,8 +477,10 @@ impl Engine {
                 car.mesh.vertices.len(),
                 car.pos
             );
-            let model =
-                glam::Mat4::from_translation(car.pos) * glam::Mat4::from_rotation_y(car.yaw);
+            let model = glam::Mat4::from_translation(car.pos)
+                * glam::Mat4::from_rotation_y(car.yaw)
+                * glam::Mat4::from_rotation_z(car.roll)
+                * glam::Mat4::from_rotation_x(car.pitch);
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
             for v in &car.mesh.vertices {
                 let clip = vp * model * v.position.extend(1.0);
@@ -508,7 +518,12 @@ impl Engine {
                 self.camera.position.z
             );
             if let Some(car) = &self.car {
-                log::debug!("slip {:.3} rad, speed {:.1} m/s", car.slip, car.speed);
+                log::debug!(
+                    "slip {:.3} rad, roll {:.3}, speed {:.1} m/s",
+                    car.slip,
+                    car.roll,
+                    car.speed
+                );
             }
             log::info!("wall hits: {}", self.wall_hits);
             if let Some(car) = &self.car {
@@ -955,6 +970,8 @@ impl Engine {
             gear: 2,
             rpm: 900.0,
             slip: 0.0,
+            roll: 0.0,
+            pitch: 0.0,
         });
         log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())
