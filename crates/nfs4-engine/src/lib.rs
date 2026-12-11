@@ -571,6 +571,49 @@ impl Engine {
         }
     }
 
+    /// Draw rivals, traffic and police for a given camera (main view or mirror).
+    fn draw_opponents(
+        &mut self,
+        vp: &glam::Mat4,
+        lw: f32,
+        lh: f32,
+        lighting: Option<crate::scene::Lighting>,
+    ) -> Result<()> {
+        let sp = self.spline.clone();
+        if let Some(sp) = sp {
+            for r in self
+                .rivals
+                .iter()
+                .chain(self.traffic.iter())
+                .chain(self.police.iter())
+            {
+                let (p, right, _) = sp.sample(r.s);
+                let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
+                let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
+                let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
+                for v in &r.mesh.vertices {
+                    let clip = *vp * model * v.position.extend(1.0);
+                    let color = match lighting {
+                        Some(l) => {
+                            let wn = glam::Mat3::from_mat4(model) * v.normal;
+                            crate::scene::modulate_shade(v.color, l.shade(wn))
+                        }
+                        None => v.color,
+                    };
+                    let color = crate::scene::modulate(color, r.tint);
+                    rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
+                }
+                let first = self.thrash.upload_vertices(&rvx);
+                for batch in &r.mesh.batches {
+                    let tex = self.textures.get(&batch.texture).copied();
+                    self.thrash.set_texture(tex);
+                    self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Live rear-view mirror: re-render the track into the HUD RearView rect
     /// with a camera behind the car (single pass, mid-frame viewport switch).
     fn draw_live_mirror(&mut self) -> Result<()> {
@@ -1276,41 +1319,7 @@ impl Engine {
                 .draw_indices(first, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], [1.0; 4])?;
         }
 
-        {
-            let sp = self.spline.clone();
-            if let Some(sp) = sp {
-                for r in self
-                    .rivals
-                    .iter()
-                    .chain(self.traffic.iter())
-                    .chain(self.police.iter())
-                {
-                    let (p, right, _) = sp.sample(r.s);
-                    let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
-                    let model =
-                        glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
-                    let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
-                    for v in &r.mesh.vertices {
-                        let clip = vp * model * v.position.extend(1.0);
-                        let color = match lighting {
-                            Some(l) => {
-                                let wn = glam::Mat3::from_mat4(model) * v.normal;
-                                crate::scene::modulate_shade(v.color, l.shade(wn))
-                            }
-                            None => v.color,
-                        };
-                        let color = crate::scene::modulate(color, r.tint);
-                        rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
-                    }
-                    let first = self.thrash.upload_vertices(&rvx);
-                    for batch in &r.mesh.batches {
-                        let tex = self.textures.get(&batch.texture).copied();
-                        self.thrash.set_texture(tex);
-                        self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
-                    }
-                }
-            }
-        }
+        self.draw_opponents(&vp, lw, lh, lighting)?;
 
         if self.race.finished {
             self.thrash.state.depth_test = false;

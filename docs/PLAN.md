@@ -826,3 +826,10 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - `render.live_mirror` 默认开启；HUD 的烘焙 `rear` 精灵在此时跳过；
 - 截图 `docs/images/mirror_live.png`：镜中为实时后方赛道；
 - 局限：镜中暂无对手/交通车辆（仅赛道层），H4 仍 🟡。
+
+### 194 轮：后视镜内绘制对手/交通
+
+- 把主视图的对手循环抽成 `draw_opponents(vp, lw, lh, lighting)`，主视图与后视镜共用；
+- 后视镜先画赛道批次、再画对手/交通/警车（无光照、600 m 内），最后恢复主视口；
+- 截图更新 `docs/images/mirror_live.png`（车后赛道 + 若有车在后方的对手）；
+- clippy 0、73 tests、selftest PASS。
