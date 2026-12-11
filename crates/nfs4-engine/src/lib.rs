@@ -259,6 +259,7 @@ pub struct Engine {
     show_opponent_list: bool,
     pending_menu_choice: Option<(String, usize)>,
     config_dat: Option<nfs4_assets::savedata::ConfigDat>,
+    menu_background: Option<Texture>,
     engine_sound_on: bool,
     camera_mode: u32,
     menu_data: Option<GameData>,
@@ -348,6 +349,7 @@ impl Engine {
             show_opponent_list: true,
             pending_menu_choice: None,
             config_dat: None,
+            menu_background: None,
             engine_sound_on: true,
             camera_mode: 2,
             menu_data: None,
@@ -2099,6 +2101,39 @@ impl Engine {
         self.show_opponent_list = on;
     }
 
+    /// Load the frontend title artwork (`DATA/FEART/TITLE_<L>.QFS` -> `back`).
+    pub fn load_menu_background(&mut self, data: &GameData, language: &str) -> Result<()> {
+        let letter = match language.to_ascii_uppercase().as_str() {
+            "FRE" => "F",
+            "GER" => "G",
+            "ITA" => "I",
+            "SPA" => "S",
+            "SWE" => "W",
+            _ => "E",
+        };
+        let bytes = data.read(&format!("DATA/FEART/TITLE_{letter}.QFS"))?;
+        let raw = nfs4_vfs::decompress_qfs(&bytes).map_err(|e| anyhow::anyhow!("QFS: {e}"))?;
+        let fsh = nfs4_assets::fsh::parse(&raw)?;
+        let image = fsh
+            .images
+            .iter()
+            .flatten()
+            .find(|i| i.name.eq_ignore_ascii_case("back"))
+            .or_else(|| fsh.images.iter().flatten().next());
+        if let Some(img) = image {
+            let tex = self
+                .thrash
+                .alloc_texture(img.width, img.height, &img.rgba)?;
+            self.menu_background = Some(tex);
+            log::info!(
+                "menu background TITLE_{letter}: {}x{}",
+                img.width,
+                img.height
+            );
+        }
+        Ok(())
+    }
+
     /// Handle one discrete menu key; returns true when the menu consumed it.
     pub fn menu_key(&mut self, key: MenuKey) -> bool {
         let Some(page) = self.menu_page.as_mut() else {
@@ -2247,9 +2282,21 @@ impl Engine {
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
         if let Some(page) = self.menu_page.take() {
             self.thrash.state.depth_test = false;
+            if let Some(bg) = self.menu_background {
+                self.thrash.set_texture(Some(bg));
+                self.thrash.draw_quad(
+                    0.0,
+                    0.0,
+                    w,
+                    h,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+            }
             self.thrash.set_texture(None);
             self.thrash
-                .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0xC800_0000, [1.0; 4])?;
+                .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0x4000_0000, [1.0; 4])?;
             let sx = w / 640.0;
             let sy = h / 480.0;
             let scale = (h / 480.0) * 0.55;

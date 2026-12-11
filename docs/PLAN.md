@@ -426,3 +426,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   对手/交通/警车/圈数/碰撞盒/悬挂/滑移率、ASF 背景音乐、隧道明暗；
 - 未达成：后视镜真实渲染（需离屏 RT）、MNU 底图、T2 灯带观感、R4 建筑细节、
   MicroTalk/真实端点漂移、P5 实机、回放/幽灵格式。
+
+### 151 轮：菜单标题底图（FEART/TITLE_<LANG>）
+
+- `load_menu_background`：读 `DATA/FEART/TITLE_<L>.QFS`（E/F/G/I/S/W），解压 QFS →
+  FSH → `back` 640×480 图上传；
+- 菜单先画底图（UV 0..1），再叠 25% 暗化与控件；
+- 踩坑：`draw_quad` 的 UV 必须给 `[0,0,1,1]`，之前传全 0 只采样单像素（黑）；
+- 截图 `docs/images/menu_title.png`：NFS High Stakes 标题画面 + 选项。
