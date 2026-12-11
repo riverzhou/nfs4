@@ -558,3 +558,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   （说明部分路段沥青本身就在 chunk 0），已回退；
 - 结论：需按“同一位置多层时保留最高优先级材质”的规则处理（如按多边形面积/纹理类别），
   留待后续用原版绘制顺序/状态还原。
+
+### 168 轮：验收刷新 + 菜单截图
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0（15 测试二进制、70 tests、selftest、verify、截图）；
+- 重新生成 `docs/images/menu_title.png`（标题画）与 `docs/images/menu_pause.png`（暂停菜单）；
+- 暂停菜单版式：列表底部锚定、文字居中、底栏 Quit；
+- clippy 0、70 tests、selftest PASS。
