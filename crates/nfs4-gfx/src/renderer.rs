@@ -790,6 +790,138 @@ impl Renderer {
         Ok(())
     }
 
+    /// Update a sub-rectangle of an existing texture (`THRASH_tupdaterect`).
+    pub fn update_texture_rect(
+        &mut self,
+        id: TextureId,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        let (tw, th, image) = {
+            let tex = self
+                .textures
+                .get(id.0 as usize)
+                .ok_or_else(|| anyhow!("invalid texture handle"))?;
+            (tex.width, tex.height, tex.image)
+        };
+        if x + width > tw || y + height > th || width == 0 || height == 0 {
+            return Err(anyhow!("texture rect out of bounds"));
+        }
+        let bytes = width as u64 * height as u64 * 4;
+        if rgba.len() as u64 != bytes {
+            return Err(anyhow!("texture rect data size mismatch"));
+        }
+        unsafe {
+            let staging = self.device.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(bytes)
+                    .usage(vk::BufferUsageFlags::TRANSFER_SRC)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?;
+            let req = self.device.get_buffer_memory_requirements(staging);
+            let props = self
+                .instance
+                .get_physical_device_memory_properties(self.physical);
+            let memory = allocate_memory(
+                &self.instance,
+                &self.device,
+                self.physical,
+                &req,
+                &props,
+                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            )?;
+            self.device.bind_buffer_memory(staging, memory, 0)?;
+            let ptr = self
+                .device
+                .map_memory(memory, 0, bytes, vk::MemoryMapFlags::empty())?
+                as *mut u8;
+            std::ptr::copy_nonoverlapping(rgba.as_ptr(), ptr, rgba.len());
+            self.device.unmap_memory(memory);
+
+            let pool = self.device.create_command_pool(
+                &vk::CommandPoolCreateInfo::default()
+                    .queue_family_index(self.queue_family)
+                    .flags(vk::CommandPoolCreateFlags::TRANSIENT),
+                None,
+            )?;
+            let cb = self.device.allocate_command_buffers(
+                &vk::CommandBufferAllocateInfo::default()
+                    .command_pool(pool)
+                    .level(vk::CommandBufferLevel::PRIMARY)
+                    .command_buffer_count(1),
+            )?[0];
+            self.device.begin_command_buffer(
+                cb,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            let range = vk::ImageSubresourceRange::default()
+                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                .level_count(1)
+                .layer_count(1);
+            transition_image(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                range,
+            );
+            let region = vk::BufferImageCopy::default()
+                .buffer_offset(0)
+                .buffer_row_length(0)
+                .buffer_image_height(0)
+                .image_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .mip_level(0)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .image_offset(vk::Offset3D {
+                    x: x as i32,
+                    y: y as i32,
+                    z: 0,
+                })
+                .image_extent(vk::Extent3D {
+                    width,
+                    height,
+                    depth: 1,
+                });
+            self.device.cmd_copy_buffer_to_image(
+                cb,
+                staging,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                &[region],
+            );
+            transition_image(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                range,
+            );
+            self.device.end_command_buffer(cb)?;
+            let cbs = [cb];
+            self.device.queue_submit(
+                self.queue,
+                &[vk::SubmitInfo::default().command_buffers(&cbs)],
+                vk::Fence::null(),
+            )?;
+            self.device.queue_wait_idle(self.queue)?;
+            self.device.destroy_command_pool(pool, None);
+            self.device.destroy_buffer(staging, None);
+            self.device.free_memory(memory, None);
+        }
+        Ok(())
+    }
+
     /// Enable/disable copying the presented frame into CPU memory each frame
     /// (needed by `THRASH_readrect`; costs a GPU stall, so opt-in).
     pub fn set_readback(&mut self, enabled: bool) {

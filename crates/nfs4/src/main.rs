@@ -194,12 +194,22 @@ fn main() -> Result<()> {
             }
         }
 
-        if args.selftest && engine.frames_presented < 2 {
+        if args.selftest && engine.frames_presented < 4 {
             let mut pixels = vec![0u8; 32 * 32 * 4];
             for px in pixels.chunks_exact_mut(4) {
                 px.copy_from_slice(&[255, 0, 255, 255]);
             }
             engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
+        }
+
+        if args.selftest && engine.frames_presented < 4 {
+            let mut lock = engine.thrash.lock_window();
+            for px in lock.pixels.chunks_exact_mut(4) {
+                px.copy_from_slice(&[0, 0, 0, 0]);
+            }
+            let offset = 5 * lock.stride + 5 * 4;
+            lock.pixels[offset..offset + 4].copy_from_slice(&[0, 255, 0, 255]);
+            engine.thrash.unlock_window(lock);
         }
 
         let (pw, ph) = window.size_in_pixels();
@@ -215,14 +225,27 @@ fn main() -> Result<()> {
         }
         engine.render()?;
 
-        if args.selftest && engine.frames_presented >= 2 {
-            let ok = engine
+        if args.selftest && engine.frames_presented >= 3 {
+            let magenta = engine
                 .thrash
                 .read_rect(110, 110, 1, 1)
                 .map(|p| p[0] & 0x00FF_FFFF == 0x00FF_00FF)
                 .unwrap_or(false);
+            let green = engine
+                .thrash
+                .read_rect(5, 5, 1, 1)
+                .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
+                .unwrap_or(false);
+            let magenta_px = engine.thrash.read_rect(110, 110, 1, 1).unwrap_or_default();
+            let green_px = engine.thrash.read_rect(5, 5, 1, 1).unwrap_or_default();
+            log::info!(
+                "selftest pixels: magenta {:08X} green {:08X}",
+                magenta_px.first().copied().unwrap_or(0),
+                green_px.first().copied().unwrap_or(0)
+            );
+            let ok = magenta && green;
             if ok {
-                log::info!("selftest PASS: writerect/readrect roundtrip");
+                log::info!("selftest PASS: writerect/readrect + lockwindow/unlockwindow roundtrip");
             } else {
                 log::error!("selftest FAIL: readrect did not see the written rect");
                 return Err(anyhow::anyhow!("selftest failed"));

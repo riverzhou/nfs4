@@ -96,6 +96,7 @@ impl Engine {
         log::debug!("frame acquired");
         self.thrash.set_clear_color(self.clear_color);
         self.thrash.clear_window();
+        self.thrash.flush_pending()?;
         if let Some((x, y, w, h, pixels)) = self.pending_rect.take() {
             self.thrash.write_rect(x, y, w as u32, h as u32, &pixels)?;
         }

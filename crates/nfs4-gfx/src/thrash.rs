@@ -110,6 +110,7 @@ pub struct ThrashDriver {
     texture_slots: Vec<Option<TextureId>>,
     current_texture: Option<Texture>,
     scratch: Option<(Texture, u32, u32)>,
+    lock_pending: Option<Vec<u8>>,
     pub state: ThrashState,
     pub clear_color: u32,
 }
@@ -147,6 +148,7 @@ impl ThrashDriver {
             texture_slots: Vec::new(),
             current_texture: None,
             scratch: None,
+            lock_pending: None,
             state: ThrashState::default(),
             clear_color: 0,
         })
@@ -255,6 +257,54 @@ impl ThrashDriver {
             [1.0; 4],
         )?;
         self.set_texture(prev);
+        Ok(())
+    }
+
+    /// Update a sub-rectangle of a texture (`THRASH_tupdaterect`).
+    pub fn update_texture_rect(
+        &mut self,
+        texture: Texture,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        let slot = self
+            .texture_slots
+            .get(texture.0 as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| anyhow::anyhow!("invalid THRASH texture handle"))?;
+        self.renderer
+            .update_texture_rect(slot, x, y, width, height, rgba)
+    }
+
+    /// Lock the window into a CPU buffer (`THRASH_lockwindow`). The original
+    /// returns a pointer to the DirectDraw back buffer; we hand out an owned
+    /// RGBA shadow which `unlock_window` uploads as a full-screen blit.
+    pub fn lock_window(&mut self) -> WindowLock {
+        let (w, h) = self.extent();
+        WindowLock {
+            width: w,
+            height: h,
+            stride: (w * 4) as usize,
+            pixels: vec![0u8; (w * h * 4) as usize],
+        }
+    }
+
+    /// Queue the locked buffer for upload (`THRASH_unlockwindow`).
+    pub fn unlock_window(&mut self, lock: WindowLock) {
+        self.lock_pending = Some(lock.pixels);
+    }
+
+    /// Apply a queued lock/unlock upload. Called by the engine after the frame
+    /// has begun (draw commands are only valid inside a render pass).
+    pub fn flush_pending(&mut self) -> Result<()> {
+        if let Some(pixels) = self.lock_pending.take() {
+            let (w, h) = self.extent();
+            self.write_rect(0.0, 0.0, w, h, &pixels)?;
+        }
         Ok(())
     }
 
@@ -394,6 +444,17 @@ impl ThrashDriver {
         let e = self.renderer.extent();
         (e.width, e.height)
     }
+}
+
+/// CPU shadow of the window returned by [`ThrashDriver::lock_window`].
+#[derive(Debug, Clone)]
+pub struct WindowLock {
+    pub width: u32,
+    pub height: u32,
+    /// Bytes per row (width * 4).
+    pub stride: usize,
+    /// Tightly packed RGBA8, top-down.
+    pub pixels: Vec<u8>,
 }
 
 #[cfg(test)]
