@@ -461,6 +461,10 @@ impl Engine {
         log::debug!("vertices uploaded at {first_vertex}");
 
         for batch in &self.scene.batches {
+            // vulkana-style depth bias for road-marking decals (state 24).
+            let bias = if batch.decal { 8.0 / 32768.0 } else { 0.0 };
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
             let tex = self.textures.get(&batch.texture).copied();
             self.thrash.set_texture(tex);
             self.thrash
@@ -580,6 +584,7 @@ impl Engine {
             .map(|b| Batch {
                 texture: format!("tr:{}", b.texture),
                 indices: b.indices.clone(),
+                decal: b.decal,
             })
             .collect();
 
@@ -939,6 +944,7 @@ impl Engine {
                 mesh.batches.push(Batch {
                     texture: key,
                     indices: vec![base, base + 1, base + 2],
+                    decal: false,
                 });
             }
             added += 1;
@@ -1007,9 +1013,8 @@ impl Engine {
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
         }
-        let behind = glam::Vec3::new(forward.x.sin(), 0.0, forward.z.cos());
         self.camera.position = position - forward * 6.0 + glam::Vec3::Y * 1.9;
-        self.camera.yaw = behind.x.atan2(-behind.z);
+        self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
         Ok(())
     }

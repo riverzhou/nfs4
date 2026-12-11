@@ -24,9 +24,9 @@ use crate::thrash::Rvx;
 const MAX_FRAMES_IN_FLIGHT: usize = 2;
 const VERTEX_BUFFER_SIZE: u64 = 64 * 1024 * 1024;
 const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
-/// 32 bytes: viewport.xy + pad + tint.rgba, delivered through a dynamically
+/// 48 bytes: viewport.xy + pad + tint.rgba + params.xyzw (x = depth bias), delivered through a dynamically
 /// offset uniform buffer (WGSL has no push-constant address space).
-const UNIFORM_DATA_SIZE: u64 = 32;
+const UNIFORM_DATA_SIZE: u64 = 48;
 const MAX_DRAWS_PER_FRAME: u64 = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -175,6 +175,8 @@ pub struct Renderer {
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
+    /// NDC depth bias applied to subsequent draws (THRASH state 24).
+    depth_bias: f32,
 }
 
 impl Renderer {
@@ -465,6 +467,7 @@ impl Renderer {
         let default_sampler = device.create_sampler(&sampler_info, None)?;
 
         let mut renderer = Self {
+            depth_bias: 0.0,
             _entry: entry,
             instance,
             surface,
@@ -1025,6 +1028,11 @@ impl Renderer {
         }
     }
 
+    /// Set the NDC depth bias for subsequent draws (THRASH state 24).
+    pub fn set_depth_bias(&mut self, bias: f32) {
+        self.depth_bias = bias;
+    }
+
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
     pub fn set_logical_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
         if width == 0 || height == 0 {
@@ -1211,6 +1219,8 @@ impl Renderer {
             data[20..24].copy_from_slice(&tint[1].to_le_bytes());
             data[24..28].copy_from_slice(&tint[2].to_le_bytes());
             data[28..32].copy_from_slice(&tint[3].to_le_bytes());
+            // params.xyzw: x = depth bias
+            data[32..36].copy_from_slice(&self.depth_bias.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),

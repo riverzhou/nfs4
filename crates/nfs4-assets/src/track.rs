@@ -29,6 +29,9 @@ pub struct TrackVertex {
 pub struct TrackBatch {
     pub texture: u32,
     pub indices: Vec<u32>,
+    /// Road-marking decal (ZR02..ZR40): render with a depth bias so it wins
+    /// against the asphalt polygon it shares.
+    pub decal: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -235,7 +238,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
 
     mesh.batches = buckets
         .into_iter()
-        .map(|(texture, indices)| TrackBatch { texture, indices })
+        .map(|(texture, indices)| {
+            let decal = texture_names
+                .get(texture as usize)
+                .map(|n| n.starts_with("ZR") && !n.eq_ignore_ascii_case("ZR01"))
+                .unwrap_or(false);
+            TrackBatch {
+                texture,
+                indices,
+                decal,
+            }
+        })
         .collect();
     log::info!(
         "track {name}: {} vertices, {} triangles, {} texture batches, {objects} props",

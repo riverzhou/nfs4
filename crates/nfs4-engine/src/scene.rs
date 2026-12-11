@@ -22,6 +22,8 @@ pub struct Batch {
     pub texture: String,
     /// Indices into the scene's global vertex array.
     pub indices: Vec<u32>,
+    /// Road-marking decal: draw with the THRASH depth bias (state 24).
+    pub decal: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -38,6 +40,7 @@ impl Mesh {
             self.batches.push(Batch {
                 texture: b.texture.clone(),
                 indices: b.indices.iter().map(|i| i + base).collect(),
+                decal: b.decal,
             });
         }
     }
@@ -138,6 +141,7 @@ pub fn demo_scene() -> Mesh {
     mesh.batches.push(Batch {
         texture: "checker".into(),
         indices: ground_indices,
+        decal: false,
     });
 
     // Pillars to make depth and perspective visible.
@@ -187,6 +191,7 @@ pub fn demo_scene() -> Mesh {
     mesh.batches.push(Batch {
         texture: "checker".into(),
         indices: pillar_indices,
+        decal: false,
     });
     mesh
 }

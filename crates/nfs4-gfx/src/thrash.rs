@@ -169,6 +169,8 @@ pub mod state {
     pub const GAMMA: u32 = 46;
     /// Flip rate / toggle state.
     pub const TOGGLE: u32 = 60;
+    /// Depth bias, float bit pattern (vulkana depthBiasRaw / 32768).
+    pub const DEPTH_BIAS: u32 = 24;
     pub const ALPHA_TEST: u32 = 36;
     pub const ZWRITE: u32 = 57;
     /// Queried by the game for guard-band tuning.
@@ -421,6 +423,7 @@ impl ThrashDriver {
             state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
             state::CULL => self.state.cull = value != 0,
             state::FOG => self.state.fog = value != 0,
+            state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
             state::TEXTURE_FILTER => self.state.texture_filter_linear = value != 0,
             state::ALPHA_TEST => self.state.alpha_test = value != 0,
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),

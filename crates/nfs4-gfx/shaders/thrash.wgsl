@@ -13,6 +13,8 @@ struct Push {
     viewport: vec2<f32>,
     _pad: vec2<f32>,
     tint: vec4<f32>,
+    /// x = depth bias in NDC (vulkana depthBiasRaw/32768), y..w reserved.
+    params: vec4<f32>,
 };
 
 @group(0) @binding(2) var<uniform> push: Push;
@@ -41,7 +43,8 @@ fn vs_main(in: VsIn) -> VsOut {
     let ndc_x = in.pos.x / push.viewport.x * 2.0 - 1.0;
     let ndc_y = in.pos.y / push.viewport.y * 2.0 - 1.0;
     let w = select(1.0, 1.0 / in.rhw, abs(in.rhw) > 0.000000001);
-    out.clip = vec4<f32>(ndc_x * w, ndc_y * w, in.pos.z * w, w);
+    let z = (in.pos.z + push.params.x) * w;
+    out.clip = vec4<f32>(ndc_x * w, ndc_y * w, z, w);
     out.uv = in.uv;
     let a = f32((in.color >> 24u) & 255u) / 255.0;
     let r = f32((in.color >> 16u) & 255u) / 255.0;

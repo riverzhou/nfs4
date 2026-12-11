@@ -45,7 +45,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 ### 渲染状态（按 REBUILD_ARCHITECTURE 开始实现）
 
 - ✅ `StateValue`（U32/F32/Ptr）+ `state::GAMMA=46/TOGGLE=60` + `ViewStateKey`；
-- ⬜ PushConstants 14 项、雾三模式、alpha test、gamma、depth bias（着色器移植）；
+- ✅ depth bias：state 24（float 位模式）→ UBO `params.x` → 顶点着色器 z 偏移；
+  ZR 标线批次（ZR02..ZR40）自动加 8/32768；
+- ⬜ 雾三模式、alpha test、gamma（PushConstants 其余项）；
 - ⬜ 管线缓存 `(depth,zwrite,cull,blend)` 接入 renderer。
 
 ### R1 视觉正确性（进行中）
