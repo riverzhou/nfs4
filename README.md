@@ -83,6 +83,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 52,795 三角形、124 个纹理批次 |
 | 赛道调试 | ✅ | `debug.start_s` 可把车/相机放到 VRoad 任意弧长位置，便于逐段核对（`NFS4_TRACK_CHUNKS` 可过滤 chunk） |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计并按材质归类（6=地平线、7=植被/围栏、5=树、4=道路/地形）；`NFS4_TRACK_CHUNKS` 可调试过滤 |
+| 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`（0 warning）、58 tests、selftest、verify 全绿；CI 已加入 clippy |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | B911 完整车身/车轮/涂装正确渲染（UV 修复，1,818 三角形）；损伤/LOD/多涂装/内饰细节待接 |

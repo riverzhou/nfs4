@@ -103,7 +103,8 @@ impl FramePacer {
     ///   single hitch does not teleport the simulation.
     pub fn next_dt(&mut self, raw_dt: f32) -> f32 {
         self.frames += 1;
-        let dt = match self.mode {
+
+        match self.mode {
             SyncMode::Fixed => 1.0 / self.fixed_hz as f32,
             SyncMode::Off => raw_dt.clamp(0.0, 0.25),
             SyncMode::AudioMaster => {
@@ -113,8 +114,7 @@ impl FramePacer {
                 self.smoothed_dt += (clamped - self.smoothed_dt) * 0.2;
                 self.smoothed_dt
             }
-        };
-        dt
+        }
     }
 
     /// Drift between the video clock and the audio clock in seconds.

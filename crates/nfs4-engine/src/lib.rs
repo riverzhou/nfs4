@@ -69,7 +69,6 @@ struct CarInstance {
     speed: f32,
     vx: f32,
     vz: f32,
-    lateral: f32,
     s: f32,
     spec: Option<nfs4_assets::car::CarSpec>,
     gear: usize,
@@ -356,7 +355,6 @@ impl Engine {
         forward = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
         let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
         vf += (car.speed - vf) * (1.0 - (-6.0 * dt).exp());
-        let maxv = car.spec.as_ref().map(|s| s.max_velocity).unwrap_or(75.0);
         // Tyre slip angle: alpha = atan(v_lat / v_fwd); lateral force is
         // proportional to alpha and saturates at the grip limit, which yields
         // understeer/oversteer instead of a simple damping term.
@@ -486,7 +484,7 @@ impl Engine {
         self.thrash.clear_window();
         self.thrash.flush_pending()?;
         if let Some((x, y, w, h, pixels)) = self.pending_rect.take() {
-            self.thrash.write_rect(x, y, w as u32, h as u32, &pixels)?;
+            self.thrash.write_rect(x, y, w, h, &pixels)?;
         }
 
         // NFS4 draws a 4:3 frame; the reference screenshots show it letterboxed
@@ -986,7 +984,6 @@ impl Engine {
             ));
         }
         self.thrash.state.depth_test = true;
-        drop(hud);
         for (cx, cy, len, angle, width, color) in needles {
             self.thrash.state.depth_test = false;
             self.draw_needle(cx, cy, len, angle, width, color)?;
@@ -1076,7 +1073,6 @@ impl Engine {
             speed: 0.0,
             vx: 0.0,
             vz: 0.0,
-            lateral: 0.0,
             s: 0.0,
             spec,
             gear: 2,

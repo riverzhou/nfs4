@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Config {
     #[serde(default)]
@@ -111,7 +111,7 @@ impl Default for SyncConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct DebugConfig {
     pub frames: Option<u64>,
@@ -127,21 +127,6 @@ pub struct DebugConfig {
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.
     pub lateral_offset: f32,
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            game: None,
-            track: None,
-            car: None,
-            window: WindowConfig::default(),
-            render: RenderConfig::default(),
-            sync: SyncConfig::default(),
-            audio: AudioConfig::default(),
-            debug: DebugConfig::default(),
-        }
-    }
 }
 
 impl Default for WindowConfig {
@@ -166,21 +151,6 @@ impl Default for RenderConfig {
             gpu_fog: true,
             gamma: 1.0,
             alpha_test: None,
-        }
-    }
-}
-
-impl Default for DebugConfig {
-    fn default() -> Self {
-        Self {
-            frames: None,
-            screenshot: None,
-            selftest: false,
-            demo_speed_kmh: 0.0,
-            autodrive: false,
-            start_s: 0.0,
-            steer_bias: 0.0,
-            lateral_offset: 0.0,
         }
     }
 }

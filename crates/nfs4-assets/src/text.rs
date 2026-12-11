@@ -22,7 +22,7 @@ pub fn parse(bytes: &[u8]) -> Result<Localization, AssetError> {
         return Err(AssetError::Truncated);
     }
     let table_len = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
-    if table_len == 0 || table_len % 4 != 0 || table_len > bytes.len() {
+    if table_len == 0 || !table_len.is_multiple_of(4) || table_len > bytes.len() {
         return Err(AssetError::BadValue("TEXT offset table length"));
     }
     let count = table_len / 4;

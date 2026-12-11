@@ -11,7 +11,8 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
 
-    for name in ["thrash"] {
+    {
+        let name = "thrash";
         let src_path = format!("shaders/{name}.wgsl");
         println!("cargo:rerun-if-changed={src_path}");
         let src = fs::read_to_string(&src_path).unwrap_or_else(|e| panic!("read {src_path}: {e}"));

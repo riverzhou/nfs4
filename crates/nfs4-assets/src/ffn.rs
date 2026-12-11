@@ -81,7 +81,11 @@ impl Ffn {
                     }
                     let idx = (sy * self.atlas_width + sx) as usize;
                     let byte = self.atlas[idx / 2];
-                    let nib = if idx % 2 == 0 { byte >> 4 } else { byte & 0x0F };
+                    let nib = if idx.is_multiple_of(2) {
+                        byte >> 4
+                    } else {
+                        byte & 0x0F
+                    };
                     if nib == 0 {
                         continue;
                     }
@@ -136,7 +140,10 @@ pub fn parse(bytes: &[u8]) -> Result<Ffn, AssetError> {
             let h = bytes[o + 3];
             let x = u16::from_le_bytes([bytes[o + 4], bytes[o + 5]]) as u32;
             let y = u16::from_le_bytes([bytes[o + 6], bytes[o + 7]]) as u32;
-            if ch < 0x20 || ch > 0xFF || x + w as u32 > atlas_width || y + h as u32 > atlas_height {
+            if !(0x20..=0xFF).contains(&ch)
+                || x + w as u32 > atlas_width
+                || y + h as u32 > atlas_height
+            {
                 ok = false;
                 break;
             }

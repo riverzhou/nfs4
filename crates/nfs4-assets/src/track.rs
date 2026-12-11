@@ -163,10 +163,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
         arc.push(total);
     }
-    let road_uv = RoadUv {
-        vroad: &track.vroad,
-        arc: &arc,
-    };
     let mut mesh = TrackMesh::default();
     let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     let mut objects = 0usize;
@@ -194,8 +190,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &block.vertices,
                 &block.shading,
                 [0.0; 3],
-                &texture_names,
-                &road_uv,
             );
         }
         for obj in &block.objects {
@@ -211,8 +205,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &obj.vertices,
                         &obj.shading,
                         obj.position,
-                        &texture_names,
-                        &road_uv,
                     );
                 }
             }
@@ -229,8 +221,6 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     &obj.vertices,
                     &obj.shading,
                     obj.position,
-                    &texture_names,
-                    &road_uv,
                 );
             }
         }
@@ -330,11 +320,7 @@ fn parse_env(text: &str) -> TrackEnv {
     env
 }
 
-struct RoadUv<'a> {
-    vroad: &'a [VRoad],
-    arc: &'a [f32],
-}
-
+#[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
     buckets: &mut BTreeMap<u32, Vec<u32>>,
@@ -342,8 +328,6 @@ fn emit_polygon(
     vertices: &[[f32; 3]],
     shading: &[u32],
     offset: [f32; 3],
-    texture_names: &[String],
-    road: &RoadUv<'_>,
 ) {
     // Lane polygons (bit 11) do not index the FSH directory: on UK their low
     // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which

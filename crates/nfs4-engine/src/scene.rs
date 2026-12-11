@@ -191,7 +191,7 @@ pub fn demo_scene() -> Mesh {
         let h = 6.0 + i as f32 * 2.0;
         let w = 2.0;
         let base = mesh.vertices.len() as u32;
-        let colour = 0xFF80_40_20u32.wrapping_add(i as u32 * 0x30_10_00);
+        let colour = 0xFF80_4020u32.wrapping_add(i as u32 * 0x0030_1000);
         let corners = [
             Vec3::new(px - w, 0.0, pz - w),
             Vec3::new(px + w, 0.0, pz - w),

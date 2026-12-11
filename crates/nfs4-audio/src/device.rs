@@ -151,7 +151,7 @@ impl AudioEngine {
             format: Some(AudioFormat::f32_sys()),
         };
         let state = Arc::new(Mutex::new(AudioState::new(rate)));
-        let mut stream = audio
+        let stream = audio
             .open_playback_stream(
                 &spec,
                 Callback {

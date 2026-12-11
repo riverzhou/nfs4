@@ -160,11 +160,8 @@ impl fmt::Display for GameData {
 /// relative path (defensive: game data is trusted, mod data might not be).
 #[allow(dead_code)]
 pub(crate) fn is_safe_relative(rel: &Path) -> bool {
-    rel.components().all(|c| match c {
-        Component::Normal(_) => true,
-        Component::CurDir => true,
-        _ => false,
-    })
+    rel.components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
 #[cfg(test)]

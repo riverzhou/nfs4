@@ -1445,7 +1445,7 @@ impl Renderer {
                 let bgra = self.format == vk::Format::B8G8R8A8_UNORM
                     || self.format == vk::Format::B8G8R8A8_SRGB;
                 let mut rgba = Vec::with_capacity(data.len());
-                for px in data.chunks_exact(4) {
+                for px in data.as_chunks::<4>().0 {
                     if bgra {
                         rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
                     } else {
@@ -1793,11 +1793,11 @@ fn create_pipelines(
         let vert = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::VERTEX)
             .module(create_shader_module(device, spirv)?)
-            .name(CStr::from_bytes_with_nul_unchecked(b"vs_main\0"));
+            .name(c"vs_main");
         let frag = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::FRAGMENT)
             .module(create_shader_module(device, spirv)?)
-            .name(CStr::from_bytes_with_nul_unchecked(b"fs_main\0"));
+            .name(c"fs_main");
         let stages = [vert, frag];
 
         let binding = [vk::VertexInputBindingDescription::default()
@@ -2002,11 +2002,13 @@ unsafe fn transition_range(
 }
 
 fn read_spv(bytes: &[u8]) -> Result<Vec<u32>> {
-    if bytes.len() % 4 != 0 {
+    if !bytes.len().is_multiple_of(4) {
         return Err(anyhow!("SPIR-V blob is not 32-bit aligned"));
     }
     Ok(bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect())
 }

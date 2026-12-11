@@ -155,6 +155,7 @@ fn viv_extract(path: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn fsh_png(input: &Path, out: &Path) -> Result<()> {
     let raw = std::fs::read(input).with_context(|| format!("read {}", input.display()))?;
     let bytes = if is_qfs(&raw) {
@@ -253,6 +254,7 @@ fn car_info(game: &Path, name: &str) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn track_obj(game: &Path, name: &str, out: &Path) -> Result<()> {
     let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
     let assets = track::load(&data, name)?;
@@ -339,6 +341,7 @@ mtllib track.mtl
     Ok(())
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn car_obj(game: &Path, name: &str, out: &Path) -> Result<()> {
     let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
     let car = nfs4_assets::car::load(&data, name)?;
@@ -438,6 +441,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn ffn_text(font: &Path, text: &str, out: &Path) -> Result<()> {
     let bytes = std::fs::read(font)?;
     let ffn = nfs4_assets::ffn::parse(&bytes)?;
@@ -829,6 +833,7 @@ fn bnk_wav(path: &Path, slot: usize, variant: usize, out: &Path) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> Result<()> {
     let file = std::fs::File::create(path)?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);

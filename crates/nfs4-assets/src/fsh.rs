@@ -137,7 +137,7 @@ fn decode_entry(
             .get(pal + 16..pal + 16 + pal_count * 2)
             .ok_or(AssetError::Truncated)?;
         let mut colours = Vec::with_capacity(256);
-        for c in pal_bytes.chunks_exact(2) {
+        for c in pal_bytes.as_chunks::<2>().0 {
             let v = u16::from_le_bytes([c[0], c[1]]);
             colours.push(match pal_format {
                 0x2D | 0x23 => {
@@ -165,7 +165,7 @@ fn decode_entry(
     let mut rgba = Vec::with_capacity(w * h * 4);
     match format {
         0x78 => {
-            for px in pixels.chunks_exact(2) {
+            for px in pixels.as_chunks::<2>().0 {
                 let v = u16::from_le_bytes([px[0], px[1]]);
                 rgba.extend_from_slice(&[
                     expand5((v >> 11) & 0x1F),
@@ -176,7 +176,7 @@ fn decode_entry(
             }
         }
         0x7E => {
-            for px in pixels.chunks_exact(2) {
+            for px in pixels.as_chunks::<2>().0 {
                 let v = u16::from_le_bytes([px[0], px[1]]);
                 let a = if v & 0x8000 != 0 { 255 } else { 0 };
                 rgba.extend_from_slice(&[
@@ -188,13 +188,13 @@ fn decode_entry(
             }
         }
         0x7D => {
-            for px in pixels.chunks_exact(4) {
+            for px in pixels.as_chunks::<4>().0 {
                 // on-disk B,G,R,A
                 rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
             }
         }
         0x7F => {
-            for px in pixels.chunks_exact(3) {
+            for px in pixels.as_chunks::<3>().0 {
                 rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
             }
         }

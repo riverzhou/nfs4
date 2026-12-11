@@ -567,6 +567,7 @@ impl ThrashDriver {
     }
 
     /// Screen-space line as a thin quad (HUD needles, debug vectors).
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_line(
         &mut self,
         x0: f32,
@@ -597,6 +598,7 @@ impl ThrashDriver {
     }
 
     /// Axis-aligned textured quad in screen space (menus, HUD, fonts).
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_quad(
         &mut self,
         x: f32,

@@ -101,7 +101,9 @@ impl Bank {
             out.extend(raw.iter().map(|&b| (b as i8 as i16) << 8));
         } else {
             out.extend(
-                raw.chunks_exact(2)
+                raw.as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|c| i16::from_le_bytes([c[0], c[1]])),
             );
         }
@@ -130,7 +132,11 @@ impl Bank {
                     let pred = (data[g] >> 4) as i32;
                     let shift = (data[g] & 0x0F) as i32;
                     let byte = data[g + 1 + w / 2];
-                    let nib = if w % 2 == 0 { byte >> 4 } else { byte & 0x0F };
+                    let nib = if w.is_multiple_of(2) {
+                        byte >> 4
+                    } else {
+                        byte & 0x0F
+                    };
                     (pred, shift, nib as i32)
                 } else {
                     let sh = if c == 0 { 4 } else { 0 };
@@ -396,12 +402,12 @@ fn decode_asf_block(
             for i in 0..n {
                 let packed = *payload.get(cur).ok_or(AssetError::Truncated)?;
                 cur += 1;
-                for c in 0..2 {
+                for (c, state) in st.iter_mut().enumerate() {
                     let sh = if c == 0 { 4 } else { 0 };
                     let nib = ((packed >> sh) & 0x0F) as i32;
                     let pred = ((preds >> sh) & 0x0F) as i32;
                     let shift = ((shifts >> sh) & 0x0F) as i32;
-                    out.push(expand(nib, pred, shift, &mut st[c]));
+                    out.push(expand(nib, pred, shift, state));
                 }
                 let _ = i;
             }
@@ -414,7 +420,9 @@ fn decode_asf_block(
         let end = 4 + n * 2;
         let raw = payload.get(4..end).ok_or(AssetError::Truncated)?;
         out.extend(
-            raw.chunks_exact(2)
+            raw.as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| i16::from_le_bytes([c[0], c[1]])),
         );
         Ok(())

@@ -156,7 +156,7 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
     if n_blocks == 0 || n_blocks > 4096 || num_vroad > 65536 {
         return Err(AssetError::BadValue("FRD block counts"));
     }
-    if (num_vroad + 7) / 8 != n_blocks {
+    if num_vroad.div_ceil(8) != n_blocks {
         log::warn!("FRD: ((numVRoad={num_vroad}+7)/8) != nBlocks={n_blocks}; continuing anyway");
     }
 

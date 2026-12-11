@@ -83,7 +83,7 @@ pub fn load(game: &GameData, name: &str) -> Result<Car, AssetError> {
 
 /// Parse a `carp.txt` value (text format: a description line ending in `(N)`
 /// followed by the value line).
-pub fn carp_value<'a>(carp: &'a str, id: u32) -> Option<&'a str> {
+pub fn carp_value(carp: &str, id: u32) -> Option<&str> {
     let mut lines = carp.lines();
     while let Some(line) = lines.next() {
         let marker = format!("({id})");
@@ -121,10 +121,12 @@ fn numbers(value: &str) -> Vec<f32> {
 impl CarSpec {
     pub fn from_carp(carp: &str) -> Self {
         let get = |id: u32| carp_value(carp, id).map(str::to_string);
-        let mut spec = CarSpec::default();
-        spec.mass = get(2)
-            .and_then(|v| numbers(&v).first().copied())
-            .unwrap_or(1200.0);
+        let mut spec = CarSpec {
+            mass: get(2)
+                .and_then(|v| numbers(&v).first().copied())
+                .unwrap_or(1200.0),
+            ..CarSpec::default()
+        };
         spec.gears = get(3)
             .and_then(|v| numbers(&v).first().copied())
             .unwrap_or(8.0) as u32;

@@ -298,7 +298,7 @@ fn main() -> Result<()> {
 
         if selftest && engine.frames_presented < 4 {
             let mut pixels = vec![0u8; 32 * 32 * 4];
-            for px in pixels.chunks_exact_mut(4) {
+            for px in pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[255, 0, 255, 255]);
             }
             engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
@@ -306,7 +306,7 @@ fn main() -> Result<()> {
 
         if selftest && engine.frames_presented < 4 {
             let mut lock = engine.thrash.lock_window();
-            for px in lock.pixels.chunks_exact_mut(4) {
+            for px in lock.pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[0, 0, 0, 0]);
             }
             let offset = 5 * lock.stride + 5 * 4;

@@ -46,7 +46,7 @@ pub struct Sample {
 
 impl Sample {
     pub fn new(frames: Vec<f32>) -> Result<Self, AudioError> {
-        if frames.is_empty() || frames.len() % 2 != 0 {
+        if frames.is_empty() || !frames.len().is_multiple_of(2) {
             return Err(AudioError::EmptySample);
         }
         let n = frames.len() / 2;
