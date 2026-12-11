@@ -34,6 +34,9 @@ pub struct RenderConfig {
     pub sky: bool,
     pub fog: bool,
     pub hud: bool,
+    /// HUD layout file under DATA/GAMEART (HUD0 4:3 top dials, HUD1 widescreen
+    /// with big dials bottom-right, HUD2 alternate).
+    pub hud_layout: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -73,6 +76,7 @@ impl Default for RenderConfig {
             sky: true,
             fog: true,
             hud: true,
+            hud_layout: "HUD1".into(),
         }
     }
 }

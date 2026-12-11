@@ -135,6 +135,7 @@ fn main() -> Result<()> {
     let mut engine = Engine::new(&window, pw, ph)?;
     engine.show_hud = hud;
     engine.set_environment(cfg.render.fog, cfg.render.sky);
+    engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.camera = Camera::default();
 
     if let (Some(data), Some(track)) = (&data, &track) {
@@ -266,18 +267,25 @@ fn main() -> Result<()> {
         engine.render()?;
 
         if selftest && engine.frames_presented >= 3 {
+            let (ox, oy) = engine.logical_offset();
             let magenta = engine
                 .thrash
-                .read_rect(110, 110, 1, 1)
+                .read_rect(ox + 110, oy + 110, 1, 1)
                 .map(|p| p[0] & 0x00FF_FFFF == 0x00FF_00FF)
                 .unwrap_or(false);
             let green = engine
                 .thrash
-                .read_rect(5, 5, 1, 1)
+                .read_rect(ox + 5, oy + 5, 1, 1)
                 .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
                 .unwrap_or(false);
-            let magenta_px = engine.thrash.read_rect(110, 110, 1, 1).unwrap_or_default();
-            let green_px = engine.thrash.read_rect(5, 5, 1, 1).unwrap_or_default();
+            let magenta_px = engine
+                .thrash
+                .read_rect(ox + 110, oy + 110, 1, 1)
+                .unwrap_or_default();
+            let green_px = engine
+                .thrash
+                .read_rect(ox + 5, oy + 5, 1, 1)
+                .unwrap_or_default();
             log::info!(
                 "selftest pixels: magenta {:08X} green {:08X}",
                 magenta_px.first().copied().unwrap_or(0),

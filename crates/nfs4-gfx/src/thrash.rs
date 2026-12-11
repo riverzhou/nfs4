@@ -214,6 +214,11 @@ impl ThrashDriver {
         self.scratch = None;
     }
 
+    /// Set the 4:3 logical viewport used by the game (letterbox).
+    pub fn set_logical_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
+        self.renderer.set_logical_rect(x, y, width, height);
+    }
+
     /// Screen-space clip rectangle (`THRASH_clip`).
     pub fn set_clip(&mut self, rect: Option<(i32, i32, i32, i32)>) {
         self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {

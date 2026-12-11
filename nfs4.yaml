@@ -23,6 +23,8 @@ render:
   fog: true
   # crosshair / debug HUD.
   hud: true
+  # HUD layout under DATA/GAMEART: HUD1 = big dials bottom-right (reference).
+  hud_layout: HUD1
 
 debug:
   frames: null        # exit after N presented frames

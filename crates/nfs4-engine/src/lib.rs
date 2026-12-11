@@ -42,6 +42,9 @@ pub struct Engine {
     track_start: Option<(glam::Vec3, glam::Vec3)>,
     pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
     sky: Option<Texture>,
+    hud: Option<HudTextures>,
+    hud_layout: String,
+    logical_offset: (u32, u32),
     env: Option<nfs4_assets::track::TrackEnv>,
     fog_enabled: bool,
     sky_enabled: bool,
@@ -79,6 +82,9 @@ impl Engine {
             track_start: None,
             pending_rect: None,
             sky: None,
+            hud: None,
+            hud_layout: "HUD1".into(),
+            logical_offset: (0, 0),
             env: None,
             fog_enabled: true,
             sky_enabled: true,
@@ -110,8 +116,21 @@ impl Engine {
             self.thrash.write_rect(x, y, w as u32, h as u32, &pixels)?;
         }
 
+        // NFS4 draws a 4:3 frame; the reference screenshots show it letterboxed
+        // inside 16:9. Render the scene + HUD in a centred 4:3 logical viewport.
         let (w, h) = self.thrash.extent();
-        let aspect = w as f32 / h.max(1) as f32;
+        let target = 4.0f32 / 3.0;
+        let screen_aspect = w as f32 / h.max(1) as f32;
+        let (lw, lh) = if screen_aspect > target {
+            (h as f32 * target, h as f32)
+        } else {
+            (w as f32, w as f32 / target)
+        };
+        let ox = ((w as f32 - lw) * 0.5) as u32;
+        let oy = ((h as f32 - lh) * 0.5) as u32;
+        self.logical_offset = (ox, oy);
+        self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
+        let aspect = lw / lh.max(1.0);
         let vp: Mat4 = self.camera.view_projection(aspect);
         if self.sky_enabled {
             if let Some(sky) = self.sky {
@@ -120,8 +139,8 @@ impl Engine {
                 self.thrash.draw_quad(
                     0.0,
                     0.0,
-                    w as f32,
-                    h as f32,
+                    lw,
+                    lh,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
@@ -145,8 +164,7 @@ impl Engine {
             None
         };
         self.rvx.clear();
-        self.scene
-            .transform_into(&vp, w as f32, h as f32, fog, &mut self.rvx);
+        self.scene.transform_into(&vp, lw, lh, fog, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         log::debug!("vertices uploaded at {first_vertex}");
 
@@ -163,27 +181,7 @@ impl Engine {
         }
 
         if self.show_hud {
-            self.thrash.set_texture(None);
-            let cx = w as f32 * 0.5;
-            let cy = h as f32 * 0.5;
-            self.thrash.draw_quad(
-                cx - 8.0,
-                cy - 1.0,
-                16.0,
-                2.0,
-                [0.0; 4],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
-            self.thrash.draw_quad(
-                cx - 1.0,
-                cy - 8.0,
-                2.0,
-                16.0,
-                [0.0; 4],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
+            self.draw_hud(lw, lh)?;
         }
 
         log::debug!("frame end");
@@ -264,14 +262,13 @@ impl Engine {
             self.camera.yaw = f.x.atan2(-f.z);
             self.camera.pitch = f.y.clamp(-1.0, 1.0).asin();
         }
+        let layout = self.hud_layout.clone();
+        self.load_hud(data, &layout);
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);
         let sky = assets.env;
-        self.clear_color = 0xFF00_0000
-            | ((sky.sky_bottom[0] as u32) << 16)
-            | ((sky.sky_bottom[1] as u32) << 8)
-            | sky.sky_bottom[2] as u32;
+        self.clear_color = 0xFF00_0000;
         // Bake gradient + sun + SKY.QFS cloud sprites into one full-screen
         // texture. CPU compositing sidesteps the unknown additive blend mode
         // of the sky sprites.
@@ -286,6 +283,67 @@ impl Engine {
             self.scene.triangle_count(),
             self.scene.batches.len()
         );
+        Ok(())
+    }
+
+    fn load_hud(&mut self, data: &GameData, layout: &str) {
+        let hud = match nfs4_assets::hud::load(data, layout) {
+            Ok(h) => h,
+            Err(e) => {
+                log::warn!("HUD not loaded: {e}");
+                return;
+            }
+        };
+        let mut sprites = HashMap::new();
+        for image in hud.fsh.images.iter().flatten() {
+            match self
+                .thrash
+                .alloc_texture(image.width, image.height, &image.rgba)
+            {
+                Ok(tex) => {
+                    sprites.insert(
+                        image.name.to_ascii_lowercase(),
+                        (tex, image.width, image.height),
+                    );
+                }
+                Err(e) => log::warn!("HUD sprite {} upload failed: {e}", image.name),
+            }
+        }
+        self.hud = Some(HudTextures {
+            sprites,
+            layout: hud.layout,
+        });
+        log::info!(
+            "HUD ready: {} sprites",
+            self.hud.as_ref().unwrap().sprites.len()
+        );
+    }
+
+    fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
+        let Some(hud) = &self.hud else { return Ok(()) };
+        self.thrash.state.depth_test = false;
+        for (pos_name, sprite_name) in HUD_MAP {
+            let Some(item) = hud.layout.get(pos_name) else {
+                continue;
+            };
+            if item.width <= 0.0 || item.height <= 0.0 {
+                continue;
+            }
+            let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
+                continue;
+            };
+            self.thrash.set_texture(Some(*tex));
+            self.thrash.draw_quad(
+                item.x * w,
+                item.y * h,
+                item.width * w,
+                item.height * h,
+                [0.0, 0.0, 1.0, 1.0],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+        }
+        self.thrash.state.depth_test = true;
         Ok(())
     }
 
@@ -360,8 +418,18 @@ impl Engine {
             .track_start
             .ok_or_else(|| anyhow::anyhow!("no track loaded"))?;
         let yaw = forward.x.atan2(forward.z);
-        let position = ref_pt + forward * 4.0 + glam::Vec3::Y * 0.05;
+        let position = ref_pt + forward * 7.5 + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)
+    }
+
+    /// Screen-space origin of the 4:3 logical viewport (letterbox offset).
+    pub fn logical_offset(&self) -> (u32, u32) {
+        self.logical_offset
+    }
+
+    /// Select the HUD layout (`render.hud_layout` in `nfs4.yaml`).
+    pub fn set_hud_layout(&mut self, layout: impl Into<String>) {
+        self.hud_layout = layout.into();
     }
 
     /// Toggle the environment layers (YAML `render.sky` / `render.fog`).
@@ -436,6 +504,28 @@ fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha:
         img[i + c] = (dst + (color[c] as f32 - dst) * alpha) as u8;
     }
 }
+
+struct HudTextures {
+    sprites: std::collections::HashMap<String, (Texture, u32, u32)>,
+    layout: nfs4_assets::pos::PosLayout,
+}
+
+const HUD_MAP: &[(&str, &str)] = &[
+    ("Speedometer", "aspd"),
+    ("Tachometer", "atac"),
+    ("BigSpeedometer", "bspd"),
+    ("BigTachometer", "btac"),
+    ("DamageMeter", "damb"),
+    ("Map", "mpfs"),
+    ("Laps", "laps"),
+    ("Position", "posi"),
+    ("RearView", "rear"),
+    ("CopRadar", "radr"),
+    ("OpponentList", "oppl"),
+    ("RacerTickets", "tikr"),
+    ("CopTickets", "tikc"),
+    ("Times", "time"),
+];
 
 fn make_checker_texture(w: u32, h: u32) -> Vec<u8> {
     let mut data = vec![0u8; (w * h * 4) as usize];

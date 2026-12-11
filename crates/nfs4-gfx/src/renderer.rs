@@ -171,6 +171,7 @@ pub struct Renderer {
     last_frame: Vec<u8>,
     last_frame_size: (u32, u32),
     scissor: Option<vk::Rect2D>,
+    logical: vk::Rect2D,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -516,6 +517,10 @@ impl Renderer {
             last_frame: Vec::new(),
             last_frame_size: (0, 0),
             scissor: None,
+            logical: vk::Rect2D {
+                offset: vk::Offset2D { x: 0, y: 0 },
+                extent,
+            },
             window_size: (width, height),
             _extensions: extension_names,
         };
@@ -943,6 +948,20 @@ impl Renderer {
         }
     }
 
+    /// Set the logical game viewport (4:3 letterbox inside the swapchain).
+    pub fn set_logical_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        self.logical = vk::Rect2D {
+            offset: vk::Offset2D {
+                x: x as i32,
+                y: y as i32,
+            },
+            extent: vk::Extent2D { width, height },
+        };
+    }
+
     /// Restrict subsequent draws to a screen-space rectangle.
     pub fn set_scissor(&mut self, rect: Option<vk::Rect2D>) {
         self.scissor = rect;
@@ -1003,22 +1022,15 @@ impl Renderer {
                 .cmd_begin_render_pass(cb, &rp, vk::SubpassContents::INLINE);
 
             let viewport = vk::Viewport {
-                x: 0.0,
-                y: 0.0,
-                width: self.extent.width as f32,
-                height: self.extent.height as f32,
+                x: self.logical.offset.x as f32,
+                y: self.logical.offset.y as f32,
+                width: self.logical.extent.width as f32,
+                height: self.logical.extent.height as f32,
                 min_depth: 0.0,
                 max_depth: 1.0,
             };
             self.device.cmd_set_viewport(cb, 0, &[viewport]);
-            self.device.cmd_set_scissor(
-                cb,
-                0,
-                &[vk::Rect2D {
-                    offset: vk::Offset2D { x: 0, y: 0 },
-                    extent: self.extent,
-                }],
-            );
+            self.device.cmd_set_scissor(cb, 0, &[self.logical]);
             self.scissor = None;
 
             let vb = [self.vertex_buffer.buffer];
@@ -1116,8 +1128,8 @@ impl Renderer {
                 return Ok(());
             }
             let mut data = [0u8; UNIFORM_DATA_SIZE as usize];
-            data[0..4].copy_from_slice(&(self.extent.width as f32).to_le_bytes());
-            data[4..8].copy_from_slice(&(self.extent.height as f32).to_le_bytes());
+            data[0..4].copy_from_slice(&(self.logical.extent.width as f32).to_le_bytes());
+            data[4..8].copy_from_slice(&(self.logical.extent.height as f32).to_le_bytes());
             data[16..20].copy_from_slice(&tint[0].to_le_bytes());
             data[20..24].copy_from_slice(&tint[1].to_le_bytes());
             data[24..28].copy_from_slice(&tint[2].to_le_bytes());
@@ -1140,14 +1152,7 @@ impl Renderer {
             if let Some(rect) = self.scissor {
                 self.device.cmd_set_scissor(cb, 0, &[rect]);
             } else {
-                self.device.cmd_set_scissor(
-                    cb,
-                    0,
-                    &[vk::Rect2D {
-                        offset: vk::Offset2D { x: 0, y: 0 },
-                        extent: self.extent,
-                    }],
-                );
+                self.device.cmd_set_scissor(cb, 0, &[self.logical]);
             }
             log::trace!("draw_range: draw {index_count} idx at {first_index}/{first_vertex}");
             self.device

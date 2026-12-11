@@ -15,6 +15,7 @@ pub mod car;
 pub mod fce;
 pub mod frd;
 pub mod fsh;
+pub mod hud;
 pub mod ini;
 pub mod pos;
 pub mod text;
