@@ -1453,6 +1453,59 @@ impl Engine {
         }
         let scale = h / 480.0;
 
+        // Live minimap: project the VRoad centreline into the Map rect and mark
+        // the player (the HUD sprite only supplies the panel frame).
+        if let Some(map) = hud.layout.get("Map") {
+            if map.width > 0.0 && map.height > 0.0 {
+                if let Some(sp) = &self.spline {
+                    let (mut mn, mut mx) =
+                        (glam::Vec2::splat(f32::MAX), glam::Vec2::splat(f32::MIN));
+                    for (p, _, _) in &sp.pts {
+                        mn = mn.min(glam::Vec2::new(p.x, p.z));
+                        mx = mx.max(glam::Vec2::new(p.x, p.z));
+                    }
+                    let size = (mx - mn).max(glam::Vec2::splat(1.0));
+                    let pad = 4.0f32;
+                    let map_w = map.width * w - pad * 2.0;
+                    let map_h = map.height * h - pad * 2.0;
+                    let sc = (map_w / size.x).min(map_h / size.y);
+                    let ox = map.x * w + pad + (map_w - size.x * sc) * 0.5;
+                    let oy = map.y * h + pad + (map_h - size.y * sc) * 0.5;
+                    let project = |p: glam::Vec3| -> (f32, f32) {
+                        (ox + (p.x - mn.x) * sc, oy + (p.z - mn.y) * sc)
+                    };
+                    let mut prev: Option<(f32, f32)> = None;
+                    for (p, _, _) in &sp.pts {
+                        let cur = project(*p);
+                        if let Some((px, py)) = prev {
+                            let _ = self.thrash.draw_line(
+                                px,
+                                py,
+                                cur.0,
+                                cur.1,
+                                1.5,
+                                0xFFFF_FFFF,
+                                [1.0; 4],
+                            );
+                        }
+                        prev = Some(cur);
+                    }
+                    if let Some(car) = &self.car {
+                        let (cx, cy) = project(car.pos);
+                        let _ = self.thrash.draw_quad(
+                            cx - 3.0,
+                            cy - 3.0,
+                            6.0,
+                            6.0,
+                            [0.0; 4],
+                            0xFFFF_D040,
+                            [1.0; 4],
+                        );
+                    }
+                }
+            }
+        }
+
         // The HUD.QFS "laps"/"time" strips contain baked sample values; clear
         // the numeric region before drawing live text so it does not double.
         self.thrash.set_texture(None);

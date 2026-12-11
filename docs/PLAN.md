@@ -404,3 +404,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   日志 `menu: fog -> false`、`settings saved to cache/settings.yaml`，
   文件内容 `fog: false / hud: true / opponent_list: true`；
 - 仍未做：三缓冲/视角/音效等选项持久化（未映射）。
+
+### 148 轮：动态小地图叠加
+
+- 在 HUD `Map` 矩形内把 VRoad 中心线投影成白色折线，并画玩家黄点；
+- HUD.QFS 原版地图底图保留（轮廓与之一致，叠加用于实时玩家位置）；
+- 尺寸/比例取自样条包围盒 + 内边距，随赛道自适应。
