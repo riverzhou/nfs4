@@ -95,6 +95,8 @@ pub struct SyncConfig {
     pub mode: crate::timing::SyncMode,
     /// Fixed timestep for `mode: fixed` (original game ran at 30/60 Hz).
     pub fixed_hz: u32,
+    /// Warn when |video - audio| exceeds this many milliseconds.
+    pub max_drift_ms: f32,
 }
 
 impl Default for SyncConfig {
@@ -102,6 +104,7 @@ impl Default for SyncConfig {
         Self {
             mode: crate::timing::SyncMode::AudioMaster,
             fixed_hz: 60,
+            max_drift_ms: 100.0,
         }
     }
 }

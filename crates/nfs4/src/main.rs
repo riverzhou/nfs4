@@ -237,6 +237,8 @@ fn main() -> Result<()> {
     let mut last = Instant::now();
     let mut pacer = nfs4_engine::timing::FramePacer::new(cfg.sync.mode, cfg.sync.fixed_hz);
     let mut frames = 0u64;
+    let av_start = Instant::now();
+    let mut av_max_drift_ms = 0.0f32;
     let mut log_timer = Instant::now();
 
     'run: loop {
@@ -323,6 +325,12 @@ fn main() -> Result<()> {
             }
         }
         engine.render()?;
+        if let Some(audio) = &audio_engine {
+            let audio_s = audio.frame_clock() as f32 / audio.rate as f32;
+            let video_s = av_start.elapsed().as_secs_f32();
+            let drift_ms = (video_s - audio_s).abs() * 1000.0;
+            av_max_drift_ms = av_max_drift_ms.max(drift_ms);
+        }
 
         if selftest && engine.frames_presented >= 3 {
             let (ox, oy) = engine.logical_offset();
@@ -369,10 +377,18 @@ fn main() -> Result<()> {
 
     if let Some(audio) = &audio_engine {
         log::info!(
-            "audio: {} frames mixed, latency {:.1} ms",
+            "audio: {} frames mixed, latency {:.1} ms, max A/V drift {:.1} ms",
             audio.frame_clock(),
-            audio.latency_ms()
+            audio.latency_ms(),
+            av_max_drift_ms
         );
+        if av_max_drift_ms > cfg.sync.max_drift_ms {
+            log::warn!(
+                "A/V drift {:.1} ms exceeds sync.max_drift_ms ({:.1})",
+                av_max_drift_ms,
+                cfg.sync.max_drift_ms
+            );
+        }
     }
     log::info!("shutting down");
     Ok(())

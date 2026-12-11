@@ -41,6 +41,14 @@ sync:
   fixed_hz: 60
 ```
 
+## 漂移监控（本轮新增）
+
+- 主循环每帧计算 `audio_s = frame_clock / rate` 与 `video_s = 启动至今`；
+- 记录最大 `|video − audio|`，退出时输出；超过 `sync.max_drift_ms`（默认 100）告警；
+- **dummy 驱动不适合验证漂移**（回调不按实时推进，实测 126–215 ms 属预期），
+  真实设备/CI 上用 `SDL_AUDIODRIVER` 默认后端再验证；
+- 自动校正（视频等待/跳步）暂未启用：需真实设备数据后再定阈值，避免误伤。
+
 ## 已实现
 
 - `nfs4-engine::timing::{AudioClock, FramePacer, SyncMode}`；
