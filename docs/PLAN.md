@@ -549,3 +549,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   - `PSE_QUITBUTTON` → `quit_requested` 退出；
   - `SAVE_REPLAY` → 记录“未实现”（待 rp4 格式）；
 - `Engine` 记录 track data/car name 以便重开。
+
+### 167 轮：3400 路面格纹来源排查（负结果）
+
+- 逐 chunk 渲染确认：chunk 4 单独渲染为正常灰色沥青；chunk 0 单独渲染即出现格纹，
+  说明格纹来自 chunk 0 的贴地大面（CLA3/WARN/0SH1/FTYL 等）；
+- 尝试把 chunk 0 标为“地面垫层”并加负向 depth bias → 起点/3400 的沥青整段消失
+  （说明部分路段沥青本身就在 chunk 0），已回退；
+- 结论：需按“同一位置多层时保留最高优先级材质”的规则处理（如按多边形面积/纹理类别），
+  留待后续用原版绘制顺序/状态还原。
