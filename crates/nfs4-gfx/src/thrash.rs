@@ -92,6 +92,68 @@ pub struct Texture(pub u32);
 
 /// Subset of the original `RENDERER_MODULE_*` state constants that the
 /// rebuilt engine uses today. Values are kept identical to AZHS.
+/// THRASH state value: the ABI passes `void*`, so keep the three meanings apart.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StateValue {
+    U32(u32),
+    F32(f32),
+    /// Pointer payload (texture, palette, lambdas, guard bands).
+    Ptr(*mut core::ffi::c_void),
+}
+
+impl StateValue {
+    pub fn as_u32(self) -> u32 {
+        match self {
+            StateValue::U32(v) => v,
+            StateValue::F32(v) => v.to_bits(),
+            StateValue::Ptr(p) => p as usize as u32,
+        }
+    }
+
+    pub fn as_ptr(self) -> *mut core::ffi::c_void {
+        match self {
+            StateValue::Ptr(p) => p,
+            StateValue::U32(v) => v as usize as *mut core::ffi::c_void,
+            StateValue::F32(v) => v.to_bits() as usize as *mut core::ffi::c_void,
+        }
+    }
+
+    pub fn as_f32(self) -> f32 {
+        match self {
+            StateValue::F32(v) => v,
+            StateValue::U32(v) => f32::from_bits(v),
+            StateValue::Ptr(p) => p as usize as f32,
+        }
+    }
+}
+
+impl From<u32> for StateValue {
+    fn from(v: u32) -> Self {
+        StateValue::U32(v)
+    }
+}
+
+impl From<f32> for StateValue {
+    fn from(v: f32) -> Self {
+        StateValue::F32(v)
+    }
+}
+
+impl From<*mut core::ffi::c_void> for StateValue {
+    fn from(p: *mut core::ffi::c_void) -> Self {
+        StateValue::Ptr(p)
+    }
+}
+
+/// Pipeline cache key, mirroring vulkana's `d/z/c/b` combinations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewStateKey {
+    pub depth: bool,
+    pub zwrite: bool,
+    pub cull: bool,
+    pub blend: bool,
+}
+
 pub mod state {
     // Values recovered from AZHS `RendererModule.Basic.hxx` / the retail DX7
     // renderer. The high 16 bits may carry a texture stage index.
@@ -103,6 +165,10 @@ pub mod state {
     pub const ALPHA_BLEND: u32 = 10;
     pub const TEXTURE_ADDRESS: u32 = 13;
     pub const FOG: u32 = 21;
+    /// Gamma modifier, float bit pattern (AZHS `SELECT_GAMMA_CONTROL_STATE`).
+    pub const GAMMA: u32 = 46;
+    /// Flip rate / toggle state.
+    pub const TOGGLE: u32 = 60;
     pub const ALPHA_TEST: u32 = 36;
     pub const ZWRITE: u32 = 57;
     /// Queried by the game for guard-band tuning.
@@ -115,7 +181,7 @@ pub struct ThrashDriver {
     current_texture: Option<Texture>,
     scratch: Option<(Texture, u32, u32)>,
     lock_pending: Option<Vec<u8>>,
-    u32_states: std::collections::HashMap<u32, u32>,
+    states: std::collections::HashMap<u32, StateValue>,
     pub state: ThrashState,
     pub clear_color: u32,
 }
@@ -154,7 +220,7 @@ impl ThrashDriver {
             current_texture: None,
             scratch: None,
             lock_pending: None,
-            u32_states: std::collections::HashMap::new(),
+            states: std::collections::HashMap::new(),
             state: ThrashState::default(),
             clear_color: 0,
         })
@@ -339,9 +405,16 @@ impl ThrashDriver {
     /// `_THRASH_setstate@8`: the low 16 bits select the state, the high 16
     /// bits may carry a texture stage. Unknown states are still recorded so
     /// `get_state` (and therefore the game) sees a stable value.
-    pub fn set_state(&mut self, state: u32, value: u32) {
+    /// Store a THRASH state value.
+    ///
+    /// The original passes `void*`: most states are u32, some (gamma, fog
+    /// density) are float bit patterns, and a few (texture/palette/lambdas/
+    /// guard bands) are pointers. `StateValue` keeps that distinction.
+    pub fn set_state(&mut self, state: u32, value: impl Into<StateValue>) {
+        let value = value.into();
         let key = state & 0xFFFF;
-        self.u32_states.insert(key, value);
+        self.states.insert(key, value);
+        let value = value.as_u32();
         match key {
             state::ZBUFFER => self.state.depth_test = value != 0,
             state::ZWRITE => self.state.depth_write = value != 0,
@@ -356,11 +429,36 @@ impl ThrashDriver {
 
     /// `_THRASH_getstate@4`.
     pub fn get_state(&self, state: u32) -> u32 {
-        self.u32_states.get(&(state & 0xFFFF)).copied().unwrap_or(0)
+        self.states
+            .get(&(state & 0xFFFF))
+            .map(|v| v.as_u32())
+            .unwrap_or(0)
     }
 
-    pub fn state_snapshot(&self) -> &std::collections::HashMap<u32, u32> {
-        &self.u32_states
+    /// Float-typed state (gamma 46, fog density 14).
+    pub fn set_state_f32(&mut self, state: u32, value: f32) {
+        self.set_state(state, value);
+    }
+
+    pub fn get_state_f32(&self, state: u32) -> f32 {
+        self.states
+            .get(&(state & 0xFFFF))
+            .map(|v| v.as_f32())
+            .unwrap_or(0.0)
+    }
+
+    /// Pipeline-relevant render state (vulkana keys pipelines by these four).
+    pub fn view_state_key(&self) -> ViewStateKey {
+        ViewStateKey {
+            depth: self.state.depth_test,
+            zwrite: self.state.depth_write,
+            cull: self.state.cull,
+            blend: self.state.alpha_blend,
+        }
+    }
+
+    pub fn state_snapshot(&self) -> &std::collections::HashMap<u32, StateValue> {
+        &self.states
     }
 
     pub fn set_clear_color(&mut self, argb: u32) {
@@ -527,5 +625,32 @@ mod tests {
     #[test]
     fn color_packing() {
         assert_eq!(d3dcolor(255, 0, 128, 255), 0xFF00_80FF);
+    }
+
+    #[test]
+    fn state_value_keeps_float_bits() {
+        let v = StateValue::from(1.5f32);
+        assert_eq!(v.as_f32(), 1.5);
+        assert_eq!(v.as_u32(), 1.5f32.to_bits());
+        assert_eq!(StateValue::from(7u32).as_u32(), 7);
+    }
+
+    #[test]
+    fn state_value_pointer_roundtrip() {
+        let mut word = 0xDEAD_BEEFu32;
+        let ptr = &mut word as *mut u32 as *mut core::ffi::c_void;
+        let v = StateValue::from(ptr);
+        assert_eq!(v.as_ptr(), ptr);
+        assert_eq!(v.as_u32(), ptr as usize as u32);
+    }
+
+    #[test]
+    fn state_ids_match_azhs() {
+        assert_eq!(state::ZBUFFER, 4);
+        assert_eq!(state::ZWRITE, 57);
+        assert_eq!(state::CULL, 2);
+        assert_eq!(state::ALPHA_BLEND, 10);
+        assert_eq!(state::GAMMA, 46);
+        assert_eq!(state::TOGGLE, 60);
     }
 }

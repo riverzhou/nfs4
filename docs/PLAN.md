@@ -42,6 +42,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 | 纹理质量 | mip 链自动生成（✅） | 远景无摩尔纹/无闪烁 |
 | 车辆 | UV 修复后 B911 车身/车轮/涂装正确（✅）；损伤/LOD/多涂装/内饰待接 | `--car-view` 特写对照 |
 
+### 渲染状态（按 REBUILD_ARCHITECTURE 开始实现）
+
+- ✅ `StateValue`（U32/F32/Ptr）+ `state::GAMMA=46/TOGGLE=60` + `ViewStateKey`；
+- ⬜ PushConstants 14 项、雾三模式、alpha test、gamma、depth bias（着色器移植）；
+- ⬜ 管线缓存 `(depth,zwrite,cull,blend)` 接入 renderer。
+
 ### R1 视觉正确性（进行中）
 
 - ✅ 定位并默认跳过 chunk 2（低细节重叠层）与 chunk 6（地平线），路面不再出现棕/灰斑块；

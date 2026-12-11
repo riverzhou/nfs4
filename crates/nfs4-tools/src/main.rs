@@ -457,10 +457,7 @@ fn ffn_text(font: &Path, text: &str, out: &Path) -> Result<()> {
 
 fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
     let bytes = std::fs::read(path)?;
-    let module = naga::front::spv::parse_u8_slice(
-        &bytes,
-        &naga::front::spv::Options::default(),
-    )?;
+    let module = naga::front::spv::parse_u8_slice(&bytes, &naga::front::spv::Options::default())?;
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::all(),
@@ -473,7 +470,12 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
     )?;
     if let Some(out) = out {
         std::fs::write(out, &text)?;
-        println!("{} -> {} ({} bytes)", path.display(), out.display(), text.len());
+        println!(
+            "{} -> {} ({} bytes)",
+            path.display(),
+            out.display(),
+            text.len()
+        );
     } else {
         println!("{text}");
     }
