@@ -32,7 +32,7 @@
 - 音频：`nfs4-audio` 混音器 + SDL3 输出 + BNK 适配 + 15 slot 引擎声 + 滑移/撞击 +
   3D 声像 + 采样级事件 + A/V 漂移监控；
 - 工具：verify（1,279 文件）、资源导出、`ltb-info/curve-dump/spv-dump`；
-- 质量门：`scripts/verify_platform.sh` 一键；fmt/clippy(0 warning)/58 tests/selftest/verify 全绿。
+- 质量门：`scripts/verify_platform.sh` 一键；fmt/clippy(0 warning)/60 tests/selftest/verify 全绿。
 
 ## 4. 未完成（下一阶段）
 

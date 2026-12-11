@@ -4,7 +4,7 @@
 更清晰纹理），但不得以“简化”为由砍功能。
 
 **阶段状态（round 59/60）**：逆向完成（exe 6,369 / vulkana 1,525 / eacsnd 296 函数）；
-渲染/音频/驾驶/HUD/菜单预览可运行；clippy 0 warning、58 tests、selftest/verify 全绿；
+渲染/音频/驾驶/HUD/菜单预览可运行；clippy 0 warning、60 tests、selftest/verify 全绿；
 P1 标线/云层/LOD、P2 悬挂/AI、P3 MicroTalk/音乐流、P4 菜单树/生涯、P5 实机仍待完成。
 
 **历史进度（round 14/14）**：P1 大部分渲染/HUD/车辆已可用，道路标线与云层未完成；

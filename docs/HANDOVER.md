@@ -38,7 +38,7 @@ fmt/clippy(-D warnings)/build/test/selftest/verify/截图；Windows 11 实测全
 ## 3. 最近一次验收（本机，Windows 11 + RTX 4090）
 
 ```
-fmt OK · clippy 0 warnings · build OK · 58 tests
+fmt OK · clippy 0 warnings · build OK · 60 tests
 --selftest PASS（writerect/readrect + lockwindow 回读）
 verify OK（1,279 文件：92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH /
             4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 18,904 字符串）
