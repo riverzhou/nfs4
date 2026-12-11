@@ -103,7 +103,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 对手 AI | 🟡 部分 | 7 台对手沿 VRoad 样条行驶（橡皮筋配速、车道偏移、4 种车色）；无碰撞/超车逻辑，HUD 名次列表未接 |
 | 比赛规则 | 🟡 部分 | 圈数/最佳圈速/终点覆盖层（FINISH + POSITION + BEST LAP）已接（回绕判定，1 单测；`NFS4_FINISH_TEST=1` 可预览）；名次结算/对手完赛未做 |
 | 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
-| 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；MicroTalk（codec 9）与音乐流式未接 |
+| 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；ASF 背景音乐循环已接（`audio.music`）；MicroTalk 与流式未接 |
 | 菜单 / 生涯 / 网络 / 电影 | 🟡 菜单预览 | `--menu` 覆盖层（FFN 文本、Enter 进入）已可用；`.MNU`/`FEART`/`TEXT.*` 选项树、生涯/CDB、网络、MAD 未接 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |
 | macOS / Linux | 🟡 待实机验证 | `scripts/verify_platform.sh` 一键验收（Windows 全绿）；macOS 26/KosmicKrisp、Ubuntu 26.04/lavapipe 未实机，见 [PLATFORM_VERIFICATION.md](docs/PLATFORM_VERIFICATION.md) |

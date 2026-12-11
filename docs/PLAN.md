@@ -265,3 +265,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   selftest/verify（1,279 文件）/截图；
 - 代码 11,874 行 Rust，154 次提交；
 - 当前验收：R1 ✅；R2/R3/R4/R5/R6/T1/T2/T4/H4/H5 🟡；其余菜单/隧道灯带仍待完善。
+
+### 125 轮：背景音乐（ASF 解码循环）
+
+- `AudioConfig.music`（YAML，默认 null）：填 `GAME1` 即加载 `DATA/AUDIO/MUSIC/GAME1.ASF`；
+- 解码 → 重采样到设备率 → 作为循环 voice 以 0.35 增益播放；
+- 验证（dummy 驱动）：日志 `music: GAME1.ASF loop started`，混音帧推进 16,896；
+- 未做：流式解码（当前整曲解码进内存）、MicroTalk、音乐切换/淡入淡出。

@@ -271,6 +271,8 @@ pub struct Engine {
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
     engine_voices: Vec<u64>,
+    music_voice: Option<u64>,
+    audio_rate: u32,
     engine_slots: usize,
     skid_voice: Option<u64>,
     impact_cooldown: f32,
@@ -346,6 +348,8 @@ impl Engine {
             alpha_test: None,
             audio: None,
             engine_voices: Vec::new(),
+            music_voice: None,
+            audio_rate: 48_000,
             engine_slots: 0,
             skid_voice: None,
             impact_cooldown: 0.0,
@@ -1622,6 +1626,28 @@ impl Engine {
     }
 
     /// Share the audio state with the engine so car sounds can be driven.
+    /// Decode `DATA/AUDIO/MUSIC/<name>.ASF` and loop it in the background.
+    pub fn start_music(&mut self, data: &GameData, name: &str) -> Result<()> {
+        let Some(state) = self.audio.clone() else {
+            return Ok(());
+        };
+        let bytes = data.read(&format!("DATA/AUDIO/MUSIC/{name}.ASF"))?;
+        let stream = nfs4_assets::audio::parse_asf(&bytes)?;
+        let (pcm, channels, rate) = stream.decode()?;
+        let sample = nfs4_audio::bank::pcm_to_sample(&pcm, channels, rate, self.audio_rate, 0, 0)
+            .map_err(|e| anyhow::anyhow!("music: {e}"))?;
+        if let Ok(mut guard) = state.lock() {
+            guard.add_clip("music", std::sync::Arc::new(sample));
+            self.music_voice = guard.play_looping("music", 0.35, 0.0);
+        }
+        log::info!("music: {name}.ASF loop started");
+        Ok(())
+    }
+
+    pub fn set_audio_rate(&mut self, rate: u32) {
+        self.audio_rate = rate;
+    }
+
     pub fn attach_audio(
         &mut self,
         state: std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>,

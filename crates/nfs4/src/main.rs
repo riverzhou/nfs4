@@ -174,6 +174,7 @@ fn main() -> Result<()> {
     if let Some(audio) = &audio_engine {
         engine.attach_audio(audio.state.clone());
     }
+    engine.set_audio_rate(cfg.audio.sample_rate);
     engine.show_hud = hud;
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
@@ -192,6 +193,14 @@ fn main() -> Result<()> {
     engine.steer_bias = cfg.debug.steer_bias;
     engine.lateral_offset = cfg.debug.lateral_offset;
     engine.camera = Camera::default();
+
+    if cfg.audio.enabled {
+        if let (Some(data), Some(music)) = (&data, cfg.audio.music.as_ref()) {
+            if let Err(e) = engine.start_music(data, music) {
+                log::warn!("music {music} not started: {e:#}");
+            }
+        }
+    }
 
     if args.menu {
         if let Some(data) = &data {
