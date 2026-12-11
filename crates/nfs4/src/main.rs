@@ -194,6 +194,11 @@ fn main() -> Result<()> {
     engine.camera = Camera::default();
 
     if args.menu {
+        if let Some(data) = &data {
+            if let Err(e) = engine.load_menu_page(data, "DATA/MENUS/ADVGRPH.MNU") {
+                log::warn!("menu page failed: {e:#}");
+            }
+        }
         engine.set_menu(vec![
             "HIGH STAKES".to_string(),
             "PRESS ENTER TO RACE".to_string(),

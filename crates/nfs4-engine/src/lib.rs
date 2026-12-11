@@ -70,6 +70,19 @@ const RIVAL_NAMES: [&str; 8] = [
     "Bogey", "Ace", "Wild 1", "Sleepy", "Bully", "Scream", "Gotcha", "River",
 ];
 
+/// One widget from a `.MNU` page, laid out in the original 640x480 space.
+struct MenuWidget {
+    kind: String,
+    x: f32,
+    y: f32,
+    label: String,
+    percent: f32,
+}
+
+struct MenuPage {
+    widgets: Vec<MenuWidget>,
+}
+
 struct Rival {
     mesh: Mesh,
     name: String,
@@ -219,6 +232,7 @@ pub struct Engine {
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
     menu_lines: Vec<String>,
+    menu_page: Option<MenuPage>,
     rivals: Vec<Rival>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
@@ -291,6 +305,7 @@ impl Engine {
             autodrive: false,
             start_s: 0.0,
             menu_lines: Vec::new(),
+            menu_page: None,
             rivals: Vec::new(),
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
@@ -1645,13 +1660,46 @@ impl Engine {
     }
 
     /// Output gamma and optional alpha test (renderer states 46/36/64).
+    /// Load a `.MNU` page (layout only; symbolic text ids are prettified for
+    /// now because the id→string table lives in the original executable).
+    pub fn load_menu_page(&mut self, data: &GameData, path: &str) -> Result<()> {
+        let bytes = data.read(path)?;
+        let mnu = nfs4_assets::mnu::parse(&bytes)?;
+        let mut widgets = Vec::new();
+        for section in &mnu.sections {
+            let kind = section.name.to_ascii_lowercase();
+            if !matches!(kind.as_str(), "slider" | "button" | "cascade" | "text") {
+                continue;
+            }
+            let label = section
+                .get("codelink")
+                .or_else(|| section.get("text"))
+                .map(prettify_symbol)
+                .unwrap_or_default();
+            let percent = section
+                .get_f32("r0_val")
+                .map(|v| (v / 100.0).clamp(0.0, 1.0))
+                .unwrap_or(0.5);
+            widgets.push(MenuWidget {
+                kind,
+                x: section.get_f32("x").unwrap_or(0.0),
+                y: section.get_f32("y").unwrap_or(0.0),
+                label,
+                percent,
+            });
+        }
+        log::info!("menu page {path}: {} widgets", widgets.len());
+        self.menu_page = Some(MenuPage { widgets });
+        Ok(())
+    }
+
     /// Show a full-screen text overlay (empty = no menu).
     pub fn set_menu(&mut self, lines: Vec<String>) {
         self.menu_lines = lines;
     }
 
     pub fn menu_active(&self) -> bool {
-        !self.menu_lines.is_empty()
+        !self.menu_lines.is_empty() || self.menu_page.is_some()
     }
 
     fn text_width(&self, text: &str, scale: f32) -> f32 {
@@ -1664,6 +1712,59 @@ impl Engine {
     }
 
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
+        if let Some(page) = self.menu_page.take() {
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            self.thrash
+                .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0xC800_0000, [1.0; 4])?;
+            let sx = w / 640.0;
+            let sy = h / 480.0;
+            let scale = (h / 480.0) * 0.75;
+            for widget in &page.widgets {
+                let x = widget.x * sx;
+                let y = widget.y * sy;
+                match widget.kind.as_str() {
+                    "slider" => {
+                        let bar_w = 90.0 * sx;
+                        self.thrash.set_texture(None);
+                        self.thrash.draw_quad(
+                            x,
+                            y + 6.0 * sy,
+                            bar_w,
+                            6.0 * sy,
+                            [0.0; 4],
+                            0xFF20_3050,
+                            [1.0; 4],
+                        )?;
+                        self.thrash.draw_quad(
+                            x + widget.percent * bar_w,
+                            y + 2.0 * sy,
+                            6.0 * sx,
+                            14.0 * sy,
+                            [0.0; 4],
+                            0xFFFF_D040,
+                            [1.0; 4],
+                        )?;
+                    }
+                    "button" | "cascade" => {
+                        self.thrash.set_texture(None);
+                        self.thrash.draw_quad(
+                            x - 4.0 * sx,
+                            y - 2.0 * sy,
+                            120.0 * sx,
+                            18.0 * sy,
+                            [0.0; 4],
+                            0x8020_3050,
+                            [1.0; 4],
+                        )?;
+                    }
+                    _ => {}
+                }
+                self.draw_text(&widget.label, x, y, scale, 0xFFFF_FFFF)?;
+            }
+            self.menu_page = Some(page);
+            return Ok(());
+        }
         if self.menu_lines.is_empty() {
             return Ok(());
         }
@@ -1863,6 +1964,24 @@ fn add_road_markings(
             alpha_test: false,
         });
     }
+}
+
+/// Turn `GAMMA_INTENSITY`/`kEnum1704` into a readable label.
+fn prettify_symbol(symbol: &str) -> String {
+    if let Some(rest) = symbol.strip_prefix("kEnum") {
+        return format!("#{rest}");
+    }
+    let mut out = String::new();
+    for (i, ch) in symbol.chars().enumerate() {
+        if ch == '_' {
+            out.push(' ');
+        } else if i == 0 || symbol.as_bytes().get(i.wrapping_sub(1)) == Some(&b' ') {
+            out.push(ch.to_ascii_uppercase());
+        } else {
+            out.push(ch.to_ascii_lowercase());
+        }
+    }
+    out
 }
 
 /// True when the arc position wrapped past the start line.

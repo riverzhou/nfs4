@@ -214,3 +214,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 新增 `nfs4_assets::mnu` 解析器（2 单测）与 `nfs4-tools mnu-info`；
 - 实测 `ADVGRPH.MNU`：25 个段（slider/button/cascade），字段齐全；
 - 注意：MNU 是原版菜单资产，解析它不违反“本项目配置仅 YAML”的规则。
+
+### 119 轮：MNU 页面渲染（P4）
+
+- `Engine::load_menu_page`：读取 `DATA/MENUS/*.MNU`，按 640×480 坐标系绘制
+  slider（底条+滑钮）、button/cascade（底板）与标签；
+- 标签暂由 `codelink` 美化（`TRIPPLEBUFFER`→"Tripplebuffer"）；`kEnum####` 显示为 `#####`，
+  因为原版 id→字符串表在 exe 内，尚未还原；
+- 截图 `docs/images/menu_mnu.png`：ADVGRPH 页 22 个控件按数据坐标摆放；
+- 下一步：TEXT 绑定、菜单输入/焦点、页面跳转。
