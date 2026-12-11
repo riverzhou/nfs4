@@ -329,3 +329,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 双音警笛（700/950 Hz 每 0.35 s 交替）作为循环 voice，增益随距离
   （70 m 内线性，上限 0.55）、左右随横向偏移；
 - 实测（dummy 驱动）：`siren voice Some(1)`，混音推进正常。
+
+### 134 轮：后视镜二次 pass 回退
+
+- 调试确认：scissor 内的第二次场景 pass 只画出少量几何（深度/裁剪交互未解），
+  并会与 HUD 烘焙镜面叠加成脏画面；
+- 已整体移除 `draw_rear_view`，恢复原版 HUD 镜面贴图；H4 回到 ❌；
+- 结论：正确做法是离屏 render target（颜色+深度）再贴到镜面，而不是同帧 scissor 复绘。
