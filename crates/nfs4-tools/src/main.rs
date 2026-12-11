@@ -62,6 +62,12 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Dump a HUD layout file (`*.POS`).
     PosDump { file: PathBuf },
+    /// Disassemble a SPIR-V shader to WGSL (for driver shader comparison).
+    SpvDump {
+        file: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Render text with a FNTF font to PNG.
     FfnText {
         font: PathBuf,
@@ -93,6 +99,7 @@ fn main() -> Result<()> {
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
         Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),
+        Cmd::SpvDump { file, out } => spv_dump(&file, out.as_deref()),
         Cmd::BnkWav {
             file,
             slot,
@@ -445,6 +452,31 @@ fn ffn_text(font: &Path, text: &str, out: &Path) -> Result<()> {
         w,
         h
     );
+    Ok(())
+}
+
+fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let module = naga::front::spv::parse_u8_slice(
+        &bytes,
+        &naga::front::spv::Options::default(),
+    )?;
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&module)?;
+    let text = naga::back::wgsl::write_string(
+        &module,
+        &info,
+        naga::back::wgsl::WriterFlags::EXPLICIT_TYPES,
+    )?;
+    if let Some(out) = out {
+        std::fs::write(out, &text)?;
+        println!("{} -> {} ({} bytes)", path.display(), out.display(), text.len());
+    } else {
+        println!("{text}");
+    }
     Ok(())
 }
 
