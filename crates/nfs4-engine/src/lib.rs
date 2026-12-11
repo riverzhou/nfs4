@@ -41,6 +41,8 @@ pub struct RaceState {
     pub racers: u32,
     pub time: f32,
     pub best: Option<f32>,
+    pub lap_start: f32,
+    pub finished: bool,
 }
 
 impl Default for RaceState {
@@ -52,6 +54,8 @@ impl Default for RaceState {
             racers: 8,
             time: 0.0,
             best: None,
+            lap_start: 0.0,
+            finished: false,
         }
     }
 }
@@ -215,6 +219,7 @@ pub struct Engine {
     pub start_s: f32,
     menu_lines: Vec<String>,
     rivals: Vec<Rival>,
+    last_player_s: f32,
     pub steer_bias: f32,
     pub lateral_offset: f32,
     pub wall_hits: u64,
@@ -284,6 +289,7 @@ impl Engine {
             start_s: 0.0,
             menu_lines: Vec::new(),
             rivals: Vec::new(),
+            last_player_s: 0.0,
             steer_bias: 0.0,
             lateral_offset: 0.0,
             wall_hits: 0,
@@ -507,6 +513,22 @@ impl Engine {
                     guard.set_voice(id, 1.0, g);
                 }
             }
+        }
+
+        // Lap / finish detection: a wrap of the player's arc triggers a lap.
+        if let (Some(sp), Some(car)) = (self.spline.clone(), self.car.as_ref()) {
+            let total = sp.total().max(1.0);
+            let s = sp.arc[sp.nearest_index(car.pos)];
+            if lap_wrapped(self.last_player_s, s, total) && self.race.lap <= self.race.laps {
+                self.race.lap += 1;
+                let lap_time = self.race.time - self.race.lap_start;
+                self.race.best = Some(self.race.best.map_or(lap_time, |b| b.min(lap_time)));
+                self.race.lap_start = self.race.time;
+                if self.race.lap > self.race.laps {
+                    self.race.finished = true;
+                }
+            }
+            self.last_player_s = s;
         }
     }
 
@@ -733,6 +755,16 @@ impl Engine {
             }
         }
 
+        if self.race.finished {
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            self.thrash
+                .draw_quad(0.0, 0.0, lw, lh, [0.0; 4], 0x9000_0000, [1.0; 4])?;
+            let text = "FINISH";
+            let scale = (lh / 480.0) * 2.4;
+            let tw = self.text_width(text, scale);
+            self.draw_text(text, (lw - tw) * 0.5, lh * 0.42, scale, 0xFFFF_D040)?;
+        }
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
@@ -1744,6 +1776,11 @@ fn add_road_markings(
     }
 }
 
+/// True when the arc position wrapped past the start line.
+fn lap_wrapped(prev: f32, now: f32, total: f32) -> bool {
+    prev > total * 0.85 && now < total * 0.15
+}
+
 fn self_car_index(sp: &Spline, p: glam::Vec3) -> usize {
     sp.nearest_index(p)
 }
@@ -1849,6 +1886,14 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lap_wrap_detection() {
+        assert!(lap_wrapped(3900.0, 20.0, 4000.0));
+        assert!(!lap_wrapped(2000.0, 20.0, 4000.0));
+        assert!(!lap_wrapped(3900.0, 3000.0, 4000.0));
+        assert!(lap_wrapped(3950.0, 0.0, 4000.0));
+    }
 
     #[test]
     fn skid_gain_requires_slip_and_speed() {
