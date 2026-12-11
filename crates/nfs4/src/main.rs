@@ -198,6 +198,7 @@ fn main() -> Result<()> {
     let mut keys: HashSet<Keycode> = HashSet::new();
     let mut input = Input::default();
     let mut last = Instant::now();
+    let mut pacer = nfs4_engine::timing::FramePacer::new(cfg.sync.mode, cfg.sync.fixed_hz);
     let mut frames = 0u64;
     let mut log_timer = Instant::now();
 
@@ -236,7 +237,8 @@ fn main() -> Result<()> {
         }
 
         let now = Instant::now();
-        let dt = (now - last).as_secs_f32().min(0.1);
+        let raw_dt = (now - last).as_secs_f32();
+        let dt = pacer.next_dt(raw_dt);
         last = now;
 
         input.forward = axis(&keys, Keycode::W, Keycode::S);

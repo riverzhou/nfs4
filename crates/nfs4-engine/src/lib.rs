@@ -8,6 +8,7 @@
 pub mod camera;
 pub mod config;
 pub mod scene;
+pub mod timing;
 
 use std::collections::HashMap;
 use std::time::Instant;

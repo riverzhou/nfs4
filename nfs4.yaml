@@ -11,6 +11,10 @@ track: null
 # Car directory under DATA/CARS, e.g. B911 / FF50.
 car: B911
 
+sync:
+  mode: audio_master   # audio_master | fixed | off
+  fixed_hz: 60
+
 window:
   width: 1920
   height: 1080

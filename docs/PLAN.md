@@ -67,6 +67,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - AI、比赛规则、圈速/名次/检查点、警车追捕、碰撞/损伤；
 - 相机（追尾/引擎盖/保险杠/回放）。
 
+### 音画同步（要求：精确）
+
+- ✅ `AudioClock`（采样帧主时钟）、`FramePacer`（audio_master/fixed/off）、漂移判定；
+- ✅ 主循环按 `SyncMode` 取 dt；YAML `sync.mode/fixed_hz`；
+- ⬜ SDL3 音频回调驱动 AudioClock、事件按采样时间戳调度（P3 落地时）。
+
 ### P3 音频
 
 - EA ADPCM + MicroTalk（语音）全解码；BNK/ASF；

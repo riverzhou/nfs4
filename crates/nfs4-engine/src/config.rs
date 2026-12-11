@@ -12,6 +12,8 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    #[serde(default)]
+    pub sync: SyncConfig,
     pub game: Option<String>,
     pub track: Option<String>,
     pub car: Option<String>,
@@ -41,6 +43,24 @@ pub struct RenderConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
+pub struct SyncConfig {
+    /// `audio_master` (default), `fixed`, or `off`.
+    pub mode: crate::timing::SyncMode,
+    /// Fixed timestep for `mode: fixed` (original game ran at 30/60 Hz).
+    pub fixed_hz: u32,
+}
+
+impl Default for SyncConfig {
+    fn default() -> Self {
+        Self {
+            mode: crate::timing::SyncMode::AudioMaster,
+            fixed_hz: 60,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
 pub struct DebugConfig {
     pub frames: Option<u64>,
     pub screenshot: Option<String>,
@@ -65,6 +85,7 @@ impl Default for Config {
             car: None,
             window: WindowConfig::default(),
             render: RenderConfig::default(),
+            sync: SyncConfig::default(),
             debug: DebugConfig::default(),
         }
     }
