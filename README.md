@@ -310,6 +310,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/REBUILD_ARCHITECTURE.md](docs/REBUILD_ARCHITECTURE.md) | 重建架构设计（线程/时钟/模块/渲染/音频/测试/路线） |
 | [docs/AZHS_CROSSCHECK_FULL.md](docs/AZHS_CROSSCHECK_FULL.md) | AZHS 全面校对（渲染/音频/输入/数据） |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
+| [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | 100 轮最终报告：可验证交付、未达成项、下一阶段入口 |
 | [docs/STAGE_SUMMARY.md](docs/STAGE_SUMMARY.md) | 60 轮阶段总结：交付、证据、未完成项、下一阶段入口 |
 | [docs/REFERENCE_ACCEPTANCE.md](docs/REFERENCE_ACCEPTANCE.md) | 三张原版参考截图的逐项验收标准（最低门槛） |
 | [docs/ROAD_MARKINGS.md](docs/ROAD_MARKINGS.md) | ZR 路面/标线纹理亮度分析（ZR21/ZR40 为标线候选） |
