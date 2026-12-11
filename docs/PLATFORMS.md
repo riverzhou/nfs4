@@ -19,10 +19,10 @@ Legend: **[V]** verified this session (command output, `Cargo.lock`, crate sourc
 | `bytemuck` | **1.25.2** | — | keep |
 | `png` | **0.18.1** | 1.73 | keep |
 | `clap` | **4.6.10** | 1.85 | keep |
-| `serde` / `serde_json` | 1.x (lock) | 1.71 | keep |
+| `serde` / `serde_json` | declared in `[workspace.dependencies]` | 1.71 | **no crate depends on them yet** (lock only carries `serde_core`/`serde_derive` 1.0.230); harmless, ready for manifest/metadata work |
 | `memmap2` | **0.9.12** | 1.65 | keep |
 | `anyhow` / `thiserror` | **1.0.105** / **2.0.21** | 1.68 / 1.77 | keep |
-| `log` / `env_logger` | **0.4.35** / **0.11.13** | 1.71 / 1.71 | project choice; `tracing` optional (see §2.3) |
+| `log` / `env_logger` | **0.4.35** / **0.11.13** | 1.71 / 1.85 | project choice; `tracing` optional (see §2.3) |
 | `naga` (build-dep) | **31.0.1** | **1.87** | keep — see §7 |
 | `cmake` (build-dep, transitive) | 0.1.58 | — | picked VS 18 generator correctly **[V]** |
 | `cc` (build-dep, transitive) | 1.13.0 | — | — |
@@ -242,6 +242,8 @@ Manifest shape (bundled copy must rewrite `library_path`): **[V]**
 
 (The SDK's 1.4.335 docs still show `api_version: "1.3.0"`; a 1.4 value may have landed in 1.4.363 — read the shipped file, do not hard-code it.)
 
+> **Docs consistency check [V]:** `README.md:154` says `VK_ICD_FILENAMES=/path/to/kosmic_krisp_icd.json`. Two corrections for that line: the shipped manifest is **`libkosmickrisp_icd.json`**, and the current variable is **`VK_DRIVER_FILES`** (`VK_ICD_FILENAMES` still works as a deprecated alias). README also omits that macOS needs the loader (`libvulkan.1.dylib`) next to the ICD — see §3.4.
+
 ### 3.4 Shipping a `.app`
 
 Do not depend on a system-wide SDK. The loader searches the **bundle first** (`Contents/Resources/vulkan/icd.d`, `Contents/Resources/vulkan/explicit_layer.d`) **[V: LunarG guide]**:
@@ -291,6 +293,18 @@ cargo build --release --target aarch64-apple-darwin
 
 `MACOSX_DEPLOYMENT_TARGET` is honoured by rustc, `cc-rs` (so SDL's C build emits a matching `-mmacosx-version-min`) and CMake. A 26.0-built binary refuses to start on older macOS — acceptable given the target, and it is exactly LunarG's "current + previous major" policy.
 
+### 3.7 Reconciliation with `docs/research/repo-survey-platform.md`
+
+That survey (same day, but written before the Khronos announcement and before the vendored build existed) makes two macOS claims that are now **outdated**; everything else in its §C2 (dual-ICD *architecture*, `NFS4_VK_DRIVER=auto|moltenvk|kosmickrisp` knob, capability logging, explicit feature probing) still stands and should be kept.
+
+| Survey claim | Status | What to do |
+|---|---|---|
+| "Any Vulkan-on-macOS instance **must** enable `VK_KHR_portability_enumeration` + the enumerate-portability bit" (§C2) | **outdated** — that is MoltenVK's requirement. KosmicKrisp is conformant, sets `is_portability_driver: false`, and needs neither; enabling the bit unnecessarily is what makes the loader also expose MoltenVK **[V: LunarG macOS SDK guide]** | enable the extension/bit **only if advertised** (i.e. on Intel/older-OS MoltenVK systems); never require `VK_KHR_portability_subset` |
+| "Ship **MoltenVK** as the default for the first playable milestone, KosmicKrisp opt-in" (§C2) | **reversed by events** — Khronos deprecated MoltenVK on 2026-11-25 (community-maintained, no new Vulkan versions/extensions); KosmicKrisp is 1.4-conformant and the recommended macOS 26+ path **[V]** | default to **KosmicKrisp** on macOS 26+ (which is our stated target), bundle MoltenVK only as the Intel/macOS<26 fallback; keep the `NFS4_VK_DRIVER` knob and log the resolved ICD once at startup |
+| "GitHub `macos-15` runners do not ship a macOS 26 SDK" (§C4) | **superseded** — `macos-26` (arm64) and `xcode-27` runner images exist **[V]** | the matrix can use `macos-26`; only GPU *runtime* access on hosted runners remains unverified **[?]** |
+
+Consequence for code: the instance-creation helper should do `if advertised { enable portability }` rather than a hard-on flag, and the only hard requirement on macOS 26+ is "a loader + a 1.3 ICD" (KosmicKrisp).
+
 ---
 
 ## 4. Linux (Ubuntu 26.04, x86_64)
@@ -323,6 +337,8 @@ sudo apt-get install -y libvulkan1 vulkan-tools mesa-vulkan-drivers
 ```
 
 Derived from SDL's `docs/README-linux.md` Ubuntu list, minus audio backends we will never ship (JACK/sndio/ibus/thai/fribidi) **[V]**. If CMake reports a missing X11/Wayland component, that file is the authority.
+
+> **Docs consistency check [V]:** `README.md:143` shows `sudo apt install build-essential cmake ninja-build libvulkan1 mesa-vulkan-drivers` — that is a **runtime** set, not enough to build the vendored SDL3. A Linux `cargo build` also needs the X11/Wayland `-dev` packages (SDL's CMake sanity check aborts without at least one video backend). Either add the list above to README or split it into "build" vs "run" lines.
 
 ### 4.3 Headless / CI rendering with lavapipe
 
@@ -371,10 +387,22 @@ Two CRTs mean two heaps; SDL-allocated memory freed by Rust (or the reverse) cor
 | `VCRUNTIME140.dll`, `api-ms-win-crt-*.dll` | **Yes, a real dependency** (verified via `dumpbin`): the exe needs the **VC++ 2015–2022 x64 redistributable**. Most Win10/11 machines have it; to be safe either ship the redistributable DLLs app-locally or document the requirement. Switching to `+crt-static` would remove it but brings the `/MT`-vs-`/MD` mismatch from §5.2. | system / redist |
 | `assets/` | yes | our build |
 
-### 5.4 DPI awareness
+### 5.4 Console window / subsystem
+
+Rust binaries on Windows default to the **console subsystem**, so the game opens a black console window. Keep it for now (it is where `env_logger` writes and where panics surface), and flip it only for release artifacts:
+
+```rust
+// crates/nfs4/src/main.rs
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+```
+
+Caveat: with `windows_subsystem = "windows"` there is no stdout/stderr, so release builds must log to a file (`--log-file`) before the switch is made. Do **not** adopt `SDL_MAIN_USE_CALLBACKS`/`sdl3-main` just for this — SDL3's `SDL_main` exists to give you `WinMain`, and a plain Rust `main` plus the subsystem attribute achieves the same thing with fewer moving parts.
+
+### 5.5 DPI awareness
+
 SDL3 sets DPI awareness **programmatically** at `SDL_Init(SDL_INIT_VIDEO)` (it resolves `SetProcessDpiAwarenessContext`/`SetProcessDPIAware` dynamically); SDL2's `SDL_HINT_WINDOWS_DPI_AWARENESS` **no longer exists in SDL3** **[V: SDL3 `SDL_hints.h` — no such hint; `src/video/windows/SDL_windowsvideo.c` calls the APIs]**. No manifest is strictly required. Recommended anyway for a shipped game: embed a manifest declaring `PerMonitorV2` + Win10/11 `supportedOS` GUIDs, so nothing is blurry before SDL initialises. We render at fixed internal resolutions (the original's 640×480/800×600/1024×768) and scale in Vulkan, so treat `SDL_GetDisplayContentScale` as a hint, not a mandate. **[?]** check mixed-DPI monitor switching.
 
-### 5.5 Running the original `nfs4.exe` as oracle
+### 5.6 Running the original `nfs4.exe` as oracle
 - `re/ida/bin/nfs4.exe` is a **32-bit x86 Win32** binary; Win10/11 x64 runs it natively via WOW64.
 - It is Direct3D 7-era; wrap it with **dgVoodoo2** (D3D7/8 → D3D11/12) for stable frame capture and use OBS game capture, or dgVoodoo's screenshot key, at the original 640×480.
 - Linux: `wine` needs 32-bit support (`dpkg --add-architecture i386`, `wine32`); D3D7 goes through WineD3D (DXVK needs D3D9+). Fine for behaviour/asset comparison, not pixel-exact.
@@ -429,102 +457,110 @@ Rules that matter across all three drivers: keep SPIR-V targeting **Vulkan 1.3**
 
 ## 8. Scripts and CI
 
-`scripts/` and `.github/workflows/` are currently **empty** **[V]** — this is the proposed convention.
+`scripts/build.sh` (positional target) and `scripts/run.sh` exist **[V]**; `.github/workflows/ci.yml` already builds the three targets **[V]**. Review of that workflow against the verified facts above — no files were changed:
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | `ubuntu-latest` is **Ubuntu 26.04** today **[V]** — the matrix is already correct; consider pinning `ubuntu-26.04` explicitly so a future `-latest` bump can't silently change the glibc baseline. | pin the label |
+| 2 | Linux deps omit `libwayland-dev`'s companion **`wayland-protocols`**, `libdecor-0-dev`, `libegl1-mesa-dev`, `libgbm-dev`. SDL's CMake then builds **X11-only** (autodetect), which is fine for the `SDL_VIDEODRIVER=x11` smoke test but silently drops Wayland for anyone reusing the job. | add them, or document "X11-only CI" |
+| 3 | `VK_ICD_FILENAMES` is the **deprecated** alias; the smoke test's `find … lvp_icd*.json` is nicely robust to the old `.x86_64.json` vs new `.json` naming, but switch to `VK_DRIVER_FILES` **[V: Loader docs]**. | one-line env rename |
+| 4 | `mesa-utils`/`xvfb` are fine; `libvulkan-dev` isn't needed for a `loaded` ash build (harmless, keeps `vulkaninfo` happy). | leave |
+| 5 | macOS job never sets **`MACOSX_DEPLOYMENT_TARGET=26.0`** → the binary is built for rustc's default (11.0) and SDL's C objects for the SDK default, which is inconsistent with README's documented build line and hides the real floor. | add the env at job level |
+| 6 | Builds are not `--locked`; a stale `Cargo.lock` or a yanked crate can produce a different graph on CI than locally. | add `--locked` |
+| 7 | No `Swatinem/rust-cache`; every run re-vendors and re-compiles SDL3 (~1–3 min). | add cache keyed on the target triple |
+| 8 | No packaging step and no `.app` assembly/signing on macOS — artifacts die with the runner. | add `scripts/package.sh` / `package-macos.sh` |
+| 9 | `cargo fmt --check` runs on all three OSes; it only needs one. | `if: runner.os == 'Linux'` |
+
+Proposed script surface, extending what exists:
 
 ```
 scripts/
-  build.sh              # cargo build/test for a triple; prints the exact cargo command
-  build.ps1             # Windows equivalent, same flags
-  package.sh            # stage dist/<artifact> from target/<triple>/release + assets
-  package-macos.sh      # .app assembly, ICD copy, codesign --options runtime (+ notarize later)
-  run-headless.sh       # VK_DRIVER_FILES=lvp_icd.json SDL_VIDEODRIVER=dummy smoke test
-  README.md             # one line per script + required env vars
+  build.sh          # exists: scripts/build.sh <triple>   →  add --profile/--locked/--tests flags
+  run.sh            # exists
+  package.sh        # stage dist/<artifact> from target/<triple>/release + assets
+  package-macos.sh  # .app assembly, ICD copy, codesign --options runtime (+ notarize later)
+  run-headless.sh   # VK_DRIVER_FILES=lvp_icd.json SDL_VIDEODRIVER=dummy smoke test (as in ci.yml)
 ```
 
-Rules: idempotent; write only to `target/` and `dist/`; flags `--profile {dev,release}`, `--triple <triple>` (default host), `--locked`; never embed absolute paths; echo the command they ran so CI logs are diffable against local runs. No shader script is needed while §7 stands.
+Rules: idempotent; write only to `target/` and `dist/`; never embed absolute paths; echo the exact command run. No shader script is needed while §7 stands.
 
 Artifact names: `nfs4-<version>-<os>-<arch>.<ext>`
 
 ```
-nfs4-0.1.0-windows-x86_64.zip     (nfs4.exe + assets/ + THIRD_PARTY/VC-redist note)
+nfs4-0.1.0-windows-x86_64.zip     (nfs4.exe + assets/ + VC-redist note)
 nfs4-0.1.0-linux-x86_64.tar.gz    (nfs4 + assets/ + README)
 nfs4-0.1.0-macos-arm64.zip        (nfs4.app)
 ```
 
-### GitHub Actions matrix
+### Matrix reference (unchanged labels, with the fixes above applied)
 
-Runner labels verified against `actions/runner-images` (2026-12-11) **[V]**: `windows-latest` = Windows Server 2025; **`ubuntu-latest` is Ubuntu 26.04** (`ubuntu-26.04` exists as a label); `macos-26` = macOS 26 **arm64** (`macos-latest` resolves there too).
+Runner labels verified against `actions/runner-images` (2026-12-11) **[V]**: `windows-latest` = Windows Server 2025; **`ubuntu-latest` = Ubuntu 26.04** (`ubuntu-26.04` also exists); `macos-26` = macOS 26 **arm64** (`macos-latest` resolves there too).
+
 
 ```yaml
-name: ci
-on: [push, pull_request]
+# Delta against the current .github/workflows/ci.yml (keep its structure and job names)
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  MACOSX_DEPLOYMENT_TARGET: '26.0'      # (§3.6) real floor for KosmicKrisp
 
 jobs:
   build:
     strategy:
-      fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            triple: x86_64-pc-windows-msvc
-            artifact: nfs4-0.1.0-windows-x86_64.zip
-          - os: ubuntu-26.04            # == ubuntu-latest today
-            triple: x86_64-unknown-linux-gnu
-            artifact: nfs4-0.1.0-linux-x86_64.tar.gz
-          - os: macos-26                # arm64, macOS 26
-            triple: aarch64-apple-darwin
-            artifact: nfs4-0.1.0-macos-arm64.zip
-
-    runs-on: ${{ matrix.os }}
-    env:
-      CARGO_TERM_COLOR: always
-      MACOSX_DEPLOYMENT_TARGET: '26.0'
-
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-26.04             # pin, don't ride -latest (§8 #1)
+            target: x86_64-unknown-linux-gnu
+          - os: macos-26
+            target: aarch64-apple-darwin
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
+      # after dtolnay/rust-toolchain:
+      - uses: Swatinem/rust-cache@v2     # §8 #7 — SDL3 C rebuild is the expensive part
         with:
-          targets: ${{ matrix.triple }}
+          key: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.triple }}
-
-      - name: Linux build deps
+      - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build pkg-config \
-            libasound2-dev libpulse-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
-            libxi-dev libxss-dev libxkbcommon-dev libdrm-dev libgbm-dev \
-            libgl1-mesa-dev libegl1-mesa-dev libwayland-dev wayland-protocols \
-            libdecor-0-dev libudev-dev libdbus-1-dev \
-            libvulkan1 mesa-vulkan-drivers vulkan-tools
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build build-essential pkg-config \
+            libvulkan1 mesa-vulkan-drivers vulkan-tools \
+            libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev \
+            libxfixes-dev libxss-dev libxkbcommon-dev libdrm-dev libgbm-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libasound2-dev libpulse-dev libudev-dev \
+            libgl1-mesa-dev libegl1-mesa-dev
 
-      - name: Build + test
-        shell: bash
-        run: |
-          ./scripts/build.sh --profile release --triple ${{ matrix.triple }} --locked
-          ./scripts/build.sh --profile release --triple ${{ matrix.triple }} --locked --tests
+      - name: Format check (once)
+        if: runner.os == 'Linux'         # §8 #9
+        run: cargo fmt --all -- --check
 
-      - name: Headless render smoke test (lavapipe)
-        if: runner.os == 'Linux'
-        env:
-          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
-          SDL_VIDEODRIVER: dummy
-        run: ./scripts/run-headless.sh
+      - name: Build
+        run: cargo build --workspace --release --locked --target ${{ matrix.target }}
+
+      - name: Test
+        run: cargo test --workspace --release --locked --target ${{ matrix.target }}
 
       - name: Package
         shell: bash
-        run: ./scripts/package.sh --triple ${{ matrix.triple }} --out dist/${{ matrix.artifact }}
+        run: ./scripts/package.sh --triple ${{ matrix.target }} --out dist/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}
+          name: nfs4-${{ matrix.target }}
+          path: dist/
+
+  linux-smoke:
+    # in the existing job, replace the ICD env line only:
+    #   export VK_ICD_FILENAMES="$(find ... lvp_icd*.json | head -1)"
+    # with:
+    #   export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)"
 ```
+
+macOS note: the `macos-26` runner has no Vulkan driver preinstalled, so that job compiles/packages (and can `codesign --sign -`); doing a real KosmicKrisp smoke test there needs the SDK installed (`brew install --cask vulkan-sdk`, then `VK_DRIVER_FILES=$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json`) **[?]** — Metal GPU access on hosted runners is unverified. Real validation of KosmicKrisp needs either that runner experiment or a local M-series Mac.
 
 macOS note: the `macos-26` runner has no Vulkan driver preinstalled, so that job compiles/packages (and can `codesign --sign -`); doing a real KosmicKrisp smoke test there needs the SDK installed (`brew install --cask vulkan-sdk`, then `VK_DRIVER_FILES=$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json`) **[?]** — Metal GPU access on hosted runners is unverified. Real validation of KosmicKrisp needs either that runner experiment or a local M-series Mac.
 

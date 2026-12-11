@@ -39,6 +39,15 @@ cargo run --release -- --game /path/to/NFS4 --track UK
 | `Esc` | 退出 |
 | `--frames N --screenshot out.png` | 渲染 N 帧后把最后一帧写成 PNG（CI/验收入口） |
 
+资源验收 CLI（`cargo run -p nfs4-tools -- ...`）：
+
+```bash
+nfs4-tools viv-list E:/NFS4/DATA/CARS/B911/CAR.VIV
+nfs4-tools viv-extract E:/NFS4/DATA/CARS/B911/CAR.VIV build/b911
+nfs4-tools fsh-png E:/NFS4/DATA/TRACKS/UK/TR0.QFS build/uk_tex
+nfs4-tools track-info E:/NFS4 UK
+```
+
 不带 `--track` 时进入内置的棋盘格调试场景；带 `--track` 但没有找到游戏目录时只打印警告并回退。
 
 ---
