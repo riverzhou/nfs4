@@ -221,6 +221,7 @@ pub struct Engine {
     menu_lines: Vec<String>,
     rivals: Vec<Rival>,
     last_player_s: f32,
+    tunnel_roof: Vec<glam::Vec3>,
     pub steer_bias: f32,
     pub lateral_offset: f32,
     pub wall_hits: u64,
@@ -291,6 +292,7 @@ impl Engine {
             menu_lines: Vec::new(),
             rivals: Vec::new(),
             last_player_s: 0.0,
+            tunnel_roof: Vec::new(),
             steer_bias: 0.0,
             lateral_offset: 0.0,
             wall_hits: 0,
@@ -323,6 +325,17 @@ impl Engine {
 
     pub fn set_drive_mode(&mut self, on: bool) {
         self.drive_mode = on;
+    }
+
+    /// True when the camera sits inside a TUB* geometry box (tunnel/overpass).
+    fn inside_tunnel(&self) -> bool {
+        let p = self.camera.position;
+        self.tunnel_roof.iter().any(|r| {
+            (r.x - p.x).abs() < 9.0
+                && (r.z - p.z).abs() < 9.0
+                && r.y > p.y + 2.5
+                && r.y < p.y + 14.0
+        })
     }
 
     fn update_rivals(&mut self, dt: f32) {
@@ -653,7 +666,7 @@ impl Engine {
                     env.sun_color[1] as f32 / 255.0,
                     env.sun_color[2] as f32 / 255.0,
                 ],
-                ambient: 0.75,
+                ambient: if self.inside_tunnel() { 0.3 } else { 0.75 },
             })
         } else {
             None
@@ -947,6 +960,7 @@ impl Engine {
             mesh.vertices.extend(marks.vertices);
             mesh.batches.extend(marks.batches);
         }
+        self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names);
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);
@@ -1827,6 +1841,27 @@ fn self_car_index(sp: &Spline, p: glam::Vec3) -> usize {
 
 fn mesh_clone(m: &Mesh) -> Mesh {
     m.clone()
+}
+
+/// Vertices belonging to tunnel (`TUB*`) surfaces, used as roof probes.
+fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
+    let mut out = Vec::new();
+    for batch in &mesh.batches {
+        let name = batch
+            .texture
+            .strip_prefix("tr:")
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|i| names.get(i));
+        if !name.map(|n| n.starts_with("TUB")).unwrap_or(false) {
+            continue;
+        }
+        for &i in batch.indices.iter().step_by(4) {
+            if let Some(v) = mesh.vertices.get(i as usize) {
+                out.push(v.position);
+            }
+        }
+    }
+    out
 }
 
 fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha: f32) {

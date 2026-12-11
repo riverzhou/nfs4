@@ -108,6 +108,8 @@ pub struct TrackAssets {
     pub sky: Option<FshArchive>,
     /// Polygon count per chunk index (11 groups).
     pub chunk_counts: [(u8, usize); 11],
+    /// FSH texture names, indexed like `Polygon::texture_index`.
+    pub texture_names: Vec<String>,
 }
 
 /// Load track `name` (e.g. `UK`) from `DATA/TRACKS/<name>/`.
@@ -313,6 +315,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         env,
         sky,
         chunk_counts: std::array::from_fn(|i| (i as u8, chunk_counts[i])),
+        texture_names: texture_names.clone(),
     })
 }
 
