@@ -93,16 +93,20 @@ pub struct Texture(pub u32);
 /// Subset of the original `RENDERER_MODULE_*` state constants that the
 /// rebuilt engine uses today. Values are kept identical to AZHS.
 pub mod state {
-    pub const TEXTURE_FILTER: u32 = 1;
-    pub const TEXTURE_BLEND: u32 = 2;
-    pub const TEXTURE_ADDRESS: u32 = 3;
+    // Values recovered from AZHS `RendererModule.Basic.hxx` / the retail DX7
+    // renderer. The high 16 bits may carry a texture stage index.
+    pub const TEXTURE: u32 = 1;
+    pub const CULL: u32 = 2;
     pub const ZBUFFER: u32 = 4;
-    pub const ZWRITE: u32 = 5;
-    pub const CULL: u32 = 6;
-    pub const FOG: u32 = 7;
-    pub const ALPHA_BLEND: u32 = 8;
-    pub const ALPHA_TEST: u32 = 9;
-    pub const SHADE: u32 = 10;
+    pub const SHADE: u32 = 6;
+    pub const TEXTURE_FILTER: u32 = 7;
+    pub const ALPHA_BLEND: u32 = 10;
+    pub const TEXTURE_ADDRESS: u32 = 13;
+    pub const FOG: u32 = 21;
+    pub const ALPHA_TEST: u32 = 36;
+    pub const ZWRITE: u32 = 57;
+    /// Queried by the game for guard-band tuning.
+    pub const GUARD_BAND: u32 = 63;
 }
 
 pub struct ThrashDriver {
@@ -111,6 +115,7 @@ pub struct ThrashDriver {
     current_texture: Option<Texture>,
     scratch: Option<(Texture, u32, u32)>,
     lock_pending: Option<Vec<u8>>,
+    u32_states: std::collections::HashMap<u32, u32>,
     pub state: ThrashState,
     pub clear_color: u32,
 }
@@ -149,6 +154,7 @@ impl ThrashDriver {
             current_texture: None,
             scratch: None,
             lock_pending: None,
+            u32_states: std::collections::HashMap::new(),
             state: ThrashState::default(),
             clear_color: 0,
         })
@@ -325,8 +331,13 @@ impl ThrashDriver {
         Some(out)
     }
 
+    /// `_THRASH_setstate@8`: the low 16 bits select the state, the high 16
+    /// bits may carry a texture stage. Unknown states are still recorded so
+    /// `get_state` (and therefore the game) sees a stable value.
     pub fn set_state(&mut self, state: u32, value: u32) {
-        match state {
+        let key = state & 0xFFFF;
+        self.u32_states.insert(key, value);
+        match key {
             state::ZBUFFER => self.state.depth_test = value != 0,
             state::ZWRITE => self.state.depth_write = value != 0,
             state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
@@ -334,8 +345,17 @@ impl ThrashDriver {
             state::FOG => self.state.fog = value != 0,
             state::TEXTURE_FILTER => self.state.texture_filter_linear = value != 0,
             state::ALPHA_TEST => self.state.alpha_test = value != 0,
-            _ => log::trace!("unhandled THRASH state 0x{state:x} = 0x{value:x}"),
+            _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
         }
+    }
+
+    /// `_THRASH_getstate@4`.
+    pub fn get_state(&self, state: u32) -> u32 {
+        self.u32_states.get(&(state & 0xFFFF)).copied().unwrap_or(0)
+    }
+
+    pub fn state_snapshot(&self) -> &std::collections::HashMap<u32, u32> {
+        &self.u32_states
     }
 
     pub fn set_clear_color(&mut self, argb: u32) {

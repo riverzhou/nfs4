@@ -87,7 +87,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
-| Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读；剩 guard band 与完整状态机 |
+| Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |
 | macOS / Linux | 🟡 待实机验证 | 代码路径与构建文档就绪；本机仅在 Windows 11 + RTX 4090 验证 |
 | 原版 THRASH 直到菜单 | ✅ 已复现 | 用现有 `vulkana.dll` + 原版 `nfs4.exe` 启动到设备/交换链创建（Vulkan 1.4，MAILBOX），未进入 gameplay |
 

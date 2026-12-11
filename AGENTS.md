@@ -139,7 +139,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    全量跑通（1.6 s）。后续补 `text-dump` 与 `--verify` 的更细粒度报告。
 2. THRASH：`clip`/`readrect`/`writerect`/`tupdate`/`tupdaterect`/`treset`/
    `lockwindow/unlockwindow` 已实现；`--selftest` 验证 writerect→readrect 与
-   lockwindow→unlockwindow 回读。剩 guard band 与完整状态机（对照 `vulkana.dll` 48 导出）。
+   lockwindow→unlockwindow 回读。`setstate/getstate` 已按原版 ID（texture=1/cull=2/
+   depth=4/filter=7/alpha=10/fog=21/alphaTest=36/zwrite=57/guard=63）+ stage 高 16 位
+   记录；剩完整状态语义（光照/逐顶点雾/纹理 stage）对照 `vulkana.dll` 48 导出。
 3. 赛道表现：TR.INI 天空渐变 + 距离雾已接（`nfs4-assets::ini`）；下一步云/太阳、
    道具动画/LOD，以及从 IDA 恢复精确 UV（绘制路径反编译）。
 4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。

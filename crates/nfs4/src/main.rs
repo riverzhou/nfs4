@@ -126,7 +126,19 @@ fn main() -> Result<()> {
 
     if args.selftest {
         engine.thrash.enable_readback(true);
-        log::info!("selftest: readback enabled");
+        // Exercise the THRASH state register + stage masking.
+        engine
+            .thrash
+            .set_state(nfs4_gfx::thrash::state::GUARD_BAND, 0x1234);
+        engine
+            .thrash
+            .set_state((3 << 16) | nfs4_gfx::thrash::state::CULL, 1);
+        let states_ok = engine.thrash.get_state(nfs4_gfx::thrash::state::GUARD_BAND) == 0x1234
+            && engine.thrash.get_state(nfs4_gfx::thrash::state::CULL) == 1;
+        if !states_ok {
+            anyhow::bail!("selftest: THRASH state register mismatch");
+        }
+        log::info!("selftest: readback enabled, state register OK");
     }
 
     let mouse = sdl.mouse();
