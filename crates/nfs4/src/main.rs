@@ -145,6 +145,8 @@ fn main() -> Result<()> {
     engine.demo_speed_kmh = cfg.debug.demo_speed_kmh;
     engine.autodrive = cfg.debug.autodrive;
     engine.start_s = cfg.debug.start_s;
+    engine.steer_bias = cfg.debug.steer_bias;
+    engine.lateral_offset = cfg.debug.lateral_offset;
     engine.camera = Camera::default();
 
     if let (Some(data), Some(track)) = (&data, &track) {

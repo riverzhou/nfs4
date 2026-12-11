@@ -45,7 +45,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   `NFS4_TRACK_CHUNKS` 可显式覆盖。
 - ✅ ZR 路面 UV：U 跨路宽（约 10 m）、V 沿中心线每 8 m 重复；
 - ❌ 云层：CLD* 直接平铺产生竖向条纹，已回退，等待原版 horizon 合成逻辑；
-- ✅ `debug.start_s`：按弧长放置车辆/相机，便于逐段检查；贴花深度偏移试验失败已回退；
+- ✅ `debug.start_s/steer_bias/lateral_offset`：按弧长放置、强制转向/横向偏移做边界测试；
+- ✅ R2 边界：按 VRoad `leftWall/rightWall` 夹紧车辆并擦除横向速度、减速，`wall_hits` 计数；
+- ❌ ZR 标线 U 跨路宽映射视觉更差，已回退到 6m 重复；
 - ⬜ 真 LOD（按距离切换 chunk 而非固定跳过）。
 
 ### P2 玩法（已开始）

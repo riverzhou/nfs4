@@ -51,6 +51,10 @@ pub struct DebugConfig {
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
+    /// Extra steering for boundary/collision tests (autodrive).
+    pub steer_bias: f32,
+    /// Spawn offset across the road (metres) for boundary tests.
+    pub lateral_offset: f32,
 }
 
 impl Default for Config {
@@ -96,6 +100,8 @@ impl Default for DebugConfig {
             demo_speed_kmh: 0.0,
             autodrive: false,
             start_s: 0.0,
+            steer_bias: 0.0,
+            lateral_offset: 0.0,
         }
     }
 }

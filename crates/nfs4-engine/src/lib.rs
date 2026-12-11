@@ -78,6 +78,7 @@ struct CarInstance {
 struct Spline {
     pts: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     arc: Vec<f32>,
+    walls: Vec<(f32, f32)>,
 }
 
 impl Spline {
@@ -104,7 +105,11 @@ impl Spline {
                 )
             })
             .collect();
-        Self { pts, arc }
+        let walls = v
+            .iter()
+            .map(|s| (s.left_wall.max(1.0), s.right_wall.max(1.0)))
+            .collect();
+        Self { pts, arc, walls }
     }
 
     fn total(&self) -> f32 {
@@ -189,6 +194,9 @@ pub struct Engine {
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
+    pub steer_bias: f32,
+    pub lateral_offset: f32,
+    pub wall_hits: u64,
     /// Race state driving the HUD; physics will own this in P2.
     pub race: RaceState,
     env: Option<nfs4_assets::track::TrackEnv>,
@@ -238,6 +246,9 @@ impl Engine {
             drive_mode: false,
             autodrive: false,
             start_s: 0.0,
+            steer_bias: 0.0,
+            lateral_offset: 0.0,
+            wall_hits: 0,
             race: RaceState::default(),
             env: None,
             fog_enabled: true,
@@ -277,7 +288,7 @@ impl Engine {
             while diff < -std::f32::consts::PI {
                 diff += std::f32::consts::TAU;
             }
-            steer = (diff * 2.0).clamp(-1.0, 1.0);
+            steer = (diff * 2.0).clamp(-1.0, 1.0) + self.steer_bias;
         }
         car.s += car.speed * dt;
 
@@ -328,6 +339,25 @@ impl Engine {
         // Follow the road elevation only (free planar motion otherwise).
         let road = spline.nearest(car.pos);
         car.pos.y = road.y + 0.62;
+
+        // Track boundary: clamp to the VRoad walls and scrub speed on contact.
+        let idx = spline.nearest_index(car.pos);
+        if let (Some((refp, right_v, _)), Some((lw, rw))) =
+            (spline.pts.get(idx), spline.walls.get(idx))
+        {
+            let lat = (car.pos - *refp).dot(*right_v);
+            let limit = if lat < 0.0 { *lw } else { *rw } - 0.6;
+            if lat.abs() > limit {
+                let clamped = *refp + *right_v * lat.signum() * limit;
+                car.pos.x = clamped.x;
+                car.pos.z = clamped.z;
+                let lateral = car.vx * right_v.x + car.vz * right_v.z;
+                car.vx -= right_v.x * lateral * 0.9;
+                car.vz -= right_v.z * lateral * 0.9;
+                car.speed *= 0.82;
+                self.wall_hits += 1;
+            }
+        }
 
         self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
         self.camera.yaw = forward.x.atan2(-forward.z);
@@ -468,6 +498,7 @@ impl Engine {
                 self.camera.position.y,
                 self.camera.position.z
             );
+            log::info!("wall hits: {}", self.wall_hits);
             if let Some(car) = &self.car {
                 log::debug!(
                     "car pos {:?} speed {:.1} cam {:?}",
@@ -939,7 +970,8 @@ impl Engine {
                 .ok_or_else(|| anyhow::anyhow!("no track loaded"))?,
         };
         let yaw = forward.x.atan2(forward.z);
-        let position = ref_pt + forward * 7.5 + glam::Vec3::Y * 0.05;
+        let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
+        let position = ref_pt + forward * 7.5 + right * self.lateral_offset + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)?;
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
