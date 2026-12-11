@@ -126,7 +126,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ❌ “ZR21=车道线”被否定；chunk 9 无贴花层；0x4549C0 已证明只是透明网格提交器
   （drawtrimesh 唯一调用者）；drawtri/quadmesh 调用者多在前端/HUD，剩余候选
   `0x4D2F10` 与 drawtristrip 调用者待查；
-- ⬜ 逐多边形 UV（建筑）、chunk LOD、kind 3/6、云层。
+- ✅ `SKY.QFS` 云层：CH* 贴图平铺 + 亮度 alpha + 地平线淡出；
+- ⬜ 逐多边形 UV（建筑）、chunk LOD、kind 3/6。
 
 ### P5 平台（准备）
 

@@ -1369,10 +1369,37 @@ fn build_sky_image(
             blend_px(&mut img, w, x as usize, y as usize, env.sun_color, a);
         }
     }
-    // NOTE: SKY.QFS CLD* entries are tileable detail layers; tiling them
-    // directly produced vertical streaks, so cloud composition still needs the
-    // original horizon code. They stay parsed (assets.sky) for that work.
-    let _ = sky;
+    // SKY.QFS CH* sheets are the high cloud layer (128x128); tile them across
+    // the upper sky with a luminance alpha and a horizon fade.
+    if let Some(sky) = sky {
+        if let Some(cloud) = sky
+            .images
+            .iter()
+            .flatten()
+            .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
+        {
+            let cw = cloud.width.max(1) as usize;
+            let ch = cloud.height.max(1) as usize;
+            let horizon = (h as f32 * 0.55) as usize;
+            let tile = 480.0f32;
+            for y in 0..horizon {
+                let fade = (1.0 - y as f32 / horizon as f32).powf(0.7);
+                for x in 0..w {
+                    let tx = ((x as f32 / tile * cw as f32) as usize) % cw;
+                    let ty = ((y as f32 / tile * ch as f32) as usize) % ch;
+                    let si = (ty * cw + tx) * 4;
+                    let lum = (cloud.rgba[si] as f32
+                        + cloud.rgba[si + 1] as f32
+                        + cloud.rgba[si + 2] as f32)
+                        / (3.0 * 255.0);
+                    let a = (lum * lum * 0.6 * fade).clamp(0.0, 0.55);
+                    if a > 0.01 {
+                        blend_px(&mut img, w, x, y, [248, 248, 252], a);
+                    }
+                }
+            }
+        }
+    }
     img
 }
 
