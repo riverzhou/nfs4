@@ -456,3 +456,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 尝试把 Done/Cancel/Exit 移到底部按钮区（446 行、多列）导致列表错位，
   已整体回退（HEAD 菜单保持胶囊列表）；
 - 截图 `docs/images/menu_options.png`。
+
+### 155 轮：菜单垂直居中 + 底部按钮行
+
+- 列表在标题与底栏之间**垂直居中**（不再上对齐），行距自适应；
+- Done / Cancel / Exit Game 独立放到右下角胶囊按钮行（fw=160，间距 16）；
+- 修复上一轮 footer 代码未插入导致按钮缺失的问题；
+- 截图 `docs/images/menu_options.png`（与参考图版式一致）。

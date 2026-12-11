@@ -2366,8 +2366,33 @@ impl Engine {
             let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
             let top = 92.0f32;
             let step = (450.0 - top) / rows.len().max(1) as f32;
-            for (index, w) in rows.iter().enumerate() {
-                let y = top + step * index as f32;
+            let is_footer = |label: &str| {
+                matches!(
+                    label.to_ascii_lowercase().as_str(),
+                    "done" | "cancel" | "back" | "exit game" | "options" | "quit"
+                )
+            };
+            let list_idx: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| !is_footer(&w.label))
+                .map(|(i, _)| i)
+                .collect();
+            let foot_idx: Vec<usize> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, w)| is_footer(&w.label))
+                .map(|(i, _)| i)
+                .collect();
+            // Vertically centre the option list between the title and the
+            // footer buttons (the original page centres its list, it is not
+            // top-aligned).
+            let step = (34.0f32).min(300.0 / list_idx.len().max(1) as f32);
+            let total_h = step * list_idx.len() as f32;
+            let start_y = 112.0 + (300.0 - total_h).max(0.0) * 0.5;
+            for (pos, &index) in list_idx.iter().enumerate() {
+                let w = rows[index];
+                let y = start_y + step * pos as f32;
                 let selected = index == page.selected;
                 let ly = y * sy;
                 let bar = if selected { "ib02" } else { "ib01" };
@@ -2375,7 +2400,7 @@ impl Engine {
                     self.thrash.set_texture(Some(tex));
                     self.thrash.draw_quad(
                         36.0 * sx,
-                        ly - 3.0 * sy,
+                        ly - 4.0 * sy,
                         252.0 * sx,
                         20.0 * sy,
                         [0.0, 0.0, 1.0, 1.0],
@@ -2387,7 +2412,7 @@ impl Engine {
                         self.thrash.set_texture(Some(ctex));
                         self.thrash.draw_quad(
                             40.0 * sx,
-                            ly + 0.5 * sy,
+                            ly - 0.5 * sy,
                             10.0 * sx,
                             14.0 * sy,
                             [0.0, 0.0, 1.0, 1.0],
@@ -2395,17 +2420,6 @@ impl Engine {
                             [1.0; 4],
                         )?;
                     }
-                } else if selected {
-                    self.thrash.set_texture(None);
-                    self.thrash.draw_quad(
-                        20.0 * sx,
-                        ly - 4.0 * sy,
-                        600.0 * sx,
-                        step * sy * 0.9,
-                        [0.0; 4],
-                        0x50FF_D040,
-                        [1.0; 4],
-                    )?;
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
                 self.draw_text(&w.label, 62.0 * sx, ly, scale, color)?;
@@ -2417,8 +2431,47 @@ impl Engine {
                     }
                 });
                 if !value.is_empty() {
-                    self.draw_text(&value, 330.0 * sx, ly, scale, color)?;
+                    self.draw_text(&value, 336.0 * sx, ly, scale, color)?;
                 }
+            }
+            // Footer buttons sit on one line at the bottom of the page.
+            let foot_n = foot_idx.len().max(1) as f32;
+            let fw = 160.0f32;
+            let fgap = 16.0f32;
+            let fx0 = 640.0 - 24.0 - (fw * foot_n + fgap * (foot_n - 1.0));
+            for (pos, &index) in foot_idx.iter().enumerate() {
+                let w = rows[index];
+                let selected = index == page.selected;
+                let bx = fx0 + pos as f32 * (fw + fgap);
+                let ly = 450.0 * sy;
+                let bar = if selected { "ib02" } else { "ib01" };
+                if let Some(tex) = self.menu_atlas.get(bar).copied() {
+                    self.thrash.set_texture(Some(tex));
+                    self.thrash.draw_quad(
+                        bx * sx,
+                        ly - 4.0 * sy,
+                        fw * sx,
+                        20.0 * sy,
+                        [0.0, 0.0, 1.0, 1.0],
+                        0xFFFF_FFFF,
+                        [1.0; 4],
+                    )?;
+                    let cap = if selected { "B_hi" } else { "B_no" };
+                    if let Some(ctex) = self.menu_atlas.get(cap).copied() {
+                        self.thrash.set_texture(Some(ctex));
+                        self.thrash.draw_quad(
+                            (bx + 4.0) * sx,
+                            ly - 0.5 * sy,
+                            10.0 * sx,
+                            14.0 * sy,
+                            [0.0, 0.0, 1.0, 1.0],
+                            0xFFFF_FFFF,
+                            [1.0; 4],
+                        )?;
+                    }
+                }
+                let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
+                self.draw_text(&w.label, (bx + 22.0) * sx, ly, scale, color)?;
             }
             if let Some(index) = page.list_edit {
                 if let Some(w) = rows.get(index) {
