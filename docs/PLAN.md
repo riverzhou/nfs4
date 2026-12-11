@@ -223,3 +223,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   因为原版 id→字符串表在 exe 内，尚未还原；
 - 截图 `docs/images/menu_mnu.png`：ADVGRPH 页 22 个控件按数据坐标摆放；
 - 下一步：TEXT 绑定、菜单输入/焦点、页面跳转。
+
+### 120 轮：菜单文本 id → 本地化字符串（P4）
+
+- 反编译 `0x48E800`：`sscanf("kEnum%d")` 直接返回数字作为索引；其他 token 与
+  `off_5C09A8[2363]` 字符串表比较取索引；
+- 因此 `text=kEnum1704` = `TEXT.<LANG>` 第 1704 条字符串；
+- 实现：`load_menu_page` 懒加载 `DATA/TEXT/TEXT.ENG`，用 `Localization::get(id)` 解析；
+- 效果（`docs/images/menu_mnu.png`）：ADVANCED GRAPHICS / Triple buffer / View distance /
+  Z buffer / View angle / Lens flare / Fog 等真实文本；
+- 未做：非 kEnum 的 `kText` token 走 2363 项字符串表的分支。

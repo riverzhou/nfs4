@@ -233,6 +233,7 @@ pub struct Engine {
     pub start_s: f32,
     menu_lines: Vec<String>,
     menu_page: Option<MenuPage>,
+    texts: Option<nfs4_assets::text::Localization>,
     rivals: Vec<Rival>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
@@ -306,6 +307,7 @@ impl Engine {
             start_s: 0.0,
             menu_lines: Vec::new(),
             menu_page: None,
+            texts: None,
             rivals: Vec::new(),
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
@@ -1665,17 +1667,34 @@ impl Engine {
     pub fn load_menu_page(&mut self, data: &GameData, path: &str) -> Result<()> {
         let bytes = data.read(path)?;
         let mnu = nfs4_assets::mnu::parse(&bytes)?;
+        if self.texts.is_none() {
+            if let Ok(bytes) = data.read("DATA/TEXT/TEXT.ENG") {
+                match nfs4_assets::text::parse(&bytes) {
+                    Ok(t) => self.texts = Some(t),
+                    Err(e) => log::warn!("TEXT.ENG parse failed: {e}"),
+                }
+            }
+        }
         let mut widgets = Vec::new();
         for section in &mnu.sections {
             let kind = section.name.to_ascii_lowercase();
             if !matches!(kind.as_str(), "slider" | "button" | "cascade" | "text") {
                 continue;
             }
-            let label = section
-                .get("codelink")
-                .or_else(|| section.get("text"))
-                .map(prettify_symbol)
-                .unwrap_or_default();
+            let label = match section.get("text") {
+                Some(token) if token.starts_with("kEnum") => token[5..]
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|i| self.texts.as_ref().and_then(|t| t.get(i)))
+                    .map(str::to_string)
+                    .unwrap_or_else(|| prettify_symbol(token)),
+                Some(token) => prettify_symbol(token),
+                None => section
+                    .get("codelink")
+                    .map(prettify_symbol)
+                    .unwrap_or_default(),
+            };
             let percent = section
                 .get_f32("r0_val")
                 .map(|v| (v / 100.0).clamp(0.0, 1.0))
