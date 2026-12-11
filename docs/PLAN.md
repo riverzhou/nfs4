@@ -678,3 +678,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   HUD 可见性与 CopRadar 修正、**真实设备 A/V 漂移 2176→12–17 ms**；
 - 未达成（诚实清单）：后视镜离屏 RT、MicroTalk、音乐流、混响、回放/幽灵读写、
   3400 路面材质、建筑 LOD、P5 macOS 26/Ubuntu 26.04 实机。
+
+### 181 轮：交叉编译核验（P5 准备）
+
+- `cargo check -p nfs4-vfs -p nfs4-assets --target x86_64-unknown-linux-gnu` ✅；
+- 同两 crate `--target aarch64-apple-darwin` ✅；
+- `nfs4-gfx`（shaderc/cmake）与 `nfs4-engine`（SDL3 源码构建）在 Windows 主机上
+  交叉失败，属工具链缺失，需实机验证；
+- 结果写入 `docs/PLATFORM_VERIFICATION.md`，明确 P5 未达标。

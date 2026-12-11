@@ -75,3 +75,16 @@ scripts/verify_platform.sh /path/to/NFS4
 | 周期日志 | `audio drift: ~25–37 ms`（每 120 帧） |
 
 修复前同一测量为 **2176 ms**（回调按字节/8 产帧，设备欠载）。
+
+## 交叉编译检查（181 轮，Windows 主机）
+
+| 目标 | crate | 结果 |
+|---|---|---|
+| `x86_64-unknown-linux-gnu` | `nfs4-vfs` + `nfs4-assets` | ✅ `cargo check` 通过 |
+| `aarch64-apple-darwin` | `nfs4-vfs` + `nfs4-assets` | ✅ `cargo check` 通过 |
+| `x86_64-unknown-linux-gnu` | `nfs4-gfx` | ❌ 构建脚本（shaderc/cmake）需要目标工具链 |
+| `x86_64-unknown-linux-gnu` | `nfs4-engine` | ❌ 依赖 SDL3 源码构建，需要 Linux 工具链 |
+
+结论：纯 Rust 的格式/资源层已证明可跨目标编译；图形/音频/应用层需要目标平台
+工具链（macOS: Xcode CLT + SDL3；Ubuntu 26.04: build-essential、cmake、libvulkan-dev、
+SDL3 依赖），只能在实机验证——P5 仍未达标。
