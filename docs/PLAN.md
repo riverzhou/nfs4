@@ -573,3 +573,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - Audio 页显示真实标签：Menu Music / Racing Music / Sound Effects / Engine Volume /
   Speech Volume / Music Type（Game Music）/ Racing Tune，底栏 Done/Cancel；
 - 滑块当前显示 1%（MNU r0_val 语义未完全对齐，待接 config.dat 音量字段）。
+
+### 170 轮：菜单文字真正底部对齐
+
+- 文字改为**字形盒底边贴胶囊底边**（留 1 px 防裁切），不再居中：
+  `text_y = capsule_bottom - text_height - 1px + menu_text_bias`；
+- 像素实测：文字底 534，胶囊底 534，底部间隙 = 0（1 px 内）；
+- `render.menu_text_bias` 可继续上下微调（正数下移，但现在会溢出，负数上移）。

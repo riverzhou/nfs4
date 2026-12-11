@@ -2643,9 +2643,9 @@ impl Engine {
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
                 // Centre on the glyph ink (FFN heights include padding), biased
                 // slightly down so labels sit on the capsule baseline.
-                let text_y = ly - 3.0 * sy
-                    + (18.0 * sy - self.text_height(scale)) * 0.5
-                    + self.menu_text_bias * sy;
+                // Bottom-align: glyph box bottom sits on the capsule bottom.
+                let text_y =
+                    ly + 15.0 * sy - self.text_height(scale) - 1.0 * sy + self.menu_text_bias * sy;
                 self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
@@ -2695,9 +2695,9 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                let text_y = ly - 3.0 * sy
-                    + (18.0 * sy - self.text_height(scale)) * 0.5
-                    + self.menu_text_bias * sy;
+                // Bottom-align: glyph box bottom sits on the capsule bottom.
+                let text_y =
+                    ly + 15.0 * sy - self.text_height(scale) - 1.0 * sy + self.menu_text_bias * sy;
                 self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
             }
             if let Some(index) = page.list_edit {
