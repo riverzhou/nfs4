@@ -32,6 +32,12 @@
 | H4 | 后视镜/小地图 | 真实内容 | ❌（框架贴图） |
 | H5 | 损坏/对手列表 | 真实内容 | ❌ |
 
+## 最近一次核对（round 80）
+
+- 全量 `scripts/verify_platform.sh`：fmt/clippy/build/tests/selftest/verify/截图 全绿；
+- 新增：车辆法线光照 + Blinn 高光、CH 云层、对象 3/6 静态渲染、gamma 0.65 校准；
+- 状态：R1🟡 R3🟡 R4🟡 R5🟡 R6🟡 T4🟡；R2/T1/T2/H4/H5 ❌。
+
 ## 最近一次核对（round 70）
 
 - `verify`：OK（1,279 文件）；`--selftest`：PASS；UK 截图与 `docs/images/uk_car.png` 一致；
