@@ -1770,9 +1770,9 @@ fn build_sky_image(
             let cw = cloud.width.max(1) as usize;
             let ch = cloud.height.max(1) as usize;
             let horizon = (h as f32 * 0.55) as usize;
-            let tile = 480.0f32;
+            let tile = 1100.0f32;
             for y in 0..horizon {
-                let fade = (1.0 - y as f32 / horizon as f32).powf(0.7);
+                let fade = (1.0 - y as f32 / horizon as f32).powf(0.5);
                 for x in 0..w {
                     let tx = ((x as f32 / tile * cw as f32) as usize) % cw;
                     let ty = ((y as f32 / tile * ch as f32) as usize) % ch;
@@ -1781,7 +1781,7 @@ fn build_sky_image(
                         + cloud.rgba[si + 1] as f32
                         + cloud.rgba[si + 2] as f32)
                         / (3.0 * 255.0);
-                    let a = (lum * lum * 0.6 * fade).clamp(0.0, 0.55);
+                    let a = (lum * 0.9 * fade).clamp(0.0, 0.75);
                     if a > 0.01 {
                         blend_px(&mut img, w, x, y, [248, 248, 252], a);
                     }
