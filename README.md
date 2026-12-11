@@ -94,6 +94,22 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 
 ---
 
+## 原汁原味原则（硬要求）
+
+目标体验必须与原版一致，**不删减、不缩水**；允许增强（高分辨率、宽屏、无帧率上限、
+更高分辨率纹理等），但不能以“简化”为借口砍功能。必须逐项对齐：
+
+- 赛道：道路/路面/护栏/树木/路灯/远景/天空/云/雾/LOD/对象动画，正确的 UV 与纹理混合；
+- 车辆：全部部件、车轮/悬挂视觉、损伤、车漆、内饰、发动机/轮胎音；
+- HUD：圈速、名次、转速/速度表、后视镜、小地图、损坏面板、提示与字幕；
+- 流程：菜单、生涯、警车追捕、多人、回放、设置、存档；
+- 音频：引擎/轮胎/碰撞/环境/音乐/语音，EA ADPCM 与 MicroTalk 全解码；
+- 物理与 AI：OpenNFS 的 NFS4 移植仅作为**算法参考**，其引擎不采用。
+
+差距清单与顺序见 [AGENTS.md](AGENTS.md) §8。
+
+---
+
 ## 仓库结构
 
 ```
@@ -181,12 +197,32 @@ TR.INI 天空/太阳/雾；**缺少**准确的道路 UV、车道/路面标线、
 game: "E:/NFS4"     # null = 自动探测 E:/C:/D: 下的 NFS4
 track: UK
 car: B911
-window: { width: 1280, height: 720, fullscreen: false }
-render: { sky: true, fog: true, hud: true }
-debug:  { frames: null, screenshot: null, selftest: false }
+
+window:
+  width: 1280
+  height: 720
+  fullscreen: false
+
+render:
+  sky: true
+  fog: true
+  hud: true
+
+debug:
+  frames: null
+  screenshot: null
+  selftest: false
 ```
 
+YAML 支持两种等价写法：**块式**（一行一条，推荐，见上）和**流式**
+（`window: { width: 1280, height: 720 }`，一行写完一个 map）。本项目模板用块式，
+便于审阅和 diff。
+
 CLI 覆盖 YAML；`--config <file>` 指定配置文件。仓库根目录的 `nfs4.yaml` 是带注释的模板。
+
+**INI 已弃用**：本项目自身的配置只用 YAML。原版 `TR.INI`/`TRN.INI` 只在首次加载赛道时
+**导入一次**，写成 `cache/env/<TRACK>.yaml`（`NFS4_CACHE` 可改缓存目录），之后运行时
+只读 YAML；原版 `nfs4.ini` 仅原版 `nfs4.exe`/`vulkana.dll` 需要，本项目不读取。
 
 ## 构建
 

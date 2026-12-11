@@ -58,9 +58,12 @@ docs/               文档；docs/research/ 为逐仓库调研
 6. 不复制参考项目代码。HighStakesRE 是 GPL-3.0；OpenNFS/NFS3 等亦有许可约束，
    只借鉴格式与算法，引用到 `docs/REFERENCES.md`。
 7. 状态文档必须诚实：`README.md` 的状态矩阵是验收口径，不许把“能编译”写成“已完成”。
-8. **项目自身配置一律 YAML**（`nfs4.yaml` / `--config`）；INI 只作为原版游戏数据读取
-   （`nfs4.ini`/`TR.INI`），不得用于本项目的新配置。原版真机截图基准在
-   `docs/images/reference/`，渲染改动请与其对照。
+8. **INI 弃用，配置一律 YAML**：本项目自己的配置只用 `nfs4.yaml` / `--config`。
+   原版 `TR.INI`/`TRN.INI` 只允许在首次导入时解析一次并写成
+   `cache/env/<TRACK>.yaml`，运行时只读 YAML；`nfs4.ini` 属于原版 exe/驱动，本项目不读。
+   新增配置一律 YAML，PR 里出现新的 INI 配置即拒绝。
+9. **体验不缩水**：目标是 1:1 原版体验，可增强不可删减。原版真机截图基准在
+   `docs/images/reference/`，渲染/玩法改动必须与其对照。
 
 ## 4. 常用命令
 

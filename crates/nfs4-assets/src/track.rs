@@ -43,8 +43,9 @@ impl TrackMesh {
     }
 }
 
-/// Environment description parsed from `TR.INI` (day) or `TRN.INI` (night).
-#[derive(Debug, Clone, Copy)]
+/// Environment description imported from `TR.INI`/`TRN.INI` and cached as YAML.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct TrackEnv {
     pub sky_top: [u8; 3],
     pub sky_bottom: [u8; 3],
@@ -104,11 +105,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         fsh.decoded_count()
     );
 
-    let env = game
-        .read(&format!("{dir}/TR.INI"))
-        .ok()
-        .map(|b| parse_env(&String::from_utf8_lossy(&b)))
-        .unwrap_or_default();
+    let env = load_env(game, &dir, name);
     log::info!(
         "track {name}: sky {:?}..{:?}, fog {:?} density {}",
         env.sky_top,
@@ -213,6 +210,50 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         env,
         sky,
     })
+}
+
+/// Cache directory for imported (game-data -> YAML) files.
+pub fn cache_dir() -> std::path::PathBuf {
+    std::env::var("NFS4_CACHE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from("cache"))
+}
+
+/// Read the track environment from the YAML cache; on first use import the
+/// original `TR.INI` once and write `cache/env/<TRACK>.yaml`. After that the
+/// runtime no longer parses INI for environment data.
+fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
+    let path = cache_dir()
+        .join("env")
+        .join(format!("{}.yaml", name.to_ascii_uppercase()));
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        match serde_yaml::from_str::<TrackEnv>(&text) {
+            Ok(env) => {
+                log::info!("track {name}: environment from {}", path.display());
+                return env;
+            }
+            Err(e) => log::warn!("track {name}: bad {}: {e}", path.display()),
+        }
+    }
+    let env = game
+        .read(&format!("{dir}/TR.INI"))
+        .ok()
+        .map(|b| parse_env(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match serde_yaml::to_string(&env) {
+        Ok(text) => match std::fs::write(&path, text) {
+            Ok(()) => log::info!(
+                "track {name}: imported TR.INI -> {} (INI is now import-only)",
+                path.display()
+            ),
+            Err(e) => log::warn!("track {name}: cannot write {}: {e}", path.display()),
+        },
+        Err(e) => log::warn!("track {name}: cannot serialise env: {e}"),
+    }
+    env
 }
 
 fn parse_env(text: &str) -> TrackEnv {

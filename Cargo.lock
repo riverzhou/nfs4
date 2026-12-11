@@ -508,6 +508,8 @@ dependencies = [
  "log",
  "nfs4-vfs",
  "png",
+ "serde",
+ "serde_yaml",
  "thiserror",
 ]
 

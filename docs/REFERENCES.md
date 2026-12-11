@@ -35,8 +35,10 @@
 - `readrect/writerect` 是行循环，`lockwindow` 结构
   `{Data, Stride, Format, Width, Height, RECT}`；guard band 通过状态 63 查询。
 
-**采纳**：
+**采纳（原版逆向的首要参考）**：
 
+- AZHS 是原版渲染器/音频模块逆向的主要依据；后续状态语义（雾写 specular、平面着色、
+  混合模式、纹理 stage）优先对照 AZHS 源码与 `vulkana.dll` 反编译，而不是自创。
 - `docs/THRASH_API.md` 的 48 导出签名、状态枚举、纹理模型；
 - `Rvx` 32 字节布局与 CPU 变换 + RHW 渲染路径；
 - 下一阶段补齐 `clip/lockwindow/readrect/writerect/tupdate` 的语义。
@@ -53,8 +55,9 @@
 - `src/Audio/MusicLoader` 有自包含 EA ADPCM 解码器（NFS4 音乐/音效）。
 - `NFS4CarpAdapter.h` / `NFS4TrackAdapter.h` 暴露了它期望的数据形状。
 
-**采纳**：
+**采纳（仅算法/格式，不用其引擎）**：
 
+- OpenNFS 的游戏引擎被评估为不可用于本项目；只取 NFS4 物理/AI 的算法与常量作为参考。
 - 物理与 AI 的移植蓝本（`docs/ARCHITECTURE.md` 的 `nfs4-sim` 计划）；
 - EA ADPCM 解码算法（研究原型已验证 1,462 个槽位）；
 - 通过 `docs/research/repo-survey-nfs4.md` 的地址交叉引用，确认本机
