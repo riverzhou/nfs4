@@ -31,6 +31,36 @@ pub struct Input {
     pub boost: bool,
 }
 
+/// Minimal race state for the HUD (lap/position/timers).
+#[derive(Debug, Clone)]
+pub struct RaceState {
+    pub lap: u32,
+    pub laps: u32,
+    pub position: u32,
+    pub racers: u32,
+    pub time: f32,
+    pub best: Option<f32>,
+}
+
+impl Default for RaceState {
+    fn default() -> Self {
+        Self {
+            lap: 1,
+            laps: 2,
+            position: 8,
+            racers: 8,
+            time: 0.0,
+            best: None,
+        }
+    }
+}
+
+fn format_time(t: f32) -> String {
+    let m = (t / 60.0).floor() as u32;
+    let s = t - m as f32 * 60.0;
+    format!("{m}:{s:05.2}")
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -48,6 +78,8 @@ pub struct Engine {
     /// Placeholder until P2 physics drives the HUD (km/h).
     pub demo_speed_kmh: f32,
     last_car: Option<(glam::Vec3, f32)>,
+    /// Race state driving the HUD; physics will own this in P2.
+    pub race: RaceState,
     env: Option<nfs4_assets::track::TrackEnv>,
     fog_enabled: bool,
     sky_enabled: bool,
@@ -90,6 +122,7 @@ impl Engine {
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
             last_car: None,
+            race: RaceState::default(),
             env: None,
             fog_enabled: true,
             sky_enabled: true,
@@ -102,6 +135,7 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        self.race.time += dt;
         let speed = if input.boost { 120.0 } else { 25.0 };
         self.camera
             .move_local(input.forward, input.strafe, input.up, dt * speed);
@@ -423,6 +457,34 @@ impl Engine {
         }
         let scale = h / 480.0;
 
+        // The HUD.QFS "laps"/"time" strips contain baked sample values; clear
+        // the numeric region before drawing live text so it does not double.
+        self.thrash.set_texture(None);
+        self.thrash.state.depth_test = false;
+        if let Some(laps) = hud.layout.get("Laps") {
+            self.thrash.draw_quad(
+                (laps.x + laps.width * 0.48) * w,
+                (laps.y + laps.height * 0.08) * h,
+                laps.width * 0.5 * w,
+                laps.height * 0.84 * h,
+                [0.0; 4],
+                0xFF00_0000,
+                [1.0; 4],
+            )?;
+        }
+        if let Some(times) = hud.layout.get("Times") {
+            self.thrash.draw_quad(
+                (times.x + times.width * 0.07) * w,
+                (times.y + times.height * 0.08) * h,
+                times.width * 0.86 * w,
+                times.height * 0.84 * h,
+                [0.0; 4],
+                0xFF10_1018,
+                [1.0; 4],
+            )?;
+        }
+        self.thrash.state.depth_test = true;
+
         // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
         // both sweeping -120..+120 degrees like the retail HUD.
         let mut needles: Vec<(f32, f32, f32, f32, f32, u32)> = Vec::new();
@@ -445,15 +507,49 @@ impl Engine {
         }
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
-        if let Some(times) = hud.layout.get("Times") {
+        if let Some(laps) = hud.layout.get("Laps") {
             texts.push((
-                "1/2".into(),
-                times.x * w + 0.02 * w,
-                times.y * h + 0.03 * h,
-                scale * 0.5,
+                format!("{}/{}", self.race.lap, self.race.laps),
+                (laps.x + laps.width * 0.52) * w,
+                (laps.y + laps.height * 0.10) * h,
+                (laps.height * h * 0.62 / 18.0).max(0.4),
                 0xFFFF_FFFF,
             ));
         }
+        if let Some(times) = hud.layout.get("Times") {
+            let ts = (times.height * h * 0.13 / 18.0).max(0.4);
+            texts.push((
+                "TIME".into(),
+                (times.x + times.width * 0.12) * w,
+                (times.y + times.height * 0.10) * h,
+                ts,
+                0xFF00_FFFF,
+            ));
+            texts.push((
+                format_time(self.race.time),
+                (times.x + times.width * 0.12) * w,
+                (times.y + times.height * 0.38) * h,
+                ts,
+                0xFFFF_FFFF,
+            ));
+            texts.push((
+                self.race
+                    .best
+                    .map(format_time)
+                    .unwrap_or_else(|| "-:--.--".into()),
+                (times.x + times.width * 0.12) * w,
+                (times.y + times.height * 0.66) * h,
+                ts,
+                0xFFFF_FFFF,
+            ));
+        }
+        texts.push((
+            format!("{}/{}", self.race.position, self.race.racers),
+            0.012 * w,
+            0.945 * h,
+            scale * 0.45,
+            0xFFFF_FFFF,
+        ));
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
                 format!("{}", self.demo_speed_kmh.round() as i32),

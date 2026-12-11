@@ -29,7 +29,7 @@
 | 项 | 交付 | 验收 |
 |---|---|---|
 | HUD 资产层 | `HUD.QFS`（24 张 ARGB8888）、`GAMEART/*.POS` 布局、FFN 字体 | POS 80 项解析 ✅；HUD1 精灵 4:3 绘制 ✅；FFN 640/ARIAL 解码 + 文本绘制 ✅；速度/转速指针 ✅（YAML demo_speed_kmh 驱动）；圈速/名次/档位动态值待物理 |
-| HUD 比赛信息 | 圈速/名次/速度/转速/档位/后视镜/小地图/损坏 | 与 `docs/images/reference/uk_hud.jpg` 对照 |
+| HUD 比赛信息 | 圈数/圈速/名次/速度/转速/档位：✅ RaceState+FFN（演示值）；后视镜/小地图/损坏面板内容待接 | 与 `docs/images/reference/uk_hud.jpg` 对照 |
 | 道路 UV | 从 `nfs4.exe` 绘制路径恢复；bit11=地平线 chunk 6 已确认 | 参考图路面/标线一致（当前平面投影 scale=4，仍近似） |
 | 道具/LOD | FRD 对象、树木/护栏/路灯、LOD 切换 | 参考图场景完整 |
 | 纹理质量 | mip 链自动生成（✅） | 远景无摩尔纹/无闪烁 |
