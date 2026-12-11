@@ -2374,7 +2374,7 @@ fn siren_clip(rate: u32) -> nfs4_audio::Sample {
     let mut data = Vec::with_capacity(frames * 2);
     for i in 0..frames {
         let t = i as f32 / rate as f32;
-        let freq = if ((t / 0.35) as u32) % 2 == 0 {
+        let freq = if ((t / 0.35) as u32).is_multiple_of(2) {
             700.0
         } else {
             950.0
