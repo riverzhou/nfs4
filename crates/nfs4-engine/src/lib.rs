@@ -258,6 +258,13 @@ pub struct Engine {
     menu_lines: Vec<String>,
     menu_page: Option<MenuPage>,
     show_opponent_list: bool,
+    hud_speedo: bool,
+    hud_tach: bool,
+    hud_map: bool,
+    hud_mirror: bool,
+    hud_times: bool,
+    hud_damage: bool,
+    hud_cop: bool,
     pending_menu_choice: Option<(String, usize)>,
     config_dat: Option<nfs4_assets::savedata::ConfigDat>,
     menu_background: Option<Texture>,
@@ -365,6 +372,13 @@ impl Engine {
             menu_lines: Vec::new(),
             menu_page: None,
             show_opponent_list: true,
+            hud_speedo: true,
+            hud_tach: true,
+            hud_map: true,
+            hud_mirror: true,
+            hud_times: true,
+            hud_damage: true,
+            hud_cop: true,
             pending_menu_choice: None,
             config_dat: None,
             menu_background: None,
@@ -1577,6 +1591,19 @@ impl Engine {
             if item.width <= 0.0 || item.height <= 0.0 {
                 continue;
             }
+            let visible = match *pos_name {
+                "Speedometer" | "BigSpeedometer" => self.hud_speedo,
+                "Tachometer" | "BigTachometer" => self.hud_tach,
+                "Map" => self.hud_map,
+                "RearView" => self.hud_mirror,
+                "Times" => self.hud_times,
+                "DamageMeter" => self.hud_damage,
+                "CopRadar" => self.hud_cop,
+                _ => true,
+            };
+            if !visible {
+                continue;
+            }
             let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
                 continue;
             };
@@ -1595,7 +1622,7 @@ impl Engine {
 
         // Live minimap: project the VRoad centreline into the Map rect and mark
         // the player (the HUD sprite only supplies the panel frame).
-        if let Some(map) = hud.layout.get("Map") {
+        if let Some(map) = hud.layout.get("Map").filter(|_| self.hud_map) {
             if map.width > 0.0 && map.height > 0.0 {
                 if let Some(sp) = &self.spline {
                     let (mut mn, mut mx) =
@@ -2607,8 +2634,29 @@ impl Engine {
                 log::info!("menu: camera preset -> {}", self.camera_mode);
             }
             "opponentlist" => {
-                self.show_opponent_list = choice == 0;
+                self.show_opponent_list = choice != 0;
                 log::info!("menu: opponent list -> {}", self.show_opponent_list);
+            }
+            "speedolist" | "speedolist2" => {
+                self.hud_speedo = choice != 0;
+            }
+            "tachlist" => {
+                self.hud_tach = choice != 0;
+            }
+            "maplist" => {
+                self.hud_map = choice != 0;
+            }
+            "rearviewlist" => {
+                self.hud_mirror = choice != 0;
+            }
+            "splittimelist" => {
+                self.hud_times = choice != 0;
+            }
+            "hudDamageList" | "huddmagelist" => {
+                self.hud_damage = choice != 0;
+            }
+            "copradarlist" => {
+                self.hud_cop = choice != 0;
             }
             other => log::info!("menu: {other} = {choice} (not mapped to config yet)"),
         }

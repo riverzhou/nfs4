@@ -618,3 +618,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   0 追车、1 保险杠(0.4/0.9)、2 低机位(3/1.0)、3 直升机(11/5.5)、4..6 过渡机位；
 - 实测 camera 3 选第 5 项 → `camera preset -> 5`、0x98 = 4 已保存；
 - 截图 `docs/images/menu_cameras.png`。
+
+### 174 轮：HUD 子页 + 可见性开关
+
+- 解析 HUD 列表：preset/speedo/tach/map/splitTime/hudDamage/opponent/copRadar/rearView
+  （变量在 `0x728B10..0x728B38`，属于运行时 HUD 配置块，非 config.dat）；
+- `PSHUD1P.MNU` 显示真实项：Screen Layout #1、Speedometer/Tachometer/Damage/Map/
+  Map Scale 100%/Opponent List/Split Time/Rear View Mirror；
+- 选项即时控制 HUD 元素可见性（Speedo/Tach/Map/Mirror/Times/Damage/CopRadar/Opponent）；
+- 持久化待接：这些变量由 `0x48B890/0x48C020` 序列化到另一处结构，格式未解；
+- 截图 `docs/images/menu_hud.png`。
