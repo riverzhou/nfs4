@@ -123,6 +123,7 @@ struct CarInstance {
     slip: f32,
     roll: f32,
     pitch: f32,
+    prev_speed: f32,
 }
 
 #[derive(Clone)]
@@ -526,7 +527,10 @@ impl Engine {
         // Body attitude: roll from lateral acceleration, pitch from
         // longitudinal acceleration (visual only for now).
         let target_roll = (-lat_accel * 0.0045).clamp(-0.06, 0.06);
-        let target_pitch = (-(car.speed - (car.speed - lat_accel * 0.0)) * 0.0).clamp(-0.04, 0.04);
+        // Longitudinal acceleration: brake dive / throttle squat.
+        let accel = ((car.speed - car.prev_speed) / dt.max(1e-4)).clamp(-30.0, 30.0);
+        car.prev_speed = car.speed;
+        let target_pitch = (-accel * 0.0035).clamp(-0.05, 0.05);
         car.roll += (target_roll - car.roll) * (1.0 - (-8.0 * dt).exp());
         car.pitch += (target_pitch - car.pitch) * (1.0 - (-8.0 * dt).exp());
         v = forward * vf + right * vl;
@@ -1558,6 +1562,7 @@ impl Engine {
             slip: 0.0,
             roll: 0.0,
             pitch: 0.0,
+            prev_speed: 0.0,
         });
         log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())

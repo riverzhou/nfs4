@@ -272,3 +272,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 解码 → 重采样到设备率 → 作为循环 voice 以 0.35 增益播放；
 - 验证（dummy 驱动）：日志 `music: GAME1.ASF loop started`，混音帧推进 16,896；
 - 未做：流式解码（当前整曲解码进内存）、MicroTalk、音乐切换/淡入淡出。
+
+### 126 轮：车身俯仰（刹车点头/加速后坐）
+
+- `CarInstance.prev_speed` + 纵向加速度 → `target_pitch = -accel × 0.0035`（±0.05 rad），
+  8 Hz 平滑；与既有侧倾（横向加速度 → roll）共同形成基础悬挂观感；
+- 无悬挂行程/弹簧阻尼模型（仍待 P2 完整实现）。
