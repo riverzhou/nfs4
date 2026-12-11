@@ -109,6 +109,33 @@ impl Spline {
         self.arc.last().copied().unwrap_or(0.0)
     }
 
+    fn nearest_index(&self, p: glam::Vec3) -> usize {
+        let mut best = 0usize;
+        let mut best_d = f32::MAX;
+        for (i, (pt, _, _)) in self.pts.iter().enumerate() {
+            let d = (pt.x - p.x).powi(2) + (pt.z - p.z).powi(2);
+            if d < best_d {
+                best_d = d;
+                best = i;
+            }
+        }
+        best
+    }
+
+    fn nearest(&self, p: glam::Vec3) -> glam::Vec3 {
+        self.pts
+            .get(self.nearest_index(p))
+            .map(|p| p.0)
+            .unwrap_or(glam::Vec3::ZERO)
+    }
+
+    fn ahead(&self, idx: usize, steps: usize) -> glam::Vec3 {
+        if self.pts.is_empty() {
+            return glam::Vec3::ZERO;
+        }
+        self.pts[(idx + steps) % self.pts.len()].0
+    }
+
     fn sample(&self, s: f32) -> (glam::Vec3, glam::Vec3, glam::Vec3) {
         if self.pts.is_empty() {
             return (glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::NEG_Z);
@@ -228,13 +255,27 @@ impl Engine {
         };
         let mut dt = dt;
         let mut throttle = input.forward.max(0.0);
+        let brake = (-input.forward).max(0.0);
         let mut steer = input.strafe;
         if self.autodrive {
             dt = 1.0 / 60.0;
             throttle = 1.0;
-            steer = 0.10 * (car.s * 0.01).sin();
+            // Chase a point ahead on the centreline: steering controller.
+            let idx = spline.nearest_index(car.pos);
+            let target = spline.ahead(idx, 12);
+            let desired = (target - car.pos).normalize_or_zero();
+            let desired_yaw = desired.x.atan2(desired.z);
+            let mut diff = desired_yaw - car.yaw;
+            while diff > std::f32::consts::PI {
+                diff -= std::f32::consts::TAU;
+            }
+            while diff < -std::f32::consts::PI {
+                diff += std::f32::consts::TAU;
+            }
+            steer = (diff * 2.0).clamp(-1.0, 1.0);
         }
-        let brake = (-input.forward).max(0.0);
+        car.s += car.speed * dt;
+
         if let Some(spec) = &car.spec {
             let first = spec.first_gear();
             let last = spec.last_gear();
@@ -254,15 +295,20 @@ impl Engine {
         } else {
             car.speed += (throttle * 11.0 - brake * 18.0) * dt;
             car.speed -= car.speed * 0.55 * dt;
-            car.speed = car.speed.clamp(0.0, 75.0); // ~270 km/h
+            car.speed = car.speed.clamp(0.0, 75.0);
             car.rpm = 900.0 + car.speed * 60.0;
         }
-        car.lateral = (car.lateral + steer * dt * 4.0).clamp(-2.0, 2.0);
-        car.lateral *= 1.0 - 1.5 * dt;
-        car.s += car.speed * dt;
-        let (p, right, forward) = spline.sample(car.s);
-        car.pos = p + right * car.lateral + glam::Vec3::Y * 0.62;
-        car.yaw = forward.x.atan2(forward.z);
+
+        // Bicycle steering model: yaw rate = v / wheelbase * tan(steer).
+        let steer_angle = steer.clamp(-1.0, 1.0) * 0.45;
+        let yaw_rate = car.speed / 2.35 * steer_angle.tan();
+        car.yaw += yaw_rate * dt;
+        let forward = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+        car.pos += forward * car.speed * dt;
+        // Follow the road elevation only (free planar motion otherwise).
+        let road = spline.nearest(car.pos);
+        car.pos.y = road.y + 0.62;
+
         self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
