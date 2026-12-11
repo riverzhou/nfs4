@@ -140,7 +140,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 2. THRASH：`clip`/`readrect`/`writerect`/`tupdate`/`tupdaterect`/`treset`/
    `lockwindow/unlockwindow` 已实现；`--selftest` 验证 writerect→readrect 与
    lockwindow→unlockwindow 回读。剩 guard band 与完整状态机（对照 `vulkana.dll` 48 导出）。
-3. 赛道表现：TR.INI 雾/云/太阳、天空、道具动画、LOD；修正 UV（IDA 反编译绘制路径）。
+3. 赛道表现：TR.INI 天空渐变 + 距离雾已接（`nfs4-assets::ini`）；下一步云/太阳、
+   道具动画/LOD，以及从 IDA 恢复精确 UV（绘制路径反编译）。
 4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。
 5. 音频：BNK/ASF + EA ADPCM 已在 Rust 解码（与参考逐字节一致）；下一步 MicroTalk(codec 9)、SDL3 音频回调、3D/引擎声混音。
 6. 平台：macOS 26 + KosmicKrisp 实机、Ubuntu 26.04 + lavapipe CI 截图回归。

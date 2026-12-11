@@ -13,7 +13,9 @@
 
 *上图不是截图重制：赛道 52,795 个三角形 / 169 张 FSH 纹理来自 `E:\NFS4\DATA\TRACKS\UK`，
 B911 车身的 1,818 个三角形与 `car00.tga` 车漆来自 `DATA\CARS\B911\CAR.VIV`，
-经本项目 Rust 解析器解码后由自写 Vulkan 管线绘制（1280×720，未经后期处理）。*
+天空渐变与雾来自同目录的 `TR.INI`（`[strip] hrzSkyTopColor/hrzEarthBotColor`、
+`[fog] fogColor/fogDensity`）；全部由本项目 Rust 解析器解码后经自写 Vulkan 管线绘制
+（1280×720，未经后期处理）。*
 
 ---
 
@@ -81,7 +83,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | 解析 + 车漆 TGA 已完成，B911 车身已渲染到赛道（1,818 三角形）；轮/内饰/损伤/LOD/多涂装切换待接线 |
-| 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身渲染；车道多边形纹理语义未明（跳过），道具动画、天空/雾/云尚未接线 |
+| 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/距离雾；车道多边形纹理语义未明（跳过），云/太阳/道具动画/LOD 尚未接线 |
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
@@ -210,7 +212,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 
 1. **Vulkan THRASH 完整面**：`clip`、`lockwindow/unlockwindow`、`readrect/writerect`、
    `tupdate/tupdaterect`、`treset`、guard band、`RTLVX2`、逐顶点雾与镜面。
-2. **赛道表现**：精确 UV（从 IDA 恢复 D3D 绘制路径）、TR.INI 雾/云/太阳、对象动画、天空盒、LOD。
+2. **赛道表现**：TR.INI 天空渐变 + 距离雾已接；还剩云/太阳、对象动画、LOD，以及从 IDA 恢复精确 UV（D3D 绘制路径）。
 3. **车辆**：FCE 装载 + 车轮悬挂点 + `carp.txt` 性能参数；OpenNFS 的 NFS4 物理移植（64 Hz）。
 4. **音频**：EA ADPCM → MicroTalk，BNK/ASF 混音，SDL3 音频设备。
 5. **游戏流程**：`.MNU` 菜单、`TEXT.*` 本地化、生涯/警车/多人、`MAD` 电影。
