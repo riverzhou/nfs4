@@ -260,7 +260,7 @@ pub struct Engine {
     police: Option<Rival>,
     police_pos: glam::Vec3,
     siren_voice: Option<u64>,
-    skid_marks: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
+    skid_marks: Vec<(glam::Vec3, glam::Vec3, glam::Vec3, f32)>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
     tunnel_lights: Vec<(glam::Vec3, u32)>,
@@ -601,12 +601,15 @@ impl Engine {
         car.slip_ratio = longitudinal_slip(car.speed, throttle, max_speed);
         if alpha.abs() > 0.12 && car.speed > 8.0 {
             let right_off = glam::Vec3::new(forward.z, 0.0, -forward.x);
-            self.skid_marks.push((
-                car.pos - forward * 1.6 + right_off * 0.7,
-                right_off,
-                forward,
-            ));
-            if self.skid_marks.len() > 400 {
+            for side in [-0.75, 0.75] {
+                self.skid_marks.push((
+                    car.pos - forward * 1.6 + right_off * side,
+                    right_off,
+                    forward,
+                    self.race.time,
+                ));
+            }
+            while self.skid_marks.len() > 600 {
                 self.skid_marks.remove(0);
             }
         }
@@ -891,7 +894,16 @@ impl Engine {
             self.thrash.state.depth_test = true;
             self.thrash.set_texture(None);
             let mut rvx = Vec::with_capacity(self.skid_marks.len() * 4);
-            for (p, right, fwd) in &self.skid_marks {
+            let now = self.race.time;
+            let active: Vec<_> = self
+                .skid_marks
+                .iter()
+                .filter(|(_, _, _, born)| now - *born <= 8.0)
+                .collect();
+            for (p, right, fwd, born) in &active {
+                let age = (now - *born).max(0.0);
+                let alpha = (1.0 - age / 8.0) * 0.55;
+                let color = ((alpha * 255.0) as u32) << 24;
                 let half_len = 0.9;
                 let half_wid = 0.11;
                 let c = *p + glam::Vec3::Y * 0.02;
@@ -902,12 +914,12 @@ impl Engine {
                     c - right * half_wid + fwd * half_len,
                 ] {
                     let clip = vp * corner.extend(1.0);
-                    rvx.push(Rvx::from_clip(clip, lw, lh, 0x6000_0000, 0.5, 0.5));
+                    rvx.push(Rvx::from_clip(clip, lw, lh, color, 0.5, 0.5));
                 }
             }
             let first = self.thrash.upload_vertices(&rvx);
-            let mut indices = Vec::with_capacity(self.skid_marks.len() * 6);
-            for q in 0..self.skid_marks.len() as u32 {
+            let mut indices = Vec::with_capacity(active.len() * 6);
+            for q in 0..active.len() as u32 {
                 let b = q * 4;
                 indices.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
             }
