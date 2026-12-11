@@ -463,6 +463,11 @@ impl ThrashDriver {
             .unwrap_or(0.0)
     }
 
+    /// GPU fog parameters (mode 0 off, 1 linear, 2 exp, 3 exp2).
+    pub fn set_fog(&mut self, mode: u32, density: f32, near: f32, far: f32, color: [f32; 3]) {
+        self.renderer.set_fog(mode, density, near, far, color);
+    }
+
     /// Convenience wrapper for the alpha test (state 36=enable, 64=func).
     pub fn set_alpha_test(&mut self, func: u32, reference: f32) {
         self.renderer.set_alpha_test(func, reference);

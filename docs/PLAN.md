@@ -47,7 +47,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ `StateValue`（U32/F32/Ptr）+ `state::GAMMA=46/TOGGLE=60` + `ViewStateKey`；
 - ✅ depth bias：state 24（float 位模式）→ UBO `params.x` → 顶点着色器 z 偏移；
   ZR 标线批次（ZR02..ZR40）自动加 8/32768；
-- ✅ 雾三模式（linear/exp/exp2，公式同 vulkana）：`render.fog_mode/fog_density`，CPU 逐顶点；
+- ✅ 雾三模式（linear/exp/exp2）已迁入 **shader**（UBO fog_color/fog_params，按 clip.w 计算；
+  `render.gpu_fog` 可回退 CPU 逐顶点）；
 - ✅ alpha test（func 1..8 + reference，Ubo params.z/w）与 gamma（params.y，pow）；
 - ✅ 管线缓存：按 `ViewStateKey`（depth/zwrite/cull/blend）预建 16 条管线，draw 时选择；
   **cull 暂固定为 off**（NFS4 部分几何 winding 不一致，开启会破坏 selftest/画面），

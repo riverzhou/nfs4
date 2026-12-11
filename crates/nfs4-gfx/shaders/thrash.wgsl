@@ -15,6 +15,9 @@ struct Push {
     tint: vec4<f32>,
     /// x = depth bias (NDC), y = gamma, z = alpha reference, w = alpha func.
     params: vec4<f32>,
+    fog_color: vec4<f32>,
+    /// x = mode (0 linear, 1 exp, 2 exp2), y = density, z = near, w = far.
+    fog_params: vec4<f32>,
 };
 
 @group(0) @binding(2) var<uniform> push: Push;
@@ -34,6 +37,8 @@ struct VsOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
+    /// View-space distance (clip w) for GPU fog.
+    @location(2) fog_w: f32,
 };
 
 @vertex
@@ -46,6 +51,7 @@ fn vs_main(in: VsIn) -> VsOut {
     let z = (in.pos.z + push.params.x) * w;
     out.clip = vec4<f32>(ndc_x * w, ndc_y * w, z, w);
     out.uv = in.uv;
+    out.fog_w = w;
     let a = f32((in.color >> 24u) & 255u) / 255.0;
     let r = f32((in.color >> 16u) & 255u) / 255.0;
     let g = f32((in.color >> 8u) & 255u) / 255.0;
@@ -81,6 +87,27 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if func != 0u && !alpha_pass(func, a, push.params.z) {
         discard;
     }
+    // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).
+    let fog_mode = u32(push.fog_params.x);
+    if fog_mode != 0u {
+        let d = in.fog_w;
+        let density = push.fog_params.y;
+        var vis = 0.0;
+        if fog_mode == 1u {
+            vis = clamp(
+                (d - push.fog_params.z) / max(push.fog_params.w - push.fog_params.z, 1.0),
+                0.0,
+                1.0,
+            );
+        } else if fog_mode == 2u {
+            vis = 1.0 - exp(-density * d);
+        } else if fog_mode == 3u {
+            let x = density * d;
+            vis = 1.0 - exp(-x * x);
+        }
+        rgb = mix(rgb, push.fog_color.rgb, clamp(vis, 0.0, 1.0));
+    }
+
     // Gamma (state 46, float bit pattern; 1.0 = off).
     let gamma = push.params.y;
     if gamma != 1.0 && gamma > 0.0 {

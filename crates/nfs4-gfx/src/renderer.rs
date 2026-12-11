@@ -26,7 +26,7 @@ const VERTEX_BUFFER_SIZE: u64 = 64 * 1024 * 1024;
 const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
 /// 48 bytes: viewport.xy + pad + tint.rgba + params.xyzw (x = depth bias), delivered through a dynamically
 /// offset uniform buffer (WGSL has no push-constant address space).
-const UNIFORM_DATA_SIZE: u64 = 48;
+const UNIFORM_DATA_SIZE: u64 = 80;
 const MAX_DRAWS_PER_FRAME: u64 = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -180,6 +180,11 @@ pub struct Renderer {
     gamma: f32,
     alpha_func: u32,
     alpha_reference: f32,
+    fog_mode: u32,
+    fog_density: f32,
+    fog_near: f32,
+    fog_far: f32,
+    fog_color: [f32; 3],
 }
 
 impl Renderer {
@@ -473,6 +478,11 @@ impl Renderer {
             gamma: 1.0,
             alpha_func: 0,
             alpha_reference: 0.0,
+            fog_mode: 0,
+            fog_density: 0.0,
+            fog_near: 0.0,
+            fog_far: 1.0,
+            fog_color: [0.0; 3],
             _entry: entry,
             instance,
             surface,
@@ -1038,6 +1048,15 @@ impl Renderer {
         }
     }
 
+    /// GPU fog: mode 0 off, 1 linear, 2 exp, 3 exp2 (see shader).
+    pub fn set_fog(&mut self, mode: u32, density: f32, near: f32, far: f32, color: [f32; 3]) {
+        self.fog_mode = mode;
+        self.fog_density = density.max(0.0);
+        self.fog_near = near;
+        self.fog_far = far.max(near + 1.0);
+        self.fog_color = color;
+    }
+
     /// Select the state-derived pipeline (vulkana d/z/c/b key).
     pub fn set_view_key(&mut self, key: crate::thrash::ViewStateKey) {
         self.view_key = key;
@@ -1262,6 +1281,14 @@ impl Renderer {
             data[36..40].copy_from_slice(&self.gamma.to_le_bytes());
             data[40..44].copy_from_slice(&self.alpha_reference.to_le_bytes());
             data[44..48].copy_from_slice(&(self.alpha_func as f32).to_le_bytes());
+            for (i, c) in self.fog_color.iter().enumerate() {
+                data[48 + i * 4..52 + i * 4].copy_from_slice(&c.to_le_bytes());
+            }
+            data[60..64].copy_from_slice(&1.0f32.to_le_bytes());
+            data[64..68].copy_from_slice(&(self.fog_mode as f32).to_le_bytes());
+            data[68..72].copy_from_slice(&self.fog_density.to_le_bytes());
+            data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
+            data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),

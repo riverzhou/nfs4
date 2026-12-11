@@ -175,6 +175,7 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
+    engine.set_gpu_fog(cfg.render.gpu_fog);
     engine.set_shading(
         cfg.render.gamma,
         cfg.render.alpha_test.map(|a| (a.func, a.reference)),

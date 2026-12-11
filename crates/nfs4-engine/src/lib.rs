@@ -207,6 +207,7 @@ pub struct Engine {
     fog_enabled: bool,
     fog_mode: crate::scene::FogMode,
     fog_density: f32,
+    gpu_fog: bool,
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
@@ -269,6 +270,7 @@ impl Engine {
             fog_enabled: true,
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            gpu_fog: true,
             gamma: 1.0,
             alpha_test: None,
             audio: None,
@@ -520,7 +522,7 @@ impl Engine {
             }
         }
 
-        let fog = if self.fog_enabled {
+        let mut fog = if self.fog_enabled {
             self.env.map(|env| Fog {
                 camera: self.camera.position,
                 color: [
@@ -537,6 +539,21 @@ impl Engine {
             None
         };
         self.rvx.clear();
+        if self.gpu_fog {
+            if let Some(f) = fog.take() {
+                let mode = match f.mode {
+                    crate::scene::FogMode::Linear => 1,
+                    crate::scene::FogMode::Exp => 2,
+                    crate::scene::FogMode::Exp2 => 3,
+                };
+                self.thrash
+                    .set_fog(mode, f.density, f.start, f.end, f.color);
+            } else {
+                self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+            }
+        } else {
+            self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
+        }
         self.scene.transform_into(&vp, lw, lh, fog, &mut self.rvx);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
@@ -1189,6 +1206,10 @@ impl Engine {
     }
 
     /// Output gamma and optional alpha test (renderer states 46/36/64).
+    pub fn set_gpu_fog(&mut self, on: bool) {
+        self.gpu_fog = on;
+    }
+
     pub fn set_shading(&mut self, gamma: f32, alpha_test: Option<(u32, f32)>) {
         self.gamma = gamma;
         self.alpha_test = alpha_test;

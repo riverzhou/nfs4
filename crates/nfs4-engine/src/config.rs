@@ -62,6 +62,8 @@ pub struct RenderConfig {
     pub fog_mode: crate::scene::FogMode,
     /// Exponential fog density (exp/exp2 only).
     pub fog_density: f32,
+    /// Apply fog in the shader (vulkana modes) instead of CPU per-vertex.
+    pub gpu_fog: bool,
     /// Output gamma (state 46); 1.0 = unchanged.
     pub gamma: f32,
     /// Optional alpha test (D3D CMP function 1..8 + reference 0..1).
@@ -161,6 +163,7 @@ impl Default for RenderConfig {
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            gpu_fog: true,
             gamma: 1.0,
             alpha_test: None,
         }
