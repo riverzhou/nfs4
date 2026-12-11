@@ -528,14 +528,14 @@ fn config_dat(path: &Path) -> Result<()> {
             "triple_buffer",
             nfs4_assets::savedata::offset::TRIPLE_BUFFER,
         ),
-        ("perspective", nfs4_assets::savedata::offset::PERSPECTIVE),
         ("widescreen", nfs4_assets::savedata::offset::WIDESCREEN),
         ("lens_flare", nfs4_assets::savedata::offset::LENS_FLARE),
-        ("engine_sound", nfs4_assets::savedata::offset::ENGINE_SOUND),
-        ("music_type", nfs4_assets::savedata::offset::MUSIC_TYPE),
-        ("audio_mode", nfs4_assets::savedata::offset::AUDIO_MODE),
-        ("camera_1", nfs4_assets::savedata::offset::CAMERA_1),
-        ("camera_4", nfs4_assets::savedata::offset::CAMERA_4),
+        ("sfx_level", nfs4_assets::savedata::offset::SFX_LEVEL),
+        ("view_level", nfs4_assets::savedata::offset::VIEW_LEVEL),
+        ("z_buffer", nfs4_assets::savedata::offset::Z_BUFFER),
+        ("view_angle", nfs4_assets::savedata::offset::VIEW_ANGLE),
+        ("proj_tex", nfs4_assets::savedata::offset::PROJ_TEX),
+        ("car_detail", nfs4_assets::savedata::offset::CAR_DETAIL),
     ];
     for (name, off) in fields {
         println!("  {name:14} +0x{off:03X} = {}", cfg.get_u32(off));

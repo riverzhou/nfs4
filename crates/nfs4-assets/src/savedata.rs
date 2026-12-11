@@ -11,16 +11,20 @@ pub const CONFIG_DAT_SIZE: usize = 6308;
 
 /// Field offsets recovered from the option table variables (`var - 0x7C3C04`).
 pub mod offset {
-    pub const FOG: usize = 0x12C;
-    pub const TRIPLE_BUFFER: usize = 0x150;
-    pub const PERSPECTIVE: usize = 0x154;
-    pub const WIDESCREEN: usize = 0x158;
-    pub const LENS_FLARE: usize = 0x160;
-    pub const ENGINE_SOUND: usize = 0xDC;
-    pub const MUSIC_TYPE: usize = 0xE0;
-    pub const AUDIO_MODE: usize = 0x108;
-    pub const CAMERA_1: usize = 0x94;
-    pub const CAMERA_4: usize = 0xA0;
+    pub const LENS_FLARE: usize = 0x12C;
+    pub const CAR_DETAIL: usize = 0x130;
+    pub const CAR_LIGHT: usize = 0x134;
+    pub const Z_BUFFER: usize = 0x138;
+    pub const VIEW_LEVEL: usize = 0x13C;
+    pub const HRZ_LEVEL: usize = 0x140;
+    pub const VIEW_ANGLE: usize = 0x144;
+    pub const TRIPLE_BUFFER: usize = 0x148;
+    pub const PROJ_TEX: usize = 0x14C;
+    pub const CARCHROME: usize = 0x150;
+    pub const WIDESCREEN: usize = 0x154;
+    pub const FOG: usize = 0x158;
+    pub const HUD_PLAYER_LIST: usize = 0x160;
+    pub const SFX_LEVEL: usize = 0x128;
 }
 
 /// Raw settings blob with typed accessors.

@@ -2071,14 +2071,9 @@ impl Engine {
         self.engine_sound_on = self
             .config_dat
             .as_ref()
-            .map(|c| c.get_u32(nfs4_assets::savedata::offset::ENGINE_SOUND) != 0)
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL) != 0)
             .unwrap_or(true);
-        self.camera_mode = self
-            .config_dat
-            .as_ref()
-            .map(|c| c.get_u32(nfs4_assets::savedata::offset::CAMERA_1))
-            .unwrap_or(2)
-            .clamp(1, 4);
+        self.camera_mode = 2;
         log::info!(
             "config.dat: fog={} tbuffer={} lensflare={}",
             self.config_dat

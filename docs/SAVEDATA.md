@@ -87,3 +87,25 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
 
 初步推断：`{count/version, 1, size}` 头 + 记录区；Unlocked 的第三 dword=12 与文件 24 不符，
 说明它可能是不同结构（12 字节头 + 12 字节负载）。字段语义仍待反编译确认。
+
+## 修正：选项表完整布局（156 轮）
+
+`0x5B4BAC` 起的表项是 **20 字节 {var, name, values, 0, 0}**（此前误判字段顺序，偏移全部修正）：
+
+| 选项 | 偏移 | 候选 TEXT id |
+|---|---|---|
+| lensflare | 0x12C | 793/792 |
+| cardetail | 0x130 | 753/752/751 |
+| carlight | 0x134 | 793/792 |
+| zbuffer | 0x138 | 793/792 |
+| viewlevel | 0x13C | 750/749/748/747 |
+| hrzlevel | 0x140 | 753/751/793 |
+| viewangle | 0x144 | 836/837 |
+| tbuffer | 0x148 | 793/792 |
+| projtex | 0x14C | 835/834 |
+| carchrome | 0x150 | 793/792 |
+| widescreen | 0x154 | 793/792 |
+| foglist | 0x158 | 793/792/444 |
+| hudPlayerList | 0x160 | 965/966 |
+
+菜单现在显示真实值：View Distance=Full、Z Buffer=Off、View Angle=Narrow、Fog=On。

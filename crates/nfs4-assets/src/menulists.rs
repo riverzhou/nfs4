@@ -7,6 +7,16 @@
 
 /// `(listname, TEXT ids)` pairs taken from the executable table.
 pub const OPTION_LISTS: &[(&str, &[u16])] = &[
+    ("tripplebuffer", &[793, 792]),
+    ("carchrome", &[793, 792]),
+    ("carlight", &[793, 792]),
+    ("cardetail", &[753, 752, 751]),
+    ("sfxlevel", &[753, 751, 793]),
+    ("hrzlevel", &[753, 751, 793]),
+    ("viewlevel", &[750, 749, 748, 747]),
+    ("zbuffer", &[793, 792]),
+    ("viewangle", &[836, 837]),
+    ("projtex", &[835, 834]),
     ("tbuffer", &[793, 792]),
     ("perspect", &[793, 792]),
     ("widescreen", &[793, 792]),
@@ -56,20 +66,27 @@ pub fn option_offset(name: &str) -> Option<usize> {
     use crate::savedata::offset;
     let lower = name.to_ascii_lowercase();
     Some(match lower.as_str() {
-        "tbuffer" => offset::TRIPLE_BUFFER,
-        "perspect" => offset::PERSPECTIVE,
-        "widescreen" => offset::WIDESCREEN,
+        "tripplebuffer" | "tbuffer" => offset::TRIPLE_BUFFER,
+        "perspect" | "widescreen" => offset::WIDESCREEN,
         "foglist" => offset::FOG,
         "lensflare" => offset::LENS_FLARE,
-        "enginesound" => offset::ENGINE_SOUND,
-        "musictype" => offset::MUSIC_TYPE,
-        "audiomode" => offset::AUDIO_MODE,
-        "camera1" => offset::CAMERA_1,
-        "camera4" => offset::CAMERA_4,
+        "viewlevel" => offset::VIEW_LEVEL,
+        "zbuffer" => offset::Z_BUFFER,
+        "viewangle" => offset::VIEW_ANGLE,
+        "projtex" => offset::PROJ_TEX,
+        "cardetail" => offset::CAR_DETAIL,
+        "carlight" => offset::CAR_LIGHT,
+        "carchrome" => offset::CARCHROME,
+        "sfxlevel" => offset::SFX_LEVEL,
+        "hrzlevel" => offset::HRZ_LEVEL,
+        "hudplayerlist" => offset::HUD_PLAYER_LIST,
+        "enginesound" => offset::SFX_LEVEL,
+        "musictype" => offset::SFX_LEVEL,
+        "audiomode" => offset::SFX_LEVEL,
+        "camera1" | "camera4" => offset::VIEW_ANGLE,
         _ => return None,
     })
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
