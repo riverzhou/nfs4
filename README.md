@@ -276,6 +276,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md) | IDA 9.4 无头流水线、关键地址、复现命令 |
 | [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows/macOS/Linux 构建与 Vulkan ICD |
 | [docs/PLAN.md](docs/PLAN.md) | 系统性重建计划（P1 保真渲染 → P6 增强） |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |
 | [AGENTS.md](AGENTS.md) | 给后续 AI/人类协作者的硬约束与工作流 |
