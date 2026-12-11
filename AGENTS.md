@@ -152,7 +152,7 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 ## 8. 当前交接（195/200 轮）
 
 1. 视觉：FRD 全解析、chunk2/4 LOD、距离裁剪、车道标线/胎痕/隧道灯、动态小地图、
-   太阳光晕；gamma 0.55 已对齐参考图 R2；**后视镜仍为烘焙图（需离屏 RT）**。
+   太阳光晕；gamma 0.55 已对齐参考图 R2；后视镜已实时重绘（单 pass 视口切换；无独立深度缓冲）。
 2. 玩法：悬挂/滑移率/OBB 碰撞/圈数/对手/交通；3-2-1-GO；逆行警告；
    `race.police: true` 才生成警车/警笛/雷达。
 3. 音频：BNK（PCM/ADPCM/**MicroTalk**）全量解码（6,998/6,998 变体）、混音器、
@@ -162,7 +162,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    音量写回 `SAVEDATA/config.dat`；CDB 记录字段、回放/幽灵格式未解。
 5. 平台：vfs/assets 交叉 `cargo check` 通过 Linux/macOS；gfx/engine 需实机工具链，
    P5 未达标。
-6. 下一步优先级：离屏后视镜 → 回放/幽灵格式 → 建筑 LOD → 音乐流式 → P5 实机。
+6. 下一步优先级：后视镜独立深度/离屏 RT → 回放/幽灵格式 → 建筑 LOD →
+   音乐流式 → P5 实机。
 
 ## 9. 完成定义（Definition of Done）
 

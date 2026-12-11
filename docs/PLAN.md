@@ -839,3 +839,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 镜内无独立深度缓冲（主视图深度不可复用），改为按“到镜相机距离”由远到近绘制赛道批次，
   近似 painter's algorithm，减少前后穿插；
 - 截图更新 `docs/images/mirror_live.png`；clippy 0、73 tests、selftest PASS。
+
+### 196 轮：文档一致性收口
+
+- 修正 FINAL_REPORT/AGENTS/README/REFERENCE_ACCEPTANCE 中“后视镜仍烘焙”的旧描述，
+  统一为“实时重绘、无独立深度”；
+- README 参考图行更新为 196/200 与准确 🟡 列表；指标 14,284 行 / 247 提交。

@@ -95,4 +95,4 @@
 - HUD 子页 Options 实际控制可见性；
 - 实测：Map 设为 Off → 左上地图面板消失（`docs/images/hud_map_off.png`），
   LAP/TIME/对手列表仍显示；
-- 后视镜仍是 HUD.QFS 烘焙图（真实后视需离屏 RT，未完成）。
+- 后视镜已用单 pass 视口切换实时重绘（`render.live_mirror`）；无独立深度，按距离排序。

@@ -15,7 +15,7 @@ cargo test --workspace            # 73 tests
 bash scripts/verify_platform.sh E:/NFS4               # exit 0
 ```
 
-- 代码：约 14.1k 行 Rust；240+ 次提交；
+- 代码：约 14.3k 行 Rust；247 次提交；
 - 质量门：`cargo clippy --workspace --all-targets` **0 warning**；73 测试全绿；
 - 自测：`writerect/readrect` + `lockwindow/unlockwindow` 回读 PASS。
 
@@ -63,14 +63,14 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 | T1/T4 隧道明暗/光效 | 🟡（灯带 54 处，观感仍简化） |
 | T2 隧道灯带 | 🟡 |
 | H1–H3 HUD 面板 | 🟡（原版 HUD.QFS） |
-| H4 小地图/后视镜 | 🟡 小地图动态；后视镜仍烘焙 |
+| H4 小地图/后视镜 | 🟡 小地图动态；后视镜已实时重绘（车后相机+对手），无独立深度缓冲 |
 | H5 菜单 | 🟡 版式接近原版，缺地球图标/照片拼贴 |
 
 ## 4. 未达成（明确）
 
 | 项 | 原因 / 现状 |
 |---|---|
-| 后视镜 | ✅ 实时重绘（车后相机 + 单 pass 视口切换，`render.live_mirror`），但仅赛道层（无对手车辆） |
+| 后视镜 | ✅ 实时重绘（车后相机 + 单 pass 视口切换，`render.live_mirror`），赛道+对手；无独立深度（按距离排序） |
 | 音乐流式播放 | 仍整段加载 |
 | 混响 / EAX | 未实现 |
 | MicroTalk 语音事件映射 | 解码已通，警用电台/计时语音触发逻辑未接 |
