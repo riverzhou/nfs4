@@ -258,6 +258,7 @@ pub struct Engine {
     menu_page: Option<MenuPage>,
     show_opponent_list: bool,
     pending_menu_choice: Option<(String, usize)>,
+    config_dat: Option<nfs4_assets::savedata::ConfigDat>,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
@@ -344,6 +345,7 @@ impl Engine {
             menu_page: None,
             show_opponent_list: true,
             pending_menu_choice: None,
+            config_dat: None,
             menu_data: None,
             texts: None,
             menu_language: "ENG".into(),
@@ -1924,6 +1926,10 @@ impl Engine {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            let choice = nfs4_assets::menulists::option_offset(&listname)
+                .and_then(|off| self.config_dat.as_ref().map(|c| c.get_u32(off) as usize))
+                .map(|v| v % options.len().max(1))
+                .unwrap_or(0);
             widgets.push(MenuWidget {
                 kind,
                 x: section.get_f32("x").unwrap_or(0.0),
@@ -1934,7 +1940,7 @@ impl Engine {
                 nextmenu: section.get("nextmenu").unwrap_or("").to_string(),
                 listname,
                 options,
-                choice: 0,
+                choice,
             });
         }
         // MNU pages list a value/caption section right after each widget; drop
@@ -1970,6 +1976,36 @@ impl Engine {
             list_edit: None,
         });
         Ok(())
+    }
+
+    /// Load `SAVEDATA/config.dat` bytes (original settings struct).
+    pub fn set_config_dat(&mut self, bytes: &[u8]) -> Result<()> {
+        self.config_dat = Some(nfs4_assets::savedata::ConfigDat::parse(bytes)?);
+        self.fog_enabled = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::FOG) != 0)
+            .unwrap_or(true);
+        log::info!(
+            "config.dat: fog={} tbuffer={} lensflare={}",
+            self.config_dat
+                .as_ref()
+                .map(|c| c.get_u32(nfs4_assets::savedata::offset::FOG))
+                .unwrap_or(0),
+            self.config_dat
+                .as_ref()
+                .map(|c| c.get_u32(nfs4_assets::savedata::offset::TRIPLE_BUFFER))
+                .unwrap_or(0),
+            self.config_dat
+                .as_ref()
+                .map(|c| c.get_u32(nfs4_assets::savedata::offset::LENS_FLARE))
+                .unwrap_or(0),
+        );
+        Ok(())
+    }
+
+    pub fn config_dat_bytes(&self) -> Option<Vec<u8>> {
+        self.config_dat.as_ref().map(|c| c.normalized_for_save())
     }
 
     /// Current player-facing settings changed through menus.
@@ -2081,9 +2117,14 @@ impl Engine {
     /// Apply an option-list choice to the running game (persistence to YAML is
     /// still TODO for the fields that are not exposed as config yet).
     fn apply_menu_choice(&mut self, list: &str, choice: usize) {
+        if let Some(off) = nfs4_assets::menulists::option_offset(list) {
+            if let Some(cfg) = self.config_dat.as_mut() {
+                cfg.set_u32(off, choice as u32);
+            }
+        }
         match list.to_ascii_lowercase().as_str() {
             "foglist" => {
-                self.fog_enabled = choice != 1;
+                self.fog_enabled = choice != 0;
                 self.set_gpu_fog(true);
                 log::info!("menu: fog -> {} (choice {choice})", self.fog_enabled);
             }

@@ -51,6 +51,25 @@ pub fn option_ids(name: &str) -> Option<&'static [u16]> {
         .map(|(_, ids)| *ids)
 }
 
+/// `config.dat` offset for lists whose variable lives in that struct.
+pub fn option_offset(name: &str) -> Option<usize> {
+    use crate::savedata::offset;
+    let lower = name.to_ascii_lowercase();
+    Some(match lower.as_str() {
+        "tbuffer" => offset::TRIPLE_BUFFER,
+        "perspect" => offset::PERSPECTIVE,
+        "widescreen" => offset::WIDESCREEN,
+        "foglist" => offset::FOG,
+        "lensflare" => offset::LENS_FLARE,
+        "enginesound" => offset::ENGINE_SOUND,
+        "musictype" => offset::MUSIC_TYPE,
+        "audiomode" => offset::AUDIO_MODE,
+        "camera1" => offset::CAMERA_1,
+        "camera4" => offset::CAMERA_4,
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,5 +79,7 @@ mod tests {
         assert_eq!(option_ids("tbuffer"), Some(&[793u16, 792][..]));
         assert_eq!(option_ids("SpeedoList").unwrap().len(), 6);
         assert_eq!(option_ids("nope"), None);
+        assert_eq!(option_offset("FogList"), Some(crate::savedata::offset::FOG));
+        assert_eq!(option_offset("hudOnOffList"), None);
     }
 }

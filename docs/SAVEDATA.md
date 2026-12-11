@@ -56,3 +56,12 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
 
 已实现 `nfs4_assets::savedata::ConfigDat`（get/set/规范化，2 单测）与
 `nfs4-tools config-dat`；`E:\NFS4` 只读，写回走可配置 save-dir（下一步）。
+
+## 读写接入（145 轮）
+
+- 启动读取 `SAVEDATA/config.dat` → `Engine::set_config_dat`（菜单选项初始值取自该结构，
+  雾开关按字段非零生效）；
+- 菜单确认把选项序号写回对应字段；退出时把规范化后的 6,308 字节写到
+  `save_dir/config.dat`（默认 `cache/savedata/config.dat`，可用 `save_dir` 覆盖），
+  不修改只读的 `E:\NFS4`；
+- 实测：选择 Fog 后写盘，`config-dat` 工具读回 `fog +0x12C = 2`，其余字段不变。

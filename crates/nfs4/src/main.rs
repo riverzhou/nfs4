@@ -204,6 +204,17 @@ fn main() -> Result<()> {
         }
     }
 
+    if let Some(data) = &data {
+        match data.read("SAVEDATA/config.dat") {
+            Ok(bytes) => {
+                if let Err(e) = engine.set_config_dat(&bytes) {
+                    log::warn!("config.dat parse failed: {e:#}");
+                }
+            }
+            Err(e) => log::info!("config.dat not loaded: {e}"),
+        }
+    }
+
     if args.menu {
         if let Some(data) = &data {
             let page = std::env::var("NFS4_MENU_PAGE").unwrap_or_else(|_| "ADVGRPH".into());
@@ -465,6 +476,19 @@ fn main() -> Result<()> {
                 av_max_drift_ms,
                 cfg.sync.max_drift_ms
             );
+        }
+    }
+    if let Some(bytes) = engine.config_dat_bytes() {
+        let dir = cfg
+            .save_dir
+            .clone()
+            .unwrap_or_else(|| "cache/savedata".to_string());
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let path = std::path::Path::new(&dir).join("config.dat");
+            match std::fs::write(&path, &bytes) {
+                Ok(()) => log::info!("config.dat saved to {}", path.display()),
+                Err(e) => log::warn!("config.dat save failed: {e}"),
+            }
         }
     }
     log::info!("shutting down");

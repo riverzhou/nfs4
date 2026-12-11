@@ -12,6 +12,9 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Where original-format player data (config.dat) is written when the game
+    /// directory is read-only. Defaults to `cache/savedata`.
+    pub save_dir: Option<String>,
     #[serde(default)]
     pub sync: SyncConfig,
     #[serde(default)]
