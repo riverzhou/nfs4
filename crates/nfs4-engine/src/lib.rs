@@ -124,6 +124,8 @@ struct CarInstance {
     roll: f32,
     pitch: f32,
     prev_speed: f32,
+    y_off: f32,
+    y_vel: f32,
 }
 
 #[derive(Clone)]
@@ -542,6 +544,16 @@ impl Engine {
         let road = spline.nearest(car.pos);
         car.pos.y = road.y + 0.62;
 
+        // Suspension: excite the spring with the road's vertical curvature so
+        // crests/dips bob the body slightly.
+        let s_now = spline.nearest_index(car.pos);
+        let y0 = spline.pts[s_now].0.y;
+        let plus = spline.ahead(s_now, 2).y;
+        let minus = spline.pts[s_now.saturating_sub(2)].0.y;
+        let curvature = (plus + minus - 2.0 * y0) * 0.02;
+        let target = (curvature * car.speed).clamp(-0.06, 0.06);
+        spring_step(&mut car.y_off, &mut car.y_vel, target, dt);
+
         let wall_hits_before = self.wall_hits;
         // Track boundary: clamp to the VRoad walls and scrub speed on contact.
         let idx = spline.nearest_index(car.pos);
@@ -792,7 +804,7 @@ impl Engine {
                 car.mesh.vertices.len(),
                 car.pos
             );
-            let model = glam::Mat4::from_translation(car.pos)
+            let model = glam::Mat4::from_translation(car.pos + glam::Vec3::Y * car.y_off)
                 * glam::Mat4::from_rotation_y(car.yaw)
                 * glam::Mat4::from_rotation_z(car.roll)
                 * glam::Mat4::from_rotation_x(car.pitch);
@@ -1563,6 +1575,8 @@ impl Engine {
             roll: 0.0,
             pitch: 0.0,
             prev_speed: 0.0,
+            y_off: 0.0,
+            y_vel: 0.0,
         });
         log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())
@@ -2184,6 +2198,13 @@ fn prettify_symbol(symbol: &str) -> String {
     out
 }
 
+/// Critically-damped spring step used for the visual suspension.
+fn spring_step(value: &mut f32, velocity: &mut f32, target: f32, dt: f32) {
+    let dt = dt.clamp(0.0, 0.1);
+    *velocity += (target - *value) * 60.0 * dt - *velocity * 10.0 * dt;
+    *value += *velocity * dt;
+}
+
 /// True when the arc position wrapped past the start line.
 fn lap_wrapped(prev: f32, now: f32, total: f32) -> bool {
     prev > total * 0.85 && now < total * 0.15
@@ -2358,6 +2379,16 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suspension_spring_converges() {
+        let (mut y, mut v) = (0.0, 0.0);
+        for _ in 0..600 {
+            spring_step(&mut y, &mut v, 0.05, 1.0 / 60.0);
+        }
+        assert!((y - 0.05).abs() < 0.01, "y {y}");
+        assert!(v.abs() < 0.05, "v {v}");
+    }
 
     #[test]
     fn lap_wrap_detection() {
