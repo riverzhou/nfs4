@@ -297,6 +297,8 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |
 | [docs/RE_SOURCE_PACKAGE.md](docs/RE_SOURCE_PACKAGE.md) | 反编译源码包的产物、规模、模块图谱与边界 |
 | [docs/PORTING.md](docs/PORTING.md) | C 参考源码 → 地道 Rust 的移植规范 |
+| [docs/REBUILD_ARCHITECTURE.md](docs/REBUILD_ARCHITECTURE.md) | 重建架构设计（线程/时钟/模块/渲染/音频/测试/路线） |
+| [docs/AZHS_CROSSCHECK_FULL.md](docs/AZHS_CROSSCHECK_FULL.md) | AZHS 全面校对（渲染/音频/输入/数据） |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |

@@ -7,6 +7,9 @@
 P2 已有可驾驶预览（动力总成/换挡/转向/横向抓地），完整物理与 AI 未开始；
 P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 
+**设计冻结**：[REBUILD_ARCHITECTURE.md](REBUILD_ARCHITECTURE.md)（线程/时钟/模块/渲染/音频/
+测试/移植顺序）。后续代码必须按此实现，偏离需更新设计文档。
+
 本计划由后续自动轮次逐项执行；每项完成必须更新本文与 `README.md` 状态矩阵，并附
 `--screenshot` / `verify` / 测试证据。
 
