@@ -209,6 +209,7 @@ fn main() -> Result<()> {
     engine.set_cull_distance(cfg.render.cull_distance);
     engine.set_lod_distances(cfg.render.lod_near, cfg.render.lod_far);
     engine.set_menu_text_bias(cfg.render.menu_text_bias);
+    engine.set_tunnel_reverb(cfg.audio.tunnel_reverb);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);

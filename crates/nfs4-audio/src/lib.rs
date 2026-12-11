@@ -126,12 +126,83 @@ pub fn pan_gains(pan: f32) -> (f32, f32) {
 }
 
 #[derive(Debug, Default)]
+/// Small Schroeder reverb (4 combs + 2 allpass per channel).
+#[allow(clippy::chunks_exact_to_as_chunks)]
+pub struct Reverb {
+    combs: Vec<(Vec<f32>, usize)>,
+    allpass: Vec<(Vec<f32>, usize)>,
+    #[allow(dead_code)]
+    damp: f32,
+}
+
+impl Reverb {
+    pub fn new(rate: u32) -> Self {
+        let r = rate as f32 / 44100.0;
+        let comb_ms = [29.7f32, 37.1, 41.1, 43.7];
+        let ap_ms = [5.0f32, 1.7];
+        let combs = comb_ms
+            .iter()
+            .map(|ms| {
+                let n = ((ms / 1000.0) * rate as f32 * r).max(1.0) as usize;
+                (vec![0.0f32; n], 0usize)
+            })
+            .collect();
+        let allpass = ap_ms
+            .iter()
+            .map(|ms| {
+                let n = ((ms / 1000.0) * rate as f32 * r).max(1.0) as usize;
+                (vec![0.0f32; n], 0usize)
+            })
+            .collect();
+        Self {
+            combs,
+            allpass,
+            damp: 0.6,
+        }
+    }
+
+    fn process(&mut self, frame: &mut [f32], wet: f32) {
+        if frame.len() < 2 {
+            return;
+        }
+        let mut mono = (frame[0] + frame[1]) * 0.5;
+        let feedback = 0.82;
+        let mut acc = 0.0;
+        for (buf, idx) in self.combs.iter_mut() {
+            let out = buf[*idx];
+            buf[*idx] = mono + out * feedback;
+            *idx = (*idx + 1) % buf.len();
+            acc += out;
+        }
+        acc *= 0.25;
+        for (buf, idx) in self.allpass.iter_mut() {
+            let out = buf[*idx];
+            let input = acc;
+            buf[*idx] = input + out * 0.5;
+            *idx = (*idx + 1) % buf.len();
+            acc = out - input * 0.5;
+        }
+        mono = frame[0] * (1.0 - wet) + (mono * 0.3 + acc) * wet;
+        frame[0] = mono;
+        frame[1] = mono;
+    }
+}
+
+#[allow(clippy::chunks_exact_to_as_chunks)]
 pub struct Mixer {
     voices: Vec<Voice>,
     next_voice_id: u64,
     pub master_gain: f32,
     /// Frames rendered so far; the authoritative audio clock.
     pub frame_clock: u64,
+    pub reverb: Option<Reverb>,
+    pub reverb_wet: f32,
+}
+
+impl Default for Mixer {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Mixer {
@@ -141,6 +212,8 @@ impl Mixer {
             next_voice_id: 1,
             master_gain: 1.0,
             frame_clock: 0,
+            reverb: None,
+            reverb_wet: 0.0,
         }
     }
 
@@ -179,6 +252,19 @@ impl Mixer {
     }
 
     /// Render `out.len() / 2` stereo frames, advancing the clock.
+    pub fn set_reverb(&mut self, rate: u32, wet: f32) {
+        if wet <= 0.0 {
+            self.reverb = None;
+            self.reverb_wet = 0.0;
+            return;
+        }
+        if self.reverb.is_none() {
+            self.reverb = Some(Reverb::new(rate));
+        }
+        self.reverb_wet = wet.clamp(0.0, 1.0);
+    }
+
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     pub fn render(&mut self, out: &mut [f32]) {
         out.fill(0.0);
         let frames = out.len() / 2;
@@ -191,6 +277,13 @@ impl Mixer {
         let gain = self.master_gain;
         for s in out.iter_mut() {
             *s = (*s * gain).clamp(-1.0, 1.0);
+        }
+        if let Some(reverb) = self.reverb.as_mut() {
+            if self.reverb_wet > 0.0 {
+                for frame in out.chunks_exact_mut(2) {
+                    reverb.process(frame, self.reverb_wet);
+                }
+            }
         }
         self.frame_clock += frames as u64;
         self.voices.retain(|v| v.playing);
@@ -316,5 +409,32 @@ impl EventQueue {
             due.push((event.at_frame, event.command));
         }
         due
+    }
+}
+
+#[cfg(test)]
+mod reverb_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn reverb_produces_a_decaying_tail() {
+        let frames = 4800 * 2;
+        let mut data = vec![0.0f32; frames];
+        for s in data.iter_mut().take(2) {
+            *s = 0.8;
+        }
+        let sample = Arc::new(Sample::new(data).unwrap());
+        let mut mixer = Mixer::new();
+        let v = Voice::new(sample);
+        mixer.add(v);
+        mixer.set_reverb(48000, 0.5);
+        let mut out = vec![0.0f32; 4800 * 2];
+        mixer.render(&mut out);
+        let early: f32 = out[0..200].iter().map(|s| s.abs()).sum();
+        let late: f32 = out[2000..4000].iter().map(|s| s.abs()).sum();
+        assert!(early > 0.0, "impulse should be audible");
+        assert!(late > 0.0, "reverb tail should be present");
+        assert!(late < early, "tail should decay");
     }
 }

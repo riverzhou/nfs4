@@ -753,3 +753,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 
 仍未达标：后视镜离屏 RT、音乐流式、混响、MicroTalk 语音事件、回放/幽灵、
 CDB 字段、3400 路面、建筑 LOD、P5 实机。
+
+### 191 轮：隧道混响（Schroeder）
+
+- `nfs4-audio::Mixer` 增加 4 comb + 2 allpass 的 Schroeder 混响，`set_reverb(rate, wet)`；
+- 单元测试：冲激响应应出现尾音且衰减（`reverb_produces_a_decaying_tail`）；
+- 引擎每帧根据 `inside_tunnel()` 设置 wet（`audio.tunnel_reverb`，默认 0.35），
+  进入隧道打印 `tunnel reverb -> 0.35`；`NFS4_REVERB_TEST=1` 可强制；
+- 实测 A/V 漂移仍 18–19 ms；clippy 0、73 tests、selftest PASS。

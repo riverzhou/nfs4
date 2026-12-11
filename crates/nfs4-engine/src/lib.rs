@@ -283,6 +283,8 @@ pub struct Engine {
     cull_distance: f32,
     wrong_way_timer: f32,
     wrong_way: bool,
+    tunnel_reverb: f32,
+    reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
     audio_engine_scale: f32,
@@ -400,6 +402,8 @@ impl Engine {
             cull_distance: 1500.0,
             wrong_way_timer: 0.0,
             wrong_way: false,
+            tunnel_reverb: 0.35,
+            reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
             audio_engine_scale: 1.0,
@@ -544,6 +548,21 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         Ok(())
+    }
+
+    fn apply_tunnel_reverb(&mut self) {
+        let forced = std::env::var("NFS4_REVERB_TEST").is_ok();
+        let inside = forced || self.inside_tunnel();
+        let wet = if inside { self.tunnel_reverb } else { 0.0 };
+        if let Some(audio) = &self.audio {
+            if let Ok(mut st) = audio.lock() {
+                st.mixer.set_reverb(self.audio_rate, wet);
+            }
+        }
+        if inside != self.reverb_active {
+            log::info!("tunnel reverb -> {wet:.2}");
+            self.reverb_active = inside;
+        }
     }
 
     /// Wrong-way detection from heading vs the spline tangent.
@@ -934,6 +953,7 @@ impl Engine {
             self.update_drive(dt, input);
             self.update_wrong_way(dt);
             self.update_rivals(dt);
+            self.apply_tunnel_reverb();
             return;
         }
         let speed = if input.boost { 120.0 } else { 25.0 };
@@ -2461,6 +2481,10 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_tunnel_reverb(&mut self, wet: f32) {
+        self.tunnel_reverb = wet.clamp(0.0, 1.0);
     }
 
     pub fn set_menu_text_bias(&mut self, bias: f32) {

@@ -98,6 +98,8 @@ pub struct AudioConfig {
     pub sample_rate: u32,
     /// Play a 220 Hz loop (device smoke test).
     pub demo_tone: bool,
+    /// Reverb wet mix while inside a tunnel (0 disables).
+    pub tunnel_reverb: f32,
     /// Background music ASF name (e.g. GAME1); None disables music.
     pub music: Option<String>,
 }
@@ -108,6 +110,7 @@ impl Default for AudioConfig {
             enabled: false,
             sample_rate: nfs4_audio::DEFAULT_SAMPLE_RATE,
             demo_tone: false,
+            tunnel_reverb: 0.35,
             music: None,
         }
     }
