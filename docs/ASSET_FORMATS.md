@@ -308,8 +308,11 @@ struct Polygon {               // offset inside block's polygon array
 };
 ```
 
-Verified statistics for `UK\TR.FRD` (27 093 polygons): `texture & 0x7FF` never
-exceeds 161 while `TR0.QFS` has 169 FSH entries; 1 323 polygons carry bit 11;
+Verified statistics for `UK\TR.FRD` (27 093 polygons): for non-lane polygons
+`texture & 0x7FF` never exceeds 161 while `TR0.QFS` has 169 FSH entries. The
+1 323 lane polygons (bit 11) are **different**: their low bits are 5/6/7/9,
+i.e. the `HZ01..HZ09` 1×1 horizon swatches, so for lanes the field is not an
+FSH index (mapping still unknown; the Rust loader skips them).
 `texflags` takes the values `{0, 4, 8, 12, 16, 128, 144, 256, 272, 32768,…}`;
 `animFlags == 0` for every polygon in this track.
 

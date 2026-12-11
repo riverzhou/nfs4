@@ -125,7 +125,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
   `code>>8` 是到下一个附件的**相对偏移**；调色板是附件（0x2D ARGB1555）；
   无 DXT、无 mip。
 - FRD：`nBlocks = u32@0x1C + 1`，`((numVRoad+7)/8)==nBlocks`；块头 1512 字节；
-  多边形 13 字节，`texture & 0x7FF` 是 FSH 索引，bit 11 是车道；
+  多边形 13 字节，非车道多边形 `texture & 0x7FF` 是 FSH 索引；bit 11 是车道，
+  车道的低 11 位不是 FSH 索引（UK 上指向 HZ01..HZ09 1×1 色块），当前渲染跳过；
   `XObjHeader.nPolygons` 在 **+44**（不是 +40）；对象类型 3/6 有额外前缀。
 - FCE：头 8248 字节；三角形 56 字节；顶点索引是部件内局部索引；
   部件表只有前 `nParts` 项有效（B911 的 20–23 是脏数据）。

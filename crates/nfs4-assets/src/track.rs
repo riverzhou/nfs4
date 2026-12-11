@@ -153,6 +153,13 @@ fn emit_polygon(
     shading: &[u32],
     offset: [f32; 3],
 ) {
+    // Lane polygons (bit 11) do not index the FSH directory: on UK their low
+    // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which
+    // renders as huge coloured triangles. The real mapping is still unknown,
+    // so skip them until the D3D road path is recovered (see docs/ASSET_FORMATS.md).
+    if poly.is_lane() {
+        return;
+    }
     let idx = poly.v;
     if idx.iter().any(|&i| i as usize >= vertices.len()) {
         return;

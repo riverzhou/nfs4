@@ -178,7 +178,7 @@ impl Renderer {
     }
 
     unsafe fn new_inner(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
-        let entry = ash::Entry::load().context("load Vulkan loader (vulkan-1)")?;
+        let entry = load_vulkan_entry()?;
 
         let mut extension_names: Vec<CString> = window
             .vulkan_instance_extensions()
@@ -187,16 +187,25 @@ impl Renderer {
             .map(|s| CString::new(s.as_str()).unwrap())
             .collect();
 
-        #[cfg(target_os = "macos")]
-        {
-            extension_names.push(CString::new("VK_KHR_portability_enumeration").unwrap());
-        }
-
         #[allow(unused_mut)]
         let mut instance_flags = vk::InstanceCreateFlags::empty();
+        // Portability enumeration is a MoltenVK / Intel-Mac concept. KosmicKrisp
+        // is conformant and must not be forced through it, so enable it only if
+        // the loader advertises it.
         #[cfg(target_os = "macos")]
         {
-            instance_flags |= vk::InstanceCreateFlags::ENUMERATE_PORTABILITY_KHR;
+            let available = entry
+                .enumerate_instance_extension_properties(None)
+                .unwrap_or_default();
+            let has_portability = available.iter().any(|e| {
+                e.extension_name_as_c_str()
+                    .map(|n| n.to_string_lossy() == "VK_KHR_portability_enumeration")
+                    .unwrap_or(false)
+            });
+            if has_portability {
+                extension_names.push(CString::new("VK_KHR_portability_enumeration").unwrap());
+                instance_flags |= vk::InstanceCreateFlags::ENUMERATE_PORTABILITY_KHR;
+            }
         }
 
         let app_name = CString::new("NFS4 Rust").unwrap();
@@ -1552,6 +1561,32 @@ fn read_spv(bytes: &[u8]) -> Result<Vec<u32>> {
         .chunks_exact(4)
         .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect())
+}
+
+/// Load the Vulkan loader. On macOS the entry point lives in the bundled
+/// `libvulkan.1.dylib` (LunarG SDK / KosmicKrisp), not in the default
+/// `libvulkan.dylib` name that `Entry::load` assumes.
+fn load_vulkan_entry() -> Result<ash::Entry> {
+    #[cfg(target_os = "macos")]
+    {
+        let mut candidates: Vec<String> = Vec::new();
+        if let Ok(explicit) = std::env::var("NFS4_VULKAN_LIB") {
+            candidates.push(explicit);
+        }
+        candidates.push("@executable_path/../Frameworks/libvulkan.1.dylib".into());
+        candidates.push("libvulkan.1.dylib".into());
+        candidates.push("libvulkan.dylib".into());
+        for candidate in &candidates {
+            match unsafe { ash::Entry::load_from(candidate) } {
+                Ok(entry) => {
+                    log::info!("Vulkan loader: {candidate}");
+                    return Ok(entry);
+                }
+                Err(e) => log::debug!("Vulkan loader {candidate}: {e}"),
+            }
+        }
+    }
+    unsafe { ash::Entry::load() }.context("load Vulkan loader (install the Vulkan runtime / ICD)")
 }
 
 fn write_png(path: &std::path::Path, width: u32, height: u32, rgba: &[u8]) -> Result<()> {

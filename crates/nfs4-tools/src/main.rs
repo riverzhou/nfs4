@@ -82,7 +82,11 @@ fn viv_extract(path: &Path, out: &Path) -> Result<()> {
 
 fn fsh_png(input: &Path, out: &Path) -> Result<()> {
     let raw = std::fs::read(input).with_context(|| format!("read {}", input.display()))?;
-    let bytes = if is_qfs(&raw) { decompress_qfs(&raw)? } else { raw };
+    let bytes = if is_qfs(&raw) {
+        decompress_qfs(&raw)?
+    } else {
+        raw
+    };
     let archive = fsh::parse(&bytes)?;
     std::fs::create_dir_all(out)?;
     let mut decoded = 0usize;
@@ -109,7 +113,11 @@ fn track_info(game: &Path, name: &str) -> Result<()> {
     println!("  blocks:        {}", assets.blocks);
     println!("  props:         {}", assets.objects);
     println!("  vroad samples: {}", assets.vroad.len());
-    println!("  textures:      {} ({} decoded)", assets.fsh.len(), assets.fsh.decoded_count());
+    println!(
+        "  textures:      {} ({} decoded)",
+        assets.fsh.len(),
+        assets.fsh.decoded_count()
+    );
     println!("  vertices:      {}", assets.mesh.vertices.len());
     println!("  triangles:     {tris}");
     println!("  batches:       {}", assets.mesh.batches.len());
@@ -142,6 +150,12 @@ fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> Result<()> {
 
 fn sanitize(name: &str) -> String {
     name.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }

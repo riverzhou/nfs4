@@ -305,6 +305,11 @@ That survey (same day, but written before the Khronos announcement and before th
 
 Consequence for code: the instance-creation helper should do `if advertised { enable portability }` rather than a hard-on flag, and the only hard requirement on macOS 26+ is "a loader + a 1.3 ICD" (KosmicKrisp).
 
+Concrete spots in `crates/nfs4-gfx/src/renderer.rs` (read, not modified):
+
+- **L192–200** enables `VK_KHR_portability_enumeration` + `ENUMERATE_PORTABILITY_KHR` unconditionally under `#[cfg(target_os = "macos")]`. KosmicKrisp's guide explicitly asks apps to *not* assume it is present. Two failure modes: on a system whose loader does not advertise it, `vkCreateInstance` fails with `VK_ERROR_EXTENSION_NOT_PRESENT`; and when a user has both ICDs installed, the enumeration bit makes the loader expose **MoltenVK as well** (listed first in the SDK install), so device selection may silently land on the deprecated driver. Fix: query `enumerate_instance_extension_properties(None)`, push the name only if present, and prefer the physical device whose `deviceName`/`driverID` matches KosmicKrisp when both are listed.
+- **L267–279** enables `VK_KHR_portability_subset` only when advertised — correct, and it is exactly the right MoltenVK fallback. Leave it, but remember the extension symbol disappears from Vulkan headers after the December 2026 SDK; the code must stay `if advertised` so a future ash bump can drop the name constant without a behaviour change.
+
 ---
 
 ## 4. Linux (Ubuntu 26.04, x86_64)
@@ -575,9 +580,10 @@ macOS note: the `macos-26` runner has no Vulkan driver preinstalled, so that job
 5. **Static SDL3 on macOS** is the documented-but-discouraged path ("SDL doesn't recommend static linking"); if audio/dialog break there, fall back to `libSDL3.dylib` in `.app/Frameworks` with `@rpath`. **[?]** — test early on the Mac.
 6. **Windows VC++ runtime dependency** (`VCRUNTIME140.dll`) is real; decide redist-vs-app-local before the first public build. **[V]**
 7. **MSRV metadata mismatch**: workspace says 1.85, `naga` needs 1.87. **[V]**
-8. **Local crate resolution is broken** by the rsproxy mirror; dependency changes on this box need `CARGO_HOME` pointed at a clean directory (or a fixed mirror). **[V]**
-9. **Ninja missing locally** (AGENTS.md lists it): optional, but install it for faster vendored C builds. **[V]**
-10. **No validation layers locally** — install the Vulkan SDK before debugging any synchronization issue. **[V]**
+8. **`docs/research/repo-survey-platform.md` §C2 is stale on macOS** (MoltenVK-first default, "portability extension is mandatory") — see §3.7; the lead should annotate or supersede that section so future agents do not implement the old rule. **[V]**
+9. **Local crate resolution is broken** by the rsproxy mirror; dependency changes on this box need `CARGO_HOME` pointed at a clean directory (or a fixed mirror). **[V]**
+10. **Ninja missing locally** (AGENTS.md lists it): optional, but install it for faster vendored C builds. **[V]**
+11. **No validation layers locally** — install the Vulkan SDK before debugging any synchronization issue. **[V]**
 
 ---
 

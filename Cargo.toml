@@ -12,7 +12,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "MIT OR Apache-2.0"
 authors = ["NFS4 Rust Rebuild contributors"]
 repository = "https://github.com/riverzhou/nfs4"
@@ -25,7 +25,7 @@ env_logger = "0.11.13"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 glam = { version = "0.34.3", features = ["bytemuck"] }
 ash = { version = "0.38.0", default-features = false, features = ["loaded", "std"] }
-sdl3 = { version = "0.23.0", features = ["ash", "raw-window-handle", "build-from-source-static"] }
+sdl3 = { version = "0.23.0", features = ["ash", "build-from-source-static"] }
 png = "0.18.1"
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

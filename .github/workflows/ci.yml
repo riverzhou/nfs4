@@ -8,6 +8,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  MACOSX_DEPLOYMENT_TARGET: "26.0"
 
 jobs:
   build:
@@ -18,7 +19,7 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: ubuntu-latest
+          - os: ubuntu-26.04
             target: x86_64-unknown-linux-gnu
           - os: macos-26
             target: aarch64-apple-darwin
@@ -53,14 +54,14 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Build
-        run: cargo build --workspace --release --target ${{ matrix.target }}
+        run: cargo build --workspace --release --locked --target ${{ matrix.target }}
 
       - name: Test
-        run: cargo test --workspace --release --target ${{ matrix.target }}
+        run: cargo test --workspace --release --locked --target ${{ matrix.target }}
 
   linux-smoke:
     name: linux smoke test (lavapipe + Xvfb)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
@@ -80,7 +81,7 @@ jobs:
       - name: Render one frame on llvmpipe (no game data, demo scene)
         run: |
           set -eux
-          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)"
+          export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' | head -1)"
           export SDL_VIDEODRIVER=x11
           xvfb-run -a -s "-screen 0 1280x720x24" \
             ./target/debug/nfs4 --frames 15 --screenshot build/ci_smoke.png 2>&1 | tee smoke.log

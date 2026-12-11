@@ -11,7 +11,7 @@
 
 ![UK 赛道：由原版 TR.FRD + TR0.QFS 实时加载并用 Vulkan THRASH 驱动渲染](docs/images/uk_track.png)
 
-*上图不是截图重制：55,441 个三角形与 169 张 FSH 纹理全部来自 `E:\NFS4\DATA\TRACKS\UK`，
+*上图不是截图重制：52,795 个三角形与 169 张 FSH 纹理全部来自 `E:\NFS4\DATA\TRACKS\UK`，
 经本项目 Rust 解析器解码后由自写 Vulkan 管线绘制（1280×720，未经后期处理）。*
 
 ---
@@ -65,9 +65,9 @@ nfs4-tools track-info E:/NFS4 UK
 | BIGF/VIV 容器 | ✅ 已实现 | `nfs4-vfs`；92/92 容器、2,827 条目精确解析 |
 | QFS 解压 | ✅ 已实现 | 317/331 个 `.QFS`（其余是占位/非 QFS），LZ77 变体 |
 | FSH 纹理 | ✅ 已实现 | `SHPI`，5 种像素格式 + ARGB1555 调色板；UK 169/169 张解码并上传 |
-| TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 55,441 三角形、127 个纹理批次 |
+| TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 52,795 三角形、124 个纹理批次 |
 | FCE 车辆网格 | 🟡 部分 | 头/顶点/法线/三角形/部件/悬挂点解析已实现（`nfs4-assets::fce`），尚未接入渲染与车辆选择 |
-| 赛道/车辆渲染 | 🟡 部分 | 赛道全量渲染；车辆、道具动画、天空/雾/云尚未接线 |
+| 赛道/车辆渲染 | 🟡 部分 | 赛道全量渲染（车道多边形纹理语义未明，暂跳过）；车辆、道具动画、天空/雾/云尚未接线 |
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK/ASF 容器与 EA ADPCM 验证于研究原型；Rust 端仅有容器骨架，MicroTalk 未移植 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
@@ -150,7 +150,7 @@ cargo build --release
 target\release\nfs4.exe --game E:\NFS4 --track UK
 
 # Linux (Ubuntu 26.04+)
-sudo apt install build-essential cmake ninja-build libvulkan1 mesa-vulkan-drivers
+sudo apt install build-essential cmake ninja-build pkg-config   libvulkan-dev mesa-vulkan-drivers   libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxfixes-dev   libwayland-dev libxkbcommon-dev libasound2-dev
 cargo build --release
 ./target/release/nfs4 --game ~/games/NFS4 --track UK
 
@@ -160,9 +160,18 @@ rustup target add aarch64-apple-darwin
 MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --target aarch64-apple-darwin
 ```
 
-macOS 上 Vulkan 由 ICD 提供：默认使用 **KosmicKrisp**，可用
-`VK_ICD_FILENAMES=/path/to/kosmic_krisp_icd.json` 指定；MoltenVK 作为回退。
-详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)。
+macOS 上 Vulkan 由 ICD 提供：默认使用 **KosmicKrisp**（Mesa 26+，Vulkan 1.4
+conformant，Apple Silicon + macOS 26 的 Metal 4），可显式指定：
+
+```bash
+export VK_DRIVER_FILES="$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json"
+# 或 Homebrew 安装的路径（视版本而定）
+# export VK_DRIVER_FILES="$(brew --prefix)/share/vulkan/icd.d/libkosmickrisp_icd.json"
+```
+
+`.app` 分发时把 `libvulkan.1.dylib` 放进 `Contents/Frameworks/`、ICD 清单放进
+`Contents/Resources/vulkan/icd.d/`，程序会优先按 bundle 相对路径加载；
+MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)。
 
 ---
 
