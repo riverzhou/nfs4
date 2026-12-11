@@ -43,6 +43,10 @@ pub struct RaceState {
     pub best: Option<f32>,
     pub lap_start: f32,
     pub finished: bool,
+    /// Race-start countdown (seconds); timing starts when it reaches zero.
+    pub countdown: f32,
+    /// "GO!" flash timer.
+    pub go_timer: f32,
 }
 
 impl Default for RaceState {
@@ -56,6 +60,8 @@ impl Default for RaceState {
             best: None,
             lap_start: 0.0,
             finished: false,
+            countdown: 3.0,
+            go_timer: 0.0,
         }
     }
 }
@@ -884,6 +890,18 @@ impl Engine {
         if self.menu_active() {
             return;
         }
+        if self.race.countdown > 0.0 {
+            self.race.countdown -= dt;
+            if self.race.countdown <= 0.0 {
+                self.race.countdown = 0.0;
+                self.race.go_timer = 0.7;
+                log::info!("race start");
+            }
+            return;
+        }
+        if self.race.go_timer > 0.0 {
+            self.race.go_timer -= dt;
+        }
         self.race.time += dt;
         if self.drive_mode {
             self.update_drive(dt, input);
@@ -1221,6 +1239,21 @@ impl Engine {
         }
         if self.lens_flare && !self.menu_active() {
             self.draw_lens_flare(&vp, lw, lh)?;
+        }
+
+        if !self.menu_active() && !self.race.finished {
+            let scale = (lh / 480.0) * 3.2;
+            let text = if self.race.go_timer > 0.0 {
+                "GO!".to_string()
+            } else if self.race.countdown > 0.0 {
+                format!("{}", self.race.countdown.ceil() as i32)
+            } else {
+                String::new()
+            };
+            if !text.is_empty() {
+                let tw = self.text_width(&text, scale);
+                self.draw_text(&text, (lw - tw) * 0.5, lh * 0.32, scale, 0xFFFF_D040)?;
+            }
         }
 
         if self.menu_active() {

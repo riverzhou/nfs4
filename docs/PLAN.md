@@ -708,3 +708,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 新增 `docs/AUDIO.md`：解码覆盖表（BNK/PCM/ADPCM/MicroTalk/ASF）、混音、SDL3 同步
   （含 `requested` 帧数修复与漂移数据）、未完成项；
 - 说明 codec 9 经 `assets_audio::Bank::decode` 在游戏内加载路径即可用。
+
+### 185 轮：起跑倒计时（P2 比赛规则）
+
+- `RaceState.countdown`（默认 3 s）与 `go_timer`；倒计时期间冻结车辆/对手/计时，
+  归零打印 `race start` 并闪 0.7 s “GO!”；
+- 画面中央显示 3/2/1/GO!（大号 FFN），计时从 0 开始；
+- 重开比赛（Race Again）会重置倒计时；
+- 截图 `docs/images/countdown.png`；clippy 0、72 tests、selftest PASS。
