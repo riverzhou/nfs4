@@ -13,7 +13,7 @@
 //! ```
 //!
 //! Codec 0 is signed PCM; codec 7 is EA ADPCM (28 frames per group, 15 bytes
-//! per channel per group). Codec 9 (MicroTalk, speech) is not decoded here.
+//! per channel per group). Codec 9 is EA MicroTalk, decoded by `crate::microtalk`.
 
 use crate::AssetError;
 
@@ -81,7 +81,11 @@ impl Bank {
         match h.codec {
             0 => self.decode_pcm(h),
             7 => self.decode_adpcm(h),
-            9 => Err(AssetError::Unsupported("MicroTalk (codec 9)")),
+            9 => {
+                let start = h.data_offset as usize;
+                let raw = self.data.get(start..).ok_or(AssetError::Truncated)?;
+                crate::microtalk::decode(raw, h.frames as usize, h.channels as u16)
+            }
             _ => Err(AssetError::Unsupported("BNK codec")),
         }
     }

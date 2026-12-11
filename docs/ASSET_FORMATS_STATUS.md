@@ -127,3 +127,15 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 5. **`RACENET.QFS`, `F563.QFS` payload, `.pat` files, `MAD` video** — small or
    cosmetic; can stay unimplemented.
 6. **`TEXT.*.CDB` career tables** — needed for career-mode parity only.
+
+## BNK codec 9 / EA MicroTalk（182 轮：VERIFIED）
+
+- 帧长 432 个单声道样本；12 阶 LPC（RELP / multipulse 激励），LSB-first 位流；
+- 头部：reduced_bandwidth(1) + base_thre(4) + base_gain(4) + base_mult(6)；
+- 每帧：12 个反射系数增量（6/6/6/6/5×8 bit）→ 4 个子帧（pitch lag 8、pitch value 4、
+  gain index 6）；
+- 实现：`nfs4_assets::microtalk`（独立 Rust 移植，算法参考公开 UTK 说明与 vgmstream
+  `utkdec.c`，ISC）；
+- 验证：`C1TLOC12.BNK` 头 frames=29,269 → 解码 29,269 样本（22,050 Hz）；
+  频谱质心 2.2 kHz、92.5% 能量 <4 kHz、DC≈0、ZCR 0.15（语音特征）；
+- 覆盖率：全部 BNK 中 codec 9 占 5,424 / 6,998 条（另 codec 7 1,285、codec 0 289）。

@@ -20,6 +20,7 @@ pub mod hud;
 pub mod ini;
 pub mod ltb;
 pub mod menulists;
+pub mod microtalk;
 pub mod mnu;
 pub mod pos;
 pub mod savedata;

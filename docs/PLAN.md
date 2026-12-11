@@ -686,3 +686,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - `nfs4-gfx`（shaderc/cmake）与 `nfs4-engine`（SDL3 源码构建）在 Windows 主机上
   交叉失败，属工具链缺失，需实机验证；
 - 结果写入 `docs/PLATFORM_VERIFICATION.md`，明确 P5 未达标。
+
+### 182 轮：MicroTalk（codec 9）解码器落地
+
+- 新模块 `nfs4_assets::microtalk`：UTK 位流、反射系数/LPC 合成、RELP 与多脉冲激励、
+  reduced-bandwidth 插值；BNK `decode()` 的 codec 9 分支接通；
+- 验证：C1TLOC12.BNK（29,269 样本）解码长度与头一致；频谱质心 2.2 kHz、
+  <4 kHz 能量 92.5%、DC≈0；多条语音流均可解；
+- 覆盖率：codec 9 占原版 BNK 语音/音效 5,424 条；
+- clippy 0、72 tests、selftest PASS。
