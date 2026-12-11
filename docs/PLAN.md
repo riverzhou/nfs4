@@ -343,3 +343,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 加上 scissor 后该 pass 不出像素（rect 位置正确、深度/混合管线键已强制 depthless+blend）；
   说明当前 renderer 的“同帧 scissor 二次场景绘制”路径不可用；
 - 已在 HEAD 回退；结论不变：需要**离屏 render target**（颜色+深度）才能做真实后视镜。
+
+### 136 轮：验收（134 轮后状态）
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0：15 测试二进制、67 tests、selftest、verify 1,279 文件、截图；
+- 代码 12,096 行 Rust、167 次提交；
+- 已知未达成：后视镜（需离屏 RT）、MNU 选项列表、TEXT 多语言、MicroTalk、P5 实机。
