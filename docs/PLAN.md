@@ -565,3 +565,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 重新生成 `docs/images/menu_title.png`（标题画）与 `docs/images/menu_pause.png`（暂停菜单）；
 - 暂停菜单版式：列表底部锚定、文字居中、底栏 Quit；
 - clippy 0、70 tests、selftest PASS。
+
+### 169 轮：暂停菜单子页联调
+
+- `NFS4_MENU_SIM` 抽成 `simulate_menu()`，暂停菜单也可脚本化（调试用）；
+- 验证 PAUSE → Audio（`PSAUDIO.MNU`）与 → Controllers（`PSCNTL1.MNU`）跳转与渲染；
+- Audio 页显示真实标签：Menu Music / Racing Music / Sound Effects / Engine Volume /
+  Speech Volume / Music Type（Game Music）/ Racing Tune，底栏 Done/Cancel；
+- 滑块当前显示 1%（MNU r0_val 语义未完全对齐，待接 config.dat 音量字段）。

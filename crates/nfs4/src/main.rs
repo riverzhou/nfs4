@@ -74,6 +74,27 @@ struct Args {
     config: Option<String>,
 }
 
+/// Apply `NFS4_MENU_SIM` (e.g. "confirm,down,confirm") to the current menu.
+fn simulate_menu(engine: &mut Engine) {
+    let Ok(script) = std::env::var("NFS4_MENU_SIM") else {
+        return;
+    };
+    for step in script.split(',').map(str::trim) {
+        let key = match step.to_ascii_lowercase().as_str() {
+            "up" => Some(nfs4_engine::MenuKey::Up),
+            "down" => Some(nfs4_engine::MenuKey::Down),
+            "left" => Some(nfs4_engine::MenuKey::Left),
+            "right" => Some(nfs4_engine::MenuKey::Right),
+            "confirm" => Some(nfs4_engine::MenuKey::Confirm),
+            "cancel" => Some(nfs4_engine::MenuKey::Cancel),
+            _ => None,
+        };
+        if let Some(k) = key {
+            engine.menu_key(k);
+        }
+    }
+}
+
 fn main() -> Result<()> {
     env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("info,nfs4_gfx=debug"),
@@ -236,6 +257,7 @@ fn main() -> Result<()> {
             if let Err(e) = engine.load_menu_page(data, "DATA/MENUS/PAUSE.MNU") {
                 log::warn!("pause menu failed: {e:#}");
             }
+            simulate_menu(&mut engine);
         }
     }
 
@@ -252,22 +274,7 @@ fn main() -> Result<()> {
                     if std::env::var("NFS4_MENU_CONFIRM").is_ok() {
                         engine.menu_key(nfs4_engine::MenuKey::Confirm);
                     }
-                    if let Ok(script) = std::env::var("NFS4_MENU_SIM") {
-                        for step in script.split(',').map(str::trim) {
-                            let key = match step.to_ascii_lowercase().as_str() {
-                                "up" => Some(nfs4_engine::MenuKey::Up),
-                                "down" => Some(nfs4_engine::MenuKey::Down),
-                                "left" => Some(nfs4_engine::MenuKey::Left),
-                                "right" => Some(nfs4_engine::MenuKey::Right),
-                                "confirm" => Some(nfs4_engine::MenuKey::Confirm),
-                                "cancel" => Some(nfs4_engine::MenuKey::Cancel),
-                                _ => None,
-                            };
-                            if let Some(k) = key {
-                                engine.menu_key(k);
-                            }
-                        }
-                    }
+                    simulate_menu(&mut engine);
                 }
                 Err(e) => log::warn!("menu page failed: {e:#}"),
             }
