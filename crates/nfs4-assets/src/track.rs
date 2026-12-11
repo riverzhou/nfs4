@@ -536,11 +536,33 @@ fn face_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 /// effectively does; exact mapping still needs the D3D draw path).
 fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
     let s = 1.0 / UV_WORLD_SCALE;
-    if n[1].abs() >= n[0].abs() && n[1].abs() >= n[2].abs() {
-        [p[0] * s, p[2] * s]
-    } else if n[0].abs() >= n[2].abs() {
-        [p[2] * s, -p[1] * s]
-    } else {
-        [p[0] * s, -p[1] * s]
+    let mut nn = [n[0], n[1], n[2]];
+    let len = (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt();
+    if len > 1e-6 {
+        for v in &mut nn {
+            *v /= len;
+        }
     }
+    if nn[1].abs() >= 0.85 {
+        // Horizontal surfaces: project on XZ.
+        return [p[0] * s, p[2] * s];
+    }
+    // Walls: tangent = Y x n (horizontal), bitangent = n x tangent, with the
+    // bitangent forced upwards so window rows stay upright.
+    let t = [-nn[2], 0.0, nn[0]];
+    let tl = (t[0] * t[0] + t[2] * t[2]).sqrt().max(1e-6);
+    let t = [t[0] / tl, 0.0, t[2] / tl];
+    let mut b = [
+        nn[1] * t[2] - nn[2] * t[1],
+        nn[2] * t[0] - nn[0] * t[2],
+        nn[0] * t[1] - nn[1] * t[0],
+    ];
+    let bl = (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).sqrt().max(1e-6);
+    for v in &mut b {
+        *v /= bl;
+    }
+    let flip = if b[1] < 0.0 { -1.0 } else { 1.0 };
+    let u = (p[0] * t[0] + p[1] * t[1] + p[2] * t[2]) * s;
+    let v = (p[0] * b[0] + p[1] * b[1] + p[2] * b[2]) * s * flip;
+    [u, v]
 }
