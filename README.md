@@ -283,6 +283,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/FRAME_LOOP.md](docs/FRAME_LOOP.md) | 原版呈现/同步/读回序列与 Rust 映射 |
 | [docs/AUDIO_SYNC.md](docs/AUDIO_SYNC.md) | 音画同步要求、原版证据与 AudioClock/FramePacer 设计 |
 | [docs/MAIN_LOOP.md](docs/MAIN_LOOP.md) | 每帧入口 0x5113E0、状态块与渲染入口 |
+| [docs/DRAW_CHAIN.md](docs/DRAW_CHAIN.md) | 绘制调用链、THRASH 入口使用者与 0x4549C0 顶点语义 |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |
 | [docs/PORTING.md](docs/PORTING.md) | C 参考源码 → 地道 Rust 的移植规范 |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
