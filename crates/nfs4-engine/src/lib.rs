@@ -658,6 +658,7 @@ impl Engine {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
             self.draw_hud(lw, lh)?;
+            self.draw_rear_view(lw, lh, ox, oy, lighting)?;
         }
 
         log::debug!("frame end");
@@ -876,6 +877,71 @@ impl Engine {
             )?;
             pen += g.advance as f32 * scale;
         }
+        Ok(())
+    }
+
+    /// Render a real rear-facing scene into the HUD mirror region.
+    fn draw_rear_view(
+        &mut self,
+        lw: f32,
+        lh: f32,
+        ox: u32,
+        oy: u32,
+        lighting: Option<crate::scene::Lighting>,
+    ) -> Result<()> {
+        let Some((x, y, w, h)) = self.hud.as_ref().and_then(|hud| {
+            hud.layout
+                .get("RearView")
+                .filter(|i| i.width > 0.0 && i.height > 0.0)
+                .map(|i| (i.x, i.y, i.width, i.height))
+        }) else {
+            return Ok(());
+        };
+        let inset = 4.0;
+        let (x0, y0) = (ox + (x * lw) as u32 + 2, oy + (y * lh) as u32 + 2);
+        let (x1, y1) = (
+            ox + ((x + w) * lw) as u32 - 2,
+            oy + ((y + h) * lh) as u32 - 2,
+        );
+        if x1 <= x0 + 4 || y1 <= y0 + 4 {
+            return Ok(());
+        }
+        self.thrash
+            .set_clip(Some((x0 as i32, y0 as i32, x1 as i32, y1 as i32)));
+        self.thrash.state.depth_test = false;
+
+        let mut cam = self.camera.clone();
+        if let Some(car) = &self.car {
+            cam.position = car.pos + glam::Vec3::Y * 1.55;
+            cam.yaw = car.yaw + std::f32::consts::PI;
+        } else {
+            cam.yaw += std::f32::consts::PI;
+        }
+        cam.pitch = -0.03;
+        let aspect = lw / lh.max(1.0);
+        let vp = cam.view_projection(aspect);
+        let mut mirror = Vec::new();
+        self.scene.transform_into(
+            &vp,
+            lw,
+            lh,
+            None,
+            lighting,
+            cam.position,
+            self.billboards_enabled,
+            &mut mirror,
+        );
+        let first = self.thrash.upload_vertices(&mirror);
+        for batch in &self.scene.batches {
+            let tex = self.textures.get(&batch.texture).copied();
+            self.thrash.set_texture(tex);
+            self.thrash
+                .set_alpha_test(if batch.alpha_test { 7 } else { 0 }, self.foliage_alpha_ref);
+            self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
+        }
+        self.thrash.set_clip(None);
+        self.thrash.state.depth_test = true;
+        let _ = inset;
         Ok(())
     }
 
