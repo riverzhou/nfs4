@@ -45,3 +45,14 @@ setstate/纹理/剪裁调用**。因此：
 - 赛道绘制必然走 `drawtri`/`drawquadmesh`/`drawtristrip` 等其他入口
   （调用者需继续从 `0x573950` 代理表与 7 跳可达函数中筛）。
 - 标线若有独立绘制，也不会经此函数；ROAD_MARKINGS 的“ZR 贴片内烘焙”假设仍是主线。
+
+## round 68：drawtri / drawquadmesh 候选调用者
+
+- `drawtri@12` (`0x9E7FC8`)：`0x4543D0`、`0x4D3CF0`（前端/HUD 区域）；
+- `drawquadmesh@12` (`0x9E7FD0`)：`0x455C30`、`0x4D0D20`、`0x4D2960`、`0x4D2F10`、`0x4D5370`。
+- 抽查 `0x455C30` 与 `0x4549C0` 结构相同（count/vertices/indices + 逐顶点 alpha），
+  同属透明网格提交器；`0x4D*` 多为前端/HUD。
+
+结论：赛道不透明主绘制很可能通过 `drawtristrip`/`drawtri` 的**其他**调用点，
+或 `0x573950` 槽位表代理之外的函数；下一步优先查 `0x4D2F10`（非 HUD 坐标的
+quadmesh 提交）与 `drawtristrip` 调用者。

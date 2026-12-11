@@ -122,7 +122,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
 - ✅ ZR 路面恢复 VRoad 帧 UV；`NFS4_ROAD_TEXTURE` 调试开关可强制单张贴片；
 - ❌ “ZR21=车道线”被否定；chunk 9 无贴花层；0x4549C0 已证明只是透明网格提交器
-  （drawtrimesh 唯一调用者），赛道绘制需另找 drawtri/drawquadmesh 调用者；
+  （drawtrimesh 唯一调用者）；drawtri/quadmesh 调用者多在前端/HUD，剩余候选
+  `0x4D2F10` 与 drawtristrip 调用者待查；
 - ⬜ 逐多边形 UV（建筑）、chunk LOD、kind 3/6、云层。
 
 ### P5 平台（准备）
