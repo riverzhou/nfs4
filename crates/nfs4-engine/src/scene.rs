@@ -1,0 +1,156 @@
+//! Scene representation used by the rebuilt engine.
+//!
+//! A scene is a set of textured triangle batches plus world-space vertices.
+//! The renderer is a THRASH-compatible CPU-transform pipeline (exactly like the
+//! original game): every frame the engine transforms world vertices into
+//! screen-space `Rvx` vertices and submits them to the driver.
+
+use glam::{Mat4, Vec3};
+use nfs4_gfx::thrash::Rvx;
+
+#[derive(Debug, Clone, Copy)]
+pub struct SceneVertex {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub uv: [f32; 2],
+    pub color: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct Batch {
+    /// Texture key resolved by the engine's texture cache (asset name).
+    pub texture: String,
+    /// Indices into the scene's global vertex array.
+    pub indices: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Mesh {
+    pub vertices: Vec<SceneVertex>,
+    pub batches: Vec<Batch>,
+}
+
+impl Mesh {
+    pub fn append(&mut self, other: &Mesh) {
+        let base = self.vertices.len() as u32;
+        self.vertices.extend_from_slice(&other.vertices);
+        for b in &other.batches {
+            self.batches.push(Batch {
+                texture: b.texture.clone(),
+                indices: b.indices.iter().map(|i| i + base).collect(),
+            });
+        }
+    }
+
+    /// Transform all vertices with `view_projection` into THRASH vertices.
+    pub fn transform_into(&self, vp: &Mat4, width: f32, height: f32, out: &mut Vec<Rvx>) {
+        out.reserve(self.vertices.len());
+        for v in &self.vertices {
+            let clip = *vp * v.position.extend(1.0);
+            out.push(Rvx::from_clip(
+                clip, width, height, v.color, v.uv[0], v.uv[1],
+            ));
+        }
+    }
+
+    pub fn triangle_count(&self) -> usize {
+        self.batches.iter().map(|b| b.indices.len() / 3).sum()
+    }
+}
+
+pub fn modulate(a: u32, b: u32) -> u32 {
+    let f =
+        |shift: u32| -> u32 { ((((a >> shift) & 0xFF) * ((b >> shift) & 0xFF)) / 255) << shift };
+    f(24) | f(16) | f(8) | f(0)
+}
+
+/// A debug scene: checkerboard ground and coloured pillars. It validates the
+/// THRASH/Vulkan path before real track data is loaded.
+pub fn demo_scene() -> Mesh {
+    let mut mesh = Mesh::default();
+    let size = 200.0f32;
+    let quads = 40u32;
+    let step = size / quads as f32;
+    let ground_base = mesh.vertices.len() as u32;
+
+    for z in 0..quads {
+        for x in 0..quads {
+            let x0 = -size * 0.5 + x as f32 * step;
+            let z0 = -size * 0.5 + z as f32 * step;
+            let shade = if (x + z) % 2 == 0 {
+                0xFFC0_C0C0
+            } else {
+                0xFF60_6060
+            };
+            for (dx, dz) in [(0.0, 0.0), (step, 0.0), (step, step), (0.0, step)] {
+                mesh.vertices.push(SceneVertex {
+                    position: Vec3::new(x0 + dx, 0.0, z0 + dz),
+                    normal: Vec3::Y,
+                    uv: [(x0 + dx) / 8.0, (z0 + dz) / 8.0],
+                    color: shade,
+                });
+            }
+        }
+    }
+
+    // Build a single ground batch.
+    let mut ground_indices = Vec::with_capacity(quads as usize * quads as usize * 6);
+    for q in 0..(quads * quads) {
+        let base = ground_base + q * 4;
+        ground_indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+    mesh.batches.push(Batch {
+        texture: "checker".into(),
+        indices: ground_indices,
+    });
+
+    // Pillars to make depth and perspective visible.
+    let mut pillar_indices = Vec::new();
+    for (i, (px, pz)) in [
+        (-20.0f32, -10.0f32),
+        (15.0, 8.0),
+        (0.0, -30.0),
+        (30.0, -25.0),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let h = 6.0 + i as f32 * 2.0;
+        let w = 2.0;
+        let base = mesh.vertices.len() as u32;
+        let colour = 0xFF80_40_20u32.wrapping_add(i as u32 * 0x30_10_00);
+        let corners = [
+            Vec3::new(px - w, 0.0, pz - w),
+            Vec3::new(px + w, 0.0, pz - w),
+            Vec3::new(px + w, 0.0, pz + w),
+            Vec3::new(px - w, 0.0, pz + w),
+        ];
+        for c in corners {
+            mesh.vertices.push(SceneVertex {
+                position: c,
+                normal: Vec3::Y,
+                uv: [0.0, 1.0],
+                color: colour,
+            });
+        }
+        for c in corners {
+            mesh.vertices.push(SceneVertex {
+                position: c + Vec3::Y * h,
+                normal: Vec3::Y,
+                uv: [0.0, 0.0],
+                color: colour,
+            });
+        }
+        for i in 0..4u32 {
+            let j = (i + 1) % 4;
+            let (b, t) = (base + i, base + j);
+            let (bt, tt) = (base + 4 + i, base + 4 + j);
+            pillar_indices.extend_from_slice(&[b, bt, tt, b, tt, t]);
+        }
+    }
+    mesh.batches.push(Batch {
+        texture: "checker".into(),
+        indices: pillar_indices,
+    });
+    mesh
+}

@@ -1,0 +1,17 @@
+NFS4 asset-format audit -- E:\NFS4\DATA
+==============================================================================
+VIV (BIGF)                 OK     92 containers, 2827 entries, 111 distinct names, exact payload fill
+QFS stream                 OK     331 files: 317 decompress, 13 2-byte placeholders, 1 unknown; payloads {(b'SHPI', b'GIMX'): 316, (b'mhwa', b'\x00\x00\x00\x00'): 1}
+FSH / QFS textures         OK     321 archives, 7267 entries, formats ['0x78', '0x7b', '0x7d', '0x7e', '0x7f']; attachment right after base level in 4675/4998 cases (no mip chain)
+TR.FRD geometry            OK     29 files exact-EOF; 4020 blocks, 32090 vroad samples, 1112307 verts, 1033516 polygons, 16837 objects
+CAN camera anims           OK     152 files satisfy size == filesize == 8 + animLength*20
+TR.CAM                     OK     19 files, 191 camera records, all 68 bytes each
+HEIGHTS.SIM                OK     19 files, size == numVRoad*4
+SPD*.BIN                   OK     39 files, size == (n+1)/2 + n + 4n with n = numVRoad
+ART textures               OK     10 files, 49 BGRA images, zero leftover bytes
+FCE car meshes             OK     42/43 CAR.VIV bodies, 42804 verts, 54033 tris, part sums == nVertices/nTriangles
+BNK sound banks            OK     282 banks (versions {2: 37, 4: 245}), 7175 variants, codecs {0: 289, 7: 1462, 9: 5424}, rates {16000: 12, 22050: 7054, 44100: 31, 11025: 75, 8000: 2, 11000: 1}, channels {1: 7149, 2: 26}
+ASF music streams          OK     23 files, 86940944 total frames, SCDl sum == header sampleFrames, SCCl == SCDl chunk count
+TEXT.* localisation        OK     8 language files, 2363 strings each, offset[0] == table length, last offset == filesize-1
+==============================================================================
+13 check(s), 0 failure(s)

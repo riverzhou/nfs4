@@ -1,0 +1,15 @@
+[package]
+name = "nfs4-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NFS4 engine core: world, track scene, camera, game loop"
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+glam.workspace = true
+sdl3.workspace = true
+nfs4-vfs = { path = "../nfs4-vfs" }
+nfs4-assets = { path = "../nfs4-assets" }
+nfs4-gfx = { path = "../nfs4-gfx" }

@@ -1,0 +1,13 @@
+[package]
+name = "nfs4-assets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Parsers for original NFS4 assets: FSH textures, FCE fonts, tracks, cars, audio"
+
+[dependencies]
+nfs4-vfs = { path = "../nfs4-vfs" }
+thiserror.workspace = true
+log.workspace = true
+bytemuck.workspace = true
+png.workspace = true

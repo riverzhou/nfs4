@@ -1,0 +1,196 @@
+# NFS4 — Need for Speed: High Stakes 的 Rust 跨平台重建
+
+用 **Rust** 重建 *Need for Speed 4: High Stakes*（1999，EA/Watcom，`nfs4.exe` 4.50 系列），
+直接复用玩家自有的原版资源：VIV/QFS/FSH/FRD/FCE/BNK/ASF。
+图形统一走 **Vulkan**，图形接口实现为 **NFS4 Vulkan Thrash Driver**（与原版 `d3da.dll`
+同一套 `_THRASH_*@N` ABI），输入用 **SDL3**。
+目标平台：Windows 10/11 x64、macOS 26+ Apple Silicon（KosmicKrisp）、Ubuntu 26.04+ x64。
+
+> **本项目不附带任何 EA 游戏数据。** 需要你自己合法持有的 NFS4 安装目录（含 `DATA/`）。
+> 仓库里的 `re/ida/bin/nfs4.exe`、`eacsnd.dll` 等仅是本机分析用的临时副本，已被 `.gitignore` 排除。
+
+![UK 赛道：由原版 TR.FRD + TR0.QFS 实时加载并用 Vulkan THRASH 驱动渲染](docs/images/uk_track.png)
+
+*上图不是截图重制：55,441 个三角形与 169 张 FSH 纹理全部来自 `E:\NFS4\DATA\TRACKS\UK`，
+经本项目 Rust 解析器解码后由自写 Vulkan 管线绘制（1280×720，未经后期处理）。*
+
+---
+
+## 现在能跑什么
+
+```bat
+:: Windows（需要已安装 Rust + MSVC + CMake；首次构建会从源码编译 SDL3）
+cargo run --release -- --game E:\NFS4 --track UK
+```
+
+```bash
+# Linux / macOS
+cargo run --release -- --game /path/to/NFS4 --track UK
+```
+
+窗口内：
+
+| 输入 | 作用 |
+|---|---|
+| `W A S D` | 前后左右移动（自由相机） |
+| 鼠标 | 转向 |
+| `Space` / `Shift` | 上升 / 下降（`Shift` 同时加速） |
+| `F11` | 全屏切换 |
+| `Esc` | 退出 |
+| `--frames N --screenshot out.png` | 渲染 N 帧后把最后一帧写成 PNG（CI/验收入口） |
+
+不带 `--track` 时进入内置的棋盘格调试场景；带 `--track` 但没有找到游戏目录时只打印警告并回退。
+
+---
+
+## 完成度（真实状态）
+
+这是长达数年的工程量，本仓库给出的是**可验证的地基**：逆向流水线、资源格式、图形驱动、
+平台层与一条真实赛道的端到端渲染。下面按子系统标注 **已实现 / 部分 / 未开始**，不夸大。
+
+| 子系统 | 状态 | 证据 / 说明 |
+|---|---|---|
+| IDA Pro 9.4 无头分析 | ✅ 已实现 | `tools/ida/export_re.py`：6,369 函数、5,932 字符串、14,160 调用边、80 个 Hex-Rays 种子函数 → `re/ida/out/` |
+| THRASH ABI 还原 | ✅ 已实现 | 48 个导出（含 `@N` 参数）、33 个零售 `nfs4.exe` 实际解析、`thrash.ini` 加载链、状态机、`RVX`/`RendererTexture` 布局 → [docs/THRASH_API.md](docs/THRASH_API.md) |
+| 现有 `vulkana.dll` 分析 | ✅ 已实现 | 直连 Vulkan 的 THRASH 实现（非代理），可作行为 oracle → [docs/THRASH_EXISTING_DRIVER.md](docs/THRASH_EXISTING_DRIVER.md) |
+| BIGF/VIV 容器 | ✅ 已实现 | `nfs4-vfs`；92/92 容器、2,827 条目精确解析 |
+| QFS 解压 | ✅ 已实现 | 317/331 个 `.QFS`（其余是占位/非 QFS），LZ77 变体 |
+| FSH 纹理 | ✅ 已实现 | `SHPI`，5 种像素格式 + ARGB1555 调色板；UK 169/169 张解码并上传 |
+| TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 55,441 三角形、127 个纹理批次 |
+| FCE 车辆网格 | 🟡 部分 | 头/顶点/法线/三角形/部件/悬挂点解析已实现（`nfs4-assets::fce`），尚未接入渲染与车辆选择 |
+| 赛道/车辆渲染 | 🟡 部分 | 赛道全量渲染；车辆、道具动画、天空/雾/云尚未接线 |
+| 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
+| 音频 | 🟡 部分 | BNK/ASF 容器与 EA ADPCM 验证于研究原型；Rust 端仅有容器骨架，MicroTalk 未移植 |
+| 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
+| Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/渲染通道/管线/深度/混合/纹理/回读截图已工作；`clip`、`lockwindow`、`readrect`、`writerect`、`tupdate`、完整状态机待补齐 |
+| macOS / Linux | 🟡 待实机验证 | 代码路径与构建文档就绪；本机仅在 Windows 11 + RTX 4090 验证 |
+| 原版 THRASH 直到菜单 | ✅ 已复现 | 用现有 `vulkana.dll` + 原版 `nfs4.exe` 启动到设备/交换链创建（Vulkan 1.4，MAILBOX），未进入 gameplay |
+
+---
+
+## 仓库结构
+
+```
+crates/
+  nfs4-vfs      BIGF/VIV 容器、QFS 解压、大小写不敏感的游戏目录定位
+  nfs4-assets   FSH 纹理、TR.FRD 赛道、FCE 车辆、BNK 音频容器、track 高层加载
+  nfs4-gfx      Vulkan 1.1 后端（ash，裸 API） + THRASH 兼容层（RVX/TL 顶点、状态、纹理）
+  nfs4-engine   相机、场景、CPU 顶点变换、游戏循环、真实赛道加载
+  nfs4-tools    资源检查/导出 CLI（开发中）
+  nfs4          可执行程序（窗口、输入、命令行）
+re/ida/         IDA 数据库与分析产出（JSON/伪代码），可复现
+tools/ida/      无头 IDA 脚本（export_re.py 等）
+tools/research/ 一次性研究原型（Python）+ 证据输出（不参与发布构建）
+docs/           逆向/格式/平台/架构/参考项目文档
+docs/research/  8 个参考项目的逐仓库调研报告
+```
+
+架构与数据流见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
+IDA 无头工作流见 [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md)；
+资源格式（含逐字段验证）见 [docs/ASSET_FORMATS.md](docs/ASSET_FORMATS.md)；
+平台构建见 [docs/PLATFORMS.md](docs/PLATFORMS.md)；
+参考项目逐条借鉴见 [docs/REFERENCES.md](docs/REFERENCES.md)。
+
+---
+
+## 技术要点
+
+### 1. 图形接口就是原版的 THRASH
+
+原版游戏在 CPU 上把顶点变换到屏幕空间，再交给渲染 DLL；`RVX` 是 32 字节的
+`D3DTLVERTEX`（`x,y,z,rhw,color,specular,u,v`）。本项目**没有**套用现代场景图，
+而是忠实复刻这条路径：
+
+```
+世界坐标 → glam 投影 → NDC → 屏幕像素 + RHW → Rvx → Vulkan 管线（1/w 重建裁剪坐标）
+```
+
+`nfs4-gfx::thrash::Rvx` 有布局单元测试（32 字节、字段偏移），
+`ThrashDriver` 暴露 `talloc/tupdate/settexture/setstate/drawtrimesh/...` 语义。
+这既是“游戏图形接口用 NFS4 Vulkan Thrash Driver”的落地，也让未来用原版
+`nfs4.exe` 做逐帧对照成为可能。
+
+### 2. 最底层的 Vulkan，而不是封装
+
+- `ash`（`loaded` 特性）：运行时 `vkGetInstanceProcAddr`，不链接 `vulkan-1.lib`；
+- 显式 `VkInstance`、物理/逻辑设备、队列、`VK_KHR_swapchain`、render pass、
+  graphics pipeline、command buffer、fence/semaphore，全部手写；
+- 描述符：采样图 + 采样器 + 动态 UBO（WGSL 没有 push constant 地址空间），
+  每 draw 256 字节对齐的 uniform ring；
+- 着色器：WGSL 离线用 `naga` 编成 SPIR-V，运行时 `vkCreateShaderModule` 直接吃字节；
+- `--screenshot` 通过 `vkCmdCopyImageToBuffer` 回读，PNG 由 `png` 写出（用于 CI 验收）。
+
+### 3. 资源复用是硬指标
+
+- VIV 目录、QFS 命令语法、FSH 头/调色板附件链、FRD 块/多边形/道具、FCE 部件表，
+  全部由 **原版零售数据** 反推并做“读到精确 EOF”的校验；
+- `docs/ASSET_FORMATS_STATUS.md` 给出每个格式的置信度与验证方法；
+- 赛道 UV 在原版里不存在，引擎按主轴向平面投影生成（可调 `UV_WORLD_SCALE`），
+  精确映射待从 `nfs4.exe` 的 D3D 绘制路径恢复。
+
+---
+
+## 构建
+
+前置：Rust 1.85+、CMake 3.20+、C/C++ 工具链。SDL3 由 `sdl3-sys` 从源码静态编译，
+Vulkan 只需系统 loader 与驱动。
+
+```bash
+# Windows 11 (MSVC)
+cargo build --release
+target\release\nfs4.exe --game E:\NFS4 --track UK
+
+# Linux (Ubuntu 26.04+)
+sudo apt install build-essential cmake ninja-build libvulkan1 mesa-vulkan-drivers
+cargo build --release
+./target/release/nfs4 --game ~/games/NFS4 --track UK
+
+# macOS 26+ (Apple Silicon)
+brew install cmake ninja
+rustup target add aarch64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --target aarch64-apple-darwin
+```
+
+macOS 上 Vulkan 由 ICD 提供：默认使用 **KosmicKrisp**，可用
+`VK_ICD_FILENAMES=/path/to/kosmic_krisp_icd.json` 指定；MoltenVK 作为回退。
+详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)。
+
+---
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [docs/ASSET_FORMATS.md](docs/ASSET_FORMATS.md) | VIV/QFS/FSH/FRD/FCE/BNK/ASF 等逐字段布局与验证证据 |
+| [docs/ASSET_FORMATS_STATUS.md](docs/ASSET_FORMATS_STATUS.md) | 每个格式的置信度矩阵 |
+| [docs/THRASH_API.md](docs/THRASH_API.md) | THRASH ABI、48 个导出、状态机、结构体布局 |
+| [docs/THRASH_EXISTING_DRIVER.md](docs/THRASH_EXISTING_DRIVER.md) | 现成 `vulkana.dll` 的来源、实现与风险 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | crate 架构、渲染路径、后续物理/音频设计 |
+| [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md) | IDA 9.4 无头流水线、关键地址、复现命令 |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | Windows/macOS/Linux 构建与 Vulkan ICD |
+| [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
+| [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |
+| [AGENTS.md](AGENTS.md) | 给后续 AI/人类协作者的硬约束与工作流 |
+
+---
+
+## 路线图（按依赖顺序）
+
+1. **Vulkan THRASH 完整面**：`clip`、`lockwindow/unlockwindow`、`readrect/writerect`、
+   `tupdate/tupdaterect`、`treset`、guard band、`RTLVX2`、逐顶点雾与镜面。
+2. **赛道表现**：精确 UV（从 IDA 恢复 D3D 绘制路径）、TR.INI 雾/云/太阳、对象动画、天空盒、LOD。
+3. **车辆**：FCE 装载 + 车轮悬挂点 + `carp.txt` 性能参数；OpenNFS 的 NFS4 物理移植（64 Hz）。
+4. **音频**：EA ADPCM → MicroTalk，BNK/ASF 混音，SDL3 音频设备。
+5. **游戏流程**：`.MNU` 菜单、`TEXT.*` 本地化、生涯/警车/多人、`MAD` 电影。
+6. **三平台实机与 CI**：macOS 26 + KosmicKrisp、Ubuntu 26.04 + lavapipe/RADV、Windows 10。
+
+---
+
+## 法律与许可
+
+- 本项目代码：**MIT OR Apache-2.0**。
+- 游戏资源、商标、`nfs4.exe`、`eacsnd.dll`、`vulkana.dll` 等归 EA 及其权利人所有；
+  仓库**不包含**任何游戏数据，构建产物也不得分发游戏数据。
+- 参考项目各自许可不同（HighStakesRE 为 GPL-3.0，OpenNFS 等亦为 GPL 系），
+  本项目只借鉴其**公开的格式知识与算法思想**，未复制其代码；详见
+  [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。

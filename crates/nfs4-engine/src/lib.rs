@@ -1,0 +1,257 @@
+//! NFS4 engine core.
+//!
+//! The engine keeps the original game's rendering model (CPU vertex transform
+//! feeding the THRASH driver) while re-implementing everything in Rust. The
+//! first milestone is a viewer that proves the platform, driver and asset
+//! layers work end to end.
+
+pub mod camera;
+pub mod scene;
+
+use std::collections::HashMap;
+use std::time::Instant;
+
+use anyhow::Result;
+use glam::Mat4;
+use nfs4_gfx::thrash::{Rvx, Texture, ThrashDriver};
+use nfs4_vfs::GameData;
+
+use crate::camera::Camera;
+use crate::scene::{Batch, Mesh, SceneVertex};
+
+/// Per-frame input, already normalised by the platform layer.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Input {
+    pub forward: f32,
+    pub strafe: f32,
+    pub up: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub boost: bool,
+}
+
+pub struct Engine {
+    pub thrash: ThrashDriver,
+    pub camera: Camera,
+    pub scene: Mesh,
+    textures: HashMap<String, Texture>,
+    rvx: Vec<Rvx>,
+    pub show_hud: bool,
+    pub clear_color: u32,
+    start: Instant,
+    last_log: Instant,
+    frames: u64,
+    pub frames_presented: u64,
+    pub fps: f32,
+}
+
+impl Engine {
+    pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
+        let mut thrash = ThrashDriver::new(window, width, height)?;
+        let checker = make_checker_texture(64, 64);
+        let checker = thrash.alloc_texture(64, 64, &checker)?;
+        let mut textures = HashMap::new();
+        textures.insert("checker".to_string(), checker);
+
+        let scene = scene::demo_scene();
+        log::info!(
+            "engine ready: {} vertices, {} triangles, {} batches",
+            scene.vertices.len(),
+            scene.triangle_count(),
+            scene.batches.len()
+        );
+
+        Ok(Self {
+            thrash,
+            camera: Camera::default(),
+            scene,
+            textures,
+            rvx: Vec::new(),
+            show_hud: true,
+            clear_color: 0xFF_10_14_20,
+            start: Instant::now(),
+            last_log: Instant::now(),
+            frames: 0,
+            frames_presented: 0,
+            fps: 0.0,
+        })
+    }
+
+    pub fn update(&mut self, dt: f32, input: &Input) {
+        let speed = if input.boost { 120.0 } else { 25.0 };
+        self.camera
+            .move_local(input.forward, input.strafe, input.up, dt * speed);
+        self.camera.look(input.yaw, input.pitch);
+    }
+
+    pub fn render(&mut self) -> Result<bool> {
+        log::debug!("frame begin");
+        if !self.thrash.begin_frame()? {
+            return Ok(false);
+        }
+        log::debug!("frame acquired");
+        self.thrash.set_clear_color(self.clear_color);
+        self.thrash.clear_window();
+
+        let (w, h) = self.thrash.extent();
+        let aspect = w as f32 / h.max(1) as f32;
+        let vp: Mat4 = self.camera.view_projection(aspect);
+        self.rvx.clear();
+        self.scene
+            .transform_into(&vp, w as f32, h as f32, &mut self.rvx);
+        let first_vertex = self.thrash.upload_vertices(&self.rvx);
+        log::debug!("vertices uploaded at {first_vertex}");
+
+        for batch in &self.scene.batches {
+            let tex = self.textures.get(&batch.texture).copied();
+            self.thrash.set_texture(tex);
+            self.thrash
+                .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+            log::debug!(
+                "batch {} drawn ({} indices)",
+                batch.texture,
+                batch.indices.len()
+            );
+        }
+
+        if self.show_hud {
+            self.thrash.set_texture(None);
+            let cx = w as f32 * 0.5;
+            let cy = h as f32 * 0.5;
+            self.thrash.draw_quad(
+                cx - 8.0,
+                cy - 1.0,
+                16.0,
+                2.0,
+                [0.0; 4],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+            self.thrash.draw_quad(
+                cx - 1.0,
+                cy - 8.0,
+                2.0,
+                16.0,
+                [0.0; 4],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+        }
+
+        log::debug!("frame end");
+        self.thrash.end_frame()?;
+        log::debug!("frame presented");
+        self.frames += 1;
+        self.frames_presented += 1;
+        let elapsed = self.last_log.elapsed().as_secs_f32();
+        if elapsed >= 2.0 {
+            self.fps = self.frames as f32 / elapsed;
+            let (calls, tris) = self.thrash.stats();
+            log::info!(
+                "fps {:.1} | draws {} tris {} | pos {:.1},{:.1},{:.1}",
+                self.fps,
+                calls,
+                tris,
+                self.camera.position.x,
+                self.camera.position.y,
+                self.camera.position.z
+            );
+            self.frames = 0;
+            self.last_log = Instant::now();
+        }
+        Ok(true)
+    }
+
+    /// Replace the demo scene with a real track loaded from the retail data.
+    pub fn load_track(&mut self, data: &GameData, name: &str) -> Result<()> {
+        let assets = nfs4_assets::track::load(data, name)?;
+        let mut textures = HashMap::new();
+        for (i, image) in assets.fsh.images.iter().enumerate() {
+            if let Some(img) = image {
+                match self.thrash.alloc_texture(img.width, img.height, &img.rgba) {
+                    Ok(tex) => {
+                        textures.insert(format!("tr:{i}"), tex);
+                    }
+                    Err(e) => log::warn!("texture {i} upload failed: {e}"),
+                }
+            }
+        }
+        log::info!(
+            "uploaded {} of {} track textures",
+            textures.len(),
+            assets.fsh.len()
+        );
+
+        let mut mesh = Mesh::default();
+        mesh.vertices = assets
+            .mesh
+            .vertices
+            .iter()
+            .map(|v| SceneVertex {
+                position: glam::Vec3::from_array(v.position),
+                normal: glam::Vec3::from_array(v.normal),
+                uv: v.uv,
+                color: v.color,
+            })
+            .collect();
+        mesh.batches = assets
+            .mesh
+            .batches
+            .iter()
+            .map(|b| Batch {
+                texture: format!("tr:{}", b.texture),
+                indices: b.indices.clone(),
+            })
+            .collect();
+
+        if let Some(start) = assets.vroad.first() {
+            let f = glam::Vec3::from_array(start.forward);
+            let pos =
+                glam::Vec3::from_array(start.ref_pt) + glam::Vec3::from_array(start.normal) * 1.2;
+            self.camera.position = pos;
+            self.camera.yaw = f.x.atan2(-f.z);
+            self.camera.pitch = f.y.clamp(-1.0, 1.0).asin();
+        }
+        self.scene = mesh;
+        self.textures = textures;
+        self.clear_color = 0xFF_10_14_20;
+        log::info!(
+            "track scene: {} vertices, {} triangles, {} batches",
+            self.scene.vertices.len(),
+            self.scene.triangle_count(),
+            self.scene.batches.len()
+        );
+        Ok(())
+    }
+
+    pub fn request_capture(&mut self, path: impl Into<std::path::PathBuf>) {
+        self.thrash.capture_frame(path);
+    }
+
+    pub fn run_seconds(&self) -> f32 {
+        self.start.elapsed().as_secs_f32()
+    }
+}
+
+fn make_checker_texture(w: u32, h: u32) -> Vec<u8> {
+    let mut data = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let cell = ((x / 8) + (y / 8)) % 2 == 0;
+            let line = x % 8 == 0 || y % 8 == 0;
+            let (r, g, b) = if line {
+                (40, 90, 160)
+            } else if cell {
+                (200, 200, 200)
+            } else {
+                (80, 80, 80)
+            };
+            let i = ((y * w + x) * 4) as usize;
+            data[i] = r;
+            data[i + 1] = g;
+            data[i + 2] = b;
+            data[i + 3] = 255;
+        }
+    }
+    data
+}

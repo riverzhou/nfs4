@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/nfs4-vfs",
+    "crates/nfs4-assets",
+    "crates/nfs4-gfx",
+    "crates/nfs4-engine",
+    "crates/nfs4-tools",
+    "crates/nfs4",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["NFS4 Rust Rebuild contributors"]
+repository = "https://github.com/riverzhou/nfs4"
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+thiserror = "2.0.21"
+log = "0.4.35"
+env_logger = "0.11.13"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.34.3", features = ["bytemuck"] }
+ash = { version = "0.38.0", default-features = false, features = ["loaded", "std"] }
+sdl3 = { version = "0.23.0", features = ["ash", "raw-window-handle", "build-from-source-static"] }
+png = "0.18.1"
+clap = { version = "4.6.10", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+memmap2 = "0.9.12"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,1590 @@
+{
+  "schema": "thrash-pe-exports/1",
+  "file": "E:\\NFS4\\drivers\\vulkan\\vulkana.dll",
+  "sha256": "9c5afe8fb4edc7001d6b3721ab1217d0cbbcd178d5cd0e2980f339f94f72be9f",
+  "file_size": 632320,
+  "machine": "i386",
+  "pe_kind": "PE32",
+  "timestamp": 1792058161,
+  "timestamp_iso": "2026-10-15T09:56:01+00:00",
+  "image_base": 268435456,
+  "entry_point_rva": 284581,
+  "size_of_image": 17702912,
+  "subsystem": 2,
+  "dll_characteristics": 320,
+  "dll_name": "vulkana.dll",
+  "ordinal_base": 1,
+  "number_of_functions": 48,
+  "number_of_names": 48,
+  "exports": [
+    {
+      "ordinal": 1,
+      "name": "NFS4_GetFrameProbeStats",
+      "plain_name": "NFS4_GetFrameProbeStats",
+      "rva": 74368,
+      "va": 268509824,
+      "arg_bytes": null,
+      "arg_dwords": null,
+      "is_stdcall": false,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 2,
+      "name": "_THRASH_about@0",
+      "plain_name": "THRASH_about",
+      "rva": 122288,
+      "va": 268557744,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 3,
+      "name": "_THRASH_clearwindow@0",
+      "plain_name": "THRASH_clearwindow",
+      "rva": 123440,
+      "va": 268558896,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 4,
+      "name": "_THRASH_clip@16",
+      "plain_name": "THRASH_clip",
+      "rva": 124224,
+      "va": 268559680,
+      "arg_bytes": 16,
+      "arg_dwords": 4,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 5,
+      "name": "_THRASH_createwindow@16",
+      "plain_name": "THRASH_createwindow",
+      "rva": 124304,
+      "va": 268559760,
+      "arg_bytes": 16,
+      "arg_dwords": 4,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 6,
+      "name": "_THRASH_destroywindow@4",
+      "plain_name": "THRASH_destroywindow",
+      "rva": 124336,
+      "va": 268559792,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 7,
+      "name": "_THRASH_drawline@8",
+      "plain_name": "THRASH_drawline",
+      "rva": 124368,
+      "va": 268559824,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 8,
+      "name": "_THRASH_drawlinemesh@12",
+      "plain_name": "THRASH_drawlinemesh",
+      "rva": 124416,
+      "va": 268559872,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 9,
+      "name": "_THRASH_drawlinestrip@12",
+      "plain_name": "THRASH_drawlinestrip",
+      "rva": 126400,
+      "va": 268561856,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 10,
+      "name": "_THRASH_drawlinestrip@8",
+      "plain_name": "THRASH_drawlinestrip",
+      "rva": 124448,
+      "va": 268559904,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 11,
+      "name": "_THRASH_drawpoint@4",
+      "plain_name": "THRASH_drawpoint",
+      "rva": 124480,
+      "va": 268559936,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 12,
+      "name": "_THRASH_drawpointmesh@12",
+      "plain_name": "THRASH_drawpointmesh",
+      "rva": 124512,
+      "va": 268559968,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 13,
+      "name": "_THRASH_drawpointstrip@8",
+      "plain_name": "THRASH_drawpointstrip",
+      "rva": 124544,
+      "va": 268560000,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 14,
+      "name": "_THRASH_drawquad@16",
+      "plain_name": "THRASH_drawquad",
+      "rva": 124576,
+      "va": 268560032,
+      "arg_bytes": 16,
+      "arg_dwords": 4,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 15,
+      "name": "_THRASH_drawquadmesh@12",
+      "plain_name": "THRASH_drawquadmesh",
+      "rva": 124656,
+      "va": 268560112,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 16,
+      "name": "_THRASH_drawsprite@8",
+      "plain_name": "THRASH_drawsprite",
+      "rva": 125152,
+      "va": 268560608,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 17,
+      "name": "_THRASH_drawspritemesh@12",
+      "plain_name": "THRASH_drawspritemesh",
+      "rva": 125488,
+      "va": 268560944,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 18,
+      "name": "_THRASH_drawtri@12",
+      "plain_name": "THRASH_drawtri",
+      "rva": 125968,
+      "va": 268561424,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 19,
+      "name": "_THRASH_drawtrifan@12",
+      "plain_name": "THRASH_drawtrifan",
+      "rva": 126432,
+      "va": 268561888,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_drawtristrip@12"
+      ]
+    },
+    {
+      "ordinal": 20,
+      "name": "_THRASH_drawtrifan@8",
+      "plain_name": "THRASH_drawtrifan",
+      "rva": 126000,
+      "va": 268561456,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 21,
+      "name": "_THRASH_drawtrimesh@12",
+      "plain_name": "THRASH_drawtrimesh",
+      "rva": 126032,
+      "va": 268561488,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 22,
+      "name": "_THRASH_drawtristrip@12",
+      "plain_name": "THRASH_drawtristrip",
+      "rva": 126432,
+      "va": 268561888,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_drawtrifan@12"
+      ]
+    },
+    {
+      "ordinal": 23,
+      "name": "_THRASH_drawtristrip@8",
+      "plain_name": "THRASH_drawtristrip",
+      "rva": 126208,
+      "va": 268561664,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 24,
+      "name": "_THRASH_flushwindow@0",
+      "plain_name": "THRASH_flushwindow",
+      "rva": 126464,
+      "va": 268561920,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 25,
+      "name": "_THRASH_getstate@4",
+      "plain_name": "THRASH_getstate",
+      "rva": 126480,
+      "va": 268561936,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 26,
+      "name": "_THRASH_getwindowtexture@4",
+      "plain_name": "THRASH_getwindowtexture",
+      "rva": 126512,
+      "va": 268561968,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 27,
+      "name": "_THRASH_idle@0",
+      "plain_name": "THRASH_idle",
+      "rva": 126544,
+      "va": 268562000,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 28,
+      "name": "_THRASH_init@0",
+      "plain_name": "THRASH_init",
+      "rva": 126800,
+      "va": 268562256,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 29,
+      "name": "_THRASH_is@0",
+      "plain_name": "THRASH_is",
+      "rva": 127792,
+      "va": 268563248,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 30,
+      "name": "_THRASH_lockwindow@0",
+      "plain_name": "THRASH_lockwindow",
+      "rva": 130976,
+      "va": 268566432,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 31,
+      "name": "_THRASH_pageflip@0",
+      "plain_name": "THRASH_pageflip",
+      "rva": 130992,
+      "va": 268566448,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 32,
+      "name": "_THRASH_readrect@20",
+      "plain_name": "THRASH_readrect",
+      "rva": 131440,
+      "va": 268566896,
+      "arg_bytes": 20,
+      "arg_dwords": 5,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 33,
+      "name": "_THRASH_readrect@24",
+      "plain_name": "THRASH_readrect",
+      "rva": 126448,
+      "va": 268561904,
+      "arg_bytes": 24,
+      "arg_dwords": 6,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_writerect@24"
+      ]
+    },
+    {
+      "ordinal": 34,
+      "name": "_THRASH_restore@0",
+      "plain_name": "THRASH_restore",
+      "rva": 131488,
+      "va": 268566944,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 35,
+      "name": "_THRASH_selectdisplay@4",
+      "plain_name": "THRASH_selectdisplay",
+      "rva": 131728,
+      "va": 268567184,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_unlockwindow@4"
+      ]
+    },
+    {
+      "ordinal": 36,
+      "name": "_THRASH_setstate@8",
+      "plain_name": "THRASH_setstate",
+      "rva": 132240,
+      "va": 268567696,
+      "arg_bytes": 8,
+      "arg_dwords": 2,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 37,
+      "name": "_THRASH_settexture@4",
+      "plain_name": "THRASH_settexture",
+      "rva": 134304,
+      "va": 268569760,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 38,
+      "name": "_THRASH_setvideomode@12",
+      "plain_name": "THRASH_setvideomode",
+      "rva": 134432,
+      "va": 268569888,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 39,
+      "name": "_THRASH_sync@4",
+      "plain_name": "THRASH_sync",
+      "rva": 135968,
+      "va": 268571424,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 40,
+      "name": "_THRASH_talloc@20",
+      "plain_name": "THRASH_talloc",
+      "rva": 136784,
+      "va": 268572240,
+      "arg_bytes": 20,
+      "arg_dwords": 5,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 41,
+      "name": "_THRASH_tfree@4",
+      "plain_name": "THRASH_tfree",
+      "rva": 136992,
+      "va": 268572448,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 42,
+      "name": "_THRASH_treset@0",
+      "plain_name": "THRASH_treset",
+      "rva": 137088,
+      "va": 268572544,
+      "arg_bytes": 0,
+      "arg_dwords": 0,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 43,
+      "name": "_THRASH_tupdate@12",
+      "plain_name": "THRASH_tupdate",
+      "rva": 137536,
+      "va": 268572992,
+      "arg_bytes": 12,
+      "arg_dwords": 3,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 44,
+      "name": "_THRASH_tupdaterect@36",
+      "plain_name": "THRASH_tupdaterect",
+      "rva": 138112,
+      "va": 268573568,
+      "arg_bytes": 36,
+      "arg_dwords": 9,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 45,
+      "name": "_THRASH_unlockwindow@4",
+      "plain_name": "THRASH_unlockwindow",
+      "rva": 131728,
+      "va": 268567184,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_selectdisplay@4"
+      ]
+    },
+    {
+      "ordinal": 46,
+      "name": "_THRASH_window@4",
+      "plain_name": "THRASH_window",
+      "rva": 138128,
+      "va": 268573584,
+      "arg_bytes": 4,
+      "arg_dwords": 1,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 47,
+      "name": "_THRASH_writerect@20",
+      "plain_name": "THRASH_writerect",
+      "rva": 138256,
+      "va": 268573712,
+      "arg_bytes": 20,
+      "arg_dwords": 5,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": []
+    },
+    {
+      "ordinal": 48,
+      "name": "_THRASH_writerect@24",
+      "plain_name": "THRASH_writerect",
+      "rva": 126448,
+      "va": 268561904,
+      "arg_bytes": 24,
+      "arg_dwords": 6,
+      "is_stdcall": true,
+      "forwarder": null,
+      "aliases": [
+        "_THRASH_readrect@24"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "virtual_size": 424556,
+      "virtual_address": 4096,
+      "raw_size": 424960,
+      "raw_pointer": 1024,
+      "characteristics": 1610612768
+    },
+    {
+      "name": ".rdata",
+      "virtual_size": 136118,
+      "virtual_address": 430080,
+      "raw_size": 136192,
+      "raw_pointer": 425984,
+      "characteristics": 1073741888
+    },
+    {
+      "name": ".data",
+      "virtual_size": 17093556,
+      "virtual_address": 569344,
+      "raw_size": 39936,
+      "raw_pointer": 562176,
+      "characteristics": 3221225536
+    },
+    {
+      "name": ".fptable\u0080",
+      "virtual_size": 128,
+      "virtual_address": 17666048,
+      "raw_size": 512,
+      "raw_pointer": 602112,
+      "characteristics": 3221225536
+    },
+    {
+      "name": ".rsrc",
+      "virtual_size": 984,
+      "virtual_address": 17670144,
+      "raw_size": 1024,
+      "raw_pointer": 602624,
+      "characteristics": 1073741888
+    },
+    {
+      "name": ".reloc",
+      "virtual_size": 28516,
+      "virtual_address": 17674240,
+      "raw_size": 28672,
+      "raw_pointer": 603648,
+      "characteristics": 1107296320
+    }
+  ],
+  "data_directories": [
+    {
+      "index": 0,
+      "name": "export",
+      "rva": 559472,
+      "size": 1532
+    },
+    {
+      "index": 1,
+      "name": "import",
+      "rva": 561004,
+      "size": 80
+    },
+    {
+      "index": 2,
+      "name": "resource",
+      "rva": 17670144,
+      "size": 984
+    },
+    {
+      "index": 3,
+      "name": "exception",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 4,
+      "name": "security",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 5,
+      "name": "basereloc",
+      "rva": 17674240,
+      "size": 28516
+    },
+    {
+      "index": 6,
+      "name": "debug",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 7,
+      "name": "architecture",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 8,
+      "name": "globalptr",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 9,
+      "name": "tls",
+      "rva": 547072,
+      "size": 24
+    },
+    {
+      "index": 10,
+      "name": "load_config",
+      "rva": 546800,
+      "size": 64
+    },
+    {
+      "index": 11,
+      "name": "bound_import",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 12,
+      "name": "iat",
+      "rva": 430080,
+      "size": 828
+    },
+    {
+      "index": 13,
+      "name": "delay_import",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 14,
+      "name": "clr",
+      "rva": 0,
+      "size": 0
+    },
+    {
+      "index": 15,
+      "name": "reserved",
+      "rva": 0,
+      "size": 0
+    }
+  ],
+  "imports": [
+    {
+      "dll": "USER32.dll",
+      "symbols": [
+        {
+          "ordinal": null,
+          "name": "EnumDisplaySettingsA"
+        },
+        {
+          "ordinal": null,
+          "name": "GetTopWindow"
+        },
+        {
+          "ordinal": null,
+          "name": "ClientToScreen"
+        },
+        {
+          "ordinal": null,
+          "name": "GetAsyncKeyState"
+        },
+        {
+          "ordinal": null,
+          "name": "IsWindow"
+        },
+        {
+          "ordinal": null,
+          "name": "ScreenToClient"
+        },
+        {
+          "ordinal": null,
+          "name": "GetWindow"
+        },
+        {
+          "ordinal": null,
+          "name": "GetWindowThreadProcessId"
+        },
+        {
+          "ordinal": null,
+          "name": "IsIconic"
+        },
+        {
+          "ordinal": null,
+          "name": "EnumWindows"
+        },
+        {
+          "ordinal": null,
+          "name": "GetForegroundWindow"
+        },
+        {
+          "ordinal": null,
+          "name": "GetMonitorInfoA"
+        },
+        {
+          "ordinal": null,
+          "name": "GetWindowLongA"
+        },
+        {
+          "ordinal": null,
+          "name": "SetWindowLongA"
+        },
+        {
+          "ordinal": null,
+          "name": "GetSystemMetrics"
+        },
+        {
+          "ordinal": null,
+          "name": "EnumDisplayMonitors"
+        },
+        {
+          "ordinal": null,
+          "name": "MonitorFromWindow"
+        },
+        {
+          "ordinal": null,
+          "name": "SetWindowPos"
+        },
+        {
+          "ordinal": null,
+          "name": "IsWindowVisible"
+        },
+        {
+          "ordinal": null,
+          "name": "GetWindowRect"
+        },
+        {
+          "ordinal": null,
+          "name": "AdjustWindowRectEx"
+        },
+        {
+          "ordinal": null,
+          "name": "GetClientRect"
+        },
+        {
+          "ordinal": null,
+          "name": "SetCursorPos"
+        }
+      ]
+    },
+    {
+      "dll": "vulkan-1.dll",
+      "symbols": [
+        {
+          "ordinal": null,
+          "name": "vkCmdCopyImage"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateGraphicsPipelines"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdBindPipeline"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdSetScissor"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreatePipelineLayout"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyImageView"
+        },
+        {
+          "ordinal": null,
+          "name": "vkAllocateCommandBuffers"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyRenderPass"
+        },
+        {
+          "ordinal": null,
+          "name": "vkQueuePresentKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkResetDescriptorPool"
+        },
+        {
+          "ordinal": null,
+          "name": "vkBindBufferMemory"
+        },
+        {
+          "ordinal": null,
+          "name": "vkAllocateMemory"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdBindVertexBuffers"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdDraw"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyFence"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateCommandPool"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateRenderPass"
+        },
+        {
+          "ordinal": null,
+          "name": "vkUpdateDescriptorSets"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkEndCommandBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkUnmapMemory"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceMemoryProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdPushConstants"
+        },
+        {
+          "ordinal": null,
+          "name": "vkResetCommandBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdEndRenderPass"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceFormatProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyShaderModule"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdBindDescriptorSets"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdSetViewport"
+        },
+        {
+          "ordinal": null,
+          "name": "vkAcquireNextImageKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroySemaphore"
+        },
+        {
+          "ordinal": null,
+          "name": "vkBindImageMemory"
+        },
+        {
+          "ordinal": null,
+          "name": "vkFreeCommandBuffers"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateImageView"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdCopyBufferToImage"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateShaderModule"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdCopyImageToBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetImageMemoryRequirements"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyFramebuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateSwapchainKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroySurfaceKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkEnumerateInstanceExtensionProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateWin32SurfaceKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkEnumerateDeviceExtensionProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkEnumeratePhysicalDevices"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetSwapchainImagesKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceSurfacePresentModesKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetInstanceProcAddr"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetDeviceQueue"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceQueueFamilyProperties"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceFeatures"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetDeviceProcAddr"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceSurfaceSupportKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateDevice"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceSurfaceFormatsKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateInstance"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDeviceWaitIdle"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkQueueWaitIdle"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroySwapchainKHR"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateDescriptorSetLayout"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdPipelineBarrier"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateDescriptorPool"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyImage"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateImage"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdBeginRenderPass"
+        },
+        {
+          "ordinal": null,
+          "name": "vkBeginCommandBuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateFramebuffer"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdClearAttachments"
+        },
+        {
+          "ordinal": null,
+          "name": "vkMapMemory"
+        },
+        {
+          "ordinal": null,
+          "name": "vkQueueSubmit"
+        },
+        {
+          "ordinal": null,
+          "name": "vkAllocateDescriptorSets"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateSampler"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateSemaphore"
+        },
+        {
+          "ordinal": null,
+          "name": "vkGetBufferMemoryRequirements"
+        },
+        {
+          "ordinal": null,
+          "name": "vkDestroyPipeline"
+        },
+        {
+          "ordinal": null,
+          "name": "vkWaitForFences"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdSetDepthBias"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCreateFence"
+        },
+        {
+          "ordinal": null,
+          "name": "vkCmdBlitImage"
+        },
+        {
+          "ordinal": null,
+          "name": "vkResetFences"
+        },
+        {
+          "ordinal": null,
+          "name": "vkFreeMemory"
+        }
+      ]
+    },
+    {
+      "dll": "KERNEL32.dll",
+      "symbols": [
+        {
+          "ordinal": null,
+          "name": "GetModuleFileNameA"
+        },
+        {
+          "ordinal": null,
+          "name": "WriteConsoleW"
+        },
+        {
+          "ordinal": null,
+          "name": "SetEndOfFile"
+        },
+        {
+          "ordinal": null,
+          "name": "HeapSize"
+        },
+        {
+          "ordinal": null,
+          "name": "CreateFileW"
+        },
+        {
+          "ordinal": null,
+          "name": "SetStdHandle"
+        },
+        {
+          "ordinal": null,
+          "name": "GetProcessHeap"
+        },
+        {
+          "ordinal": null,
+          "name": "FreeEnvironmentStringsW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetEnvironmentStringsW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCommandLineW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCommandLineA"
+        },
+        {
+          "ordinal": null,
+          "name": "GetOEMCP"
+        },
+        {
+          "ordinal": null,
+          "name": "GetACP"
+        },
+        {
+          "ordinal": null,
+          "name": "IsValidCodePage"
+        },
+        {
+          "ordinal": null,
+          "name": "FindNextFileW"
+        },
+        {
+          "ordinal": null,
+          "name": "FindFirstFileExW"
+        },
+        {
+          "ordinal": null,
+          "name": "FindClose"
+        },
+        {
+          "ordinal": null,
+          "name": "HeapReAlloc"
+        },
+        {
+          "ordinal": null,
+          "name": "EnumSystemLocalesW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetUserDefaultLCID"
+        },
+        {
+          "ordinal": null,
+          "name": "IsValidLocale"
+        },
+        {
+          "ordinal": null,
+          "name": "GetLocaleInfoW"
+        },
+        {
+          "ordinal": null,
+          "name": "LCMapStringW"
+        },
+        {
+          "ordinal": null,
+          "name": "FlsFree"
+        },
+        {
+          "ordinal": null,
+          "name": "FlsSetValue"
+        },
+        {
+          "ordinal": null,
+          "name": "FlsGetValue"
+        },
+        {
+          "ordinal": null,
+          "name": "FlsAlloc"
+        },
+        {
+          "ordinal": null,
+          "name": "GetFileSizeEx"
+        },
+        {
+          "ordinal": null,
+          "name": "HeapAlloc"
+        },
+        {
+          "ordinal": null,
+          "name": "HeapFree"
+        },
+        {
+          "ordinal": null,
+          "name": "GetConsoleOutputCP"
+        },
+        {
+          "ordinal": null,
+          "name": "WriteFile"
+        },
+        {
+          "ordinal": null,
+          "name": "FlushFileBuffers"
+        },
+        {
+          "ordinal": null,
+          "name": "GetFileType"
+        },
+        {
+          "ordinal": null,
+          "name": "GetStdHandle"
+        },
+        {
+          "ordinal": null,
+          "name": "ReadConsoleW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetConsoleMode"
+        },
+        {
+          "ordinal": null,
+          "name": "SetFilePointerEx"
+        },
+        {
+          "ordinal": null,
+          "name": "GetModuleFileNameW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetModuleHandleExW"
+        },
+        {
+          "ordinal": null,
+          "name": "ExitProcess"
+        },
+        {
+          "ordinal": null,
+          "name": "ReadFile"
+        },
+        {
+          "ordinal": null,
+          "name": "LoadLibraryExW"
+        },
+        {
+          "ordinal": null,
+          "name": "FreeLibrary"
+        },
+        {
+          "ordinal": null,
+          "name": "TlsFree"
+        },
+        {
+          "ordinal": null,
+          "name": "TlsSetValue"
+        },
+        {
+          "ordinal": null,
+          "name": "TlsGetValue"
+        },
+        {
+          "ordinal": null,
+          "name": "TlsAlloc"
+        },
+        {
+          "ordinal": null,
+          "name": "InitializeCriticalSectionAndSpinCount"
+        },
+        {
+          "ordinal": null,
+          "name": "SetLastError"
+        },
+        {
+          "ordinal": null,
+          "name": "InterlockedFlushSList"
+        },
+        {
+          "ordinal": null,
+          "name": "RaiseException"
+        },
+        {
+          "ordinal": null,
+          "name": "RtlUnwind"
+        },
+        {
+          "ordinal": null,
+          "name": "InitializeSListHead"
+        },
+        {
+          "ordinal": null,
+          "name": "GetSystemTimeAsFileTime"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCurrentThreadId"
+        },
+        {
+          "ordinal": null,
+          "name": "GetModuleHandleW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetStartupInfoW"
+        },
+        {
+          "ordinal": null,
+          "name": "IsDebuggerPresent"
+        },
+        {
+          "ordinal": null,
+          "name": "IsProcessorFeaturePresent"
+        },
+        {
+          "ordinal": null,
+          "name": "TerminateProcess"
+        },
+        {
+          "ordinal": null,
+          "name": "SetUnhandledExceptionFilter"
+        },
+        {
+          "ordinal": null,
+          "name": "UnhandledExceptionFilter"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCPInfo"
+        },
+        {
+          "ordinal": null,
+          "name": "GetStringTypeW"
+        },
+        {
+          "ordinal": null,
+          "name": "LCMapStringEx"
+        },
+        {
+          "ordinal": null,
+          "name": "WideCharToMultiByte"
+        },
+        {
+          "ordinal": null,
+          "name": "MultiByteToWideChar"
+        },
+        {
+          "ordinal": null,
+          "name": "DecodePointer"
+        },
+        {
+          "ordinal": null,
+          "name": "EncodePointer"
+        },
+        {
+          "ordinal": null,
+          "name": "DeleteCriticalSection"
+        },
+        {
+          "ordinal": null,
+          "name": "InitializeCriticalSectionEx"
+        },
+        {
+          "ordinal": null,
+          "name": "lstrcmpA"
+        },
+        {
+          "ordinal": null,
+          "name": "lstrlenA"
+        },
+        {
+          "ordinal": null,
+          "name": "GetTickCount"
+        },
+        {
+          "ordinal": null,
+          "name": "GetPrivateProfileStringA"
+        },
+        {
+          "ordinal": null,
+          "name": "QueryPerformanceCounter"
+        },
+        {
+          "ordinal": null,
+          "name": "FlushInstructionCache"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCurrentProcessId"
+        },
+        {
+          "ordinal": null,
+          "name": "GetProcAddress"
+        },
+        {
+          "ordinal": null,
+          "name": "SwitchToThread"
+        },
+        {
+          "ordinal": null,
+          "name": "CloseHandle"
+        },
+        {
+          "ordinal": null,
+          "name": "QueryPerformanceFrequency"
+        },
+        {
+          "ordinal": null,
+          "name": "DisableThreadLibraryCalls"
+        },
+        {
+          "ordinal": null,
+          "name": "GetLastError"
+        },
+        {
+          "ordinal": null,
+          "name": "Sleep"
+        },
+        {
+          "ordinal": null,
+          "name": "GetModuleHandleA"
+        },
+        {
+          "ordinal": null,
+          "name": "WaitForSingleObject"
+        },
+        {
+          "ordinal": null,
+          "name": "GetEnvironmentVariableA"
+        },
+        {
+          "ordinal": null,
+          "name": "LeaveCriticalSection"
+        },
+        {
+          "ordinal": null,
+          "name": "VirtualAlloc"
+        },
+        {
+          "ordinal": null,
+          "name": "CreateWaitableTimerW"
+        },
+        {
+          "ordinal": null,
+          "name": "GetCurrentProcess"
+        },
+        {
+          "ordinal": null,
+          "name": "VirtualFree"
+        },
+        {
+          "ordinal": null,
+          "name": "EnterCriticalSection"
+        },
+        {
+          "ordinal": null,
+          "name": "VirtualProtect"
+        },
+        {
+          "ordinal": null,
+          "name": "SetWaitableTimer"
+        }
+      ]
+    }
+  ]
+}

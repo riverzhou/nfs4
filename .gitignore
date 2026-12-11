@@ -1,0 +1,22 @@
+/target
+**/*.rs.bk
+/re/ida/bin/*.i64
+/re/ida/bin/*.id0
+/re/ida/bin/*.id1
+/re/ida/bin/*.id2
+/re/ida/bin/*.nam
+/re/ida/bin/*.til
+/build
+/extracted
+.DS_Store
+*.log
+
+# Retail game binaries must never be committed (see AGENTS.md)
+/re/ida/bin/*.exe
+/re/ida/bin/*.dll
+/re/ida/bin/*.i64
+/tools/research/work/
+/tools/research/out/
+__pycache__/
+*.pyc
+/docs/images/*.tmp

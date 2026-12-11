@@ -1,0 +1,22 @@
+[package]
+name = "nfs4"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Need for Speed 4: High Stakes — Rust engine and Vulkan Thrash Driver"
+
+[[bin]]
+name = "nfs4"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+log.workspace = true
+env_logger.workspace = true
+glam.workspace = true
+sdl3.workspace = true
+nfs4-vfs = { path = "../nfs4-vfs" }
+nfs4-assets = { path = "../nfs4-assets" }
+nfs4-gfx = { path = "../nfs4-gfx" }
+nfs4-engine = { path = "../nfs4-engine" }

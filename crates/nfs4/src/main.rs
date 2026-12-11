@@ -1,0 +1,221 @@
+//! NFS4 (High Stakes) — Rust engine + Vulkan THRASH driver.
+//!
+//! Stage 0 of the rebuild: a native window (SDL3) with the Vulkan THRASH
+//! driver rendering the engine's test scene. The same binary will grow the
+//! track/car loader, menus and race simulation without changing the platform
+//! or driver layers.
+
+use std::collections::HashSet;
+use std::time::Instant;
+
+use anyhow::{Context, Result};
+use clap::Parser;
+use sdl3::event::Event;
+use sdl3::keyboard::Keycode;
+
+use nfs4_engine::camera::Camera;
+use nfs4_engine::{Engine, Input};
+use nfs4_vfs::GameData;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "nfs4",
+    version,
+    about = "Need for Speed 4: High Stakes — Rust rebuild with a Vulkan THRASH driver"
+)]
+struct Args {
+    /// Path to the original game installation (contains DATA/).
+    #[arg(long, short = 'g')]
+    game: Option<String>,
+    /// Track to load (DIR name under DATA/TRACKS, e.g. AQUATICA).
+    #[arg(long, short = 't')]
+    track: Option<String>,
+    /// Window width.
+    #[arg(long, default_value_t = 1280)]
+    width: u32,
+    /// Window height.
+    #[arg(long, default_value_t = 720)]
+    height: u32,
+    /// Start fullscreen.
+    #[arg(long, default_value_t = false)]
+    fullscreen: bool,
+    /// Disable the crosshair/simple HUD.
+    #[arg(long, default_value_t = false)]
+    no_hud: bool,
+    /// Exit after N presented frames (used by CI and smoke tests).
+    #[arg(long)]
+    frames: Option<u64>,
+    /// Write the last presented frame to this PNG path.
+    #[arg(long)]
+    screenshot: Option<String>,
+}
+
+fn main() -> Result<()> {
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("info,nfs4_gfx=debug"),
+    )
+    .init();
+    let args = Args::parse();
+
+    let data = resolve_game_data(args.game.as_deref());
+    match &data {
+        Some(d) => {
+            log::info!(
+                "game data: {} (DATA present: {})",
+                d.root().display(),
+                d.exists("DATA")
+            );
+            if let Some(track) = &args.track {
+                log::info!(
+                    "track requested: {track} (files present: {})",
+                    d.exists(&format!("DATA/TRACKS/{track}/TR0.QFS"))
+                );
+            }
+        }
+        None => log::warn!(
+            "no NFS4 installation found; running with generated demo content. Use --game <path>."
+        ),
+    }
+
+    let sdl = sdl3::init().map_err(|e| anyhow::anyhow!("SDL_Init: {e}"))?;
+    let video = sdl
+        .video()
+        .map_err(|e| anyhow::anyhow!("SDL_VideoInit: {e}"))?;
+    video
+        .vulkan_load_library_default()
+        .map_err(|e| anyhow::anyhow!("SDL_Vulkan_LoadLibrary: {e}"))?;
+
+    let mut window = video
+        .window("NFS4 Vulkan THRASH", args.width, args.height)
+        .vulkan()
+        .resizable()
+        .build()
+        .context("create SDL3 Vulkan window")?;
+    if args.fullscreen {
+        window.set_fullscreen(true)?;
+    }
+
+    let (pw, ph) = window.size_in_pixels();
+    let mut engine = Engine::new(&window, pw, ph)?;
+    engine.show_hud = !args.no_hud;
+    engine.camera = Camera::default();
+
+    if let (Some(data), Some(track)) = (&data, &args.track) {
+        match engine.load_track(data, track) {
+            Ok(()) => log::info!("loaded track {track}"),
+            Err(e) => log::error!("track {track} failed to load: {e:#}"),
+        }
+    }
+
+    let mouse = sdl.mouse();
+    mouse.set_relative_mouse_mode(&window, true);
+
+    let mut pump = sdl
+        .event_pump()
+        .map_err(|e| anyhow::anyhow!("SDL event pump: {e}"))?;
+    let mut keys: HashSet<Keycode> = HashSet::new();
+    let mut input = Input::default();
+    let mut last = Instant::now();
+    let mut frames = 0u64;
+    let mut log_timer = Instant::now();
+
+    'run: loop {
+        for event in pump.poll_iter() {
+            match event {
+                Event::Quit { .. } => break 'run,
+                Event::KeyDown {
+                    keycode: Some(key),
+                    repeat,
+                    ..
+                } => {
+                    if key == Keycode::Escape {
+                        break 'run;
+                    }
+                    if key == Keycode::F11 && !repeat {
+                        let fullscreen =
+                            window.fullscreen_state() == sdl3::video::FullscreenType::Off;
+                        window.set_fullscreen(fullscreen)?;
+                    }
+                    if !repeat {
+                        keys.insert(key);
+                    }
+                }
+                Event::KeyUp {
+                    keycode: Some(key), ..
+                } => {
+                    keys.remove(&key);
+                }
+                Event::MouseMotion { xrel, yrel, .. } => {
+                    input.yaw += xrel * 0.0025;
+                    input.pitch -= yrel * 0.0025;
+                }
+                _ => {}
+            }
+        }
+
+        let now = Instant::now();
+        let dt = (now - last).as_secs_f32().min(0.1);
+        last = now;
+
+        input.forward = axis(&keys, Keycode::W, Keycode::S);
+        input.strafe = axis(&keys, Keycode::D, Keycode::A);
+        input.up = axis(&keys, Keycode::Space, Keycode::LShift);
+        input.boost = keys.contains(&Keycode::LShift) || keys.contains(&Keycode::RShift);
+        engine.update(dt, &input);
+        input.yaw = 0.0;
+        input.pitch = 0.0;
+
+        if let Some(limit) = args.frames {
+            if engine.frames_presented >= limit {
+                log::info!("frame limit ({limit}) reached");
+                break 'run;
+            }
+        }
+
+        let (pw, ph) = window.size_in_pixels();
+        engine.thrash.request_resize(pw, ph);
+        if let Some(path) = &args.screenshot {
+            let due = match args.frames {
+                Some(limit) => engine.frames_presented + 1 >= limit,
+                None => engine.frames_presented == 30,
+            };
+            if due {
+                engine.request_capture(path);
+            }
+        }
+        engine.render()?;
+
+        frames += 1;
+        if log_timer.elapsed().as_secs_f32() >= 2.0 {
+            log::debug!("{} frames presented", frames);
+            frames = 0;
+            log_timer = Instant::now();
+        }
+    }
+
+    log::info!("shutting down");
+    Ok(())
+}
+
+fn axis(keys: &HashSet<Keycode>, positive: Keycode, negative: Keycode) -> f32 {
+    let mut v = 0.0;
+    if keys.contains(&positive) {
+        v += 1.0;
+    }
+    if keys.contains(&negative) {
+        v -= 1.0;
+    }
+    v
+}
+
+fn resolve_game_data(explicit: Option<&str>) -> Option<GameData> {
+    if let Some(path) = explicit {
+        return Some(GameData::new(path));
+    }
+    for candidate in ["E:\\NFS4", "C:\\NFS4", "D:\\NFS4", ".", ".."] {
+        if let Some(d) = GameData::auto_detect(candidate) {
+            return Some(d);
+        }
+    }
+    None
+}

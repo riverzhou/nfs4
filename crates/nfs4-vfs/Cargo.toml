@@ -1,0 +1,10 @@
+[package]
+name = "nfs4-vfs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Virtual file system for the original Need for Speed 4 game data (BIGF/VIV archives, QFS payloads)"
+
+[dependencies]
+thiserror.workspace = true
+log.workspace = true
