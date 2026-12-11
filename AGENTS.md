@@ -135,7 +135,7 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 ## 8. 当前交接（按优先级）
 
 1. `nfs4-tools` 已落地 `viv-list/viv-extract/fsh-png/track-info/car-info/
-   track-obj/car-obj`；后续补 `bnk-info`、`text-dump` 与 `--verify` 全量校验。
+   track-obj/car-obj/bnk-info/bnk-wav/asf-wav`；后续补 `text-dump` 与 `--verify` 全量校验。
 2. THRASH 完整面：`clip`/`lockwindow`/`readrect`/`writerect`/`tupdate`/`tupdaterect`、
    `treset`、guard band；用 `vulkana.dll` 的 48 导出与 AZHS 头文件对齐。
 3. 赛道表现：TR.INI 雾/云/太阳、天空、道具动画、LOD；修正 UV（IDA 反编译绘制路径）。
