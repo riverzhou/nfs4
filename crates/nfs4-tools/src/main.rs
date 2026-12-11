@@ -179,6 +179,11 @@ fn track_info(game: &Path, name: &str) -> Result<()> {
     println!("  vertices:      {}", assets.mesh.vertices.len());
     println!("  triangles:     {tris}");
     println!("  batches:       {}", assets.mesh.batches.len());
+    let mut chunks = [0usize; 11];
+    for (i, count) in &assets.chunk_counts {
+        chunks[*i as usize] = *count;
+    }
+    println!("  chunks:        {chunks:?}");
     if let Some(v) = assets.vroad.first() {
         println!(
             "  start:         ref=({:.1},{:.1},{:.1}) walls={:.1}/{:.1}",

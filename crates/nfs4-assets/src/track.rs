@@ -87,6 +87,8 @@ pub struct TrackAssets {
     pub env: TrackEnv,
     /// `SKY.QFS` cloud/haze sprites (ARGB8888), when the track ships one.
     pub sky: Option<FshArchive>,
+    /// Polygon count per chunk index (11 groups).
+    pub chunk_counts: [(u8, usize); 11],
 }
 
 /// Load track `name` (e.g. `UK`) from `DATA/TRACKS/<name>/`.
@@ -144,9 +146,19 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let mut mesh = TrackMesh::default();
     let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     let mut objects = 0usize;
+    let mut chunk_counts = [0usize; 11];
 
+    let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
+        .ok()
+        .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect());
     for block in &track.blocks {
         for poly in &block.polygons {
+            chunk_counts[poly.chunk as usize] += 1;
+            if let Some(filter) = &chunk_filter {
+                if !filter.contains(&poly.chunk) {
+                    continue;
+                }
+            }
             emit_polygon(
                 &mut mesh,
                 &mut buckets,
@@ -209,6 +221,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         objects,
         env,
         sky,
+        chunk_counts: std::array::from_fn(|i| (i as u8, chunk_counts[i])),
     })
 }
 

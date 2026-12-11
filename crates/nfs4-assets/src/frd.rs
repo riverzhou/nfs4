@@ -40,6 +40,8 @@ pub struct Polygon {
     pub texture: u16,
     pub texflags: u16,
     pub animflags: u8,
+    /// Polygon chunk index 0..10 (material/LOD group).
+    pub chunk: u8,
 }
 
 impl Polygon {
@@ -256,9 +258,12 @@ pub fn parse(data: &[u8]) -> Result<Track, AssetError> {
                 + (h.n_xobj + h.n_polyobj) as usize * 20
                 + (h.n_sounds + h.n_lights) as usize * 16,
         )?;
-        let total_polys: u32 = h.sz.iter().sum();
-        for _ in 0..total_polys {
-            block.polygons.push(read_polygon(&mut r)?);
+        for chunk in 0..11u32 {
+            for _ in 0..h.sz[chunk as usize] {
+                let mut poly = read_polygon(&mut r)?;
+                poly.chunk = chunk as u8;
+                block.polygons.push(poly);
+            }
         }
         for chunk in 0..4 {
             let n = h.nobj[chunk] as usize;
@@ -304,6 +309,7 @@ fn read_polygon(r: &mut Reader<'_>) -> Result<Polygon, AssetError> {
         texture: u16_at(8),
         texflags: u16_at(10),
         animflags: b[12],
+        chunk: 0,
     };
     r.pos += POLYGON_SIZE;
     Ok(p)
