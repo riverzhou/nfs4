@@ -250,3 +250,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 回到 640×480 坐标空间、字号 0.55×；标签左列、选项右列（Gamma correction 等）；
 - 截图 `docs/images/menu_mnu.png`：ADVANCED GRAPHICS 页干净可读；
 - 仍为简化渲染（无原版底板/滚动条/列表弹层）。
+
+### 123 轮：菜单页面跳转
+
+- MNU button 的 `nextmenu` 字段就是目标页名（如 `nextmenu=camera` → `CAMERA.MNU`）；
+- 确认动作先尝试 `nextmenu`，再按 `codelink` 推断（`AudioB` → `AUDIO.MNU`）；
+- 实测：OPTIONS → Cameras 打开 CAMERA.MNU（12 控件）、OPTIONS → Audio 打开 AUDIO.MNU（19 控件）；
+- 调试环境变量：`NFS4_MENU_PAGE`/`NFS4_MENU_SEL`/`NFS4_MENU_CONFIRM`；
+- 截图 `docs/images/menu_camera.png`。

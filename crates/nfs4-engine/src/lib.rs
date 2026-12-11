@@ -77,6 +77,8 @@ struct MenuWidget {
     y: f32,
     label: String,
     percent: f32,
+    codelink: String,
+    nextmenu: String,
 }
 
 struct MenuPage {
@@ -246,6 +248,7 @@ pub struct Engine {
     pub start_s: f32,
     menu_lines: Vec<String>,
     menu_page: Option<MenuPage>,
+    menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     rivals: Vec<Rival>,
     last_player_s: f32,
@@ -321,6 +324,7 @@ impl Engine {
             start_s: 0.0,
             menu_lines: Vec::new(),
             menu_page: None,
+            menu_data: None,
             texts: None,
             rivals: Vec::new(),
             last_player_s: 0.0,
@@ -1682,6 +1686,7 @@ impl Engine {
     /// Load a `.MNU` page (layout only; symbolic text ids are prettified for
     /// now because the id→string table lives in the original executable).
     pub fn load_menu_page(&mut self, data: &GameData, path: &str) -> Result<()> {
+        self.menu_data = Some(data.clone());
         let bytes = data.read(path)?;
         let mnu = nfs4_assets::mnu::parse(&bytes)?;
         if self.texts.is_none() {
@@ -1722,6 +1727,8 @@ impl Engine {
                 y: section.get_f32("y").unwrap_or(0.0),
                 label,
                 percent,
+                codelink: section.get("codelink").unwrap_or("").to_string(),
+                nextmenu: section.get("nextmenu").unwrap_or("").to_string(),
             });
         }
         // MNU pages list a value/caption section right after each widget; drop
@@ -1734,6 +1741,15 @@ impl Engine {
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
         });
+        for (i, w) in widgets.iter().enumerate() {
+            log::info!(
+                "  [{i}] {} ({}) link={} next={}",
+                w.label,
+                w.kind,
+                w.codelink,
+                w.nextmenu
+            );
+        }
         log::info!("menu page {path}: {} widgets", widgets.len());
         let selected = std::env::var("NFS4_MENU_SEL")
             .ok()
@@ -1771,7 +1787,30 @@ impl Engine {
             }
             MenuKey::Confirm => {
                 if let Some(w) = page.widgets.get(page.selected) {
-                    log::info!("menu activate: {} ({})", w.label, w.kind);
+                    let link = w.codelink.clone();
+                    let next = w.nextmenu.clone();
+                    log::info!(
+                        "menu activate: {} ({}) codelink={link} nextmenu={next}",
+                        w.label,
+                        w.kind
+                    );
+                    let mut targets = Vec::new();
+                    if !next.is_empty() {
+                        targets.push(format!("DATA/MENUS/{}.MNU", next.to_ascii_uppercase()));
+                    }
+                    targets.extend(menu_target_pages(&link));
+                    if let Some(data) = self.menu_data.clone() {
+                        for page_path in targets {
+                            if data.read(&page_path).is_err() {
+                                continue;
+                            }
+                            self.menu_page = None;
+                            if let Err(e) = self.load_menu_page(&data, &page_path) {
+                                log::warn!("menu navigation failed: {e:#}");
+                            }
+                            break;
+                        }
+                    }
                 }
             }
             MenuKey::Cancel => {
@@ -2073,6 +2112,27 @@ fn add_road_markings(
             alpha_test: false,
         });
     }
+}
+
+/// Map a menu codelink to a sibling `.MNU` page when one matches.
+fn menu_target_pages(link: &str) -> Vec<String> {
+    let base: String = link
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .collect::<String>()
+        .to_ascii_uppercase();
+    if base.len() < 3 {
+        return Vec::new();
+    }
+    let mut names = vec![base.clone()];
+    let trimmed = base.trim_end_matches(['B', 'C', 'T', '1', '2', '3']);
+    if trimmed.len() >= 3 && trimmed != base {
+        names.push(trimmed.to_string());
+    }
+    names
+        .into_iter()
+        .map(|name| format!("DATA/MENUS/{name}.MNU"))
+        .collect()
 }
 
 /// Turn `GAMMA_INTENSITY`/`kEnum1704` into a readable label.

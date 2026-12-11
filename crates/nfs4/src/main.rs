@@ -195,8 +195,14 @@ fn main() -> Result<()> {
 
     if args.menu {
         if let Some(data) = &data {
-            if let Err(e) = engine.load_menu_page(data, "DATA/MENUS/ADVGRPH.MNU") {
-                log::warn!("menu page failed: {e:#}");
+            let page = std::env::var("NFS4_MENU_PAGE").unwrap_or_else(|_| "ADVGRPH".into());
+            let path = format!("DATA/MENUS/{page}.MNU");
+            match engine.load_menu_page(data, &path) {
+                Ok(()) if std::env::var("NFS4_MENU_CONFIRM").is_ok() => {
+                    engine.menu_key(nfs4_engine::MenuKey::Confirm);
+                }
+                Ok(()) => {}
+                Err(e) => log::warn!("menu page failed: {e:#}"),
             }
         }
         engine.set_menu(vec![
