@@ -631,7 +631,14 @@ impl Engine {
                 let color = match lighting {
                     Some(l) => {
                         let wn = glam::Mat3::from_mat4(model) * v.normal;
-                        let base = crate::scene::modulate_shade(v.color, l.shade(wn));
+                        let mut shade = l.shade(wn);
+                        // Fake contact darkening: lower body sits in the car's
+                        // own shadow, so fade it slightly instead of AO maps.
+                        let ground = 0.72 + 0.28 * (v.position.y / 0.9).clamp(0.0, 1.0);
+                        for c in &mut shade {
+                            *c *= ground;
+                        }
+                        let base = crate::scene::modulate_shade(v.color, shade);
                         let view = (self.camera.position
                             - (model * v.position.extend(1.0)).truncate())
                         .normalize_or_zero();
