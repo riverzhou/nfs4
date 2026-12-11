@@ -95,6 +95,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；采样级事件调度；22 项音频测试 |
 | 渲染状态 | 🟢 已开始 | `StateValue::{U32,F32,Ptr}`（gamma/雾密度按 float 位模式）、`ViewStateKey`（vulkana d/z/c/b 管线键）；**depth bias（state 24）已进 UBO/着色器**，ZR 标线批次按 vulkana 语义偏移；；雾三模式（linear/exp/exp2）已**迁入 shader**（vulkana 公式，`render.gpu_fog`，可回退 CPU）；alpha test/gamma 已实现；**管线缓存（vulkana d/z/c/b，16 条管线）已接入** |
 | 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
+| 光照 | 🟡 部分 | 方向光 + 环境光（TrackEnv `sunAngle/sunColor`，`render.lighting`，CPU 逐顶点）；高光/阴影/动态光照未接 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |
 | 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK/EA ADPCM/ASF 解码 + `nfs4-audio` 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；MicroTalk（codec 9）与音乐流式未接 |
@@ -307,6 +308,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/AZHS_CROSSCHECK_FULL.md](docs/AZHS_CROSSCHECK_FULL.md) | AZHS 全面校对（渲染/音频/输入/数据） |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
 | [docs/STAGE_SUMMARY.md](docs/STAGE_SUMMARY.md) | 60 轮阶段总结：交付、证据、未完成项、下一阶段入口 |
+| [docs/REFERENCE_ACCEPTANCE.md](docs/REFERENCE_ACCEPTANCE.md) | 三张原版参考截图的逐项验收标准（最低门槛） |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |
 | [AGENTS.md](AGENTS.md) | 给后续 AI/人类协作者的硬约束与工作流 |

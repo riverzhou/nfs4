@@ -53,12 +53,26 @@ impl Mesh {
         width: f32,
         height: f32,
         fog: Option<Fog>,
+        lighting: Option<Lighting>,
         out: &mut Vec<Rvx>,
     ) {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
             let clip = *vp * v.position.extend(1.0);
             let mut color = v.color;
+            if let Some(l) = lighting {
+                let s = l.shade(v.normal);
+                let ch = |shift: u32| -> u32 {
+                    let c = ((color >> shift) & 0xFF) as f32 / 255.0;
+                    let idx = match shift {
+                        16 => 0,
+                        8 => 1,
+                        _ => 2,
+                    };
+                    (c * s[idx]).clamp(0.0, 1.0).mul_add(255.0, 0.5) as u32
+                };
+                color = (color & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+            }
             if let Some(f) = fog {
                 let d = (v.position - f.camera).length();
                 let t = f.factor(d);
@@ -86,6 +100,29 @@ pub enum FogMode {
     Exp,
     /// D3D FOG_EXP2: 1 - exp(-(density * d)^2).
     Exp2,
+}
+
+/// Simple directional + ambient lighting from TrackEnv's sun settings.
+#[derive(Debug, Clone, Copy)]
+pub struct Lighting {
+    /// Unit vector towards the sun.
+    pub sun: Vec3,
+    /// Linear RGB sun colour.
+    pub sun_color: [f32; 3],
+    /// Ambient floor in `[0, 1]`.
+    pub ambient: f32,
+}
+
+impl Lighting {
+    pub fn shade(&self, normal: Vec3) -> [f32; 3] {
+        let lambert = normal.normalize_or_zero().dot(self.sun).max(0.0);
+        let factor = (self.ambient + (1.0 - self.ambient) * lambert).clamp(0.0, 1.0);
+        let mut out = [0.0f32; 3];
+        for (o, c) in out.iter_mut().zip(self.sun_color.iter()) {
+            *o = factor * (1.0 + (c - 1.0) * 0.35);
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -265,5 +302,24 @@ mod tests {
         let e = fog(FogMode::Exp).factor(50.0);
         let e2 = fog(FogMode::Exp2).factor(50.0);
         assert!(e2 < e, "exp2={e2} exp={e}");
+    }
+}
+
+#[cfg(test)]
+mod lighting_tests {
+    use super::*;
+
+    #[test]
+    fn facing_the_sun_is_brighter_than_away() {
+        let l = Lighting {
+            sun: Vec3::Y,
+            sun_color: [1.0; 3],
+            ambient: 0.3,
+        };
+        let up = l.shade(Vec3::Y)[0];
+        let down = l.shade(Vec3::NEG_Y)[0];
+        assert!(up > down, "up {up} down {down}");
+        assert!((down - 0.3).abs() < 1e-6);
+        assert!((up - 1.0).abs() < 1e-6);
     }
 }

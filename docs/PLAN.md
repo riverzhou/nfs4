@@ -115,6 +115,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ `.ltb/.ctb`：头 + 8 组重定位表偏移（CTB/LTB 各 8 张 512B，8×1KB 块铺满文件）；
 - ⬜ SFX slot 语义、多普勒/遮挡/混响、真实设备漂移校正/断言。
 
+### P1 视觉（100 轮计划，进行中）
+
+- ✅ 方向光 + 环境光（TrackEnv sun，`render.lighting`，CPU 逐顶点，1 项单测）；
+- ⬜ 逐多边形 UV、植被公告板、chunk LOD、kind 3/6、云层。
+
 ### P5 平台（准备）
 
 - ✅ `scripts/verify_platform.sh`：一条命令跑 fmt/clippy/build/test/selftest/verify/截图，

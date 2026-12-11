@@ -208,6 +208,7 @@ pub struct Engine {
     fog_mode: crate::scene::FogMode,
     fog_density: f32,
     gpu_fog: bool,
+    lighting_enabled: bool,
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
@@ -272,6 +273,7 @@ impl Engine {
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
             gpu_fog: true,
+            lighting_enabled: true,
             gamma: 1.0,
             alpha_test: None,
             audio: None,
@@ -554,7 +556,22 @@ impl Engine {
         } else {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
-        self.scene.transform_into(&vp, lw, lh, fog, &mut self.rvx);
+        let lighting = if self.lighting_enabled {
+            self.env.map(|env| crate::scene::Lighting {
+                sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
+                    .normalize_or_zero(),
+                sun_color: [
+                    env.sun_color[0] as f32 / 255.0,
+                    env.sun_color[1] as f32 / 255.0,
+                    env.sun_color[2] as f32 / 255.0,
+                ],
+                ambient: 0.55,
+            })
+        } else {
+            None
+        };
+        self.scene
+            .transform_into(&vp, lw, lh, fog, lighting, &mut self.rvx);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
         match self.alpha_test {
@@ -1243,6 +1260,10 @@ impl Engine {
         }
         self.thrash.state.depth_test = true;
         Ok(())
+    }
+
+    pub fn set_lighting(&mut self, on: bool) {
+        self.lighting_enabled = on;
     }
 
     pub fn set_gpu_fog(&mut self, on: bool) {
