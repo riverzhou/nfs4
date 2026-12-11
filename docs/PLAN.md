@@ -510,3 +510,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 新增 `render.cull_distance`（默认 1500 m，0 关闭）：超过距离的批次整体跳过；
 - 实测 120 m 时画面明显裁剪，1500 m 时 UK 全赛道在半径内（无裁剪），安全默认；
 - 后续按块/网格实现真正的 LOD（高低模切换）有了数据结构基础。
+
+### 162 轮：chunk 2/4 硬切换 LOD
+
+- 恢复渲染 chunk 2（原默认跳过），批次标记 `lod=1`（chunk 2 低模）或 `lod=2`（chunk 4 高模），
+  其余为 0（始终绘制）；合并网格时把 lod 计入 key；
+- `render.lod_far`（默认 900 m）为切换距离：< far 画 chunk 4、≥ far 画 chunk 2，
+  两者不重叠（避免 z-fight）；
+- 实测起点画面近景细节不变、远景切到低模，无破面。

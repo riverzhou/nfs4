@@ -63,6 +63,9 @@ pub struct RenderConfig {
     pub hud_layout: String,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
+    /// LOD switch distances for chunk 2 (low) / chunk 4 (high).
+    pub lod_near: f32,
+    pub lod_far: f32,
     /// Localisation used by menu pages (TEXT.<LANG>, e.g. ENG/FRE/GER).
     pub menu_language: String,
     /// Fog falloff: linear / exp / exp2.
@@ -162,6 +165,8 @@ impl Default for RenderConfig {
             fog: true,
             hud: true,
             cull_distance: 1500.0,
+            lod_near: 600.0,
+            lod_far: 900.0,
             menu_language: "ENG".into(),
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,

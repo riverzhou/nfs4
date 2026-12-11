@@ -47,6 +47,8 @@ pub struct TrackBatch {
     pub alpha_test: bool,
     /// World-space centre of the geometry in this batch (for distance culling).
     pub center: [f32; 3],
+    /// 0 = always, 1 = low-detail LOD (chunk 2), 2 = high-detail (chunk 4).
+    pub lod: u8,
     /// Road-marking decal (ZR02..ZR40): render with a depth bias so it wins
     /// against the asphalt polygon it shares.
     pub decal: bool,
@@ -219,7 +221,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
         .ok()
         .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
-        .or_else(|| Some((0u8..11).filter(|c| *c != 2).collect()));
+        .or_else(|| Some((0u8..11).collect()));
     for block in &track.blocks {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for poly in &block.polygons {
@@ -406,7 +408,9 @@ fn flush_batches(
     texture_names: &[String],
     center: [f32; 3],
 ) {
-    for (texture, indices) in buckets {
+    for (key, indices) in buckets {
+        let texture = key / 4;
+        let lod = (key % 4) as u8;
         let name = texture_names
             .get(texture as usize)
             .map(String::as_str)
@@ -423,6 +427,7 @@ fn flush_batches(
             alpha_test,
             decal,
             center,
+            lod,
         });
     }
 }
@@ -561,7 +566,12 @@ fn emit_polygon(
         });
     }
 
-    let list = buckets.entry(tex_index).or_default();
+    let lod = match poly.chunk {
+        2 => 1u8,
+        4 => 2u8,
+        _ => 0,
+    };
+    let list = buckets.entry(tex_index * 4 + lod as u32).or_default();
     list.extend_from_slice(&[base, base + 1, base + 2]);
     if quad {
         list.extend_from_slice(&[base, base + 2, base + 3]);

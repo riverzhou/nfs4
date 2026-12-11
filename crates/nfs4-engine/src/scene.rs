@@ -55,6 +55,8 @@ pub struct Batch {
     pub alpha_test: bool,
     /// World-space centre of the batch (distance culling).
     pub center: Vec3,
+    /// 0 = always, 1 = low-detail (chunk 2), 2 = high-detail (chunk 4).
+    pub lod: u8,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -74,6 +76,7 @@ impl Mesh {
                 decal: b.decal,
                 alpha_test: b.alpha_test,
                 center: b.center,
+                lod: b.lod,
             });
         }
     }
@@ -254,6 +257,7 @@ pub fn demo_scene() -> Mesh {
         decal: false,
         alpha_test: false,
         center: Vec3::ZERO,
+        lod: 0,
     });
 
     // Pillars to make depth and perspective visible.
@@ -308,6 +312,7 @@ pub fn demo_scene() -> Mesh {
         decal: false,
         alpha_test: false,
         center: Vec3::ZERO,
+        lod: 0,
     });
     mesh
 }
