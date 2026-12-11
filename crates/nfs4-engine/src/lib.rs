@@ -379,7 +379,7 @@ impl Engine {
             hud_mirror: true,
             hud_times: true,
             hud_damage: true,
-            hud_cop: true,
+            hud_cop: false,
             pending_menu_choice: None,
             config_dat: None,
             menu_background: None,
@@ -1424,6 +1424,18 @@ impl Engine {
                 return;
             }
         };
+        if std::env::var("NFS4_HUD_LAYOUT_DUMP").is_ok() {
+            for item in &hud.layout.items {
+                log::info!(
+                    "hud item {}: x={:.3} y={:.3} w={:.3} h={:.3}",
+                    item.name,
+                    item.x,
+                    item.y,
+                    item.width,
+                    item.height
+                );
+            }
+        }
         let mut sprites = HashMap::new();
         for image in hud.fsh.images.iter().flatten() {
             match self
@@ -1600,7 +1612,7 @@ impl Engine {
                 "RearView" => self.hud_mirror,
                 "Times" => self.hud_times,
                 "DamageMeter" => self.hud_damage,
-                "CopRadar" => self.hud_cop,
+                "CopRadar" => self.hud_cop && self.police.is_some(),
                 _ => true,
             };
             if !visible {

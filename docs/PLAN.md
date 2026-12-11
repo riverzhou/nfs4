@@ -644,3 +644,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 现已把列表与底栏的文字位置统一走 `menu_text_y`（top/center/bottom + bias）；
 - 默认 `center` + `menu_text_bias: 3.5`（约 8 px 下移，视觉贴底，与用户期望一致）；
 - clippy 0、70 tests、selftest PASS。
+
+### 177 轮：HUD 可见性修正（CopRadar 误显示）
+
+- 用 `NFS4_HUD_LAYOUT_DUMP=1` 打印 HUD1 布局，定位到左侧大暗块是
+  **CopRadar**（x=0.005 y=0.271 w=0.25 h=0.334）——原版只在追捕模式显示；
+- 默认隐藏 `CopRadar`，仅当存在警车时显示；
+- Speedometer 开关验证：关闭后右下大表盘消失（截图对比哈希不同）；
+- 截图 `docs/images/hud_clean.png`。
