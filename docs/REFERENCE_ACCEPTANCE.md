@@ -18,7 +18,7 @@
 ### uk_tunnel.jpg（隧道）
 | # | 检查项 | 通过条件 | 当前 |
 |---|---|---|---|
-| T1 | 隧道内壁/顶部 | 红白灯带、结构纹理正常 | ❌ UK 无 overhead TUB 几何（0 个）；COASTAL/FRANCE/SNOWY 才有。COASTAL 弧长 3367 处截图见 `docs/images/tunnel_coastal.png`：只有侧壁/山坡，无顶，纹理错乱 → 参考图可能来自另一赛道/地点，待定位 |
+| T1 | 隧道内壁/顶部 | 红白灯带、结构纹理正常 | 🟡 UK 无 overhead TUB；COASTAL/FRANCE/SNOWY 有。COASTAL 弧长 2200 的**拱廊/棚洞**段（`docs/images/tunnel_gallery.png`）有顶+侧壁+横幅，几何成立；但无红白灯带、纹理/UV 仍差；3367 处只有侧壁（`tunnel_coastal.png`） |
 | T2 | 路面明暗 | 隧道内外亮度过渡、雾/伽马正确 | 🟡 GPU 雾已接，gamma 可配 |
 | T3 | HUD 叠加 | LAP/TIME/表盘位置与参考一致 | ✅（HUD1） |
 | T4 | 反光/镜面 | 至少静态高光/环境色 | 🟡 车辆 Blinn 高光（静态太阳）；环境反射/镜面未接 |
