@@ -99,7 +99,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ 引擎声：`careng.bnk`（15 slot）→ 循环 voice，rpm→rate、速度→gain；dummy 驱动验证；
 - ✅ 漂移监控：每帧记录 `|video−audio|` 最大值，超 `sync.max_drift_ms` 告警；
 - ✅ 引擎多 slot：15 个 bank variant 常驻，按 rpm 交叉淡化（增益和=1）；
-- ⬜ 3D 衰减、子缓冲区事件精度、真实设备上的漂移校正/断言。
+- ✅ 轮胎滑移（SCRATE 循环）与墙面撞击（GEN slot 5，占位）事件 + 增益曲线；
+- ⬜ SFX slot 语义、3D 衰减、子缓冲区事件精度、真实设备漂移校正/断言。
 
 ### P3 音频（完整）
 

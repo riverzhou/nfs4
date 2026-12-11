@@ -212,6 +212,10 @@ pub struct Engine {
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
     engine_voices: Vec<u64>,
     engine_slots: usize,
+    skid_voice: Option<u64>,
+    impact_cooldown: f32,
+    pub skid_triggers: u64,
+    pub impact_triggers: u64,
     sky_enabled: bool,
     start: Instant,
     last_log: Instant,
@@ -270,6 +274,10 @@ impl Engine {
             audio: None,
             engine_voices: Vec::new(),
             engine_slots: 0,
+            skid_voice: None,
+            impact_cooldown: 0.0,
+            skid_triggers: 0,
+            impact_triggers: 0,
             sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
@@ -372,6 +380,7 @@ impl Engine {
         let road = spline.nearest(car.pos);
         car.pos.y = road.y + 0.62;
 
+        let wall_hits_before = self.wall_hits;
         // Track boundary: clamp to the VRoad walls and scrub speed on contact.
         let idx = spline.nearest_index(car.pos);
         if let (Some((refp, right_v, _)), Some((lw, rw))) =
@@ -391,12 +400,27 @@ impl Engine {
             }
         }
 
+        // Impact one-shot when the wall clamp triggered this frame.
+        if self.wall_hits > wall_hits_before && self.impact_cooldown <= 0.0 {
+            self.impact_cooldown = 0.25;
+            self.impact_triggers += 1;
+            log::debug!("impact sfx: speed {:.1} m/s", car.speed);
+            if let Some(state) = self.audio.clone() {
+                if let Ok(mut guard) = state.lock() {
+                    guard.play_once("impact", impact_gain(car.speed), 0.0);
+                }
+            }
+        }
+
         self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
 
         // Engine sound: crossfade adjacent rpm slots, pitch follows rpm.
+        self.impact_cooldown = (self.impact_cooldown - dt).max(0.0);
+        let slip = car.slip;
+        let speed = car.speed;
         if let Some(state) = self.audio.clone() {
             let rpm = car.rpm.max(800.0);
             let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
@@ -412,6 +436,13 @@ impl Engine {
                         0.0
                     };
                     guard.set_voice(*id, rate, gain);
+                }
+                if let Some(id) = self.skid_voice {
+                    let g = skid_gain(slip, speed);
+                    if g > 0.0 {
+                        self.skid_triggers += 1;
+                    }
+                    guard.set_voice(id, 1.0, g);
                 }
             }
         }
@@ -1121,6 +1152,23 @@ impl Engine {
             bank.filled_slots(),
             slots
         );
+
+        // SFX: skid loop (SCRATE slot 0) and impact one-shot (GEN slot 5).
+        if let Ok(bytes) = data.read("DATA/AUDIO/SFX/SCRATE.BNK") {
+            if let Ok(bank) = nfs4_audio::bank::load_bnk(&bytes, 48_000) {
+                if let Some(clip) = bank.clips.first().and_then(|v| v.first()) {
+                    guard.add_clip("skid", clip.sample.clone());
+                    self.skid_voice = guard.play_looping("skid", 0.0, 0.0);
+                }
+            }
+        }
+        if let Ok(bytes) = data.read("DATA/AUDIO/SFX/GEN.BNK") {
+            if let Ok(bank) = nfs4_audio::bank::load_bnk(&bytes, 48_000) {
+                if let Some(clip) = bank.clips.get(5).and_then(|v| v.first()) {
+                    guard.add_clip("impact", clip.sample.clone());
+                }
+            }
+        }
         Ok(())
     }
 
@@ -1249,6 +1297,20 @@ fn make_checker_texture(w: u32, h: u32) -> Vec<u8> {
     data
 }
 
+/// Tyre skid gain from slip angle (rad) and speed (m/s); 0 below threshold.
+pub fn skid_gain(slip: f32, speed: f32) -> f32 {
+    if speed < 4.0 {
+        return 0.0;
+    }
+    let s = (slip.abs() - 0.12).max(0.0) / 0.5;
+    (s * 0.9).clamp(0.0, 0.9) * (speed / 40.0).clamp(0.2, 1.0)
+}
+
+/// Impact gain from closing speed (m/s).
+pub fn impact_gain(speed: f32) -> f32 {
+    (speed / 40.0).clamp(0.15, 1.0) * 0.9
+}
+
 /// Map rpm to an engine-slot crossfade: returns (slot, gain_a, gain_b).
 ///
 /// The retail bank exposes 15 rpm/load variants; we crossfade adjacent ones
@@ -1273,6 +1335,21 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skid_gain_requires_slip_and_speed() {
+        assert_eq!(skid_gain(0.0, 20.0), 0.0);
+        assert_eq!(skid_gain(0.5, 2.0), 0.0);
+        assert!(skid_gain(0.4, 20.0) > 0.0);
+        assert!(skid_gain(0.4, 20.0) < 1.0);
+    }
+
+    #[test]
+    fn impact_gain_scales_and_clamps() {
+        assert!(impact_gain(0.0) > 0.0);
+        assert!(impact_gain(80.0) <= 0.9);
+        assert!(impact_gain(40.0) > impact_gain(5.0));
+    }
 
     #[test]
     fn engine_mix_handles_empty_bank() {

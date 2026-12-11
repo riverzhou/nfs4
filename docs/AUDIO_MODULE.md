@@ -77,3 +77,14 @@ audio:
   按速度叠加负载增益；其余 voice 增益置 0（常驻、无重新分配）；
 - `engine_slot_mix` 有 4 项单测（空 bank、单 slot、交叉和、红线钳制）；
 - B911 实测：**15 bank slots → 15 voices**，dummy 驱动下行驶 240 帧混音 **5,632 帧**。
+
+## 轮胎/撞击音效（本轮新增）
+
+- `DATA/AUDIO/SFX/SCRATE.BNK`（4 个 slot）→ 常驻 skid 循环 voice；
+  `skid_gain(slip, speed)`：|slip|>0.12、speed>4 m/s 才发声，随滑移与速度增大；
+- `DATA/AUDIO/SFX/GEN.BNK` slot 5 → impact 单次音；墙面碰撞（`wall_hits` 增加）
+  触发 `play_once`，0.25 s 冷却，`impact_gain(speed)` 随速度；
+- 纯函数单测 2 项（skid/impact 阈值与缩放）；
+- **诚实说明**：slot 语义（哪一声是撞击/哪种滑移）尚未从 eacsnd/GEN.BNK 元数据确认，
+  当前 slot 选择是占位，后续按反编译的 SFX 索引表修正。
+- dummy 证据：`impact sfx: speed 0.0 m/s`（出生点强制压墙触发一次）。

@@ -51,6 +51,16 @@ impl AudioState {
         Some(self.mixer.add_tracked(voice))
     }
 
+    /// Play a one-shot clip immediately and return its voice id.
+    pub fn play_once(&mut self, name: &str, gain: f32, pan: f32) -> Option<u64> {
+        let sample = self.clips.get(name).cloned()?;
+        let mut voice = Voice::new(sample);
+        voice.gain = gain;
+        voice.pan = pan;
+        voice.looping = false;
+        Some(self.mixer.add_tracked(voice))
+    }
+
     pub fn set_voice(&mut self, id: u64, rate: f32, gain: f32) {
         if let Some(v) = self.mixer.voice_mut(id) {
             v.rate = rate.clamp(0.25, 4.0) as f64;
