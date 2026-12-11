@@ -48,6 +48,10 @@ sync:
 - **dummy 驱动不适合验证漂移**（回调不按实时推进，实测 126–215 ms 属预期），
   真实设备/CI 上用 `SDL_AUDIODRIVER` 默认后端再验证；
 - 自动校正（视频等待/跳步）暂未启用；
+- **round 82 尝试**：改用 `SDL_OpenAudioDeviceStream(..., callback=None)` + 自带喂数线程
+  的方案在真实设备上**段错误（exit 139）**，已回退；回调模式仍保留。后续需先查
+  SDL3 原始 stream 的线程/生命周期约束（或改用 `SDL_PutAudioStreamData` 的官方回调
+  模式继续喂数），再解决供数不足；
 - **round 81 真实设备实测**（Windows WASAPI）：300 帧内 `frame_clock` 仅前进约
   0.78 s（37320 帧），而墙钟约 2.8 s → 音频回调明显落后于实时。尝试“视频等待音频”
   反而把漂移放大到 2 s，已回退。结论：先修 SDL3 流的持续供数/队列（当前回调只在
