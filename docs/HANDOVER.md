@@ -73,7 +73,19 @@ UK 截图 target/platform.png
 - 负结果已记录：ZR21 不是车道线；chunk 9 无贴花层；0x4549C0 只是透明网格提交器；
 - 当前状态：R1/R3/R4/R6 🟡，其余 ❌；赛道绘制入口仍在 0x4D2F10/drawtristrip 候选中。
 
-## 7. 工程约束（不变）
+## 7. 61–93 轮视觉进展（验收驱动）
+
+- 三张参考图验收表 `REFERENCE_ACCEPTANCE.md`：R1–R6 / T1–T4 / H1–H5；
+- 光照：方向光 + 环境光、gamma 0.65 校准（平均 RGB 42→65，参考 77）；
+- 车辆：FCE 顶点法线光照 + Blinn 高光；
+- 植被：相机朝向公告板（仅 FTS/FTR/FTY/TRE/HAY/GRS/TUA）+ alpha test（可调）；
+- 墙面：法线切向/上向一致 UV（窗口竖排、无轴跳变）；路面 ZR 用 VRoad 墙宽归一化；
+- 天空：CH* 云层平铺；纹理：8× 各向异性；
+- 后视镜：反向相机 + scissor 第二场景 + NDC X 镜像翻转（真实反射）；
+- 负结果：ZR21/TRK*/chunk 9/0x4549C0 均被排除或定位，记录在各文档；
+- 当前：🟡 R1/R3/R4/R5/R6/T1/T4/H4；❌ R2/T2/H5；**未达参考图标准**。
+
+## 8. 工程约束（不变）
 
 - 不提交游戏数据/反编译产物；`re/decompiled/`、`re/ida/bin/drivers/` 均 gitignore；
 - 只改 YAML 配置；INi 仅导入；
