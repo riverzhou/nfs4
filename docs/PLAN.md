@@ -716,3 +716,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 画面中央显示 3/2/1/GO!（大号 FFN），计时从 0 开始；
 - 重开比赛（Race Again）会重置倒计时；
 - 截图 `docs/images/countdown.png`；clippy 0、72 tests、selftest PASS。
+
+### 186 轮：逆行警告（P2 比赛规则）
+
+- `update_wrong_way`：车头方向与样条切线点积 < -0.25 且车速 > 3 m/s 持续 1.2 s
+  判定逆行；`NFS4_WRONG_WAY=1` 可强制验证；
+- 画面顶部闪烁红色 “WRONG WAY”（2 Hz 占空 70%）；
+- 截图 `docs/images/wrong_way.png`；clippy 0、72 tests、selftest PASS。

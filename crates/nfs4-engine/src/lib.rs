@@ -281,6 +281,8 @@ pub struct Engine {
     glow_texture: Option<Texture>,
     sfx_scale: f32,
     cull_distance: f32,
+    wrong_way_timer: f32,
+    wrong_way: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
     audio_engine_scale: f32,
@@ -396,6 +398,8 @@ impl Engine {
             glow_texture: None,
             sfx_scale: 1.0,
             cull_distance: 1500.0,
+            wrong_way_timer: 0.0,
+            wrong_way: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
             audio_engine_scale: 1.0,
@@ -540,6 +544,28 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         Ok(())
+    }
+
+    /// Wrong-way detection from heading vs the spline tangent.
+    fn update_wrong_way(&mut self, dt: f32) {
+        if std::env::var("NFS4_WRONG_WAY").is_ok() {
+            self.wrong_way = true;
+            self.wrong_way_timer = 2.0;
+            return;
+        }
+        let (Some(sp), Some(car)) = (&self.spline, &self.car) else {
+            return;
+        };
+        let i = sp.nearest_index(car.pos);
+        let tangent = sp.pts.get(i).map(|p| p.2).unwrap_or_default();
+        let heading = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+        let along = heading.dot(tangent);
+        if along < -0.25 && car.speed > 3.0 {
+            self.wrong_way_timer += dt;
+        } else {
+            self.wrong_way_timer = 0.0;
+        }
+        self.wrong_way = self.wrong_way_timer > 1.2;
     }
 
     fn update_rivals(&mut self, dt: f32) {
@@ -819,6 +845,7 @@ impl Engine {
         };
         self.camera.position = car.pos - forward * dist + glam::Vec3::Y * height;
         self.camera.yaw = forward.x.atan2(-forward.z);
+
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
 
@@ -905,6 +932,7 @@ impl Engine {
         self.race.time += dt;
         if self.drive_mode {
             self.update_drive(dt, input);
+            self.update_wrong_way(dt);
             self.update_rivals(dt);
             return;
         }
@@ -1239,6 +1267,16 @@ impl Engine {
         }
         if self.lens_flare && !self.menu_active() {
             self.draw_lens_flare(&vp, lw, lh)?;
+        }
+
+        if self.wrong_way && !self.menu_active() {
+            let blink = (self.race.time * 2.0).fract() < 0.7;
+            if blink {
+                let scale = (lh / 480.0) * 1.1;
+                let text = "WRONG WAY";
+                let tw = self.text_width(text, scale);
+                self.draw_text(text, (lw - tw) * 0.5, lh * 0.16, scale, 0xFFFF_3030)?;
+            }
         }
 
         if !self.menu_active() && !self.race.finished {
