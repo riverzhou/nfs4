@@ -876,3 +876,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - verify exit 0（15 测试二进制）；clippy 0；73 tests；selftest PASS；
 - 代码 14,311 行；253 次提交；工作区干净；
 - 目标仍未完全达成（见 FINAL_REPORT 第 4 节），保持 active，不标记完成。
+
+### 198 轮：无参数启动烟测 + 报告数字更新
+
+- `nfs4.exe --frames 5 --screenshot` 无参数启动正常（自动选赛道、截图、退出）；
+- FINAL_REPORT 更新为 14,311 行 / 253 提交。

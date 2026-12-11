@@ -1,4 +1,4 @@
-# NFS4 "原版观感" 重建 — 最终报告（195/200 轮）
+# NFS4 "原版观感" 重建 — 最终报告（199/200 轮）
 
 > 目标：以 Rust + 裸 Vulkan（THRASH ABI）+ SDL3 重建 Need for Speed: High Stakes 4.50，
 > 复用玩家自有资源，覆盖 Windows 10/11、macOS 26（Kosmickrisp）、Ubuntu 26.04。
@@ -15,7 +15,7 @@ cargo test --workspace            # 73 tests
 bash scripts/verify_platform.sh E:/NFS4               # exit 0
 ```
 
-- 代码：约 14.3k 行 Rust；247 次提交；
+- 代码：**14,311 行 Rust**；**253 次提交**；
 - 质量门：`cargo clippy --workspace --all-targets` **0 warning**；73 测试全绿；
 - 自测：`writerect/readrect` + `lockwindow/unlockwindow` 回读 PASS。
 
