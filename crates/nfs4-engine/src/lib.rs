@@ -1272,7 +1272,14 @@ impl Engine {
         };
         let yaw = forward.x.atan2(forward.z);
         let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
-        let position = ref_pt + forward * 7.5 + right * self.lateral_offset + glam::Vec3::Y * 0.05;
+        // Default to the right-hand lane like the original start positions;
+        // debug.lateral_offset still overrides it.
+        let lane = if self.lateral_offset == 0.0 {
+            -1.75
+        } else {
+            self.lateral_offset
+        };
+        let position = ref_pt + forward * 7.5 + right * lane + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)?;
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
@@ -1561,6 +1568,8 @@ fn add_road_markings(
         let r = glam::Vec3::from_array(vroad[i].right);
         let rn = (r0 + r).normalize_or_zero();
         let w = vroad[i].right_wall.max(2.0);
+        // Left edge (white solid) and right edge (yellow solid).
+        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF);
         quad(mesh, a - r0 * 3.5, b - r * 3.5, rn, 0xFFFF_FF00);
         let dash = (arc[i] % 6.0) < 3.0;
         if dash {
