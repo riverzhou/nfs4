@@ -493,3 +493,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - `cardetail` 尝试按部件三角形数裁剪低细节部件，实测低档车身缺件、形状异常，
   已回退（不纳入渲染，等原版部件 LOD 规则）；
 - clippy 0、70 tests、selftest PASS。
+
+### 160 轮：验收（160/200）
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0：15 测试二进制、70 tests、selftest、verify 1,279 文件、截图；
+- 代码 12,996 行 Rust、198 次提交；
+- 本阶段新增：菜单按钮胶囊/标题底图/真实选项值、config.dat 读写与选项生效
+  （fog/widescreen/lensflare/sfx/camera）、镜头光晕、动态小地图、胎痕、对手/交通/警车；
+- 仍未达成：后视镜离屏 RT、`cardetail` 真实 LOD、建筑 LOD、MicroTalk、
+  真实端点 A/V 漂移、P5 实机、回放/幽灵读写。
