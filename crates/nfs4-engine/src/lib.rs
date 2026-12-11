@@ -2476,6 +2476,16 @@ impl Engine {
             .sum()
     }
 
+    /// Cap height used to vertically centre text inside a button capsule.
+    fn text_height(&self, scale: f32) -> f32 {
+        let Some(hud) = &self.hud else { return 0.0 };
+        let Some(font) = &hud.font else { return 0.0 };
+        font.ffn
+            .glyph('A')
+            .map(|g| g.height as f32 * scale)
+            .unwrap_or(scale * 8.0)
+    }
+
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
         if let Some(page) = self.menu_page.take() {
             self.thrash.state.depth_test = false;
@@ -2563,7 +2573,9 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                self.draw_text(&w.label, 62.0 * sx, ly, scale, color)?;
+                // Bottom-align inside the capsule like the original buttons.
+                let text_y = ly + 16.0 * sy - self.text_height(scale) - 1.0 * sy;
+                self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
                         format!("{}%", (w.percent * 100.0).round() as i32)
@@ -2572,7 +2584,7 @@ impl Engine {
                     }
                 });
                 if !value.is_empty() {
-                    self.draw_text(&value, 336.0 * sx, ly, scale, color)?;
+                    self.draw_text(&value, 336.0 * sx, text_y, scale, color)?;
                 }
             }
             // Footer buttons sit on one line at the bottom of the page.
@@ -2612,7 +2624,8 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                self.draw_text(&w.label, (bx + 22.0) * sx, ly, scale, color)?;
+                let text_y = ly + 16.0 * sy - self.text_height(scale) - 1.0 * sy;
+                self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
             }
             if let Some(index) = page.list_edit {
                 if let Some(w) = rows.get(index) {
