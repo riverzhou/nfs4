@@ -919,7 +919,10 @@ impl Engine {
         }
         cam.pitch = -0.03;
         let aspect = lw / lh.max(1.0);
-        let vp = cam.view_projection(aspect);
+        // A mirror reverses left/right: flip NDC x so the reflection matches a
+        // real rear-view mirror rather than simply "turning around".
+        let flip = glam::Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0));
+        let vp = flip * cam.view_projection(aspect);
         let mut mirror = Vec::new();
         self.scene.transform_into(
             &vp,
