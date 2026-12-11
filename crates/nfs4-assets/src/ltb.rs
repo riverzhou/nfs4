@@ -15,6 +15,8 @@ pub struct Ltb {
     pub params: [u32; 6],
     /// Payload after the 32-byte header.
     pub data: Vec<u8>,
+    /// Full file bytes (header + payload).
+    pub raw: Vec<u8>,
 }
 
 impl Ltb {
@@ -36,10 +38,10 @@ impl Ltb {
                 .map(|j| {
                     let o = base + j * 4;
                     let v = u32::from_le_bytes([
-                        self.data[o - 32],
-                        self.data[o - 32 + 1],
-                        self.data[o - 32 + 2],
-                        self.data[o - 32 + 3],
+                        self.raw[o],
+                        self.raw[o + 1],
+                        self.raw[o + 2],
+                        self.raw[o + 3],
                     ]) as usize;
                     v + o
                 })
@@ -48,15 +50,65 @@ impl Ltb {
         (raw(296), raw(328))
     }
 
+    /// Number of engine segments (`header[16] >> 24`, byte at +19).
+    ///
+    /// `0x42F350` loops `j < (*(u32*)(base+16) >> 24)` and uses byte
+    /// `base[32 + j]` as the bank slot for that segment.
+    pub fn segment_count(&self) -> usize {
+        // 0x42FA90: for j in 0..16, if raw[32 + j/8] has the top bit clear,
+        // the count becomes j + 1 (i.e. 16 while those bytes are < 0x80).
+        let mut count = 0usize;
+        for j in 0..16 {
+            let b = self.raw.get(32 + j / 8).copied().unwrap_or(0x80);
+            if b < 0x80 {
+                count = j + 1;
+            }
+        }
+        count
+    }
+
+    /// Per-segment bank slot ids at `+32`.
+    ///
+    /// B911 LTB: `37, 38, 39, 40, 117, 118, 119, 120` — these are exactly the
+    /// careng.bnk slots that exist, proving the array is a slot list rather than
+    /// a generic prefix.
+    pub fn segment_slot_ids(&self) -> Vec<u8> {
+        let n = self.segment_count().min(64);
+        (0..n)
+            .filter_map(|i| self.raw.get(32 + i).copied())
+            .collect()
+    }
+
+    /// 16 segment-count bytes at `+29` (high byte of the loader's dword reads).
+    pub fn segment_counts(&self) -> [u8; 16] {
+        let mut out = [0u8; 16];
+        for (i, b) in out.iter_mut().enumerate() {
+            *b = self.raw.get(29 + i).copied().unwrap_or(0);
+        }
+        out
+    }
+
+    /// Variant/loop-id curve at `+296 + 4*k` and gain curve at `+328 + 4*k`
+    /// (both point into the per-block 1 KiB region, 512 bytes each).
+    ///
+    /// Verified against `0x42F350`: `+296` byte -> loop/variant id (`v20`),
+    /// `+328` signed byte -> amplitude (multiplied by channel gain, >>7).
+    pub fn curves(&self, k: usize) -> Option<(&[u8], &[u8])> {
+        let (variant_ptrs, gain_ptrs) = self.table_offsets();
+        let v_off = *variant_ptrs.get(k)?;
+        let g_off = *gain_ptrs.get(k)?;
+        Some((self.table(v_off, 512), self.table(g_off, 512)))
+    }
+
     /// One 512-byte CTB table and one 512-byte LTB table per block.
     ///
     /// B911: tables are interleaved in 1 KiB blocks starting at 0x168
     /// (CTB at `0x168 + k*0x400`, LTB at `0x368 + k*0x400`), ending exactly at
     /// the 8,552-byte EOF.
     pub fn table(&self, offset: usize, len: usize) -> &[u8] {
-        let start = offset.saturating_sub(32).min(self.data.len());
-        let end = (start + len).min(self.data.len());
-        &self.data[start..end]
+        let start = offset.min(self.raw.len());
+        let end = (start + len).min(self.raw.len());
+        &self.raw[start..end]
     }
 
     pub fn params_u16(&self) -> Vec<u16> {
@@ -87,6 +139,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ltb, AssetError> {
         flags,
         params,
         data: bytes[32..].to_vec(),
+        raw: bytes.to_vec(),
     })
 }
 
@@ -122,6 +175,21 @@ mod tests {
         let (ctb, _ltb) = ltb.table_offsets();
         assert_eq!(ctb[0], 0x168);
         assert_eq!(ltb.table(0x168, 4).len(), 4);
+    }
+
+    #[test]
+    fn segment_count_follows_high_bit_scan() {
+        let mut bytes = fake(&[0u8; 32]);
+        bytes[32] = 37;
+        bytes[33] = 38;
+        let ltb = parse(&bytes).unwrap();
+        assert_eq!(ltb.segment_count(), 16);
+        assert_eq!(&ltb.segment_slot_ids()[..2], &[37, 38]);
+
+        bytes[32] = 0xFF;
+        bytes[33] = 0xFF;
+        let ltb = parse(&bytes).unwrap();
+        assert_eq!(ltb.segment_count(), 0);
     }
 
     #[test]

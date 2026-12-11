@@ -494,6 +494,11 @@ fn ltb_info(path: &Path) -> Result<()> {
     println!("  params:  {:08X?}", ltb.params);
     println!("  params16: {:?}", ltb.params_u16());
     println!("  slots:   {:?}", ltb.slot_prefix());
+    println!(
+        "  segments: {} -> {:?}",
+        ltb.segment_count(),
+        ltb.segment_slot_ids()
+    );
     let (ctb, ltb_tables) = ltb.table_offsets();
     println!("  ctb tables: {:04X?}", ctb);
     println!("  ltb tables: {:04X?}", ltb_tables);
