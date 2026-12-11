@@ -18,6 +18,12 @@
 | `imports.md` | 导入模块与函数 | 7 个 DLL |
 | `exports.md` | 入口点 | — |
 
+## 附加：驱动 DLL
+
+`vulkana.dll`（游戏自带 Vulkan THRASH 驱动）已单独全量反编译：
+`re/decompiled/vulkana/`（1,525 函数、1,666 字符串、17 asm 兜底、types/globals/imports/exports）。
+分析见 [VULKANA_RE.md](VULKANA_RE.md)。
+
 ## 模块图谱（种子驱动，非关键词）
 
 种子 = 已知入口（THRASH 加载器/帧循环/赛道 INI/车辆/音频/文件/前端），

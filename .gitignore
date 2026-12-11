@@ -25,3 +25,6 @@ __pycache__/
 
 # Full decompilation output is derivative of the retail binary: keep local only.
 /re/decompiled/
+
+# Third-party driver binaries/configs (never distribute).
+/re/ida/bin/drivers/
