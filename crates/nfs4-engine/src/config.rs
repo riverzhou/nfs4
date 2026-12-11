@@ -62,6 +62,8 @@ pub struct RenderConfig {
     pub fog_mode: crate::scene::FogMode,
     /// Exponential fog density (exp/exp2 only).
     pub fog_density: f32,
+    /// Camera-facing foliage billboards.
+    pub billboards: bool,
     /// Directional + ambient lighting from TrackEnv sun.
     pub lighting: bool,
     /// Apply fog in the shader (vulkana modes) instead of CPU per-vertex.
@@ -150,6 +152,7 @@ impl Default for RenderConfig {
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            billboards: true,
             lighting: true,
             gpu_fog: true,
             gamma: 1.0,

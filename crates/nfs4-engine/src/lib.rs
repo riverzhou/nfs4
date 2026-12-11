@@ -209,6 +209,7 @@ pub struct Engine {
     fog_density: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
+    billboards_enabled: bool,
     gamma: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
@@ -274,6 +275,7 @@ impl Engine {
             fog_density: 0.006,
             gpu_fog: true,
             lighting_enabled: true,
+            billboards_enabled: true,
             gamma: 1.0,
             alpha_test: None,
             audio: None,
@@ -577,6 +579,7 @@ impl Engine {
             fog,
             lighting,
             self.camera.position,
+            self.billboards_enabled,
             &mut self.rvx,
         );
         self.thrash
@@ -1281,6 +1284,10 @@ impl Engine {
         }
         self.thrash.state.depth_test = true;
         Ok(())
+    }
+
+    pub fn set_billboards(&mut self, on: bool) {
+        self.billboards_enabled = on;
     }
 
     pub fn set_lighting(&mut self, on: bool) {

@@ -86,11 +86,15 @@ impl Mesh {
         fog: Option<Fog>,
         lighting: Option<Lighting>,
         camera: Vec3,
+        billboards: bool,
         out: &mut Vec<Rvx>,
     ) {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
-            let world = v.billboard.map_or(v.position, |b| b.position(camera));
+            let world = match (billboards, v.billboard) {
+                (true, Some(b)) => b.position(camera),
+                _ => v.position,
+            };
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting {
