@@ -266,6 +266,7 @@ pub struct Engine {
     widescreen: bool,
     lens_flare: bool,
     glow_texture: Option<Texture>,
+    sfx_scale: f32,
     camera_mode: u32,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
@@ -360,6 +361,7 @@ impl Engine {
             widescreen: false,
             lens_flare: true,
             glow_texture: None,
+            sfx_scale: 1.0,
             camera_mode: 2,
             menu_data: None,
             texts: None,
@@ -779,7 +781,7 @@ impl Engine {
             let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
             let rate = (rpm / 4000.0).clamp(0.55, 2.4);
             let load = if self.engine_sound_on {
-                0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0)
+                (0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0)) * self.sfx_scale
             } else {
                 0.0
             };
@@ -795,7 +797,7 @@ impl Engine {
                     guard.set_voice(*id, rate, gain);
                 }
                 if let Some(id) = self.skid_voice {
-                    let g = skid_gain(slip, speed).max(car.slip_ratio * 0.35);
+                    let g = skid_gain(slip, speed).max(car.slip_ratio * 0.35) * self.sfx_scale;
                     if g > 0.0 {
                         self.skid_triggers += 1;
                     }
@@ -2171,6 +2173,13 @@ impl Engine {
             .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL) != 0)
             .unwrap_or(true);
         self.camera_mode = 2;
+        let sfx = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::SFX_LEVEL))
+            .unwrap_or(2)
+            .min(2);
+        self.sfx_scale = [0.5, 0.75, 1.0][sfx as usize];
         self.lens_flare = self
             .config_dat
             .as_ref()
