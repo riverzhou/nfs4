@@ -35,3 +35,24 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
 
 - 目录结构/大小/公共头：**VERIFIED**（本机字节比对）；
 - 字段布局：**UNKNOWN**（下一步 `config.dat` 逐字段对照菜单项）。
+
+## config.dat 结构（VERIFIED，144 轮）
+
+- `0x4C1EA0`：读档时把文件整块拷进 `0x7C3C04` 的 **6,308 字节结构**；存档时把该结构拷出，
+  并把偏移 4,064 的 dword 清零后写盘；
+- 菜单选项表 `0x5B4C8C` 每项的 `var` 指针都落在这个结构内 → 偏移 = `var - 0x7C3C04`：
+
+| 选项 | 偏移 | 本机值 |
+|---|---|---|
+| fog | 0x12C | 1 |
+| triple_buffer | 0x150 | 1 |
+| perspective | 0x154 | 1 |
+| widescreen | 0x158 | 1 |
+| lens_flare | 0x160 | 1 |
+| engine_sound | 0x0DC | 1 |
+| music_type | 0x0E0 | 0 |
+| audio_mode | 0x108 | 0 |
+| camera_1..4 | 0x094..0x0A0 | 1 … 2 |
+
+已实现 `nfs4_assets::savedata::ConfigDat`（get/set/规范化，2 单测）与
+`nfs4-tools config-dat`；`E:\NFS4` 只读，写回走可配置 save-dir（下一步）。
