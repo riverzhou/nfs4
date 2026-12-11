@@ -267,6 +267,7 @@ pub struct Engine {
     lens_flare: bool,
     glow_texture: Option<Texture>,
     sfx_scale: f32,
+    cull_distance: f32,
     camera_mode: u32,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
@@ -362,6 +363,7 @@ impl Engine {
             lens_flare: true,
             glow_texture: None,
             sfx_scale: 1.0,
+            cull_distance: 1500.0,
             camera_mode: 2,
             menu_data: None,
             texts: None,
@@ -957,6 +959,11 @@ impl Engine {
         log::debug!("vertices uploaded at {first_vertex}");
 
         for batch in &self.scene.batches {
+            if self.cull_distance > 0.0
+                && (batch.center - self.camera.position).length() > self.cull_distance
+            {
+                continue;
+            }
             // vulkana-style depth bias for road-marking decals (state 24).
             let bias = if batch.decal { 8.0 / 32768.0 } else { 0.0 };
             self.thrash
@@ -1278,6 +1285,7 @@ impl Engine {
                 indices: b.indices.clone(),
                 decal: b.decal,
                 alpha_test: b.alpha_test,
+                center: glam::Vec3::from_array(b.center),
             })
             .collect();
 
@@ -1801,6 +1809,7 @@ impl Engine {
                     indices: vec![base, base + 1, base + 2],
                     decal: false,
                     alpha_test: false,
+                    center: glam::Vec3::ZERO,
                 });
             }
             added += 1;
@@ -2215,6 +2224,10 @@ impl Engine {
     /// Current player-facing settings changed through menus.
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_cull_distance(&mut self, metres: f32) {
+        self.cull_distance = metres.max(0.0);
     }
 
     pub fn set_show_hud(&mut self, on: bool) {
@@ -2814,6 +2827,7 @@ fn add_road_markings(
             indices,
             decal: false,
             alpha_test: false,
+            center: glam::Vec3::ZERO,
         });
     }
 }

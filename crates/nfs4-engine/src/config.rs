@@ -61,6 +61,8 @@ pub struct RenderConfig {
     /// HUD layout file under DATA/GAMEART (HUD0 4:3 top dials, HUD1 widescreen
     /// with big dials bottom-right, HUD2 alternate).
     pub hud_layout: String,
+    /// Distance culling for track batches (metres, 0 disables).
+    pub cull_distance: f32,
     /// Localisation used by menu pages (TEXT.<LANG>, e.g. ENG/FRE/GER).
     pub menu_language: String,
     /// Fog falloff: linear / exp / exp2.
@@ -159,6 +161,7 @@ impl Default for RenderConfig {
             sky: true,
             fog: true,
             hud: true,
+            cull_distance: 1500.0,
             menu_language: "ENG".into(),
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,

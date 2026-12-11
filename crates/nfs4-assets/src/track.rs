@@ -45,6 +45,8 @@ pub struct TrackBatch {
     pub indices: Vec<u32>,
     /// Foliage/prop batch: alpha-test cutout.
     pub alpha_test: bool,
+    /// World-space centre of the geometry in this batch (for distance culling).
+    pub center: [f32; 3],
     /// Road-marking decal (ZR02..ZR40): render with a depth bias so it wins
     /// against the asphalt polygon it shares.
     pub decal: bool,
@@ -207,7 +209,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         })
         .collect();
     let mut mesh = TrackMesh::default();
-    let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    let mut batches: Vec<TrackBatch> = Vec::new();
     let mut objects = 0usize;
     let mut chunk_counts = [0usize; 11];
 
@@ -219,6 +221,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
         .or_else(|| Some((0u8..11).filter(|c| *c != 2).collect()));
     for block in &track.blocks {
+        let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for poly in &block.polygons {
             chunk_counts[poly.chunk as usize] += 1;
             if let Some(filter) = &chunk_filter {
@@ -258,47 +261,64 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 }
             }
         }
+        let mut center = [0.0f32; 3];
+        if !block.vertices.is_empty() {
+            for v in &block.vertices {
+                center[0] += v[0];
+                center[1] += v[1];
+                center[2] += v[2];
+            }
+            let n = block.vertices.len() as f32;
+            center = [center[0] / n, center[1] / n, center[2] / n];
+        }
+        flush_batches(&mut batches, buckets, &texture_names, center);
     }
-    for obj in &track.global_objects {
-        if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
-            objects += 1;
-            for poly in &obj.polygons {
-                emit_polygon(
-                    &mut mesh,
-                    &mut buckets,
-                    poly,
-                    &obj.vertices,
-                    &obj.shading,
-                    obj.position,
-                    &texture_names,
-                    &road,
-                    &arc,
-                );
+    {
+        let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for obj in &track.global_objects {
+            if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
+                objects += 1;
+                for poly in &obj.polygons {
+                    emit_polygon(
+                        &mut mesh,
+                        &mut buckets,
+                        poly,
+                        &obj.vertices,
+                        &obj.shading,
+                        obj.position,
+                        &texture_names,
+                        &road,
+                        &arc,
+                    );
+                }
             }
         }
+        flush_batches(&mut batches, buckets, &texture_names, [0.0; 3]);
     }
 
-    mesh.batches = buckets
-        .into_iter()
-        .map(|(texture, indices)| {
-            let decal = texture_names
-                .get(texture as usize)
-                .map(|n| {
-                    (n.starts_with("ZR") && !n.eq_ignore_ascii_case("ZR01")) || n.starts_with("HZ")
-                })
-                .unwrap_or(false);
-            let alpha_test = texture_names
-                .get(texture as usize)
-                .map(|n| is_foliage(n) || n.starts_with("STR"))
-                .unwrap_or(false);
-            TrackBatch {
-                texture,
-                indices,
-                alpha_test,
-                decal,
-            }
-        })
-        .collect();
+    // Merge per-block batches into ~250 m cells so the draw count stays well
+    // below the THRASH uniform ring (4096 draws/frame) while still allowing
+    // distance culling per cell.
+    {
+        use std::collections::HashMap;
+        let mut merged: HashMap<(u32, i32, i32, i32), TrackBatch> = HashMap::new();
+        for b in batches {
+            let cell = |v: f32| (v / 250.0).floor() as i32;
+            let key = (
+                b.texture,
+                cell(b.center[0]),
+                cell(b.center[1]),
+                cell(b.center[2]),
+            );
+            merged
+                .entry(key)
+                .and_modify(|m| m.indices.extend_from_slice(&b.indices))
+                .or_insert(b);
+        }
+        batches = merged.into_values().collect();
+        batches.sort_by_key(|b| (b.texture, b.center[0] as i32, b.center[2] as i32));
+    }
+    mesh.batches = batches;
     log::info!(
         "track {name}: {} vertices, {} triangles, {} texture batches, {objects} props",
         mesh.vertices.len(),
@@ -378,6 +398,33 @@ fn parse_env(text: &str) -> TrackEnv {
         .clamp(0, 255) as u8;
     env.wind_speed = ini.f32("clouds", "windSpeed", env.wind_speed);
     env
+}
+
+fn flush_batches(
+    out: &mut Vec<TrackBatch>,
+    buckets: BTreeMap<u32, Vec<u32>>,
+    texture_names: &[String],
+    center: [f32; 3],
+) {
+    for (texture, indices) in buckets {
+        let name = texture_names
+            .get(texture as usize)
+            .map(String::as_str)
+            .unwrap_or("");
+        let decal = (name.starts_with("ZR") && !name.eq_ignore_ascii_case("ZR01"))
+            || name.starts_with("HZ");
+        let alpha_test = is_foliage(name) || name.starts_with("STR");
+        if indices.is_empty() {
+            continue;
+        }
+        out.push(TrackBatch {
+            texture,
+            indices,
+            alpha_test,
+            decal,
+            center,
+        });
+    }
 }
 
 fn is_foliage(name: &str) -> bool {

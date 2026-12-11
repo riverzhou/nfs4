@@ -53,6 +53,8 @@ pub struct Batch {
     pub decal: bool,
     /// Foliage/prop batch: enable alpha-test cutout.
     pub alpha_test: bool,
+    /// World-space centre of the batch (distance culling).
+    pub center: Vec3,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -71,6 +73,7 @@ impl Mesh {
                 indices: b.indices.iter().map(|i| i + base).collect(),
                 decal: b.decal,
                 alpha_test: b.alpha_test,
+                center: b.center,
             });
         }
     }
@@ -250,6 +253,7 @@ pub fn demo_scene() -> Mesh {
         indices: ground_indices,
         decal: false,
         alpha_test: false,
+        center: Vec3::ZERO,
     });
 
     // Pillars to make depth and perspective visible.
@@ -303,6 +307,7 @@ pub fn demo_scene() -> Mesh {
         indices: pillar_indices,
         decal: false,
         alpha_test: false,
+        center: Vec3::ZERO,
     });
     mesh
 }
