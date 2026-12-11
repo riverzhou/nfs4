@@ -259,6 +259,8 @@ pub struct Engine {
     show_opponent_list: bool,
     pending_menu_choice: Option<(String, usize)>,
     config_dat: Option<nfs4_assets::savedata::ConfigDat>,
+    engine_sound_on: bool,
+    camera_mode: u32,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
@@ -346,6 +348,8 @@ impl Engine {
             show_opponent_list: true,
             pending_menu_choice: None,
             config_dat: None,
+            engine_sound_on: true,
+            camera_mode: 2,
             menu_data: None,
             texts: None,
             menu_language: "ENG".into(),
@@ -699,7 +703,13 @@ impl Engine {
             }
         }
 
-        self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
+        let (dist, height) = match self.camera_mode {
+            1 => (4.2, 1.4),
+            3 => (8.0, 2.4),
+            4 => (10.0, 3.0),
+            _ => (6.0, 1.9),
+        };
+        self.camera.position = car.pos - forward * dist + glam::Vec3::Y * height;
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = -0.05;
         self.demo_speed_kmh = car.speed * 3.6;
@@ -712,7 +722,11 @@ impl Engine {
             let rpm = (car.rpm + car.slip_ratio * 1200.0).max(800.0);
             let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
             let rate = (rpm / 4000.0).clamp(0.55, 2.4);
-            let load = 0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0);
+            let load = if self.engine_sound_on {
+                0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             if let Ok(mut guard) = state.lock() {
                 for (i, id) in self.engine_voices.iter().enumerate() {
                     let gain = if i == slot {
@@ -1986,6 +2000,17 @@ impl Engine {
             .as_ref()
             .map(|c| c.get_u32(nfs4_assets::savedata::offset::FOG) != 0)
             .unwrap_or(true);
+        self.engine_sound_on = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::ENGINE_SOUND) != 0)
+            .unwrap_or(true);
+        self.camera_mode = self
+            .config_dat
+            .as_ref()
+            .map(|c| c.get_u32(nfs4_assets::savedata::offset::CAMERA_1))
+            .unwrap_or(2)
+            .clamp(1, 4);
         log::info!(
             "config.dat: fog={} tbuffer={} lensflare={}",
             self.config_dat
@@ -2131,6 +2156,14 @@ impl Engine {
             "hudonofflist" => {
                 self.show_hud = choice == 0;
                 log::info!("menu: hud -> {}", self.show_hud);
+            }
+            "enginesound" => {
+                self.engine_sound_on = choice != 0;
+                log::info!("menu: engine sound -> {}", self.engine_sound_on);
+            }
+            "camera1" | "camera4" => {
+                self.camera_mode = (choice as u32 + 1).clamp(1, 4);
+                log::info!("menu: camera mode -> {}", self.camera_mode);
             }
             "opponentlist" => {
                 self.show_opponent_list = choice == 0;

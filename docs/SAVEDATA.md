@@ -65,3 +65,10 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
   `save_dir/config.dat`（默认 `cache/savedata/config.dat`，可用 `save_dir` 覆盖），
   不修改只读的 `E:\NFS4`；
 - 实测：选择 Fog 后写盘，`config-dat` 工具读回 `fog +0x12C = 2`，其余字段不变。
+
+## 选项生效（146 轮）
+
+- `engine_sound`（0x0DC）：为 0 时引擎声增益归零；
+- `camera1..4`（0x094..0x0A0）：值 1..4 映射追车相机距离/高度（实测不同值截图哈希不同）；
+- 加载顺序：先读 `save_dir/config.dat`（玩家写入），否则读游戏目录 `SAVEDATA/config.dat`；
+- 其余选项（三缓冲/宽屏/透视/镜头光晕/音乐类型/音频模式）暂只落盘，未映射到渲染。

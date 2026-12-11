@@ -204,15 +204,22 @@ fn main() -> Result<()> {
         }
     }
 
-    if let Some(data) = &data {
-        match data.read("SAVEDATA/config.dat") {
-            Ok(bytes) => {
-                if let Err(e) = engine.set_config_dat(&bytes) {
-                    log::warn!("config.dat parse failed: {e:#}");
-                }
+    let save_dir = cfg
+        .save_dir
+        .clone()
+        .unwrap_or_else(|| "cache/savedata".to_string());
+    let saved_config = std::path::Path::new(&save_dir).join("config.dat");
+    let config_bytes = std::fs::read(&saved_config).ok().or_else(|| {
+        data.as_ref()
+            .and_then(|d| d.read("SAVEDATA/config.dat").ok())
+    });
+    match config_bytes {
+        Some(bytes) => {
+            if let Err(e) = engine.set_config_dat(&bytes) {
+                log::warn!("config.dat parse failed: {e:#}");
             }
-            Err(e) => log::info!("config.dat not loaded: {e}"),
         }
+        None => log::info!("config.dat not loaded"),
     }
 
     if args.menu {
@@ -479,12 +486,8 @@ fn main() -> Result<()> {
         }
     }
     if let Some(bytes) = engine.config_dat_bytes() {
-        let dir = cfg
-            .save_dir
-            .clone()
-            .unwrap_or_else(|| "cache/savedata".to_string());
-        if std::fs::create_dir_all(&dir).is_ok() {
-            let path = std::path::Path::new(&dir).join("config.dat");
+        if std::fs::create_dir_all(&save_dir).is_ok() {
+            let path = std::path::Path::new(&save_dir).join("config.dat");
             match std::fs::write(&path, &bytes) {
                 Ok(()) => log::info!("config.dat saved to {}", path.display()),
                 Err(e) => log::warn!("config.dat save failed: {e}"),
