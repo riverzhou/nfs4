@@ -536,6 +536,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfs4-audio"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "thiserror",
+]
+
+[[package]]
 name = "nfs4-engine"
 version = "0.1.0"
 dependencies = [

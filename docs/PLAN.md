@@ -89,7 +89,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ 主循环按 `SyncMode` 取 dt；YAML `sync.mode/fixed_hz`；
 - ⬜ SDL3 音频回调驱动 AudioClock、事件按采样时间戳调度（P3 落地时）。
 
-### P3 音频
+### P3 音频（已开始）
+
+- ✅ `nfs4-audio`：`Mixer/Sample/Voice/EventQueue`，等功率声像、线性插值、循环、
+  `frame_clock`（音频主时钟），8 项单测（`docs/AUDIO_MODULE.md`）；
+- ⬜ SDL3 设备、BNK/ADPCM 载入、3D 衰减、`mix_latency`、漂移断言。
+
+### P3 音频（完整）
 
 - EA ADPCM + MicroTalk（语音）全解码；BNK/ASF；
 - SDL3 音频回调、3D 定位、引擎/轮胎/碰撞/环境/音乐/语音混音；

@@ -5,6 +5,7 @@ members = [
     "crates/nfs4-assets",
     "crates/nfs4-gfx",
     "crates/nfs4-engine",
+    "crates/nfs4-audio",
     "crates/nfs4-tools",
     "crates/nfs4",
 ]

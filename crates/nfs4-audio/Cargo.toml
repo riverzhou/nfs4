@@ -1,0 +1,10 @@
+[package]
+name = "nfs4-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Offline mixer and sample-accurate event queue for the NFS4 rebuild"
+
+[dependencies]
+log.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,42 @@
+# nfs4-audio：离线混音器与采样级事件队列
+
+按 [REBUILD_ARCHITECTURE.md](REBUILD_ARCHITECTURE.md) §7 实现的第一个音频模块：
+**确定性、无设备依赖**，可在 CI 里用单测验证；SDL3 设备只是它的输出端。
+
+## API
+
+```rust
+let mut mixer = Mixer::new();          // 48 kHz stereo f32
+let sample = Arc::new(Sample::from_mono(&pcm)?); // 或 Sample::new(interleaved)
+let mut voice = Voice::new(sample);    // rate/gain/pan/looping
+mixer.add(voice);
+let mut out = vec![0.0f32; 960 * 2];   // 20 ms
+mixer.render(&mut out);                // 推进 frame_clock（音频主时钟）
+```
+
+- **`Sample`**：交错立体声 `f32`，可选循环区间（`with_loop`），带边界校验；
+- **`Voice`**：`position`（分数帧）、`rate`（pitch）、`gain`、`pan`、`looping`；
+- **`pan_gains`**：等功率声像（-1 左 / 0 中 / +1 右）；
+- **`Mixer::render`**：线性插值、饱和钳制、`frame_clock` 推进；
+- **`EventQueue`**：`AudioEvent { at_frame, AudioCommand }`，`pop_due(frame)` 只在到点时取出。
+
+## 与原版契约的对应
+
+| 原版（eacsnd） | 本模块 |
+|---|---|
+| 混音线程（`CreateThread`）+`serve` | `Mixer::render` 由 SDL3 回调驱动 |
+| `iSNDdirectmixlatency` | 排队帧数 / sample_rate（后续在设备层实现） |
+| 8 个游戏回调 | 后续 `AudioBank` + `EventQueue` 的 `Play/StopAll` 命令 |
+| 3D 位置/音量/频率 | `Voice::{pan,gain,rate}`，3D 衰减在事件生成侧计算 |
+
+## 测试（8 项，`cargo test -p nfs4-audio`）
+
+静音推进时钟、增益/硬左声像、等功率中置、循环保活、非循环结束、
+双倍速率时长、事件按帧到期、循环区间校验。
+
+## 待接
+
+1. SDL3 音频流设备（`sdl3` audio stream 回调）→ 驱动 `Mixer::render`；
+2. `AudioBank`：BNK/EA ADPCM/MicroTalk/ASF → `Sample`（含循环点）；
+3. 3D 声源与 `mix_latency_ms()`；
+4. `--selftest` 增加音频/视频漂移断言（≤10 ms）。
