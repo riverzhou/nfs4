@@ -197,6 +197,7 @@ pub struct Engine {
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
+    menu_lines: Vec<String>,
     pub steer_bias: f32,
     pub lateral_offset: f32,
     pub wall_hits: u64,
@@ -261,6 +262,7 @@ impl Engine {
             drive_mode: false,
             autodrive: false,
             start_s: 0.0,
+            menu_lines: Vec::new(),
             steer_bias: 0.0,
             lateral_offset: 0.0,
             wall_hits: 0,
@@ -603,7 +605,9 @@ impl Engine {
             }
         }
 
-        if self.show_hud {
+        if self.menu_active() {
+            self.draw_menu(lw, lh)?;
+        } else if self.show_hud {
             self.draw_hud(lw, lh)?;
         }
 
@@ -1202,6 +1206,45 @@ impl Engine {
     }
 
     /// Output gamma and optional alpha test (renderer states 46/36/64).
+    /// Show a full-screen text overlay (empty = no menu).
+    pub fn set_menu(&mut self, lines: Vec<String>) {
+        self.menu_lines = lines;
+    }
+
+    pub fn menu_active(&self) -> bool {
+        !self.menu_lines.is_empty()
+    }
+
+    fn text_width(&self, text: &str, scale: f32) -> f32 {
+        let Some(hud) = &self.hud else { return 0.0 };
+        let Some(font) = &hud.font else { return 0.0 };
+        text.chars()
+            .filter_map(|c| font.ffn.glyph(c))
+            .map(|g| g.advance.max(1) as f32 * scale)
+            .sum()
+    }
+
+    fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
+        if self.menu_lines.is_empty() {
+            return Ok(());
+        }
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        self.thrash
+            .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0xC800_0000, [1.0; 4])?;
+        let scale = (h / 480.0) * 1.2;
+        let lines: Vec<String> = self.menu_lines.clone();
+        for (i, line) in lines.iter().enumerate() {
+            let tw = self.text_width(line, scale);
+            let x = (w - tw) * 0.5;
+            let y = h * 0.32 + i as f32 * h * 0.09;
+            let color = if i == 0 { 0xFFFF_D040 } else { 0xFFFF_FFFF };
+            self.draw_text(line, x, y, scale, color)?;
+        }
+        self.thrash.state.depth_test = true;
+        Ok(())
+    }
+
     pub fn set_gpu_fog(&mut self, on: bool) {
         self.gpu_fog = on;
     }

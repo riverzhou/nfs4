@@ -90,6 +90,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ 主循环按 `SyncMode` 取 dt；YAML `sync.mode/fixed_hz`；
 - ⬜ SDL3 音频回调驱动 AudioClock、事件按采样时间戳调度（P3 落地时）。
 
+### P4 菜单（预览）
+
+- ✅ `--menu` 标题覆盖层：FFN 文本居中（标题黄色/提示白色/赛道·车辆）、HUD 隐藏、Enter 进入；
+- ⬜ `MNU`/`FEART` 菜单资源、选项/光标/子菜单、TEXT 本地化条目绑定。
+
 ### P3 音频（已开始）
 
 - ✅ `nfs4-audio`：`Mixer/Sample/Voice/EventQueue`，等功率声像、线性插值、循环、

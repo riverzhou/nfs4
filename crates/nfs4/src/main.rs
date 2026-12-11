@@ -59,6 +59,9 @@ struct Args {
     /// Drive the car with W/S/A/D and a chase camera (P2 preview).
     #[arg(long, default_value_t = false)]
     drive: bool,
+    /// Show the title/menu overlay (P4 preview).
+    #[arg(long, default_value_t = false)]
+    menu: bool,
     /// Debug: place the camera beside the spawned car.
     #[arg(long, default_value_t = false)]
     car_view: bool,
@@ -187,6 +190,14 @@ fn main() -> Result<()> {
     engine.lateral_offset = cfg.debug.lateral_offset;
     engine.camera = Camera::default();
 
+    if args.menu {
+        engine.set_menu(vec![
+            "HIGH STAKES".to_string(),
+            "PRESS ENTER TO RACE".to_string(),
+            format!("{} / {}", track.clone().unwrap_or_default(), car),
+        ]);
+    }
+
     if let (Some(data), Some(track)) = (&data, &track) {
         match engine.load_track(data, track) {
             Ok(()) => {
@@ -253,6 +264,9 @@ fn main() -> Result<()> {
                 } => {
                     if key == Keycode::Escape {
                         break 'run;
+                    }
+                    if key == Keycode::Return && !repeat && engine.menu_active() {
+                        engine.set_menu(Vec::new());
                     }
                     if key == Keycode::F11 && !repeat {
                         let fullscreen =
