@@ -230,6 +230,15 @@ fn main() -> Result<()> {
         None => log::info!("config.dat not loaded"),
     }
 
+    if std::env::var("NFS4_PAUSE_TEST").is_ok() {
+        if let Some(data) = &data {
+            let _ = engine.load_menu_background_for(data, &cfg.render.menu_language, "PAUSE");
+            if let Err(e) = engine.load_menu_page(data, "DATA/MENUS/PAUSE.MNU") {
+                log::warn!("pause menu failed: {e:#}");
+            }
+        }
+    }
+
     if args.menu {
         if let Some(data) = &data {
             let page = std::env::var("NFS4_MENU_PAGE").unwrap_or_else(|_| "ADVGRPH".into());
@@ -342,6 +351,15 @@ fn main() -> Result<()> {
                     if key == Keycode::Escape {
                         if engine.menu_active() {
                             engine.menu_key(nfs4_engine::MenuKey::Cancel);
+                        } else if let Some(data) = &data {
+                            let _ = engine.load_menu_background_for(
+                                data,
+                                &cfg.render.menu_language,
+                                "PAUSE",
+                            );
+                            if let Err(e) = engine.load_menu_page(data, "DATA/MENUS/PAUSE.MNU") {
+                                log::warn!("pause menu failed: {e:#}");
+                            }
                         } else {
                             break 'run;
                         }
@@ -392,6 +410,10 @@ fn main() -> Result<()> {
         input.up = axis(&keys, Keycode::Space, Keycode::LShift);
         input.boost = keys.contains(&Keycode::LShift) || keys.contains(&Keycode::RShift);
         engine.update(dt, &input);
+        if engine.quit_requested() {
+            log::info!("quit requested from menu");
+            break 'run;
+        }
         input.yaw = 0.0;
         input.pitch = 0.0;
 

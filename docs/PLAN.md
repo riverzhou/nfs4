@@ -532,3 +532,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   并新增 `render.menu_text_bias` 供微调；
 - 列表整体改为**底部锚定**（末行贴底栏上方，424 行处向上堆叠），不再是页面居中/偏上；
 - 截图 `docs/images/menu_options.png`。
+
+### 165 轮：游戏内暂停菜单（PAUSE.MNU）
+
+- Esc 在比赛中打开 `DATA/MENUS/PAUSE.MNU`（底图用 gnbg），菜单打开期间冻结模拟（`Engine::update` 直接返回）；
+- 菜单项：Audio/Controllers/Cameras/Graphics/Heads Up Display/Player HUD/Save replay/Save game/Continue/Race Again，右下 Quit；
+- Continue/Back/Done/Cancel/Escape 关闭菜单恢复比赛；Quit（codelink=exitprogram）设置 `quit_requested` 并退出主循环；
+- 调试 `NFS4_PAUSE_TEST=1` 可直接截图；截图 `docs/images/menu_pause.png`。

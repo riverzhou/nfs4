@@ -273,6 +273,7 @@ pub struct Engine {
     lod_far: f32,
     camera_mode: u32,
     menu_data: Option<GameData>,
+    quit_requested: bool,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
     rivals: Vec<Rival>,
@@ -372,6 +373,7 @@ impl Engine {
             lod_far: 900.0,
             camera_mode: 2,
             menu_data: None,
+            quit_requested: false,
             texts: None,
             menu_language: "ENG".into(),
             rivals: Vec::new(),
@@ -835,6 +837,9 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        if self.menu_active() {
+            return;
+        }
         self.race.time += dt;
         if let Some((list, choice)) = self.pending_menu_choice.take() {
             self.apply_menu_choice(&list, choice);
@@ -2238,6 +2243,15 @@ impl Engine {
     }
 
     /// Current player-facing settings changed through menus.
+    pub fn quit_requested(&self) -> bool {
+        self.quit_requested
+    }
+
+    pub fn close_menu(&mut self) {
+        self.menu_page = None;
+        self.menu_lines.clear();
+    }
+
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
     }
@@ -2408,6 +2422,22 @@ impl Engine {
                         targets.push(format!("DATA/MENUS/{}.MNU", next.to_ascii_uppercase()));
                     }
                     targets.extend(menu_target_pages(&link));
+                    let lower = w.label.to_ascii_lowercase();
+                    if link.eq_ignore_ascii_case("exitprogram") {
+                        self.quit_requested = true;
+                        return true;
+                    }
+                    if lower == "resume"
+                        || lower == "continue"
+                        || lower == "back"
+                        || lower == "done"
+                        || lower == "cancel"
+                        || link.eq_ignore_ascii_case("escape")
+                    {
+                        self.menu_page = None;
+                        self.menu_lines.clear();
+                        return true;
+                    }
                     if let Some(data) = self.menu_data.clone() {
                         for page_path in targets {
                             if data.read(&page_path).is_err() {
