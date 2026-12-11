@@ -17,6 +17,9 @@ use crate::AssetError;
 /// World units per texture repeat for the procedural UVs.
 pub const UV_WORLD_SCALE: f32 = 2.5;
 
+/// One VRoad sample: ref point, right, forward, left wall, right wall.
+pub type RoadSample = ([f32; 3], [f32; 3], [f32; 3], f32, f32);
+
 /// Camera-facing billboard quad info (foliage/props).
 #[derive(Debug, Clone, Copy)]
 pub struct BillboardVertex {
@@ -188,7 +191,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
         arc.push(total);
     }
-    let road: Vec<([f32; 3], [f32; 3], [f32; 3], f32, f32)> = track
+    let road: Vec<RoadSample> = track
         .vroad
         .iter()
         .map(|v| {
@@ -389,7 +392,7 @@ fn emit_polygon(
     shading: &[u32],
     offset: [f32; 3],
     texture_names: &[String],
-    road: &[([f32; 3], [f32; 3], [f32; 3], f32, f32)],
+    road: &[RoadSample],
     arc: &[f32],
 ) {
     // Lane polygons (bit 11) do not index the FSH directory: on UK their low
