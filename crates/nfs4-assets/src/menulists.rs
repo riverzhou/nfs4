@@ -25,7 +25,6 @@ pub const OPTION_LISTS: &[(&str, &[u16])] = &[
     ("hudplayerlist", &[965, 966]),
     ("hudonofflist", &[793, 792]),
     ("presetlist", &[258, 257, 793, 633, 634]),
-    ("speedolist", &[793, 640, 641, 642, 643]),
     ("tachlist", &[793, 638, 639, 264]),
     ("maplist", &[793, 263, 262, 261, 260]),
     ("splittimelist", &[793, 633, 634, 635, 636]),
