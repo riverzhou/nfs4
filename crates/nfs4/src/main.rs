@@ -257,7 +257,6 @@ fn main() -> Result<()> {
                         }
                     }
                 }
-                Ok(()) => {}
                 Err(e) => log::warn!("menu page failed: {e:#}"),
             }
         }
