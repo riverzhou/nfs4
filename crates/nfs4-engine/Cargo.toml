@@ -9,6 +9,8 @@ description = "NFS4 engine core: world, track scene, camera, game loop"
 anyhow.workspace = true
 log.workspace = true
 glam.workspace = true
+serde.workspace = true
+serde_yaml.workspace = true
 sdl3.workspace = true
 nfs4-vfs = { path = "../nfs4-vfs" }
 nfs4-assets = { path = "../nfs4-assets" }

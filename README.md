@@ -100,7 +100,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 crates/
   nfs4-vfs      BIGF/VIV 容器、QFS 解压、大小写不敏感的游戏目录定位
   nfs4-assets   FSH 纹理、TR.FRD 赛道、FCE 车辆、BNK 音频容器、track 高层加载
-  nfs4-gfx      Vulkan 1.1 后端（ash，裸 API） + THRASH 兼容层（RVX/TL 顶点、状态、纹理）
+  nfs4-gfx      Vulkan 1.3 后端（ash，裸 API，headers 1.3.281） + THRASH 兼容层（RVX/TL 顶点、状态、纹理）
   nfs4-engine   相机、场景、CPU 顶点变换、游戏循环、真实赛道加载
   nfs4-tools    资源检查/导出 CLI（开发中）
   nfs4          可执行程序（窗口、输入、命令行）
@@ -138,6 +138,7 @@ IDA 无头工作流见 [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md)；
 
 ### 2. 最底层的 Vulkan，而不是封装
 
+- Vulkan **1.3**（ash 0.38，headers 1.3.281；实例 `apiVersion=1.3.0`）；
 - `ash`（`loaded` 特性）：运行时 `vkGetInstanceProcAddr`，不链接 `vulkan-1.lib`；
 - 显式 `VkInstance`、物理/逻辑设备、队列、`VK_KHR_swapchain`、render pass、
   graphics pipeline、command buffer、fence/semaphore，全部手写；
@@ -155,6 +156,37 @@ IDA 无头工作流见 [docs/IDA_WORKFLOW.md](docs/IDA_WORKFLOW.md)；
   精确映射待从 `nfs4.exe` 的 D3D 绘制路径恢复。
 
 ---
+
+## 原版参考画面（真机截图）
+
+以下三张是用户提供的原版 NFS4（UK 赛道）实机截图，保存在
+[`docs/images/reference/`](docs/images/reference/)，作为渲染/玩法对齐的基准：
+
+| 隧道 | HUD / 比赛 | 公路 |
+|---|---|---|
+| ![隧道](docs/images/reference/uk_tunnel.jpg) | ![HUD](docs/images/reference/uk_hud.jpg) | ![公路](docs/images/reference/uk_road.jpg) |
+
+**当前差距（诚实说明）**：本项目的 UK 画面目前只有赛道几何、FSH 纹理、B911 车身与
+TR.INI 天空/太阳/雾；**缺少**准确的道路 UV、车道/路面标线、HUD（圈速/名次/转速表/
+后视镜/小地图）、树木/护栏/路灯等道具的完整表现、云层、以及车辆物理驱动。要达到参考
+截图的观感，需要继续反编译 `nfs4.exe` 的绘制路径与 HUD 逻辑，见路线图。
+
+## 配置（YAML）
+
+项目自身的运行配置使用 **YAML**（`nfs4.yaml`），不使用 INI。原版 `nfs4.ini`/`TR.INI`
+仍会被读取，但仅作为**游戏数据**（原版引擎的产物），本项目不写入/不要求它们。
+
+```yaml
+# nfs4.yaml（放在可执行文件旁或工作目录；--config 可指定）
+game: "E:/NFS4"     # null = 自动探测 E:/C:/D: 下的 NFS4
+track: UK
+car: B911
+window: { width: 1280, height: 720, fullscreen: false }
+render: { sky: true, fog: true, hud: true }
+debug:  { frames: null, screenshot: null, selftest: false }
+```
+
+CLI 覆盖 YAML；`--config <file>` 指定配置文件。仓库根目录的 `nfs4.yaml` 是带注释的模板。
 
 ## 构建
 

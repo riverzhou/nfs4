@@ -1,0 +1,30 @@
+# NFS4 Rust runtime configuration (YAML; the original nfs4.ini/TR.INI are read
+# only as game data, never as our configuration).
+#
+# CLI flags override these values:
+#   nfs4 --game E:/NFS4 --track UK --car B911 --frames 60 --screenshot out.png
+
+# Path to the game installation (the directory containing DATA/).
+game: null            # e.g. "E:/NFS4"
+# Track directory under DATA/TRACKS, e.g. UK / AQUATICA / HILLS.
+track: null
+# Car directory under DATA/CARS, e.g. B911 / FF50.
+car: B911
+
+window:
+  width: 1280
+  height: 720
+  fullscreen: false
+
+render:
+  # TR.INI sky gradient + sun.
+  sky: true
+  # TR.INI distance fog.
+  fog: true
+  # crosshair / debug HUD.
+  hud: true
+
+debug:
+  frames: null        # exit after N presented frames
+  screenshot: null    # write the last frame as PNG
+  selftest: false     # THRASH writerect/readrect + lockwindow selftest

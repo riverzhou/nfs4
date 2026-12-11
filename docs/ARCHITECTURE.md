@@ -13,7 +13,7 @@
 ├───────────────────────────────┬────────────────────────────────────┤
 │ nfs4-gfx                      │ nfs4-assets                        │
 │  thrash.rs  THRASH ABI 语义   │  fsh.rs   SHPI 纹理                 │
-│  renderer.rs Vulkan 1.1 后端  │  frd.rs   TR.FRD 几何               │
+│  renderer.rs Vulkan 1.3 后端  │  frd.rs   TR.FRD 几何               │
 │                               │  fce.rs   FCE 车辆/道具网格          │
 │                               │  track.rs TR0.QFS + TR.FRD 组装      │
 │                               │  audio.rs BNK/ASF（骨架）            │
@@ -56,6 +56,7 @@ Vulkan: vertex buffer（32 B stride）
 
 ### Vulkan 后端要点（`renderer.rs`）
 
+- **Vulkan 1.3**：实例 `apiVersion=1.3.0`（ash 0.38 头文件 1.3.281）。
 - **动态加载**：`ash::Entry::load()`，不链接 `vulkan-1.lib`；SDL3 负责窗口与 surface。
 - **交换链**：优先 `B8G8R8A8_UNORM`，`MAILBOX`（否则 `FIFO`），2 帧在飞。
 - **描述符**：binding 0 `SAMPLED_IMAGE`、binding 1 `SAMPLER`、binding 2

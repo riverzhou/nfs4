@@ -47,7 +47,8 @@ docs/               文档；docs/research/ 为逐仓库调研
    `.VIV/.QFS/.FSH/.FRD/.FCE/.BNK/.ASF/.TGA/.MAD` 原版文件。`.gitignore` 已覆盖；
    发现漏网立即加规则。
 2. `E:\NFS4` 只读。需要实验时复制到 `target/tmp/` 或 `tools/research/work/`。
-3. **Vulkan 必须是裸 API**：`ash` + 显式对象；不引入 wgpu/vulkano/render graph。
+3. **Vulkan 必须是裸 API，目标 1.3**：`ash` 0.38（headers 1.3.281）+ 显式对象，
+   实例 `apiVersion=1.3.0`；不引入 wgpu/vulkano/render graph。
    着色器离线编译为 SPIR-V（`naga` 在 build.rs），运行时不带编译器。
 4. **THRASH ABI 是契约**：`Rvx` 必须是 32 字节 `x,y,z,rhw,color,specular,u,v`；
    屏幕空间、y 向下、`rhw=1/w`。改布局必须同时改单测、`docs/THRASH_API.md`、
@@ -57,6 +58,9 @@ docs/               文档；docs/research/ 为逐仓库调研
 6. 不复制参考项目代码。HighStakesRE 是 GPL-3.0；OpenNFS/NFS3 等亦有许可约束，
    只借鉴格式与算法，引用到 `docs/REFERENCES.md`。
 7. 状态文档必须诚实：`README.md` 的状态矩阵是验收口径，不许把“能编译”写成“已完成”。
+8. **项目自身配置一律 YAML**（`nfs4.yaml` / `--config`）；INI 只作为原版游戏数据读取
+   （`nfs4.ini`/`TR.INI`），不得用于本项目的新配置。原版真机截图基准在
+   `docs/images/reference/`，渲染改动请与其对照。
 
 ## 4. 常用命令
 

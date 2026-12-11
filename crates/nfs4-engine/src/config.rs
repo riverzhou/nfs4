@@ -1,0 +1,119 @@
+//! Runtime configuration (`nfs4.yaml`).
+//!
+//! The project deliberately uses YAML for its *own* configuration. The game's
+//! original `nfs4.ini` / `TR.INI` remain supported **as data** (they are what
+//! the retail engine reads), but nothing in this repository writes or requires
+//! INI for its own settings.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub game: Option<String>,
+    pub track: Option<String>,
+    pub car: Option<String>,
+    pub window: WindowConfig,
+    pub render: RenderConfig,
+    pub debug: DebugConfig,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct WindowConfig {
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct RenderConfig {
+    pub sky: bool,
+    pub fog: bool,
+    pub hud: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct DebugConfig {
+    pub frames: Option<u64>,
+    pub screenshot: Option<String>,
+    pub selftest: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            game: None,
+            track: None,
+            car: None,
+            window: WindowConfig::default(),
+            render: RenderConfig::default(),
+            debug: DebugConfig::default(),
+        }
+    }
+}
+
+impl Default for WindowConfig {
+    fn default() -> Self {
+        Self {
+            width: 1280,
+            height: 720,
+            fullscreen: false,
+        }
+    }
+}
+
+impl Default for RenderConfig {
+    fn default() -> Self {
+        Self {
+            sky: true,
+            fog: true,
+            hud: true,
+        }
+    }
+}
+
+impl Default for DebugConfig {
+    fn default() -> Self {
+        Self {
+            frames: None,
+            screenshot: None,
+            selftest: false,
+        }
+    }
+}
+
+impl Config {
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
+        let cfg = serde_yaml::from_str(&text)
+            .map_err(|e| anyhow::anyhow!("parse {}: {e}", path.display()))?;
+        Ok(cfg)
+    }
+
+    /// Look for `nfs4.yaml` next to the executable, then in the working
+    /// directory.
+    pub fn discover() -> Option<(PathBuf, Self)> {
+        let mut candidates = Vec::new();
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                candidates.push(dir.join("nfs4.yaml"));
+            }
+        }
+        candidates.push(PathBuf::from("nfs4.yaml"));
+        for path in candidates {
+            if path.is_file() {
+                match Self::load(&path) {
+                    Ok(cfg) => return Some((path, cfg)),
+                    Err(e) => log::warn!("{e}"),
+                }
+            }
+        }
+        None
+    }
+}

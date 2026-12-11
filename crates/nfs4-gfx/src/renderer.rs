@@ -218,7 +218,7 @@ impl Renderer {
         let app_info = vk::ApplicationInfo::default()
             .application_name(app_name.as_c_str())
             .engine_name(engine_name.as_c_str())
-            .api_version(vk::make_api_version(0, 1, 1, 0));
+            .api_version(vk::make_api_version(0, 1, 3, 0));
 
         let ext_ptrs: Vec<*const c_char> = extension_names.iter().map(|s| s.as_ptr()).collect();
         let instance_info = vk::InstanceCreateInfo::default()

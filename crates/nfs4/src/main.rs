@@ -14,6 +14,7 @@ use sdl3::event::Event;
 use sdl3::keyboard::Keycode;
 
 use nfs4_engine::camera::Camera;
+use nfs4_engine::config::Config;
 use nfs4_engine::{Engine, Input};
 use nfs4_vfs::GameData;
 
@@ -31,17 +32,17 @@ struct Args {
     #[arg(long, short = 't')]
     track: Option<String>,
     /// Car to spawn on the start line (DIR name under DATA/CARS, e.g. B911).
-    #[arg(long, default_value = "B911")]
-    car: String,
+    #[arg(long)]
+    car: Option<String>,
     /// Do not spawn a car.
     #[arg(long, default_value_t = false)]
     no_car: bool,
-    /// Window width.
-    #[arg(long, default_value_t = 1280)]
-    width: u32,
-    /// Window height.
-    #[arg(long, default_value_t = 720)]
-    height: u32,
+    /// Window width (overrides YAML).
+    #[arg(long)]
+    width: Option<u32>,
+    /// Window height (overrides YAML).
+    #[arg(long)]
+    height: Option<u32>,
     /// Start fullscreen.
     #[arg(long, default_value_t = false)]
     fullscreen: bool,
@@ -57,6 +58,9 @@ struct Args {
     /// Run the THRASH readback self-test (writerect -> readrect) and exit.
     #[arg(long, default_value_t = false)]
     selftest: bool,
+    /// YAML configuration file (default: nfs4.yaml next to the executable/CWD).
+    #[arg(long)]
+    config: Option<String>,
 }
 
 fn main() -> Result<()> {
@@ -65,8 +69,31 @@ fn main() -> Result<()> {
     )
     .init();
     let args = Args::parse();
+    let cfg = match &args.config {
+        Some(path) => Config::load(std::path::Path::new(path))?,
+        None => Config::discover()
+            .map(|(path, cfg)| {
+                log::info!("config: {}", path.display());
+                cfg
+            })
+            .unwrap_or_default(),
+    };
+    let game = args.game.clone().or(cfg.game.clone());
+    let track = args.track.clone().or(cfg.track.clone());
+    let car = args
+        .car
+        .clone()
+        .or(cfg.car.clone())
+        .unwrap_or_else(|| "B911".into());
+    let width = args.width.unwrap_or(cfg.window.width);
+    let height = args.height.unwrap_or(cfg.window.height);
+    let fullscreen = args.fullscreen || cfg.window.fullscreen;
+    let hud = !args.no_hud && cfg.render.hud;
+    let frame_limit = args.frames.or(cfg.debug.frames);
+    let screenshot = args.screenshot.clone().or(cfg.debug.screenshot.clone());
+    let selftest = args.selftest || cfg.debug.selftest;
 
-    let data = resolve_game_data(args.game.as_deref());
+    let data = resolve_game_data(game.as_deref());
     match &data {
         Some(d) => {
             log::info!(
@@ -74,7 +101,7 @@ fn main() -> Result<()> {
                 d.root().display(),
                 d.exists("DATA")
             );
-            if let Some(track) = &args.track {
+            if let Some(track) = &track {
                 log::info!(
                     "track requested: {track} (files present: {})",
                     d.exists(&format!("DATA/TRACKS/{track}/TR0.QFS"))
@@ -95,28 +122,29 @@ fn main() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("SDL_Vulkan_LoadLibrary: {e}"))?;
 
     let mut window = video
-        .window("NFS4 Vulkan THRASH", args.width, args.height)
+        .window("NFS4 Vulkan THRASH", width, height)
         .vulkan()
         .resizable()
         .build()
         .context("create SDL3 Vulkan window")?;
-    if args.fullscreen {
+    if fullscreen {
         window.set_fullscreen(true)?;
     }
 
     let (pw, ph) = window.size_in_pixels();
     let mut engine = Engine::new(&window, pw, ph)?;
-    engine.show_hud = !args.no_hud;
+    engine.show_hud = hud;
+    engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.camera = Camera::default();
 
-    if let (Some(data), Some(track)) = (&data, &args.track) {
+    if let (Some(data), Some(track)) = (&data, &track) {
         match engine.load_track(data, track) {
             Ok(()) => {
                 log::info!("loaded track {track}");
                 if !args.no_car {
-                    match engine.spawn_car_at_start(data, &args.car) {
-                        Ok(()) => log::info!("spawned car {}", args.car),
-                        Err(e) => log::warn!("car {} not spawned: {e:#}", args.car),
+                    match engine.spawn_car_at_start(data, &car) {
+                        Ok(()) => log::info!("spawned car {car}"),
+                        Err(e) => log::warn!("car {car} not spawned: {e:#}"),
                     }
                 }
             }
@@ -124,7 +152,7 @@ fn main() -> Result<()> {
         }
     }
 
-    if args.selftest {
+    if selftest {
         engine.thrash.enable_readback(true);
         // Exercise the THRASH state register + stage masking.
         engine
@@ -199,14 +227,14 @@ fn main() -> Result<()> {
         input.yaw = 0.0;
         input.pitch = 0.0;
 
-        if let Some(limit) = args.frames {
+        if let Some(limit) = frame_limit {
             if engine.frames_presented >= limit {
                 log::info!("frame limit ({limit}) reached");
                 break 'run;
             }
         }
 
-        if args.selftest && engine.frames_presented < 4 {
+        if selftest && engine.frames_presented < 4 {
             let mut pixels = vec![0u8; 32 * 32 * 4];
             for px in pixels.chunks_exact_mut(4) {
                 px.copy_from_slice(&[255, 0, 255, 255]);
@@ -214,7 +242,7 @@ fn main() -> Result<()> {
             engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
         }
 
-        if args.selftest && engine.frames_presented < 4 {
+        if selftest && engine.frames_presented < 4 {
             let mut lock = engine.thrash.lock_window();
             for px in lock.pixels.chunks_exact_mut(4) {
                 px.copy_from_slice(&[0, 0, 0, 0]);
@@ -226,8 +254,8 @@ fn main() -> Result<()> {
 
         let (pw, ph) = window.size_in_pixels();
         engine.thrash.request_resize(pw, ph);
-        if let Some(path) = &args.screenshot {
-            let due = match args.frames {
+        if let Some(path) = &screenshot {
+            let due = match frame_limit {
                 Some(limit) => engine.frames_presented + 1 >= limit,
                 None => engine.frames_presented == 30,
             };
@@ -237,7 +265,7 @@ fn main() -> Result<()> {
         }
         engine.render()?;
 
-        if args.selftest && engine.frames_presented >= 3 {
+        if selftest && engine.frames_presented >= 3 {
             let magenta = engine
                 .thrash
                 .read_rect(110, 110, 1, 1)

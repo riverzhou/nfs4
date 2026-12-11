@@ -6,6 +6,7 @@
 //! layers work end to end.
 
 pub mod camera;
+pub mod config;
 pub mod scene;
 
 use std::collections::HashMap;
@@ -42,6 +43,8 @@ pub struct Engine {
     pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
     sky: Option<Texture>,
     env: Option<nfs4_assets::track::TrackEnv>,
+    fog_enabled: bool,
+    sky_enabled: bool,
     start: Instant,
     last_log: Instant,
     frames: u64,
@@ -77,6 +80,8 @@ impl Engine {
             pending_rect: None,
             sky: None,
             env: None,
+            fog_enabled: true,
+            sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
             frames: 0,
@@ -108,31 +113,37 @@ impl Engine {
         let (w, h) = self.thrash.extent();
         let aspect = w as f32 / h.max(1) as f32;
         let vp: Mat4 = self.camera.view_projection(aspect);
-        if let Some(sky) = self.sky {
-            self.thrash.set_texture(Some(sky));
-            self.thrash.state.depth_test = false;
-            self.thrash.draw_quad(
-                0.0,
-                0.0,
-                w as f32,
-                h as f32,
-                [0.0, 0.0, 1.0, 1.0],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
-            self.thrash.state.depth_test = true;
+        if self.sky_enabled {
+            if let Some(sky) = self.sky {
+                self.thrash.set_texture(Some(sky));
+                self.thrash.state.depth_test = false;
+                self.thrash.draw_quad(
+                    0.0,
+                    0.0,
+                    w as f32,
+                    h as f32,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+                self.thrash.state.depth_test = true;
+            }
         }
 
-        let fog = self.env.map(|env| Fog {
-            camera: self.camera.position,
-            color: [
-                env.fog_color[0] as f32 / 255.0,
-                env.fog_color[1] as f32 / 255.0,
-                env.fog_color[2] as f32 / 255.0,
-            ],
-            start: 300.0,
-            end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
-        });
+        let fog = if self.fog_enabled {
+            self.env.map(|env| Fog {
+                camera: self.camera.position,
+                color: [
+                    env.fog_color[0] as f32 / 255.0,
+                    env.fog_color[1] as f32 / 255.0,
+                    env.fog_color[2] as f32 / 255.0,
+                ],
+                start: 300.0,
+                end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
+            })
+        } else {
+            None
+        };
         self.rvx.clear();
         self.scene
             .transform_into(&vp, w as f32, h as f32, fog, &mut self.rvx);
@@ -349,6 +360,12 @@ impl Engine {
         let yaw = forward.x.atan2(forward.z);
         let position = ref_pt + forward * 8.0 + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)
+    }
+
+    /// Toggle the environment layers (YAML `render.sky` / `render.fog`).
+    pub fn set_environment(&mut self, fog: bool, sky: bool) {
+        self.fog_enabled = fog;
+        self.sky_enabled = sky;
     }
 
     /// Queue a raw pixel blit for the next frame (tests `THRASH_writerect`).
