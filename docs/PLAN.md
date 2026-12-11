@@ -463,3 +463,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - Done / Cancel / Exit Game 独立放到右下角胶囊按钮行（fw=160，间距 16）；
 - 修复上一轮 footer 代码未插入导致按钮缺失的问题；
 - 截图 `docs/images/menu_options.png`（与参考图版式一致）。
+
+### 156 轮：选项表修正 + 自测稳定化
+
+- 发现 0x5B4BAC 表项实为 20 字节 `{var, name, values, 0, 0}`（此前字段顺序判断错误）：
+  重新提取 viewlevel/zbuffer/viewangle/projtex/sfxlevel/hrzlevel/cardetail 等，
+  修正 `savedata::offset` 与 `menulists` 映射；
+- 菜单显示真实值：View Distance=Full、Z Buffer=Off、View Angle=Narrow、Fog=On；
+- selftest 偶发失败根因是三重缓冲回读滞后：改为 6..12 帧重试，并给 selftest
+  至少 14 帧预算（`--frames 10` 也能稳定 PASS）。

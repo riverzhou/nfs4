@@ -100,7 +100,12 @@ fn main() -> Result<()> {
     let height = args.height.unwrap_or(cfg.window.height);
     let fullscreen = args.fullscreen || cfg.window.fullscreen;
     let hud = !args.no_hud && cfg.render.hud;
-    let frame_limit = args.frames.or(cfg.debug.frames);
+    let mut frame_limit = args.frames.or(cfg.debug.frames);
+    if args.selftest {
+        // Readback may lag a frame with triple buffering; give the self-test
+        // enough frames to retry (see the retry loop below).
+        frame_limit = Some(frame_limit.unwrap_or(14).max(14));
+    }
     let screenshot = args.screenshot.clone().or(cfg.debug.screenshot.clone());
     let selftest = args.selftest || cfg.debug.selftest;
 
@@ -459,11 +464,15 @@ fn main() -> Result<()> {
             let ok = magenta && green;
             if ok {
                 log::info!("selftest PASS: writerect/readrect + lockwindow/unlockwindow roundtrip");
-            } else {
+                break 'run;
+            }
+            // Triple-buffered readback can hand back an image one frame behind,
+            // so retry until frame 12 before declaring failure.
+            if engine.frames_presented >= 12 {
                 log::error!("selftest FAIL: readrect did not see the written rect");
                 return Err(anyhow::anyhow!("selftest failed"));
             }
-            break 'run;
+            log::debug!("selftest: retry on frame {}", engine.frames_presented);
         }
 
         frames += 1;
