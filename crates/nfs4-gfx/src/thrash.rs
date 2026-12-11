@@ -11,6 +11,7 @@
 //! AZHS renderer reimplementation (`Source/AZX/RendererModule.Basic.hxx`).
 
 use anyhow::Result;
+use ash::vk;
 
 use crate::renderer::{Renderer, TextureId};
 
@@ -108,6 +109,7 @@ pub struct ThrashDriver {
     renderer: Renderer,
     texture_slots: Vec<Option<TextureId>>,
     current_texture: Option<Texture>,
+    scratch: Option<(Texture, u32, u32)>,
     pub state: ThrashState,
     pub clear_color: u32,
 }
@@ -144,6 +146,7 @@ impl ThrashDriver {
             renderer,
             texture_slots: Vec::new(),
             current_texture: None,
+            scratch: None,
             state: ThrashState::default(),
             clear_color: 0,
         })
@@ -166,6 +169,110 @@ impl ThrashDriver {
 
     pub fn set_texture(&mut self, texture: Option<Texture>) {
         self.current_texture = texture;
+    }
+
+    /// Enable/disable per-frame readback for `read_rect`.
+    pub fn enable_readback(&mut self, enabled: bool) {
+        self.renderer.set_readback(enabled);
+    }
+
+    /// Allocate an uninitialised texture (`THRASH_talloc`).
+    pub fn alloc_texture_empty(&mut self, width: u32, height: u32) -> Result<Texture> {
+        let pixels = vec![0u8; width as usize * height as usize * 4];
+        self.alloc_texture(width, height, &pixels)
+    }
+
+    /// Replace a texture's pixels (`THRASH_tupdate`).
+    pub fn update_texture(
+        &mut self,
+        texture: Texture,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        let slot = self
+            .texture_slots
+            .get(texture.0 as usize)
+            .copied()
+            .flatten()
+            .ok_or_else(|| anyhow::anyhow!("invalid THRASH texture handle"))?;
+        self.renderer.update_texture(slot, width, height, rgba)
+    }
+
+    /// Drop all texture handles (`THRASH_treset`).
+    pub fn reset_textures(&mut self) {
+        self.texture_slots.clear();
+        self.current_texture = None;
+        self.scratch = None;
+    }
+
+    /// Screen-space clip rectangle (`THRASH_clip`).
+    pub fn set_clip(&mut self, rect: Option<(i32, i32, i32, i32)>) {
+        self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {
+            let x = x0.max(0);
+            let y = y0.max(0);
+            vk::Rect2D {
+                offset: vk::Offset2D { x, y },
+                extent: vk::Extent2D {
+                    width: (x1 - x0).max(0) as u32,
+                    height: (y1 - y0).max(0) as u32,
+                },
+            }
+        }));
+    }
+
+    /// Blit a raw RGBA rectangle to the window (`THRASH_writerect`).
+    pub fn write_rect(
+        &mut self,
+        x: f32,
+        y: f32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        if rgba.len() < width as usize * height as usize * 4 {
+            return Err(anyhow::anyhow!("writerect: short pixel buffer"));
+        }
+        let needs_new = match self.scratch {
+            Some((_, w, h)) => w != width || h != height,
+            None => true,
+        };
+        if needs_new {
+            let tex = self.alloc_texture_empty(width, height)?;
+            self.scratch = Some((tex, width, height));
+        }
+        let (tex, _, _) = self.scratch.unwrap();
+        self.update_texture(tex, width, height, rgba)?;
+        let prev = self.current_texture;
+        self.set_texture(Some(tex));
+        self.draw_quad(
+            x,
+            y,
+            width as f32,
+            height as f32,
+            [0.0, 0.0, 1.0, 1.0],
+            COLOR_WHITE,
+            [1.0; 4],
+        )?;
+        self.set_texture(prev);
+        Ok(())
+    }
+
+    /// Read ARGB pixels from the last presented frame (`THRASH_readrect`).
+    pub fn read_rect(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Vec<u32>> {
+        let (rgba, w, h) = self.renderer.last_frame_rgba()?;
+        if x + width > w || y + height > h {
+            return None;
+        }
+        let mut out = Vec::with_capacity((width * height) as usize);
+        for row in 0..height {
+            for col in 0..width {
+                let i = (((y + row) * w + (x + col)) * 4) as usize;
+                let (r, g, b, a) = (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+                out.push(((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | b as u32);
+            }
+        }
+        Some(out)
     }
 
     pub fn set_state(&mut self, state: u32, value: u32) {

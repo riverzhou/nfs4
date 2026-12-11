@@ -54,6 +54,9 @@ struct Args {
     /// Write the last presented frame to this PNG path.
     #[arg(long)]
     screenshot: Option<String>,
+    /// Run the THRASH readback self-test (writerect -> readrect) and exit.
+    #[arg(long, default_value_t = false)]
+    selftest: bool,
 }
 
 fn main() -> Result<()> {
@@ -121,6 +124,11 @@ fn main() -> Result<()> {
         }
     }
 
+    if args.selftest {
+        engine.thrash.enable_readback(true);
+        log::info!("selftest: readback enabled");
+    }
+
     let mouse = sdl.mouse();
     mouse.set_relative_mouse_mode(&window, true);
 
@@ -186,6 +194,14 @@ fn main() -> Result<()> {
             }
         }
 
+        if args.selftest && engine.frames_presented < 2 {
+            let mut pixels = vec![0u8; 32 * 32 * 4];
+            for px in pixels.chunks_exact_mut(4) {
+                px.copy_from_slice(&[255, 0, 255, 255]);
+            }
+            engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
+        }
+
         let (pw, ph) = window.size_in_pixels();
         engine.thrash.request_resize(pw, ph);
         if let Some(path) = &args.screenshot {
@@ -198,6 +214,21 @@ fn main() -> Result<()> {
             }
         }
         engine.render()?;
+
+        if args.selftest && engine.frames_presented >= 2 {
+            let ok = engine
+                .thrash
+                .read_rect(110, 110, 1, 1)
+                .map(|p| p[0] & 0x00FF_FFFF == 0x00FF_00FF)
+                .unwrap_or(false);
+            if ok {
+                log::info!("selftest PASS: writerect/readrect roundtrip");
+            } else {
+                log::error!("selftest FAIL: readrect did not see the written rect");
+                return Err(anyhow::anyhow!("selftest failed"));
+            }
+            break 'run;
+        }
 
         frames += 1;
         if log_timer.elapsed().as_secs_f32() >= 2.0 {

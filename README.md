@@ -42,6 +42,7 @@ cargo run --release -- --game /path/to/NFS4 --track UK
 | `Esc` | 退出 |
 | `--frames N --screenshot out.png` | 渲染 N 帧后把最后一帧写成 PNG（CI/验收入口） |
 | `--car B911` / `--no-car` | 在起点生成原版车辆 / 关闭车辆 |
+| `--selftest` | 运行 `writerect → readrect` 回读自测并退出 |
 
 资源验收 CLI（`cargo run -p nfs4-tools -- ...`）：
 
@@ -84,7 +85,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
-| Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/渲染通道/管线/深度/混合/纹理/回读截图已工作；`clip`、`lockwindow`、`readrect`、`writerect`、`tupdate`、完整状态机待补齐 |
+| Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；本轮补齐 `clip`(scissor)、`readrect`(回读)、`writerect`、`tupdate`、`treset`，并有 `--selftest` 回读自测；`lockwindow/tupdaterect` 与完整状态机待补 |
 | macOS / Linux | 🟡 待实机验证 | 代码路径与构建文档就绪；本机仅在 Windows 11 + RTX 4090 验证 |
 | 原版 THRASH 直到菜单 | ✅ 已复现 | 用现有 `vulkana.dll` + 原版 `nfs4.exe` 启动到设备/交换链创建（Vulkan 1.4，MAILBOX），未进入 gameplay |
 

@@ -39,6 +39,7 @@ pub struct Engine {
     pub show_hud: bool,
     pub clear_color: u32,
     track_start: Option<(glam::Vec3, glam::Vec3)>,
+    pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
     start: Instant,
     last_log: Instant,
     frames: u64,
@@ -71,6 +72,7 @@ impl Engine {
             show_hud: true,
             clear_color: 0xFF_10_14_20,
             track_start: None,
+            pending_rect: None,
             start: Instant::now(),
             last_log: Instant::now(),
             frames: 0,
@@ -94,6 +96,9 @@ impl Engine {
         log::debug!("frame acquired");
         self.thrash.set_clear_color(self.clear_color);
         self.thrash.clear_window();
+        if let Some((x, y, w, h, pixels)) = self.pending_rect.take() {
+            self.thrash.write_rect(x, y, w as u32, h as u32, &pixels)?;
+        }
 
         let (w, h) = self.thrash.extent();
         let aspect = w as f32 / h.max(1) as f32;
@@ -301,6 +306,11 @@ impl Engine {
         let yaw = forward.x.atan2(forward.z);
         let position = ref_pt + forward * 8.0 + glam::Vec3::Y * 0.05;
         self.spawn_car(data, car, position, yaw)
+    }
+
+    /// Queue a raw pixel blit for the next frame (tests `THRASH_writerect`).
+    pub fn queue_write_rect(&mut self, x: f32, y: f32, width: u32, height: u32, rgba: Vec<u8>) {
+        self.pending_rect = Some((x, y, width, height, rgba));
     }
 
     pub fn request_capture(&mut self, path: impl Into<std::path::PathBuf>) {

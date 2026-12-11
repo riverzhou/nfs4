@@ -167,6 +167,10 @@ pub struct Renderer {
     min_image_count: u32,
     current_image: usize,
     capture_path: Option<PathBuf>,
+    readback: bool,
+    last_frame: Vec<u8>,
+    last_frame_size: (u32, u32),
+    scissor: Option<vk::Rect2D>,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -508,6 +512,10 @@ impl Renderer {
             min_image_count,
             current_image: 0,
             capture_path: None,
+            readback: false,
+            last_frame: Vec::new(),
+            last_frame_size: (0, 0),
+            scissor: None,
             window_size: (width, height),
             _extensions: extension_names,
         };
@@ -578,7 +586,13 @@ impl Renderer {
                 );
             let view = self.device.create_image_view(&view_info, None)?;
 
-            self.upload_image(image, width, height, &rgba[..expected])?;
+            self.upload_image(
+                image,
+                width,
+                height,
+                &rgba[..expected],
+                vk::ImageLayout::UNDEFINED,
+            )?;
 
             let set_layouts = [self.descriptor_layout];
             let set_info = vk::DescriptorSetAllocateInfo::default()
@@ -632,6 +646,7 @@ impl Renderer {
         width: u32,
         height: u32,
         rgba: &[u8],
+        from_layout: vk::ImageLayout,
     ) -> Result<()> {
         let size = rgba.len() as u64;
         let staging_info = vk::BufferCreateInfo::default()
@@ -685,7 +700,7 @@ impl Renderer {
             &self.device,
             cb,
             image,
-            vk::ImageLayout::UNDEFINED,
+            from_layout,
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
             range,
         );
@@ -737,6 +752,68 @@ impl Renderer {
         self.textures
             .get(id.0 as usize)
             .map(|t| (t.width, t.height))
+    }
+
+    /// Replace the pixels of an existing texture (same dimensions).
+    pub fn update_texture(
+        &mut self,
+        id: TextureId,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
+        let (tw, th, image) = {
+            let tex = self
+                .textures
+                .get(id.0 as usize)
+                .ok_or_else(|| anyhow!("invalid texture handle"))?;
+            (tex.width, tex.height, tex.image)
+        };
+        if (tw, th) != (width, height) {
+            return Err(anyhow!(
+                "texture size mismatch: {tw}x{th} vs {width}x{height}"
+            ));
+        }
+        let expected = width as usize * height as usize * 4;
+        if rgba.len() < expected {
+            return Err(anyhow!("texture data too short"));
+        }
+        unsafe {
+            self.upload_image(
+                image,
+                width,
+                height,
+                &rgba[..expected],
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Enable/disable copying the presented frame into CPU memory each frame
+    /// (needed by `THRASH_readrect`; costs a GPU stall, so opt-in).
+    pub fn set_readback(&mut self, enabled: bool) {
+        self.readback = enabled;
+        if !enabled {
+            self.last_frame.clear();
+        }
+    }
+
+    pub fn last_frame_rgba(&self) -> Option<(&[u8], u32, u32)> {
+        if self.last_frame.is_empty() {
+            None
+        } else {
+            Some((
+                &self.last_frame,
+                self.last_frame_size.0,
+                self.last_frame_size.1,
+            ))
+        }
+    }
+
+    /// Restrict subsequent draws to a screen-space rectangle.
+    pub fn set_scissor(&mut self, rect: Option<vk::Rect2D>) {
+        self.scissor = rect;
     }
 
     pub fn begin_frame(&mut self) -> Result<bool> {
@@ -810,6 +887,7 @@ impl Renderer {
                     extent: self.extent,
                 }],
             );
+            self.scissor = None;
 
             let vb = [self.vertex_buffer.buffer];
             self.device.cmd_bind_vertex_buffers(cb, 0, &vb, &[0]);
@@ -927,6 +1005,18 @@ impl Renderer {
                 &[tex.descriptor],
                 &[dynamic_offset],
             );
+            if let Some(rect) = self.scissor {
+                self.device.cmd_set_scissor(cb, 0, &[rect]);
+            } else {
+                self.device.cmd_set_scissor(
+                    cb,
+                    0,
+                    &[vk::Rect2D {
+                        offset: vk::Offset2D { x: 0, y: 0 },
+                        extent: self.extent,
+                    }],
+                );
+            }
             log::trace!("draw_range: draw {index_count} idx at {first_index}/{first_vertex}");
             self.device
                 .cmd_draw_indexed(cb, index_count, 1, first_index, first_vertex as i32, 0);
@@ -966,7 +1056,9 @@ impl Renderer {
             // Optional frame capture: copy the presented image into a host
             // visible buffer before handing it to the presentation engine.
             let mut capture = None;
-            if let Some(path) = self.capture_path.take() {
+            let want_capture = self.capture_path.is_some() || self.readback;
+            if want_capture {
+                let path = self.capture_path.take();
                 let extent = self.extent;
                 let bytes = extent.width as u64 * extent.height as u64 * 4;
                 let staging = self.device.create_buffer(
@@ -1071,8 +1163,14 @@ impl Renderer {
                 self.device.unmap_memory(memory);
                 self.device.destroy_buffer(staging, None);
                 self.device.free_memory(memory, None);
-                write_png(&path, self.extent.width, self.extent.height, &rgba)?;
-                log::info!("captured frame to {}", path.display());
+                if self.readback {
+                    self.last_frame_size = (self.extent.width, self.extent.height);
+                    self.last_frame = rgba.clone();
+                }
+                if let Some(path) = path {
+                    write_png(&path, self.extent.width, self.extent.height, &rgba)?;
+                    log::info!("captured frame to {}", path.display());
+                }
             }
 
             let present = self.swapchain_fn.queue_present(
