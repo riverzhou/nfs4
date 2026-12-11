@@ -221,6 +221,23 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 
 ---
 
+## 验收记录（Windows 11 + RTX 4090，2026-12-11）
+
+```text
+cargo build --workspace --locked                 OK
+cargo test --workspace                           15 tests passed
+nfs4 --selftest --frames 10                      PASS (writerect/readrect + lockwindow/unlockwindow)
+nfs4 --track UK --frames 20 --screenshot ...     105,605 verts / 52,795 tris / 124 batches / 169 textures
+nfs4-tools verify E:/NFS4                        1,279 files, all parsers OK
+  VIV 92 / members 2,827 / QFS 317 / FSH 7,267 / FRD 4,020 blocks (1,033,516 polys)
+  BNK 7,175 slots / ASF 23 / TEXT 18,904 strings / tracks 19 / cars 23
+re/ida/out                                       7 JSON exports, 6,369 functions, 80 Hex-Rays seeds
+```
+
+本机为 Windows；macOS 26 + KosmicKrisp 与 Ubuntu 26.04 + lavapipe 的 CI 配置已就绪，
+但尚未在真实机器/CI 上跑过，状态矩阵中仍标为“待实机验证”。玩法层（物理、AI、菜单、
+生涯、网络、电影）仍是路线图工作，不在本次交付的“资源复用 + 图形接口 + 可验证工具链”范围内。
+
 ## 法律与许可
 
 - 本项目代码：**MIT OR Apache-2.0**。
