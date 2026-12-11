@@ -88,6 +88,7 @@ struct MenuPage {
     widgets: Vec<MenuWidget>,
     selected: usize,
     list_edit: Option<usize>,
+    title: String,
 }
 
 /// Discrete menu navigation events (edge-triggered by the app).
@@ -260,6 +261,7 @@ pub struct Engine {
     pending_menu_choice: Option<(String, usize)>,
     config_dat: Option<nfs4_assets::savedata::ConfigDat>,
     menu_background: Option<Texture>,
+    menu_atlas: std::collections::HashMap<String, Texture>,
     engine_sound_on: bool,
     camera_mode: u32,
     menu_data: Option<GameData>,
@@ -350,6 +352,7 @@ impl Engine {
             pending_menu_choice: None,
             config_dat: None,
             menu_background: None,
+            menu_atlas: std::collections::HashMap::new(),
             engine_sound_on: true,
             camera_mode: 2,
             menu_data: None,
@@ -1331,7 +1334,7 @@ impl Engine {
                 continue;
             };
             if g.width == 0 || g.height == 0 {
-                pen += g.advance as f32 * scale;
+                pen += (g.advance.max(1) as f32 + 1.0) * scale;
                 continue;
             }
             let uv = [
@@ -1350,7 +1353,9 @@ impl Engine {
                 color,
                 [1.0; 4],
             )?;
-            pen += g.advance as f32 * scale;
+            // Narrow glyphs (i, t) have advances smaller than their painted
+            // width in this font; max() avoids the ligature-looking overlap.
+            pen += (g.advance.max(g.width).max(1) as f32 + 1.0) * scale;
         }
         Ok(())
     }
@@ -2039,10 +2044,18 @@ impl Engine {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0usize)
             .min(widgets.len().saturating_sub(1));
+        let title = widgets
+            .iter()
+            .find(|w| w.kind == "text" && !w.label.is_empty())
+            .map(|w| w.label.clone())
+            .unwrap_or_default();
+        widgets.retain(|w| w.kind != "text");
+        let selected = selected.min(widgets.len().saturating_sub(1));
         self.menu_page = Some(MenuPage {
             widgets,
             selected,
             list_edit: None,
+            title,
         });
         Ok(())
     }
@@ -2152,6 +2165,24 @@ impl Engine {
                 "menu background {archive}: {wanted} {}x{}",
                 img.width,
                 img.height
+            );
+        }
+        if archive.ends_with("MMNU.QFS") && self.menu_atlas.len() < 4 {
+            for want in ["ib01", "ib02", "B_no", "B_hi"] {
+                if let Some(img) = fsh
+                    .images
+                    .iter()
+                    .flatten()
+                    .find(|i| i.name.eq_ignore_ascii_case(want))
+                {
+                    if let Ok(tex) = self.thrash.alloc_texture(img.width, img.height, &img.rgba) {
+                        self.menu_atlas.insert(want.to_string(), tex);
+                    }
+                }
+            }
+            log::info!(
+                "menu button atlas: {:?}",
+                self.menu_atlas.keys().collect::<Vec<_>>()
             );
         }
         Ok(())
@@ -2298,7 +2329,7 @@ impl Engine {
         let Some(font) = &hud.font else { return 0.0 };
         text.chars()
             .filter_map(|c| font.ffn.glyph(c))
-            .map(|g| g.advance.max(1) as f32 * scale)
+            .map(|g| (g.advance.max(g.width).max(1) as f32 + 1.0) * scale)
             .sum()
     }
 
@@ -2319,87 +2350,92 @@ impl Engine {
             }
             self.thrash.set_texture(None);
             self.thrash
-                .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0x4000_0000, [1.0; 4])?;
+                .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0x6A00_0000, [1.0; 4])?;
+
             let sx = w / 640.0;
             let sy = h / 480.0;
-            let scale = (h / 480.0) * 0.55;
-            for (index, widget) in page.widgets.iter().enumerate() {
-                let x = widget.x * sx;
-                let y = widget.y * sy;
+            if !page.title.is_empty() {
+                let tscale = (h / 480.0) * 1.0;
+                let tw = self.text_width(&page.title, tscale);
+                self.draw_text(&page.title, (w - tw) * 0.5, 18.0 * sy, tscale, 0xFFFF_D040)?;
+            }
+
+            // Two-column layout: labels left, values right, one row per distinct
+            // MNU y (buttons/cascades often share a y and collide otherwise).
+            let scale = (h / 480.0) * 0.62;
+            let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
+            let top = 92.0f32;
+            let step = (450.0 - top) / rows.len().max(1) as f32;
+            for (index, w) in rows.iter().enumerate() {
+                let y = top + step * index as f32;
                 let selected = index == page.selected;
-                match widget.kind.as_str() {
-                    "slider" => {
-                        let bar_w = 90.0 * sx;
-                        self.thrash.set_texture(None);
+                let ly = y * sy;
+                let bar = if selected { "ib02" } else { "ib01" };
+                if let Some(tex) = self.menu_atlas.get(bar).copied() {
+                    self.thrash.set_texture(Some(tex));
+                    self.thrash.draw_quad(
+                        36.0 * sx,
+                        ly - 3.0 * sy,
+                        252.0 * sx,
+                        20.0 * sy,
+                        [0.0, 0.0, 1.0, 1.0],
+                        0xFFFF_FFFF,
+                        [1.0; 4],
+                    )?;
+                    let cap = if selected { "B_hi" } else { "B_no" };
+                    if let Some(ctex) = self.menu_atlas.get(cap).copied() {
+                        self.thrash.set_texture(Some(ctex));
                         self.thrash.draw_quad(
-                            x,
-                            y + 6.0 * sy,
-                            bar_w,
-                            6.0 * sy,
-                            [0.0; 4],
-                            0xFF20_3050,
-                            [1.0; 4],
-                        )?;
-                        self.thrash.draw_quad(
-                            x + widget.percent * bar_w,
-                            y + 2.0 * sy,
-                            6.0 * sx,
+                            40.0 * sx,
+                            ly + 0.5 * sy,
+                            10.0 * sx,
                             14.0 * sy,
-                            [0.0; 4],
-                            0xFFFF_D040,
+                            [0.0, 0.0, 1.0, 1.0],
+                            0xFFFF_FFFF,
                             [1.0; 4],
                         )?;
                     }
-                    "button" | "cascade" => {
-                        self.thrash.set_texture(None);
-                        self.thrash.draw_quad(
-                            x - 4.0 * sx,
-                            y - 2.0 * sy,
-                            120.0 * sx,
-                            18.0 * sy,
-                            [0.0; 4],
-                            0x8020_3050,
-                            [1.0; 4],
-                        )?;
-                    }
-                    _ => {}
-                }
-                if selected {
+                } else if selected {
                     self.thrash.set_texture(None);
                     self.thrash.draw_quad(
-                        x - 6.0 * sx,
-                        y - 3.0 * sy,
-                        140.0 * sx,
-                        20.0 * sy,
+                        20.0 * sx,
+                        ly - 4.0 * sy,
+                        600.0 * sx,
+                        step * sy * 0.9,
                         [0.0; 4],
-                        0x60FF_D040,
+                        0x50FF_D040,
                         [1.0; 4],
                     )?;
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                self.draw_text(&widget.label, x, y, scale, color)?;
-                if let Some(opt) = widget.options.get(widget.choice) {
-                    self.draw_text(opt, x + 150.0 * sx, y, scale, 0xFFFF_FFFF)?;
+                self.draw_text(&w.label, 62.0 * sx, ly, scale, color)?;
+                let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
+                    if w.kind == "slider" {
+                        format!("{}%", (w.percent * 100.0).round() as i32)
+                    } else {
+                        String::new()
+                    }
+                });
+                if !value.is_empty() {
+                    self.draw_text(&value, 330.0 * sx, ly, scale, color)?;
                 }
             }
             if let Some(index) = page.list_edit {
-                if let Some(w) = page.widgets.get(index) {
-                    let x = w.x * sx + 150.0 * sx;
-                    let y = w.y * sy;
-                    let row = 16.0 * sy;
+                if let Some(w) = rows.get(index) {
+                    let ly = (top + step * index as f32) * sy;
+                    let x = 330.0 * sx;
                     for (k, opt) in w.options.iter().enumerate() {
-                        let ty = y + row * k as f32;
-                        self.thrash.set_texture(None);
+                        let ty = ly + 18.0 * sy * (k as f32 + 1.0);
                         self.thrash.draw_quad(
                             x - 4.0 * sx,
                             ty - 2.0 * sy,
-                            150.0 * sx,
-                            row,
+                            160.0 * sx,
+                            18.0 * sy,
                             [0.0; 4],
                             if k == w.choice {
-                                0x80FF_D040
+                                0x90FF_D040
                             } else {
-                                0x8010_2030
+                                0x9010_2030
                             },
                             [1.0; 4],
                         )?;

@@ -441,3 +441,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 选项/设置页 → `FEART/MMNU.QFS` 的 `gbg2`（蓝色扫描线底图）；
 - 车辆页 → `cigb`，CED 页 → `crbg`（推断映射，后续校正）；
 - 截图 `docs/images/menu_options.png`（ADVANCED GRAPHICS 使用 gbg2）。
+
+### 153 轮：菜单按钮胶囊 + 字距修复
+
+- 使用 MMNU 的 `ib01/ib02`（胶囊底条）与 `B_no/B_hi`（端点箭头）绘制按钮；
+  选中项换高亮底条 + 高亮箭头（接近原版 game setup 观感）；
+- 字距修复：该字体中 `i/t` 等窄字形 advance < 绘制宽度，之前重叠成 "correcyon/Headlight9"；
+  改为 `max(advance, width) + 1`，文字正常；
+- 截图 `docs/images/menu_options.png`。
