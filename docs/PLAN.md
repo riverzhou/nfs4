@@ -395,3 +395,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   - `opponentlist` → 显示/隐藏对手列表；
   - 其他列表记录日志（未映射到配置）；
 - 仍未做：写回 YAML 持久化、真实设置项（三缓冲/视角/音效等）。
+
+### 143 轮：设置持久化（YAML）
+
+- 菜单选项（雾/HUD/对手列表）应用后置 `settings_dirty`，退出时写入
+  `cache/settings.yaml`；启动时读取并覆盖对应引擎状态；
+- 实测：`NFS4_MENU_SIM="confirm,down,confirm"` 选择 Fog=Off →
+  日志 `menu: fog -> false`、`settings saved to cache/settings.yaml`，
+  文件内容 `fog: false / hud: true / opponent_list: true`；
+- 仍未做：三缓冲/视角/音效等选项持久化（未映射）。

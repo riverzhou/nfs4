@@ -258,6 +258,7 @@ pub struct Engine {
     menu_page: Option<MenuPage>,
     show_opponent_list: bool,
     pending_menu_choice: Option<(String, usize)>,
+    settings_dirty: bool,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
@@ -344,6 +345,7 @@ impl Engine {
             menu_page: None,
             show_opponent_list: true,
             pending_menu_choice: None,
+            settings_dirty: false,
             menu_data: None,
             texts: None,
             menu_language: "ENG".into(),
@@ -1972,6 +1974,27 @@ impl Engine {
         Ok(())
     }
 
+    /// Current player-facing settings changed through menus.
+    pub fn menu_settings(&self) -> (bool, bool, bool) {
+        (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn settings_dirty(&self) -> bool {
+        self.settings_dirty
+    }
+
+    pub fn clear_settings_dirty(&mut self) {
+        self.settings_dirty = false;
+    }
+
+    pub fn set_show_hud(&mut self, on: bool) {
+        self.show_hud = on;
+    }
+
+    pub fn set_show_opponent_list(&mut self, on: bool) {
+        self.show_opponent_list = on;
+    }
+
     /// Handle one discrete menu key; returns true when the menu consumed it.
     pub fn menu_key(&mut self, key: MenuKey) -> bool {
         let Some(page) = self.menu_page.as_mut() else {
@@ -2072,14 +2095,17 @@ impl Engine {
             "foglist" => {
                 self.fog_enabled = choice != 1;
                 self.set_gpu_fog(true);
+                self.settings_dirty = true;
                 log::info!("menu: fog -> {} (choice {choice})", self.fog_enabled);
             }
             "hudonofflist" => {
                 self.show_hud = choice == 0;
+                self.settings_dirty = true;
                 log::info!("menu: hud -> {}", self.show_hud);
             }
             "opponentlist" => {
                 self.show_opponent_list = choice == 0;
+                self.settings_dirty = true;
                 log::info!("menu: opponent list -> {}", self.show_opponent_list);
             }
             other => log::info!("menu: {other} = {choice} (not mapped to config yet)"),
