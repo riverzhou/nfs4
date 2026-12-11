@@ -255,6 +255,7 @@ pub struct Engine {
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     rivals: Vec<Rival>,
+    traffic: Vec<Rival>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
     tunnel_lights: Vec<(glam::Vec3, u32)>,
@@ -333,6 +334,7 @@ impl Engine {
             menu_data: None,
             texts: None,
             rivals: Vec::new(),
+            traffic: Vec::new(),
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
             tunnel_lights: Vec::new(),
@@ -422,6 +424,17 @@ impl Engine {
             .map(|c| sp.arc[sp.nearest_index(c.pos)])
             .unwrap_or(0.0);
         let player_speed = self.car.as_ref().map(|c| c.speed).unwrap_or(0.0);
+        for r in &mut self.traffic {
+            r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
+            let (p, _, f) = sp.sample(r.s);
+            r.yaw = f.x.atan2(-f.z);
+            if let Some(car) = self.car.as_mut() {
+                let d = glam::Vec2::new(p.x - car.pos.x, p.z - car.pos.z).length();
+                if d < 5.0 {
+                    r.speed = r.speed.min(car.speed.max(6.0)) * 0.98;
+                }
+            }
+        }
         for r in &mut self.rivals {
             let rel = (r.s - player_s).rem_euclid(sp.total());
             // Rubber band: rivals behind speed up, those far ahead ease off.
@@ -849,10 +862,10 @@ impl Engine {
 
         self.draw_tunnel_lights(&vp, lw, lh)?;
 
-        if !self.rivals.is_empty() {
+        {
             let sp = self.spline.clone();
             if let Some(sp) = sp {
-                for r in &self.rivals {
+                for r in self.rivals.iter().chain(self.traffic.iter()) {
                     let (p, right, _) = sp.sample(r.s);
                     let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
                     let model =
@@ -1560,6 +1573,21 @@ impl Engine {
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
                 tint: [0xFFFF_6060, 0xFF60_FF60, 0xFFFF_FF60, 0xFF60_60FF][i % 4],
+                finished: false,
+            });
+        }
+        self.traffic.clear();
+        for i in 0..5 {
+            let mesh = mesh_clone(&mesh);
+            self.traffic.push(Rival {
+                mesh,
+                name: format!("Traffic {}", i + 1),
+                laps: 0,
+                s: arc0 + 60.0 * (i as f32 + 1.0),
+                speed: 18.0 + (i % 3) as f32 * 3.0,
+                lane: [-1.75, 1.75][i % 2],
+                yaw: 0.0,
+                tint: [0xFFC0_C0C0, 0xFFA0_8060][i % 2],
                 finished: false,
             });
         }
