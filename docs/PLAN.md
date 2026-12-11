@@ -357,3 +357,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 截图 `docs/images/menu_fre.png`：法文 "Options avancés / Mmoire tampon /
   Visibilité / Angle de vue / Brouillard" 等；
 - 已知：重音字符（é/è）缺字形（FFN 字符映射未处理），显示为 '?' 或缺笔画。
+
+### 138 轮：本地化字符集
+
+- `TEXT.<LANG>` 之前按 UTF-8 lossy 解码，重音字符变 U+FFFD；改为 Latin-1 解码；
+- FFN 本身含 àâäçéèêë...（224 字形，单独渲染验证正确）；
+- 法文菜单现在显示 "Mémoire tampon / Visibilité / Options avancés" 等正确重音。

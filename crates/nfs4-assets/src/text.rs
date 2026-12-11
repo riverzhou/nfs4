@@ -47,7 +47,7 @@ pub fn parse(bytes: &[u8]) -> Result<Localization, AssetError> {
             .position(|&b| b == 0)
             .map(|n| start + n)
             .ok_or(AssetError::Truncated)?;
-        strings.push(String::from_utf8_lossy(&bytes[start..end]).to_string());
+        strings.push(decode_latin1(&bytes[start..end]));
     }
     Ok(Localization { strings })
 }
@@ -56,6 +56,12 @@ impl Localization {
     pub fn get(&self, index: usize) -> Option<&str> {
         self.strings.get(index).map(String::as_str)
     }
+}
+
+/// Decode the shipped TEXT.<LANG> files as Latin-1 (Western accents are in
+/// 0xA0..0xFF; the 0x80..0x9F control range is not used by these strings).
+pub fn decode_latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| b as char).collect()
 }
 
 #[cfg(test)]
