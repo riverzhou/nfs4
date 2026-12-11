@@ -404,6 +404,19 @@ fn emit_polygon(
         .get(poly.texture_index() as usize)
         .map(String::as_str)
         .unwrap_or("");
+    // Debug: force one ZR texture on every road surface (e.g. ZR21) to study
+    // marking tiles; env-only so it cannot leak into shipped YAML config.
+    let road_override: Option<u32> = std::env::var("NFS4_ROAD_TEXTURE").ok().and_then(|want| {
+        if tex_name.starts_with("ZR") {
+            texture_names
+                .iter()
+                .position(|n| n.eq_ignore_ascii_case(&want))
+                .map(|i| i as u32)
+        } else {
+            None
+        }
+    });
+    let tex_index = road_override.unwrap_or(poly.texture_index());
     let normal = face_normal(p0, p1, p2);
     let quad = idx[3] != idx[2] && idx[3] != idx[0];
 
@@ -484,7 +497,7 @@ fn emit_polygon(
         });
     }
 
-    let list = buckets.entry(poly.texture_index()).or_default();
+    let list = buckets.entry(tex_index).or_default();
     list.extend_from_slice(&[base, base + 1, base + 2]);
     if quad {
         list.extend_from_slice(&[base, base + 2, base + 3]);
