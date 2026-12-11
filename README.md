@@ -279,6 +279,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/PLAN.md](docs/PLAN.md) | 系统性重建计划（P1 保真渲染 → P6 增强） |
 | [docs/ENGINE_MAP.md](docs/ENGINE_MAP.md) | 从反编译源码整理的关键函数地址与结构 |
 | [docs/INI_GLOBALS.md](docs/INI_GLOBALS.md) | 原版 TR.INI → 全局结构字段表（53 项） |
+| [docs/THRASH_DISPATCH.md](docs/THRASH_DISPATCH.md) | THRASH 导出 → 全局函数指针表 + 调用点统计 |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |
 | [docs/PORTING.md](docs/PORTING.md) | C 参考源码 → 地道 Rust 的移植规范 |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |

@@ -18,6 +18,12 @@
 | `0x004556?` / `0x004456E0` | 交通/警车 VIV 加载 | `traffic\...\*.viv` |
 | `0x00479600` | `control.qfs` 控制配置 | `control.qfs` |
 
+## THRASH 调用表
+
+`0x55A580` 把 33 个导出解析到 `0x9E7FA0..` 的全局函数指针；调用点统计与地址映射见
+[THRASH_DISPATCH.md](THRASH_DISPATCH.md)（自动提取；部分导出经临时变量赋值，表中
+收录 24 项，其余以 `docs/THRASH_API.md` 的 48 导出为准）。
+
 ## TR.INI 全局结构
 
 `0x7C84A0..0x7C85E0` 是原版 `TrackEnv` 类结构（Strip/Clouds/Fog/Light），字段表
