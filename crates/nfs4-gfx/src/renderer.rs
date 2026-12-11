@@ -177,6 +177,9 @@ pub struct Renderer {
     _extensions: Vec<CString>,
     /// NDC depth bias applied to subsequent draws (THRASH state 24).
     depth_bias: f32,
+    gamma: f32,
+    alpha_func: u32,
+    alpha_reference: f32,
 }
 
 impl Renderer {
@@ -468,6 +471,9 @@ impl Renderer {
 
         let mut renderer = Self {
             depth_bias: 0.0,
+            gamma: 1.0,
+            alpha_func: 0,
+            alpha_reference: 0.0,
             _entry: entry,
             instance,
             surface,
@@ -1028,6 +1034,17 @@ impl Renderer {
         }
     }
 
+    /// Gamma exponent for subsequent draws (THRASH state 46; 1.0 = off).
+    pub fn set_gamma(&mut self, gamma: f32) {
+        self.gamma = gamma.clamp(0.1, 4.0);
+    }
+
+    /// Alpha test (THRASH states 36/64 + reference); func 0 disables it.
+    pub fn set_alpha_test(&mut self, func: u32, reference: f32) {
+        self.alpha_func = func;
+        self.alpha_reference = reference.clamp(0.0, 1.0);
+    }
+
     /// Set the NDC depth bias for subsequent draws (THRASH state 24).
     pub fn set_depth_bias(&mut self, bias: f32) {
         self.depth_bias = bias;
@@ -1221,6 +1238,9 @@ impl Renderer {
             data[28..32].copy_from_slice(&tint[3].to_le_bytes());
             // params.xyzw: x = depth bias
             data[32..36].copy_from_slice(&self.depth_bias.to_le_bytes());
+            data[36..40].copy_from_slice(&self.gamma.to_le_bytes());
+            data[40..44].copy_from_slice(&self.alpha_reference.to_le_bytes());
+            data[44..48].copy_from_slice(&(self.alpha_func as f32).to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),

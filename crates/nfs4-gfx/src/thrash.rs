@@ -171,6 +171,8 @@ pub mod state {
     pub const TOGGLE: u32 = 60;
     /// Depth bias, float bit pattern (vulkana depthBiasRaw / 32768).
     pub const DEPTH_BIAS: u32 = 24;
+    /// Alpha function (D3D CMP_* encoding).
+    pub const ALPHA_FUNC: u32 = 64;
     pub const ALPHA_TEST: u32 = 36;
     pub const ZWRITE: u32 = 57;
     /// Queried by the game for guard-band tuning.
@@ -424,6 +426,16 @@ impl ThrashDriver {
             state::CULL => self.state.cull = value != 0,
             state::FOG => self.state.fog = value != 0,
             state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
+            state::GAMMA => self.renderer.set_gamma(f32::from_bits(value)),
+            state::ALPHA_TEST => {
+                let func = if value != 0 { 7 } else { 0 };
+                self.renderer
+                    .set_alpha_test(func, self.get_state_f32(state::ALPHA_FUNC));
+            }
+            state::ALPHA_FUNC => {
+                let reference = self.get_state_f32(state::ALPHA_TEST);
+                self.renderer.set_alpha_test(value, reference);
+            }
             state::TEXTURE_FILTER => self.state.texture_filter_linear = value != 0,
             state::ALPHA_TEST => self.state.alpha_test = value != 0,
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
@@ -448,6 +460,11 @@ impl ThrashDriver {
             .get(&(state & 0xFFFF))
             .map(|v| v.as_f32())
             .unwrap_or(0.0)
+    }
+
+    /// Convenience wrapper for the alpha test (state 36=enable, 64=func).
+    pub fn set_alpha_test(&mut self, func: u32, reference: f32) {
+        self.renderer.set_alpha_test(func, reference);
     }
 
     /// Pipeline-relevant render state (vulkana keys pipelines by these four).

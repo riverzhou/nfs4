@@ -207,6 +207,8 @@ pub struct Engine {
     fog_enabled: bool,
     fog_mode: crate::scene::FogMode,
     fog_density: f32,
+    gamma: f32,
+    alpha_test: Option<(u32, f32)>,
     sky_enabled: bool,
     start: Instant,
     last_log: Instant,
@@ -260,6 +262,8 @@ impl Engine {
             fog_enabled: true,
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            gamma: 1.0,
+            alpha_test: None,
             sky_enabled: true,
             start: Instant::now(),
             last_log: Instant::now(),
@@ -463,6 +467,13 @@ impl Engine {
         };
         self.rvx.clear();
         self.scene.transform_into(&vp, lw, lh, fog, &mut self.rvx);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
+        match self.alpha_test {
+            Some((func, reference)) => self.thrash.set_alpha_test(func, reference),
+            None => self.thrash.set_alpha_test(0, 0.0),
+        }
+
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         log::debug!("vertices uploaded at {first_vertex}");
 
@@ -1040,6 +1051,12 @@ impl Engine {
     pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
+    }
+
+    /// Output gamma and optional alpha test (renderer states 46/36/64).
+    pub fn set_shading(&mut self, gamma: f32, alpha_test: Option<(u32, f32)>) {
+        self.gamma = gamma;
+        self.alpha_test = alpha_test;
     }
 
     pub fn set_environment(&mut self, fog: bool, sky: bool) {

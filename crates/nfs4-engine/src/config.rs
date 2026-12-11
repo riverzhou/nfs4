@@ -22,6 +22,23 @@ pub struct Config {
     pub debug: DebugConfig,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(default)]
+pub struct AlphaTestConfig {
+    /// D3D CMP function: 1 NEVER .. 8 ALWAYS (2 LESS, 7 GREATEREQUAL).
+    pub func: u32,
+    pub reference: f32,
+}
+
+impl Default for AlphaTestConfig {
+    fn default() -> Self {
+        Self {
+            func: 7,
+            reference: 0.5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct WindowConfig {
@@ -43,6 +60,10 @@ pub struct RenderConfig {
     pub fog_mode: crate::scene::FogMode,
     /// Exponential fog density (exp/exp2 only).
     pub fog_density: f32,
+    /// Output gamma (state 46); 1.0 = unchanged.
+    pub gamma: f32,
+    /// Optional alpha test (D3D CMP function 1..8 + reference 0..1).
+    pub alpha_test: Option<AlphaTestConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -114,6 +135,8 @@ impl Default for RenderConfig {
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            gamma: 1.0,
+            alpha_test: None,
         }
     }
 }

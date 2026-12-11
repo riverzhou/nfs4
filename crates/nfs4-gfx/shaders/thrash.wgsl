@@ -13,7 +13,7 @@ struct Push {
     viewport: vec2<f32>,
     _pad: vec2<f32>,
     tint: vec4<f32>,
-    /// x = depth bias in NDC (vulkana depthBiasRaw/32768), y..w reserved.
+    /// x = depth bias (NDC), y = gamma, z = alpha reference, w = alpha func.
     params: vec4<f32>,
 };
 
@@ -54,9 +54,37 @@ fn vs_main(in: VsIn) -> VsOut {
     return out;
 }
 
+fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
+    // D3D CMP_* encoding: 1 NEVER, 2 LESS, 3 EQUAL, 4 LESSEQUAL, 5 GREATER,
+    // 6 NOTEQUAL, 7 GREATEREQUAL, 8 ALWAYS.
+    switch func {
+        case 1u: { return false; }
+        case 2u: { return a < reference; }
+        case 3u: { return abs(a - reference) < 0.0001; }
+        case 4u: { return a <= reference; }
+        case 5u: { return a > reference; }
+        case 6u: { return abs(a - reference) >= 0.0001; }
+        case 7u: { return a >= reference; }
+        case 8u: { return true; }
+        default: { return true; }
+    }
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let t = textureSample(tex, samp, in.uv);
     let c = in.color * push.tint;
-    return vec4<f32>(t.rgb * c.rgb, t.a * c.a);
+    var rgb = t.rgb * c.rgb;
+    let a = t.a * c.a;
+    // Alpha test (vulkana push constants alphaTestFunc/Reference).
+    let func = u32(push.params.w);
+    if func != 0u && !alpha_pass(func, a, push.params.z) {
+        discard;
+    }
+    // Gamma (state 46, float bit pattern; 1.0 = off).
+    let gamma = push.params.y;
+    if gamma != 1.0 && gamma > 0.0 {
+        rgb = pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(gamma));
+    }
+    return vec4<f32>(rgb, a);
 }

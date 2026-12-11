@@ -48,7 +48,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ depth bias：state 24（float 位模式）→ UBO `params.x` → 顶点着色器 z 偏移；
   ZR 标线批次（ZR02..ZR40）自动加 8/32768；
 - ✅ 雾三模式（linear/exp/exp2，公式同 vulkana）：`render.fog_mode/fog_density`，CPU 逐顶点；
-- ⬜ alpha test、gamma（PushConstants 其余项）；
+- ✅ alpha test（func 1..8 + reference，Ubo params.z/w）与 gamma（params.y，pow）；
+- ⬜ PushConstants 完整 14 项（雾移入 shader）、管线缓存；
 - ⬜ 管线缓存 `(depth,zwrite,cull,blend)` 接入 renderer。
 
 ### R1 视觉正确性（进行中）
