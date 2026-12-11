@@ -42,20 +42,56 @@ impl Mesh {
         }
     }
 
-    /// Transform all vertices with `view_projection` into THRASH vertices.
-    pub fn transform_into(&self, vp: &Mat4, width: f32, height: f32, out: &mut Vec<Rvx>) {
+    /// Transform all vertices with `view_projection` into THRASH vertices,
+    /// optionally blending the vertex colour towards a fog colour by distance.
+    pub fn transform_into(
+        &self,
+        vp: &Mat4,
+        width: f32,
+        height: f32,
+        fog: Option<Fog>,
+        out: &mut Vec<Rvx>,
+    ) {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
             let clip = *vp * v.position.extend(1.0);
-            out.push(Rvx::from_clip(
-                clip, width, height, v.color, v.uv[0], v.uv[1],
-            ));
+            let mut color = v.color;
+            if let Some(f) = fog {
+                let d = (v.position - f.camera).length();
+                let t = ((d - f.start) / (f.end - f.start).max(1.0)).clamp(0.0, 1.0);
+                if t > 0.0 {
+                    color = lerp_color(color, f.color, t);
+                }
+            }
+            out.push(Rvx::from_clip(clip, width, height, color, v.uv[0], v.uv[1]));
         }
     }
 
     pub fn triangle_count(&self) -> usize {
         self.batches.iter().map(|b| b.indices.len() / 3).sum()
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Fog {
+    /// Camera position in world space.
+    pub camera: Vec3,
+    pub color: [f32; 3],
+    pub start: f32,
+    pub end: f32,
+}
+
+fn lerp_color(c: u32, target: [f32; 3], t: f32) -> u32 {
+    let ch = |shift: u32| -> u32 {
+        let a = ((c >> shift) & 0xFF) as f32 / 255.0;
+        let b = target[match shift {
+            16 => 0,
+            8 => 1,
+            _ => 2,
+        }];
+        (((a + (b - a) * t).clamp(0.0, 1.0)) * 255.0) as u32
+    };
+    (c & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
 }
 
 pub fn modulate(a: u32, b: u32) -> u32 {

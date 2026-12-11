@@ -17,7 +17,7 @@ use nfs4_gfx::thrash::{Rvx, Texture, ThrashDriver};
 use nfs4_vfs::GameData;
 
 use crate::camera::Camera;
-use crate::scene::{Batch, Mesh, SceneVertex};
+use crate::scene::{Batch, Fog, Mesh, SceneVertex};
 
 /// Per-frame input, already normalised by the platform layer.
 #[derive(Debug, Clone, Copy, Default)]
@@ -40,6 +40,8 @@ pub struct Engine {
     pub clear_color: u32,
     track_start: Option<(glam::Vec3, glam::Vec3)>,
     pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
+    sky: Option<Texture>,
+    env: Option<nfs4_assets::track::TrackEnv>,
     start: Instant,
     last_log: Instant,
     frames: u64,
@@ -73,6 +75,8 @@ impl Engine {
             clear_color: 0xFF_10_14_20,
             track_start: None,
             pending_rect: None,
+            sky: None,
+            env: None,
             start: Instant::now(),
             last_log: Instant::now(),
             frames: 0,
@@ -104,9 +108,34 @@ impl Engine {
         let (w, h) = self.thrash.extent();
         let aspect = w as f32 / h.max(1) as f32;
         let vp: Mat4 = self.camera.view_projection(aspect);
+        if let Some(sky) = self.sky {
+            self.thrash.set_texture(Some(sky));
+            self.thrash.state.depth_test = false;
+            self.thrash.draw_quad(
+                0.0,
+                0.0,
+                w as f32,
+                h as f32,
+                [0.0, 0.0, 1.0, 1.0],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+            self.thrash.state.depth_test = true;
+        }
+
+        let fog = self.env.map(|env| Fog {
+            camera: self.camera.position,
+            color: [
+                env.fog_color[0] as f32 / 255.0,
+                env.fog_color[1] as f32 / 255.0,
+                env.fog_color[2] as f32 / 255.0,
+            ],
+            start: 300.0,
+            end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
+        });
         self.rvx.clear();
         self.scene
-            .transform_into(&vp, w as f32, h as f32, &mut self.rvx);
+            .transform_into(&vp, w as f32, h as f32, fog, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         log::debug!("vertices uploaded at {first_vertex}");
 
@@ -226,7 +255,27 @@ impl Engine {
         }
         self.scene = mesh;
         self.textures = textures;
-        self.clear_color = 0xFF_10_14_20;
+        self.env = Some(assets.env);
+        let sky = assets.env;
+        self.clear_color = 0xFF00_0000
+            | ((sky.sky_bottom[0] as u32) << 16)
+            | ((sky.sky_bottom[1] as u32) << 8)
+            | sky.sky_bottom[2] as u32;
+        // Vertical sky gradient: top -> horizon colour.
+        let mut gradient = Vec::with_capacity(256 * 4);
+        for i in 0..256u32 {
+            let t = i as f32 / 255.0;
+            for c in 0..3 {
+                let a = sky.sky_top[c] as f32;
+                let b = sky.sky_bottom[c] as f32;
+                gradient.push((a + (b - a) * t) as u8);
+            }
+            gradient.push(255);
+        }
+        match self.thrash.alloc_texture(1, 256, &gradient) {
+            Ok(tex) => self.sky = Some(tex),
+            Err(e) => log::warn!("sky texture upload failed: {e}"),
+        }
         log::info!(
             "track scene: {} vertices, {} triangles, {} batches",
             self.scene.vertices.len(),

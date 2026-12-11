@@ -11,6 +11,7 @@ use nfs4_vfs::{decompress_qfs, is_qfs, GameData};
 
 use crate::frd::{self, Polygon, VRoad};
 use crate::fsh::{self, FshArchive};
+use crate::ini::Ini;
 use crate::AssetError;
 
 /// World units per texture repeat for the procedural UVs.
@@ -42,6 +43,29 @@ impl TrackMesh {
     }
 }
 
+/// Environment description parsed from `TR.INI` (day) or `TRN.INI` (night).
+#[derive(Debug, Clone, Copy)]
+pub struct TrackEnv {
+    pub sky_top: [u8; 3],
+    pub sky_bottom: [u8; 3],
+    pub fog_color: [u8; 3],
+    /// 0..100 as stored in the file.
+    pub fog_density: f32,
+    pub horizon_offset: f32,
+}
+
+impl Default for TrackEnv {
+    fn default() -> Self {
+        Self {
+            sky_top: [64, 30, 130],
+            sky_bottom: [30, 30, 60],
+            fog_color: [30, 30, 60],
+            fog_density: 50.0,
+            horizon_offset: 0.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TrackAssets {
     pub fsh: FshArchive,
@@ -49,6 +73,7 @@ pub struct TrackAssets {
     pub vroad: Vec<VRoad>,
     pub blocks: usize,
     pub objects: usize,
+    pub env: TrackEnv,
 }
 
 /// Load track `name` (e.g. `UK`) from `DATA/TRACKS/<name>/`.
@@ -65,6 +90,19 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         "track {name}: {} textures ({} decoded)",
         fsh.len(),
         fsh.decoded_count()
+    );
+
+    let env = game
+        .read(&format!("{dir}/TR.INI"))
+        .ok()
+        .map(|b| parse_env(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default();
+    log::info!(
+        "track {name}: sky {:?}..{:?}, fog {:?} density {}",
+        env.sky_top,
+        env.sky_bottom,
+        env.fog_color,
+        env.fog_density
     );
 
     let frd_bytes = game.read(&format!("{dir}/TR.FRD"))?;
@@ -142,7 +180,19 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         vroad: track.vroad,
         blocks: track.blocks.len(),
         objects,
+        env,
     })
+}
+
+fn parse_env(text: &str) -> TrackEnv {
+    let ini = Ini::parse(text);
+    let mut env = TrackEnv::default();
+    env.sky_top = ini.rgb("strip", "hrzSkyTopColor", env.sky_top);
+    env.sky_bottom = ini.rgb("strip", "hrzEarthBotColor", env.sky_bottom);
+    env.fog_color = ini.rgb("fog", "fogColor", env.fog_color);
+    env.fog_density = ini.f32("fog", "fogDensity", env.fog_density);
+    env.horizon_offset = ini.f32("strip", "hrzBottomYOff", 0.0);
+    env
 }
 
 fn emit_polygon(
