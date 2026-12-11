@@ -460,7 +460,8 @@ impl Renderer {
             .address_mode_v(vk::SamplerAddressMode::REPEAT)
             .address_mode_w(vk::SamplerAddressMode::REPEAT)
             .anisotropy_enable(false)
-            .max_lod(8.0);
+            .min_lod(0.0)
+            .max_lod(12.0);
         let default_sampler = device.create_sampler(&sampler_info, None)?;
 
         let mut renderer = Self {
@@ -547,6 +548,7 @@ impl Renderer {
             ));
         }
         unsafe {
+            let levels = 32 - width.max(height).leading_zeros();
             let image_info = vk::ImageCreateInfo::default()
                 .image_type(vk::ImageType::TYPE_2D)
                 .format(vk::Format::R8G8B8A8_UNORM)
@@ -555,11 +557,15 @@ impl Renderer {
                     height,
                     depth: 1,
                 })
-                .mip_levels(1)
+                .mip_levels(levels)
                 .array_layers(1)
                 .samples(vk::SampleCountFlags::TYPE_1)
                 .tiling(vk::ImageTiling::OPTIMAL)
-                .usage(vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST)
+                .usage(
+                    vk::ImageUsageFlags::SAMPLED
+                        | vk::ImageUsageFlags::TRANSFER_DST
+                        | vk::ImageUsageFlags::TRANSFER_SRC,
+                )
                 .sharing_mode(vk::SharingMode::EXCLUSIVE)
                 .initial_layout(vk::ImageLayout::UNDEFINED);
             let image = self.device.create_image(&image_info, None)?;
@@ -585,7 +591,7 @@ impl Renderer {
                     vk::ImageSubresourceRange::default()
                         .aspect_mask(vk::ImageAspectFlags::COLOR)
                         .base_mip_level(0)
-                        .level_count(1)
+                        .level_count(levels)
                         .base_array_layer(0)
                         .layer_count(1),
                 );
@@ -733,13 +739,84 @@ impl Renderer {
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
             &[region],
         );
-        transition_image(
+        // Generate the mip chain (linear blits) so distant track textures do
+        // not alias into noise.
+        let levels = 32 - width.max(height).leading_zeros();
+        transition_range(
             &self.device,
             cb,
             image,
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            0,
+            1,
+        );
+        let mut mip = 1u32;
+        while mip < levels {
+            transition_range(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::UNDEFINED,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                mip,
+                1,
+            );
+            let sw = (width >> (mip - 1)).max(1) as i32;
+            let sh = (height >> (mip - 1)).max(1) as i32;
+            let dw = (width >> mip).max(1) as i32;
+            let dh = (height >> mip).max(1) as i32;
+            let blit = vk::ImageBlit::default()
+                .src_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .mip_level(mip - 1)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .src_offsets([
+                    vk::Offset3D { x: 0, y: 0, z: 0 },
+                    vk::Offset3D { x: sw, y: sh, z: 1 },
+                ])
+                .dst_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .mip_level(mip)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .dst_offsets([
+                    vk::Offset3D { x: 0, y: 0, z: 0 },
+                    vk::Offset3D { x: dw, y: dh, z: 1 },
+                ]);
+            self.device.cmd_blit_image(
+                cb,
+                image,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                &[blit],
+                vk::Filter::LINEAR,
+            );
+            transition_range(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                mip,
+                1,
+            );
+            mip += 1;
+        }
+        transition_range(
+            &self.device,
+            cb,
+            image,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
             vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
-            range,
+            0,
+            levels,
         );
         self.device.end_command_buffer(cb)?;
         let cbs = [cb];
@@ -1781,6 +1858,43 @@ unsafe fn transition_image(
     device.cmd_pipeline_barrier(
         cb,
         vk::PipelineStageFlags::TOP_OF_PIPE,
+        vk::PipelineStageFlags::TRANSFER,
+        vk::DependencyFlags::empty(),
+        &[],
+        &[],
+        &[barrier],
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe fn transition_range(
+    device: &ash::Device,
+    cb: vk::CommandBuffer,
+    image: vk::Image,
+    from: vk::ImageLayout,
+    to: vk::ImageLayout,
+    base_mip: u32,
+    level_count: u32,
+) {
+    let barrier = vk::ImageMemoryBarrier::default()
+        .old_layout(from)
+        .new_layout(to)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .image(image)
+        .subresource_range(
+            vk::ImageSubresourceRange::default()
+                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                .base_mip_level(base_mip)
+                .level_count(level_count)
+                .base_array_layer(0)
+                .layer_count(1),
+        )
+        .src_access_mask(vk::AccessFlags::TRANSFER_READ)
+        .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE);
+    device.cmd_pipeline_barrier(
+        cb,
+        vk::PipelineStageFlags::TRANSFER,
         vk::PipelineStageFlags::TRANSFER,
         vk::DependencyFlags::empty(),
         &[],

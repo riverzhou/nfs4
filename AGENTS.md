@@ -120,8 +120,9 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    uniform ring 每帧 4096 draw，超限会丢 draw 并告警。
 5. **截图**：`--screenshot` 在同一条 command buffer 里把 swapchain image
    转到 `TRANSFER_SRC` 回读，再转回 `PRESENT_SRC`；PNG 通道序按 swapchain 格式翻转。
-6. 纹理目前无 mipmap（原版 FSH 单 mip），远距离会有摩尔纹；加 mip 需在
-   `create_texture` 生成链并改 sampler，属已知优化项。
+6. 纹理上传时自动生成 mip 链（linear blit，最多到 1x1），sampler 使用
+   mipmap linear / max_lod 12；FSH 源数据仍是单 mip，远景质量由此改善。
+   `tupdate`/`tupdaterect` 只更新 level 0，mip 链会暂时过期（HUD/贴图更新场景可接受）。
 
 ## 7. 资源层不变量
 
