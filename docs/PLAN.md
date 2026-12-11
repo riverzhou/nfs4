@@ -886,3 +886,11 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 
 - 修正 FINAL_REPORT：混响改为“Schroeder 已接、EAX 未做”；后视镜未达成项改为
   “独立深度/离屏 RT（已实时重绘）”；结论段同步。
+
+### 200 轮：收尾（最终）
+
+- 最终验证：verify exit 0、clippy 0 warning、73 tests、selftest PASS、工作区干净；
+- 结论：P1–P4 可玩可复现，P3 漂移/MicroTalk/混响与 P4 菜单/设置写回达成；
+  参考图 R1/R2/H1/T3 ✅，其余 🟡；P5 实机与回放/幽灵、CDB、音乐流式、EAX、
+  语音事件、建筑 LOD 未达成——**不声明完成**；
+- 接手入口见 `docs/HANDOVER.md`。
