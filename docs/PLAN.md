@@ -167,6 +167,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 4. 所有配置 YAML；INI 仅导入一次；
 5. 不提交游戏数据；不缩水功能。
 
+### 95 轮验收快照
+
+- 全链路 exit 0；15 个测试二进制、61 tests、selftest、verify（1,279 文件）、截图；
+- 代码 10,946 行 Rust / 123 提交。
+
 ### 91 轮验收快照
 
 - `scripts/verify_platform.sh E:/NFS4` exit 0（fmt/clippy/build/tests/selftest/verify/截图）；
