@@ -55,6 +55,9 @@ struct Args {
     /// Write the last presented frame to this PNG path.
     #[arg(long)]
     screenshot: Option<String>,
+    /// Debug: place the camera beside the spawned car.
+    #[arg(long, default_value_t = false)]
+    car_view: bool,
     /// Run the THRASH readback self-test (writerect -> readrect) and exit.
     #[arg(long, default_value_t = false)]
     selftest: bool,
@@ -145,7 +148,12 @@ fn main() -> Result<()> {
                 log::info!("loaded track {track}");
                 if !args.no_car {
                     match engine.spawn_car_at_start(data, &car) {
-                        Ok(()) => log::info!("spawned car {car}"),
+                        Ok(()) => {
+                            log::info!("spawned car {car}");
+                            if args.car_view {
+                                engine.view_car_side();
+                            }
+                        }
                         Err(e) => log::warn!("car {car} not spawned: {e:#}"),
                     }
                 }

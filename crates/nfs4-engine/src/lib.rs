@@ -47,6 +47,7 @@ pub struct Engine {
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
     pub demo_speed_kmh: f32,
+    last_car: Option<(glam::Vec3, f32)>,
     env: Option<nfs4_assets::track::TrackEnv>,
     fog_enabled: bool,
     sky_enabled: bool,
@@ -88,6 +89,7 @@ impl Engine {
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
+            last_car: None,
             env: None,
             fog_enabled: true,
             sky_enabled: true,
@@ -529,9 +531,7 @@ impl Engine {
                 self.scene.vertices.push(SceneVertex {
                     position: p,
                     normal: glam::Vec3::Y,
-                    // FCE UVs follow the D3D bottom-left convention; flip V to
-                    // match our top-left TGA upload.
-                    uv: [tri.uv[i][0], 1.0 - tri.uv[i][1]],
+                    uv: tri.uv[i],
                     color: 0xFFFF_FFFF,
                 });
             }
@@ -545,8 +545,20 @@ impl Engine {
             }
             added += 1;
         }
+        self.last_car = Some((position, yaw));
         log::info!("spawned car {name}: {added} triangles at {position:?}");
         Ok(())
+    }
+
+    /// Debug view: place the camera beside the last spawned car.
+    pub fn view_car_side(&mut self) {
+        let Some((pos, yaw)) = self.last_car else {
+            return;
+        };
+        let right = glam::Vec3::new(yaw.cos(), 0.0, yaw.sin());
+        self.camera.position = pos + right * 5.0 + glam::Vec3::Y * 1.6;
+        self.camera.yaw = yaw - std::f32::consts::FRAC_PI_2;
+        self.camera.pitch = -0.15;
     }
 
     /// Spawn `car` on the start line of the loaded track.
