@@ -473,7 +473,9 @@ impl ThrashDriver {
         ViewStateKey {
             depth: self.state.depth_test,
             zwrite: self.state.depth_write,
-            cull: self.state.cull,
+            // NFS4 winding is not consistent; keep culling off like the original
+            // single-pipeline backend did.
+            cull: false,
             blend: self.state.alpha_blend,
         }
     }

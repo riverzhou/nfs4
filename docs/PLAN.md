@@ -49,7 +49,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   ZR 标线批次（ZR02..ZR40）自动加 8/32768；
 - ✅ 雾三模式（linear/exp/exp2，公式同 vulkana）：`render.fog_mode/fog_density`，CPU 逐顶点；
 - ✅ alpha test（func 1..8 + reference，Ubo params.z/w）与 gamma（params.y，pow）；
-- ✅ 管线缓存：按 `ViewStateKey`（depth/zwrite/cull/blend）预建 16 条管线，draw 时选择；默认输出逐字节不变；
+- ✅ 管线缓存：按 `ViewStateKey`（depth/zwrite/cull/blend）预建 16 条管线，draw 时选择；
+  **cull 暂固定为 off**（NFS4 部分几何 winding 不一致，开启会破坏 selftest/画面），
+  等 winding 规则确认后再启用；默认输出逐字节不变；
 - ⬜ PushConstants 完整 14 项（雾移入 shader）；
 - ⬜ 管线缓存 `(depth,zwrite,cull,blend)` 接入 renderer。
 
