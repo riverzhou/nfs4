@@ -2515,7 +2515,7 @@ impl Engine {
 
             // Two-column layout: labels left, values right, one row per distinct
             // MNU y (buttons/cascades often share a y and collide otherwise).
-            let scale = (h / 480.0) * 0.62;
+            let scale = (h / 480.0) * 0.85;
             let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
             let is_footer = |label: &str| {
                 matches!(
@@ -2551,9 +2551,9 @@ impl Engine {
                     self.thrash.set_texture(Some(tex));
                     self.thrash.draw_quad(
                         36.0 * sx,
-                        ly - 4.0 * sy,
+                        ly - 3.0 * sy,
                         252.0 * sx,
-                        20.0 * sy,
+                        18.0 * sy,
                         [0.0, 0.0, 1.0, 1.0],
                         0xFFFF_FFFF,
                         [1.0; 4],
@@ -2563,9 +2563,9 @@ impl Engine {
                         self.thrash.set_texture(Some(ctex));
                         self.thrash.draw_quad(
                             40.0 * sx,
-                            ly - 0.5 * sy,
+                            ly + 0.5 * sy,
                             10.0 * sx,
-                            14.0 * sy,
+                            12.0 * sy,
                             [0.0, 0.0, 1.0, 1.0],
                             0xFFFF_FFFF,
                             [1.0; 4],
@@ -2573,8 +2573,10 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                // Bottom-align inside the capsule like the original buttons.
-                let text_y = ly + 16.0 * sy - self.text_height(scale) - 1.0 * sy;
+                // Centre on the glyph ink (FFN heights include padding), biased
+                // slightly down so labels sit on the capsule baseline.
+                let text_y =
+                    ly - 3.0 * sy + (18.0 * sy - self.text_height(scale) * 0.82) * 0.5 + 3.0 * sy;
                 self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
@@ -2614,9 +2616,9 @@ impl Engine {
                         self.thrash.set_texture(Some(ctex));
                         self.thrash.draw_quad(
                             (bx + 4.0) * sx,
-                            ly - 0.5 * sy,
+                            ly + 0.5 * sy,
                             10.0 * sx,
-                            14.0 * sy,
+                            12.0 * sy,
                             [0.0, 0.0, 1.0, 1.0],
                             0xFFFF_FFFF,
                             [1.0; 4],
@@ -2624,7 +2626,8 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
-                let text_y = ly + 16.0 * sy - self.text_height(scale) - 1.0 * sy;
+                let text_y =
+                    ly - 3.0 * sy + (18.0 * sy - self.text_height(scale) * 0.82) * 0.5 + 3.0 * sy;
                 self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
             }
             if let Some(index) = page.list_edit {
