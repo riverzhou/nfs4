@@ -138,7 +138,7 @@ impl sdl3::audio::AudioCallback<f32> for Callback {
         }
         // Verified via SDL_GetAudioStreamFormat: the stream is F32 stereo
         // (8 bytes per frame), so the request is expressed in those bytes.
-        let frames = (requested.max(0) as usize) / 8;
+        let frames = requested.max(0) as usize;
         let mut state = match self.state.lock() {
             Ok(s) => s,
             Err(_) => return,

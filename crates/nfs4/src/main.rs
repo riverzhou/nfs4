@@ -345,8 +345,11 @@ fn main() -> Result<()> {
     let mut frames = 0u64;
     let av_start = Instant::now();
     let mut av_max_drift_ms = 0.0f32;
+    let mut av_base: Option<(f32, f32)> = None;
     let mut log_timer = Instant::now();
 
+    let mut audio_wall = 0.0f64;
+    let mut audio_base: Option<(f64, u64)> = None;
     'run: loop {
         for event in pump.poll_iter() {
             match event {
@@ -418,6 +421,19 @@ fn main() -> Result<()> {
         input.up = axis(&keys, Keycode::Space, Keycode::LShift);
         input.boost = keys.contains(&Keycode::LShift) || keys.contains(&Keycode::RShift);
         engine.update(dt, &input);
+        audio_wall += dt as f64;
+        if let Some(frames) = engine.audio_frame_clock() {
+            let base = *audio_base.get_or_insert((audio_wall, frames));
+            if engine.frames_presented % 120 == 0 && engine.frames_presented > 0 {
+                let rate = cfg.audio.sample_rate as f64;
+                let drift_ms =
+                    ((audio_wall - base.0) * rate - (frames - base.1) as f64) / rate * 1000.0;
+                log::info!(
+                    "audio drift: {drift_ms:.1} ms (frame {})",
+                    engine.frames_presented
+                );
+            }
+        }
         if engine.quit_requested() {
             log::info!("quit requested from menu");
             break 'run;
@@ -465,7 +481,10 @@ fn main() -> Result<()> {
         if let Some(audio) = &audio_engine {
             let audio_s = audio.frame_clock() as f32 / audio.rate as f32;
             let video_s = av_start.elapsed().as_secs_f32();
-            let drift_ms = (video_s - audio_s).abs() * 1000.0;
+            // Compare deltas from the first sample so device warm-up latency
+            // (audio started before the loop) is not counted as drift.
+            let base = *av_base.get_or_insert((video_s, audio_s));
+            let drift_ms = (((video_s - base.0) - (audio_s - base.1)).abs()) * 1000.0;
             av_max_drift_ms = av_max_drift_ms.max(drift_ms);
         }
 

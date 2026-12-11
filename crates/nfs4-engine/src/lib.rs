@@ -2360,6 +2360,13 @@ impl Engine {
     }
 
     /// Current player-facing settings changed through menus.
+    /// Authoritative audio clock (frames rendered by the mixer).
+    pub fn audio_frame_clock(&self) -> Option<u64> {
+        self.audio
+            .as_ref()
+            .and_then(|a| a.lock().ok().map(|st| st.mixer.frame_clock))
+    }
+
     pub fn quit_requested(&self) -> bool {
         self.quit_requested
     }
