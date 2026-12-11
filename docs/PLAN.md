@@ -28,7 +28,7 @@
 
 | 项 | 交付 | 验收 |
 |---|---|---|
-| HUD 资产层 | `HUD.QFS`（24 张 ARGB8888）、`GAMEART/*.POS` 布局、FFN 字体 | POS 80 项解析 ✅；HUD1 精灵已按 4:3 绘制 ✅；FFN 字体待接 |
+| HUD 资产层 | `HUD.QFS`（24 张 ARGB8888）、`GAMEART/*.POS` 布局、FFN 字体 | POS 80 项解析 ✅；HUD1 精灵 4:3 绘制 ✅；FFN 640/ARIAL 解码 + 文本绘制 ✅；320 变体与指针/动态数值待接 |
 | HUD 比赛信息 | 圈速/名次/速度/转速/档位/后视镜/小地图/损坏 | 与 `docs/images/reference/uk_hud.jpg` 对照 |
 | 道路 UV | 从 `nfs4.exe` 绘制路径恢复；车道 bit11 语义 | 参考图路面/标线一致 |
 | 道具/LOD | FRD 对象、树木/护栏/路灯、LOD 切换 | 参考图场景完整 |

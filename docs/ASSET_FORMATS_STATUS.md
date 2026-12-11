@@ -83,7 +83,7 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 | Character encoding of `TEXT.*` | **VERIFIED** (single-byte, Latin-1/CP1252) | `TEXT.GER` string 1 = `Aufhängung` (`0xE4` = `a-diaeresis`), `TEXT.ITA` = `Sospensioni  `, `TEXT.SWE` = `Fjädring`; no multi-byte sequences anywhere |
 | `MENUS\*.MNU` | **VERIFIED (text)** | CRLF INI with `[title]/[button]/[image]/[vidwall]` |
 | `GAMEART\*.POS` | **VERIFIED (text)** | named HUD rects in normalised coords |
-| `FFN` (`FNTF`) fonts | INFERRED (layout) | `magic`/`size` confirmed; glyph table not decoded |
+| `FFN` (`FNTF`) fonts | **VERIFIED (640/ARIAL)** | `FNTF` + atlas header `0x7A` + 224 glyph records (11 B each) + 4bpp atlas; `nfs4-assets::ffn` renders `LAP 1/2 120` correctly, `ffn-text` tool; 320.FFN header variant still unsupported |
 | `.FCE` "font" claim | **DISPROVED** | the 10 loose `.FCE` are 3D prop meshes (they carry vertex/normal/triangle tables); fonts are `.FFN` |
 | `TEXT\*.CDB` (`CIRCDEF`, `TIERDEF`) | **UNKNOWN** | `u32 4` / `u32 2` then fixed-size records; not decoded |
 | `TEXT\MAM.DAT` / `MAN.DAT` | **UNKNOWN** | 109/132 B, mixed text; not decoded |

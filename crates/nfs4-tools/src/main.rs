@@ -62,6 +62,12 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Dump a HUD layout file (`*.POS`).
     PosDump { file: PathBuf },
+    /// Render text with a FNTF font to PNG.
+    FfnText {
+        font: PathBuf,
+        text: String,
+        out: PathBuf,
+    },
     /// Dump a localisation table (`TEXT.ENG`, ...) to text.
     TextDump {
         game: PathBuf,
@@ -86,6 +92,7 @@ fn main() -> Result<()> {
         Cmd::Verify { game } => verify(&game),
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
+        Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),
         Cmd::BnkWav {
             file,
             slot,
@@ -409,6 +416,33 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+fn ffn_text(font: &Path, text: &str, out: &Path) -> Result<()> {
+    let bytes = std::fs::read(font)?;
+    let ffn = nfs4_assets::ffn::parse(&bytes)?;
+    let (rgba, w, h) = ffn.render(text);
+    // Composite onto a dark background so the alpha glyphs are visible in PNG.
+    let mut canvas = vec![0u8; rgba.len()];
+    for (dst, src) in canvas.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
+        let a = src[3] as u32;
+        for c in 0..3 {
+            dst[c] = ((src[c] as u32 * a + 24 * (255 - a)) / 255) as u8;
+        }
+        dst[3] = 255;
+    }
+    write_png(out, w, h, &canvas)?;
+    println!(
+        "{}: {} glyphs, atlas {}x{}, rendered {text:?} -> {} ({}x{})",
+        font.display(),
+        ffn.glyphs.len(),
+        ffn.atlas_width,
+        ffn.atlas_height,
+        out.display(),
+        w,
+        h
+    );
+    Ok(())
+}
+
 fn pos_dump(path: &Path) -> Result<()> {
     let text = std::fs::read_to_string(path)?;
     let layout = nfs4_assets::pos::parse(&text)?;
@@ -539,6 +573,10 @@ fn verify(game: &Path) -> Result<()> {
                     }
                 }
             }
+            "ffn" => match read_parse(path, nfs4_assets::ffn::parse) {
+                Ok(f) => *stats.entry("ffn-glyphs").or_default() += f.glyphs.len(),
+                Err(err) => errors.push(format!("{name}: {err}")),
+            },
             "fsh" => match read_parse(path, fsh::parse) {
                 Ok(f) => *stats.entry("fsh").or_default() += f.len(),
                 Err(err) => errors.push(format!("{name}: {err}")),

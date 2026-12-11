@@ -13,6 +13,7 @@
 pub mod audio;
 pub mod car;
 pub mod fce;
+pub mod ffn;
 pub mod frd;
 pub mod fsh;
 pub mod hud;

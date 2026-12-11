@@ -309,14 +309,72 @@ impl Engine {
                 Err(e) => log::warn!("HUD sprite {} upload failed: {e}", image.name),
             }
         }
+        let font =
+            data.read("DATA/GAMEART/640.FFN")
+                .ok()
+                .and_then(|bytes| match nfs4_assets::ffn::parse(&bytes) {
+                    Ok(ffn) => match self.thrash.alloc_texture(
+                        ffn.atlas_width,
+                        ffn.atlas_height,
+                        &ffn.atlas_rgba(),
+                    ) {
+                        Ok(texture) => Some((ffn, texture)),
+                        Err(e) => {
+                            log::warn!("HUD font upload failed: {e}");
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        log::warn!("HUD font parse failed: {e}");
+                        None
+                    }
+                });
         self.hud = Some(HudTextures {
             sprites,
             layout: hud.layout,
+            font: font.map(|(ffn, texture)| HudFont { ffn, texture }),
         });
         log::info!(
             "HUD ready: {} sprites",
             self.hud.as_ref().unwrap().sprites.len()
         );
+    }
+
+    fn draw_text(&mut self, text: &str, x: f32, y: f32, scale: f32, color: u32) -> Result<()> {
+        let Some(font) = &self.hud else { return Ok(()) };
+        let Some(font_data) = &font.font else {
+            return Ok(());
+        };
+        let aw = font_data.ffn.atlas_width as f32;
+        let ah = font_data.ffn.atlas_height as f32;
+        let mut pen = x;
+        for ch in text.chars() {
+            let Some(g) = font_data.ffn.glyph(ch) else {
+                continue;
+            };
+            if g.width == 0 || g.height == 0 {
+                pen += g.advance as f32 * scale;
+                continue;
+            }
+            let uv = [
+                g.x as f32 / aw,
+                g.y as f32 / ah,
+                (g.x as f32 + g.width as f32) / aw,
+                (g.y as f32 + g.height as f32) / ah,
+            ];
+            self.thrash.set_texture(Some(font_data.texture));
+            self.thrash.draw_quad(
+                pen,
+                y,
+                g.width as f32 * scale,
+                g.height as f32 * scale,
+                uv,
+                color,
+                [1.0; 4],
+            )?;
+            pen += g.advance as f32 * scale;
+        }
+        Ok(())
     }
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
@@ -342,6 +400,31 @@ impl Engine {
                 0xFFFF_FFFF,
                 [1.0; 4],
             )?;
+        }
+        let scale = h / 480.0;
+        let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
+        if let Some(times) = hud.layout.get("Times") {
+            texts.push((
+                "1/2".into(),
+                times.x * w + 0.02 * w,
+                times.y * h + 0.03 * h,
+                scale * 0.5,
+                0xFFFF_FFFF,
+            ));
+        }
+        if let Some(speed) = hud.layout.get("BigSpeedometer") {
+            texts.push((
+                "0".into(),
+                (speed.x + speed.width * 0.62) * w,
+                (speed.y + speed.height * 0.55) * h,
+                scale * 0.55,
+                0xFFFF_FFFF,
+            ));
+        }
+        self.thrash.state.depth_test = true;
+        drop(hud);
+        for (text, x, y, s, color) in texts {
+            self.draw_text(&text, x, y, s, color)?;
         }
         self.thrash.state.depth_test = true;
         Ok(())
@@ -508,6 +591,12 @@ fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha:
 struct HudTextures {
     sprites: std::collections::HashMap<String, (Texture, u32, u32)>,
     layout: nfs4_assets::pos::PosLayout,
+    font: Option<HudFont>,
+}
+
+struct HudFont {
+    ffn: nfs4_assets::ffn::Ffn,
+    texture: Texture,
 }
 
 const HUD_MAP: &[(&str, &str)] = &[
