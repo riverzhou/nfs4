@@ -256,6 +256,8 @@ pub struct Engine {
     pub start_s: f32,
     menu_lines: Vec<String>,
     menu_page: Option<MenuPage>,
+    show_opponent_list: bool,
+    pending_menu_choice: Option<(String, usize)>,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
     menu_language: String,
@@ -340,6 +342,8 @@ impl Engine {
             start_s: 0.0,
             menu_lines: Vec::new(),
             menu_page: None,
+            show_opponent_list: true,
+            pending_menu_choice: None,
             menu_data: None,
             texts: None,
             menu_language: "ENG".into(),
@@ -750,6 +754,9 @@ impl Engine {
 
     pub fn update(&mut self, dt: f32, input: &Input) {
         self.race.time += dt;
+        if let Some((list, choice)) = self.pending_menu_choice.take() {
+            self.apply_menu_choice(&list, choice);
+        }
         if self.drive_mode {
             self.update_drive(dt, input);
             self.update_rivals(dt);
@@ -1331,6 +1338,9 @@ impl Engine {
     }
 
     fn draw_opponent_list(&mut self, w: f32, h: f32) -> Result<()> {
+        if !self.show_opponent_list {
+            return Ok(());
+        }
         // POS ships OpponentList with zero size, so use the reference layout
         // (bottom-left, nine rows) — INFERRED.
         let (x, y, row_h) = (w * 0.01, h * 0.55, h * 0.045);
@@ -1986,7 +1996,13 @@ impl Engine {
                         }
                     }
                 }
-                MenuKey::Confirm | MenuKey::Cancel => page.list_edit = None,
+                MenuKey::Confirm => {
+                    if let Some(w) = page.widgets.get(index) {
+                        self.pending_menu_choice = Some((w.listname.clone(), w.choice));
+                    }
+                    page.list_edit = None;
+                }
+                MenuKey::Cancel => page.list_edit = None,
                 _ => {}
             }
             return true;
@@ -2047,6 +2063,27 @@ impl Engine {
             }
         }
         true
+    }
+
+    /// Apply an option-list choice to the running game (persistence to YAML is
+    /// still TODO for the fields that are not exposed as config yet).
+    fn apply_menu_choice(&mut self, list: &str, choice: usize) {
+        match list.to_ascii_lowercase().as_str() {
+            "foglist" => {
+                self.fog_enabled = choice != 1;
+                self.set_gpu_fog(true);
+                log::info!("menu: fog -> {} (choice {choice})", self.fog_enabled);
+            }
+            "hudonofflist" => {
+                self.show_hud = choice == 0;
+                log::info!("menu: hud -> {}", self.show_hud);
+            }
+            "opponentlist" => {
+                self.show_opponent_list = choice == 0;
+                log::info!("menu: opponent list -> {}", self.show_opponent_list);
+            }
+            other => log::info!("menu: {other} = {choice} (not mapped to config yet)"),
+        }
     }
 
     /// Show a full-screen text overlay (empty = no menu).

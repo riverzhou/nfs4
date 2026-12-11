@@ -386,3 +386,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 菜单：确认打开选项浮层（Off/On 等真实文本），上下选择、确认写入当前值并关闭；
   行尾显示当前值（Lens flare: Off / Fog: Off）；
 - 截图 `docs/images/menu_options.png`。
+
+### 142 轮：菜单选项生效
+
+- 选项确认后经 `pending_menu_choice` 延迟应用到引擎（避免借用冲突）：
+  - `foglist` → 开关雾；
+  - `hudonofflist` → 显示/隐藏 HUD；
+  - `opponentlist` → 显示/隐藏对手列表；
+  - 其他列表记录日志（未映射到配置）；
+- 仍未做：写回 YAML 持久化、真实设置项（三缓冲/视角/音效等）。
