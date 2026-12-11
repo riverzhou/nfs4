@@ -11,9 +11,11 @@
 //! * [`fce`], [`audio`] — cars and sounds (later milestones).
 
 pub mod audio;
+pub mod car;
 pub mod fce;
 pub mod frd;
 pub mod fsh;
+pub mod tga;
 pub mod track;
 
 pub use nfs4_vfs::{decompress_qfs, is_qfs};

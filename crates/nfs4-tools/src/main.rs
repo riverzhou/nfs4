@@ -32,6 +32,8 @@ enum Cmd {
     FshPng { input: PathBuf, out: PathBuf },
     /// Print track statistics (blocks, triangles, textures).
     TrackInfo { game: PathBuf, track: String },
+    /// Print car mesh / texture statistics.
+    CarInfo { game: PathBuf, car: String },
 }
 
 fn main() -> Result<()> {
@@ -41,6 +43,7 @@ fn main() -> Result<()> {
         Cmd::VivExtract { viv, out } => viv_extract(&viv, &out),
         Cmd::FshPng { input, out } => fsh_png(&input, &out),
         Cmd::TrackInfo { game, track } => track_info(&game, &track),
+        Cmd::CarInfo { game, car } => car_info(&game, &car),
     }
 }
 
@@ -135,6 +138,40 @@ fn track_info(game: &Path, name: &str) -> Result<()> {
     }
     if tris == 0 {
         bail!("track parsed but produced no triangles");
+    }
+    Ok(())
+}
+
+fn car_info(game: &Path, name: &str) -> Result<()> {
+    let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
+    let car = nfs4_assets::car::load(&data, name)?;
+    println!("car {name}");
+    println!("  triangles:     {}", car.fce.triangles.len());
+    println!("  vertices:      {}", car.fce.vertices.len());
+    println!("  parts:         {}", car.fce.parts.len());
+    println!("  dummies:       {}", car.fce.dummies.len());
+    println!(
+        "  texture pages: {:?}",
+        car.textures.keys().collect::<Vec<_>>()
+    );
+    for (page, tex) in &car.textures {
+        println!("    page {page}: {}x{}", tex.width, tex.height);
+    }
+    for part in car.fce.parts.iter().take(8) {
+        println!(
+            "    part {:<12} verts {:>4} tris {:>4}",
+            part.name, part.vertex_count, part.triangle_count
+        );
+    }
+    if let Some(carp) = &car.carp {
+        for id in [0u32, 2, 14] {
+            if let Some(v) = nfs4_assets::car::carp_value(carp, id) {
+                println!("  carp[{id}]:      {v}");
+            }
+        }
+    }
+    if car.fce.triangles.is_empty() {
+        bail!("car parsed but has no triangles");
     }
     Ok(())
 }

@@ -180,6 +180,7 @@ impl Renderer {
     unsafe fn new_inner(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
         let entry = load_vulkan_entry()?;
 
+        #[allow(unused_mut)]
         let mut extension_names: Vec<CString> = window
             .vulkan_instance_extensions()
             .context("SDL_Vulkan_GetInstanceExtensions")?

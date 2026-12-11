@@ -139,7 +139,7 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 2. THRASH 完整面：`clip`/`lockwindow`/`readrect`/`writerect`/`tupdate`/`tupdaterect`、
    `treset`、guard band；用 `vulkana.dll` 的 48 导出与 AZHS 头文件对齐。
 3. 赛道表现：TR.INI 雾/云/太阳、天空、道具动画、LOD；修正 UV（IDA 反编译绘制路径）。
-4. 车辆：FCE 渲染 + `carp.txt` 参数 + OpenNFS 物理移植（64 Hz/32 Hz/48 Hz 分层）。
+4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。
 5. 音频：EA ADPCM → MicroTalk；SDL3 音频回调；BNK/ASF 索引。
 6. 平台：macOS 26 + KosmicKrisp 实机、Ubuntu 26.04 + lavapipe CI 截图回归。
 

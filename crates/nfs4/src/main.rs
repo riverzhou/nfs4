@@ -30,6 +30,12 @@ struct Args {
     /// Track to load (DIR name under DATA/TRACKS, e.g. AQUATICA).
     #[arg(long, short = 't')]
     track: Option<String>,
+    /// Car to spawn on the start line (DIR name under DATA/CARS, e.g. B911).
+    #[arg(long, default_value = "B911")]
+    car: String,
+    /// Do not spawn a car.
+    #[arg(long, default_value_t = false)]
+    no_car: bool,
     /// Window width.
     #[arg(long, default_value_t = 1280)]
     width: u32,
@@ -102,7 +108,15 @@ fn main() -> Result<()> {
 
     if let (Some(data), Some(track)) = (&data, &args.track) {
         match engine.load_track(data, track) {
-            Ok(()) => log::info!("loaded track {track}"),
+            Ok(()) => {
+                log::info!("loaded track {track}");
+                if !args.no_car {
+                    match engine.spawn_car_at_start(data, &args.car) {
+                        Ok(()) => log::info!("spawned car {}", args.car),
+                        Err(e) => log::warn!("car {} not spawned: {e:#}", args.car),
+                    }
+                }
+            }
             Err(e) => log::error!("track {track} failed to load: {e:#}"),
         }
     }

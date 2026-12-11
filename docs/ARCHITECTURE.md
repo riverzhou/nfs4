@@ -87,6 +87,9 @@ engine::Mesh { vertices, batches }
   └─ 每帧 transform_into → Vec<Rvx> → thrash
 ```
 
+车辆：`DATA/CARS/<name>/CAR.VIV` → `car.fce`（FCE 网格）+ `carNN.tga`（车漆）
+→ 按 `texture_page` 分桶 → `spawn_car` 以 yaw+lift 变换后追加进同一场景。
+
 对象（`XObjChunk`）按类型 2/4（静态）加入网格；类型 3（动画）与 6（特殊物理块）
 目前只解析跳过，保留扩展点。
 

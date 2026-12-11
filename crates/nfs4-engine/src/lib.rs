@@ -38,6 +38,7 @@ pub struct Engine {
     rvx: Vec<Rvx>,
     pub show_hud: bool,
     pub clear_color: u32,
+    track_start: Option<(glam::Vec3, glam::Vec3)>,
     start: Instant,
     last_log: Instant,
     frames: u64,
@@ -69,6 +70,7 @@ impl Engine {
             rvx: Vec::new(),
             show_hud: true,
             clear_color: 0xFF_10_14_20,
+            track_start: None,
             start: Instant::now(),
             last_log: Instant::now(),
             frames: 0,
@@ -205,6 +207,10 @@ impl Engine {
             .collect();
 
         if let Some(start) = assets.vroad.first() {
+            self.track_start = Some((
+                glam::Vec3::from_array(start.ref_pt),
+                glam::Vec3::from_array(start.forward),
+            ));
             let f = glam::Vec3::from_array(start.forward);
             let pos =
                 glam::Vec3::from_array(start.ref_pt) + glam::Vec3::from_array(start.normal) * 1.2;
@@ -222,6 +228,79 @@ impl Engine {
             self.scene.batches.len()
         );
         Ok(())
+    }
+
+    /// Place a car mesh at `position`, facing `yaw` radians around +Y.
+    pub fn spawn_car(
+        &mut self,
+        data: &GameData,
+        name: &str,
+        position: glam::Vec3,
+        yaw: f32,
+    ) -> Result<()> {
+        let car = nfs4_assets::car::load(data, name)?;
+        for (page, image) in &car.textures {
+            match self
+                .thrash
+                .alloc_texture(image.width, image.height, &image.rgba)
+            {
+                Ok(tex) => {
+                    self.textures.insert(format!("car:{page}"), tex);
+                }
+                Err(e) => log::warn!("car texture page {page} upload failed: {e}"),
+            }
+        }
+
+        let model = glam::Mat4::from_rotation_y(yaw);
+        // FCE vertices are centred on the model; lift the car so its lowest
+        // vertex (the tyres) sits on the road surface.
+        let lift = -car
+            .fce
+            .vertices
+            .iter()
+            .map(|v| v[1])
+            .fold(f32::INFINITY, f32::min);
+        let position = position + glam::Vec3::Y * lift;
+        let mut added = 0usize;
+        for tri in &car.fce.triangles {
+            let key = format!("car:{}", tri.texture_page);
+            if !self.textures.contains_key(&key) {
+                continue;
+            }
+            let base = self.scene.vertices.len() as u32;
+            for (i, &vi) in tri.v.iter().enumerate() {
+                let p = model
+                    .transform_point3(glam::Vec3::from_array(car.fce.vertices[vi as usize]))
+                    + position;
+                self.scene.vertices.push(SceneVertex {
+                    position: p,
+                    normal: glam::Vec3::Y,
+                    uv: tri.uv[i],
+                    color: 0xFFFF_FFFF,
+                });
+            }
+            if let Some(batch) = self.scene.batches.iter_mut().find(|b| b.texture == key) {
+                batch.indices.extend_from_slice(&[base, base + 1, base + 2]);
+            } else {
+                self.scene.batches.push(Batch {
+                    texture: key,
+                    indices: vec![base, base + 1, base + 2],
+                });
+            }
+            added += 1;
+        }
+        log::info!("spawned car {name}: {added} triangles at {position:?}");
+        Ok(())
+    }
+
+    /// Spawn `car` on the start line of the loaded track.
+    pub fn spawn_car_at_start(&mut self, data: &GameData, car: &str) -> Result<()> {
+        let (ref_pt, forward) = self
+            .track_start
+            .ok_or_else(|| anyhow::anyhow!("no track loaded"))?;
+        let yaw = forward.x.atan2(forward.z);
+        let position = ref_pt + forward * 8.0 + glam::Vec3::Y * 0.05;
+        self.spawn_car(data, car, position, yaw)
     }
 
     pub fn request_capture(&mut self, path: impl Into<std::path::PathBuf>) {

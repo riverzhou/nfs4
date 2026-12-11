@@ -9,9 +9,10 @@
 > **本项目不附带任何 EA 游戏数据。** 需要你自己合法持有的 NFS4 安装目录（含 `DATA/`）。
 > 仓库里的 `re/ida/bin/nfs4.exe`、`eacsnd.dll` 等仅是本机分析用的临时副本，已被 `.gitignore` 排除。
 
-![UK 赛道：由原版 TR.FRD + TR0.QFS 实时加载并用 Vulkan THRASH 驱动渲染](docs/images/uk_track.png)
+![UK 赛道 + B911：原版 TR.FRD/TR0.QFS + CAR.VIV 实时加载，Vulkan THRASH 渲染](docs/images/uk_car.png)
 
-*上图不是截图重制：52,795 个三角形与 169 张 FSH 纹理全部来自 `E:\NFS4\DATA\TRACKS\UK`，
+*上图不是截图重制：赛道 52,795 个三角形 / 169 张 FSH 纹理来自 `E:\NFS4\DATA\TRACKS\UK`，
+B911 车身的 1,818 个三角形与 `car00.tga` 车漆来自 `DATA\CARS\B911\CAR.VIV`，
 经本项目 Rust 解析器解码后由自写 Vulkan 管线绘制（1280×720，未经后期处理）。*
 
 ---
@@ -20,8 +21,10 @@
 
 ```bat
 :: Windows（需要已安装 Rust + MSVC + CMake；首次构建会从源码编译 SDL3）
-cargo run --release -- --game E:\NFS4 --track UK
+cargo run --release -- --game E:\NFS4 --track UK --car B911
 ```
+
+`--car <NAME>` 选择 `DATA/CARS/<NAME>` 的车辆（默认 `B911`），`--no-car` 关闭。
 
 ```bash
 # Linux / macOS
@@ -38,6 +41,7 @@ cargo run --release -- --game /path/to/NFS4 --track UK
 | `F11` | 全屏切换 |
 | `Esc` | 退出 |
 | `--frames N --screenshot out.png` | 渲染 N 帧后把最后一帧写成 PNG（CI/验收入口） |
+| `--car B911` / `--no-car` | 在起点生成原版车辆 / 关闭车辆 |
 
 资源验收 CLI（`cargo run -p nfs4-tools -- ...`）：
 
@@ -46,6 +50,7 @@ nfs4-tools viv-list E:/NFS4/DATA/CARS/B911/CAR.VIV
 nfs4-tools viv-extract E:/NFS4/DATA/CARS/B911/CAR.VIV build/b911
 nfs4-tools fsh-png E:/NFS4/DATA/TRACKS/UK/TR0.QFS build/uk_tex
 nfs4-tools track-info E:/NFS4 UK
+nfs4-tools car-info E:/NFS4 B911
 ```
 
 不带 `--track` 时进入内置的棋盘格调试场景；带 `--track` 但没有找到游戏目录时只打印警告并回退。
@@ -66,8 +71,8 @@ nfs4-tools track-info E:/NFS4 UK
 | QFS 解压 | ✅ 已实现 | 317/331 个 `.QFS`（其余是占位/非 QFS），LZ77 变体 |
 | FSH 纹理 | ✅ 已实现 | `SHPI`，5 种像素格式 + ARGB1555 调色板；UK 169/169 张解码并上传 |
 | TR.FRD 赛道几何 | ✅ 已实现 | 29/29 文件解析到精确 EOF；UK 27,093 多边形 → 52,795 三角形、124 个纹理批次 |
-| FCE 车辆网格 | 🟡 部分 | 头/顶点/法线/三角形/部件/悬挂点解析已实现（`nfs4-assets::fce`），尚未接入渲染与车辆选择 |
-| 赛道/车辆渲染 | 🟡 部分 | 赛道全量渲染（车道多边形纹理语义未明，暂跳过）；车辆、道具动画、天空/雾/云尚未接线 |
+| FCE 车辆网格 | 🟡 部分 | 解析 + 车漆 TGA 已完成，B911 车身已渲染到赛道（1,818 三角形）；轮/内饰/损伤/LOD/多涂装切换待接线 |
+| 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身渲染；车道多边形纹理语义未明（跳过），道具动画、天空/雾/云尚未接线 |
 | 车辆物理 / AI | ❌ 未开始 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK/ASF 容器与 EA ADPCM 验证于研究原型；Rust 端仅有容器骨架，MicroTalk 未移植 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
