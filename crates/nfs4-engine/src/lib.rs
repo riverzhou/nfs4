@@ -436,7 +436,7 @@ impl Engine {
             if let Some(car) = self.car.as_mut() {
                 let rpos = p + right * r.lane;
                 let d = glam::Vec2::new(rpos.x - car.pos.x, rpos.z - car.pos.z).length();
-                if d < 2.4 {
+                if d < 6.0 && obb_overlap(car.pos, car.yaw, rpos, r.yaw, 2.2, 0.9) {
                     r.s -= (2.4 - d) * 0.8;
                     let side = if r.lane >= 0.0 { 1.0 } else { -1.0 };
                     let mag = (r.lane.abs() + 0.15).clamp(1.0, 3.2);
@@ -564,7 +564,7 @@ impl Engine {
             (spline.pts.get(idx), spline.walls.get(idx))
         {
             let lat = (car.pos - *refp).dot(*right_v);
-            let limit = if lat < 0.0 { *lw } else { *rw } - 0.6;
+            let limit = if lat < 0.0 { *lw } else { *rw } - 0.95;
             if lat.abs() > limit {
                 let clamped = *refp + *right_v * lat.signum() * limit;
                 car.pos.x = clamped.x;
@@ -2202,6 +2202,35 @@ fn prettify_symbol(symbol: &str) -> String {
     out
 }
 
+/// 2D oriented-box overlap test for car vs car (SAT). Returns true when the
+/// boxes (half_len along heading, half_wid across) intersect.
+fn obb_overlap(
+    a_pos: glam::Vec3,
+    a_yaw: f32,
+    b_pos: glam::Vec3,
+    b_yaw: f32,
+    half_len: f32,
+    half_wid: f32,
+) -> bool {
+    let d = glam::Vec2::new(b_pos.x - a_pos.x, b_pos.z - a_pos.z);
+    let axes = [
+        glam::Vec2::new(a_yaw.sin(), a_yaw.cos()),
+        glam::Vec2::new(a_yaw.cos(), -a_yaw.sin()),
+        glam::Vec2::new(b_yaw.sin(), b_yaw.cos()),
+        glam::Vec2::new(b_yaw.cos(), -b_yaw.sin()),
+    ];
+    for axis in axes {
+        let ra = half_len * (a_yaw.sin() * axis.x + a_yaw.cos() * axis.y).abs()
+            + half_wid * (a_yaw.cos() * axis.x - a_yaw.sin() * axis.y).abs();
+        let rb = half_len * (b_yaw.sin() * axis.x + b_yaw.cos() * axis.y).abs()
+            + half_wid * (b_yaw.cos() * axis.x - b_yaw.sin() * axis.y).abs();
+        if d.dot(axis).abs() > ra + rb {
+            return false;
+        }
+    }
+    true
+}
+
 /// Longitudinal slip ratio: how much the driven wheels spin faster than the
 /// road speed under full throttle at low speed (0 = grip, 1 = full wheelspin).
 fn longitudinal_slip(speed: f32, throttle: f32, max_speed: f32) -> f32 {
@@ -2390,6 +2419,21 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn car_boxes_overlap_only_when_close() {
+        let p = glam::Vec3::new(0.0, 0.0, 0.0);
+        assert!(obb_overlap(p, 0.0, p + glam::Vec3::Z * 2.0, 0.0, 2.2, 0.9));
+        assert!(!obb_overlap(
+            p,
+            0.0,
+            p + glam::Vec3::Z * 10.0,
+            0.0,
+            2.2,
+            0.9
+        ));
+        assert!(!obb_overlap(p, 0.0, p + glam::Vec3::X * 4.0, 0.0, 2.2, 0.9));
+    }
 
     #[test]
     fn wheelspin_only_at_low_speed() {
