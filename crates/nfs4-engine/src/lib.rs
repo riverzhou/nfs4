@@ -256,6 +256,8 @@ pub struct Engine {
     texts: Option<nfs4_assets::text::Localization>,
     rivals: Vec<Rival>,
     traffic: Vec<Rival>,
+    police: Option<Rival>,
+    police_pos: glam::Vec3,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
     tunnel_lights: Vec<(glam::Vec3, u32)>,
@@ -335,6 +337,8 @@ impl Engine {
             texts: None,
             rivals: Vec::new(),
             traffic: Vec::new(),
+            police: None,
+            police_pos: glam::Vec3::ZERO,
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
             tunnel_lights: Vec::new(),
@@ -424,6 +428,25 @@ impl Engine {
             .map(|c| sp.arc[sp.nearest_index(c.pos)])
             .unwrap_or(0.0);
         let player_speed = self.car.as_ref().map(|c| c.speed).unwrap_or(0.0);
+        if let Some(cop) = self.police.as_mut() {
+            let total = sp.total();
+            let target_speed = self
+                .car
+                .as_ref()
+                .map(|c| c.speed + 6.0)
+                .unwrap_or(50.0)
+                .clamp(20.0, 95.0);
+            cop.speed += (target_speed - cop.speed).clamp(-20.0, 20.0) * dt.min(0.1);
+            cop.s = (cop.s + cop.speed * dt) % total;
+            let (p, right, f) = sp.sample(cop.s);
+            cop.yaw = f.x.atan2(-f.z);
+            if let Some(car) = self.car.as_ref() {
+                let lateral = (car.pos - p).dot(right);
+                let want = (lateral.signum() * 1.75).clamp(-3.5, 3.5);
+                cop.lane += (want - cop.lane) * (1.0 - (-3.0 * dt).exp());
+            }
+            self.police_pos = p + right * cop.lane;
+        }
         for r in &mut self.traffic {
             r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
             let (p, right, f) = sp.sample(r.s);
@@ -882,11 +905,40 @@ impl Engine {
         }
 
         self.draw_tunnel_lights(&vp, lw, lh)?;
+        if let Some(cop) = &self.police {
+            let t = self.race.time * 4.0;
+            let phase = (t as u32) % 2;
+            let colors = if phase == 0 {
+                [0xFFFF_2020, 0xFF20_40FF]
+            } else {
+                [0xFF20_40FF, 0xFFFF_2020]
+            };
+            let right = glam::Vec3::new(cop.yaw.cos(), 0.0, -cop.yaw.sin());
+            let mut rvx = Vec::new();
+            for (k, color) in colors.iter().enumerate() {
+                let c = self.police_pos + right * ((k as f32 - 0.5) * 0.5) + glam::Vec3::Y * 1.45;
+                let half = glam::Vec3::new(0.18, 0.0, 0.12);
+                for corner in [c - half, c + half, c + half * 0.2, c - half * 0.2] {
+                    let clip = vp * corner.extend(1.0);
+                    rvx.push(Rvx::from_clip(clip, lw, lh, *color, 0.5, 0.5));
+                }
+            }
+            let first = self.thrash.upload_vertices(&rvx);
+            self.thrash.state.depth_test = true;
+            self.thrash.set_texture(None);
+            self.thrash
+                .draw_indices(first, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], [1.0; 4])?;
+        }
 
         {
             let sp = self.spline.clone();
             if let Some(sp) = sp {
-                for r in self.rivals.iter().chain(self.traffic.iter()) {
+                for r in self
+                    .rivals
+                    .iter()
+                    .chain(self.traffic.iter())
+                    .chain(self.police.iter())
+                {
                     let (p, right, _) = sp.sample(r.s);
                     let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
                     let model =
@@ -1612,6 +1664,18 @@ impl Engine {
                 finished: false,
             });
         }
+        let police_mesh = mesh_clone(&mesh);
+        self.police = Some(Rival {
+            mesh: police_mesh,
+            name: "Police".into(),
+            laps: 0,
+            s: (arc0 - 45.0).rem_euclid(1.0e6),
+            speed: 55.0,
+            lane: -1.75,
+            yaw: 0.0,
+            tint: 0xFFE0_E8FF,
+            finished: false,
+        });
         self.car = Some(CarInstance {
             mesh,
             pos: position,
