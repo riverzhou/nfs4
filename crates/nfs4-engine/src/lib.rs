@@ -222,6 +222,7 @@ pub struct Engine {
     rivals: Vec<Rival>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
+    tunnel_lights: Vec<(glam::Vec3, u32)>,
     pub steer_bias: f32,
     pub lateral_offset: f32,
     pub wall_hits: u64,
@@ -293,6 +294,7 @@ impl Engine {
             rivals: Vec::new(),
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
+            tunnel_lights: Vec::new(),
             steer_bias: 0.0,
             lateral_offset: 0.0,
             wall_hits: 0,
@@ -336,6 +338,35 @@ impl Engine {
                 && r.y > p.y + 2.5
                 && r.y < p.y + 14.0
         })
+    }
+
+    fn draw_tunnel_lights(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
+        if self.tunnel_lights.is_empty() {
+            return Ok(());
+        }
+        let mut rvx = Vec::with_capacity(self.tunnel_lights.len() * 4);
+        for (p, color) in &self.tunnel_lights {
+            let half = glam::Vec3::new(0.45, 0.0, 0.18);
+            for corner in [
+                *p - half,
+                *p + glam::Vec3::new(half.x, 0.0, -half.z),
+                *p + half,
+                *p + glam::Vec3::new(-half.x, 0.0, half.z),
+            ] {
+                let clip = *vp * corner.extend(1.0);
+                rvx.push(Rvx::from_clip(clip, lw, lh, *color, 0.5, 0.5));
+            }
+        }
+        let first = self.thrash.upload_vertices(&rvx);
+        let mut indices = Vec::with_capacity(self.tunnel_lights.len() * 6);
+        for q in 0..self.tunnel_lights.len() as u32 {
+            let b = q * 4;
+            indices.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+        }
+        self.thrash.state.depth_test = true;
+        self.thrash.set_texture(None);
+        self.thrash.draw_indices(first, &indices, [1.0; 4])?;
+        Ok(())
     }
 
     fn update_rivals(&mut self, dt: f32) {
@@ -758,6 +789,8 @@ impl Engine {
             }
         }
 
+        self.draw_tunnel_lights(&vp, lw, lh)?;
+
         if !self.rivals.is_empty() {
             let sp = self.spline.clone();
             if let Some(sp) = sp {
@@ -961,6 +994,8 @@ impl Engine {
             mesh.batches.extend(marks.batches);
         }
         self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names);
+        self.tunnel_lights = tunnel_light_positions(&assets.vroad, &self.tunnel_roof);
+        log::info!("tunnel lights: {}", self.tunnel_lights.len());
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);
@@ -1844,6 +1879,49 @@ fn mesh_clone(m: &Mesh) -> Mesh {
 }
 
 /// Vertices belonging to tunnel (`TUB*`) surfaces, used as roof probes.
+/// Place ceiling lights along spline samples that have a tunnel roof above.
+fn tunnel_light_positions(
+    vroad: &[nfs4_assets::frd::VRoad],
+    roof: &[glam::Vec3],
+) -> Vec<(glam::Vec3, u32)> {
+    let mut covered = vec![false; vroad.len()];
+    for r in roof {
+        for (i, v) in vroad.iter().enumerate() {
+            let b = glam::Vec3::from_array(v.ref_pt);
+            if (r.x - b.x).abs() < 12.0 && (r.z - b.z).abs() < 12.0 && r.y > b.y + 2.5 {
+                covered[i] = true;
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let mut arc = 0.0f32;
+    let mut next_light = 0.0f32;
+    for (i, v) in vroad.iter().enumerate() {
+        if i > 0 {
+            let p = vroad[i - 1].ref_pt;
+            arc += ((v.ref_pt[0] - p[0]).powi(2)
+                + (v.ref_pt[1] - p[1]).powi(2)
+                + (v.ref_pt[2] - p[2]).powi(2))
+            .sqrt();
+        }
+        if !covered[i] || arc < next_light {
+            continue;
+        }
+        next_light = arc + 10.0;
+        let base = glam::Vec3::from_array(v.ref_pt);
+        let right = glam::Vec3::from_array(v.right).normalize_or_zero();
+        let warm = if (out.len() / 2) % 2 == 0 {
+            0xFFFF_F0C0
+        } else {
+            0xFFFF_4020
+        };
+        for side in [-3.2, 3.2] {
+            out.push((base + right * side + glam::Vec3::Y * 5.0, warm));
+        }
+    }
+    out
+}
+
 fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
     let mut out = Vec::new();
     for batch in &mesh.batches {
