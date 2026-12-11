@@ -242,3 +242,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 修复 selftest 偶发失败：写矩形改为在场景/HUD 之后（`queue_write_rect_top`），
   写帧数 8、读取帧 6，连续 5 次 PASS；
 - MNU 坐标重叠仍待校准（标题/文本行布局推断）。
+
+### 122 轮：菜单排版清理
+
+- MNU 每行由“标签段 + 数值段”成对出现，简化渲染会重叠 → 过滤含 " is"/结尾引号的
+  数值段，并按标签去重；
+- 回到 640×480 坐标空间、字号 0.55×；标签左列、选项右列（Gamma correction 等）；
+- 截图 `docs/images/menu_mnu.png`：ADVANCED GRAPHICS 页干净可读；
+- 仍为简化渲染（无原版底板/滚动条/列表弹层）。

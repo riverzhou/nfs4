@@ -1724,6 +1724,11 @@ impl Engine {
                 percent,
             });
         }
+        // MNU pages list a value/caption section right after each widget; drop
+        // those so labels do not overlap in our simplified renderer.
+        widgets.retain(|w| !w.label.contains(" is") && !w.label.ends_with('"'));
+        let mut seen = std::collections::HashSet::new();
+        widgets.retain(|w| seen.insert(w.label.to_ascii_lowercase()));
         widgets.sort_by(|a, b| {
             a.y.partial_cmp(&b.y)
                 .unwrap_or(std::cmp::Ordering::Equal)
@@ -1803,7 +1808,7 @@ impl Engine {
                 .draw_quad(0.0, 0.0, w, h, [0.0; 4], 0xC800_0000, [1.0; 4])?;
             let sx = w / 640.0;
             let sy = h / 480.0;
-            let scale = (h / 480.0) * 0.75;
+            let scale = (h / 480.0) * 0.55;
             for (index, widget) in page.widgets.iter().enumerate() {
                 let x = widget.x * sx;
                 let y = widget.y * sy;
