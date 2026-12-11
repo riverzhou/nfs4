@@ -17,18 +17,31 @@ use crate::AssetError;
 /// World units per texture repeat for the procedural UVs.
 pub const UV_WORLD_SCALE: f32 = 2.5;
 
+/// Camera-facing billboard quad info (foliage/props).
+#[derive(Debug, Clone, Copy)]
+pub struct BillboardVertex {
+    pub center: [f32; 3],
+    pub half_w: f32,
+    pub half_h: f32,
+    pub corner: u8,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct TrackVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
     pub color: u32,
+    pub decal: bool,
+    pub billboard: Option<BillboardVertex>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct TrackBatch {
     pub texture: u32,
     pub indices: Vec<u32>,
+    /// Foliage/prop batch: alpha-test cutout.
+    pub alpha_test: bool,
     /// Road-marking decal (ZR02..ZR40): render with a depth bias so it wins
     /// against the asphalt polygon it shares.
     pub decal: bool,
@@ -190,6 +203,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &block.vertices,
                 &block.shading,
                 [0.0; 3],
+                &texture_names,
             );
         }
         for obj in &block.objects {
@@ -205,6 +219,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &obj.vertices,
                         &obj.shading,
                         obj.position,
+                        &texture_names,
                     );
                 }
             }
@@ -221,6 +236,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     &obj.vertices,
                     &obj.shading,
                     obj.position,
+                    &texture_names,
                 );
             }
         }
@@ -233,9 +249,14 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 .get(texture as usize)
                 .map(|n| n.starts_with("ZR") && !n.eq_ignore_ascii_case("ZR01"))
                 .unwrap_or(false);
+            let alpha_test = texture_names
+                .get(texture as usize)
+                .map(|n| is_foliage(n))
+                .unwrap_or(false);
             TrackBatch {
                 texture,
                 indices,
+                alpha_test,
                 decal,
             }
         })
@@ -320,6 +341,14 @@ fn parse_env(text: &str) -> TrackEnv {
     env
 }
 
+fn is_foliage(name: &str) -> bool {
+    [
+        "FTS", "FTR", "FTY", "TRE", "BRD", "HAY", "GRS", "LFT", "TUA",
+    ]
+    .iter()
+    .any(|p| name.starts_with(p))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
@@ -328,6 +357,7 @@ fn emit_polygon(
     vertices: &[[f32; 3]],
     shading: &[u32],
     offset: [f32; 3],
+    texture_names: &[String],
 ) {
     // Lane polygons (bit 11) do not index the FSH directory: on UK their low
     // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which
@@ -345,6 +375,10 @@ fn emit_polygon(
         [v[0] + offset[0], v[1] + offset[1], v[2] + offset[2]]
     };
     let (p0, p1, p2) = (p(idx[0]), p(idx[1]), p(idx[2]));
+    let tex_name = texture_names
+        .get(poly.texture_index() as usize)
+        .map(String::as_str)
+        .unwrap_or("");
     let normal = face_normal(p0, p1, p2);
     let quad = idx[3] != idx[2] && idx[3] != idx[0];
 
@@ -353,6 +387,36 @@ fn emit_polygon(
         [p0, p1, p2, p(idx[3])]
     } else {
         [p0, p1, p2, p0]
+    };
+    let billboard = if quad && is_foliage(tex_name) {
+        let n = 4usize;
+        let center = corners[..n].iter().fold([0.0f32; 3], |mut a, p| {
+            a[0] += p[0] / n as f32;
+            a[1] += p[1] / n as f32;
+            a[2] += p[2] / n as f32;
+            a
+        });
+        let min_y = corners[..n]
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::INFINITY, f32::min);
+        let max_y = corners[..n]
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let half_h = ((max_y - min_y) * 0.5).max(0.05);
+        let mut half_w = 0.0f32;
+        for i in 0..n {
+            for j in i + 1..n {
+                let d = ((corners[i][0] - corners[j][0]).powi(2)
+                    + (corners[i][2] - corners[j][2]).powi(2))
+                .sqrt();
+                half_w = half_w.max(d * 0.5);
+            }
+        }
+        Some((center, half_w.max(0.05), half_h))
+    } else {
+        None
     };
     for (n, pos) in corners.iter().take(if quad { 4 } else { 3 }).enumerate() {
         let color = if n == 0 {
@@ -365,6 +429,13 @@ fn emit_polygon(
             normal,
             uv: planar_uv(*pos, normal),
             color: color.unwrap_or(0xFFFF_FFFF),
+            decal: tex_name.starts_with("ZR") && !tex_name.eq_ignore_ascii_case("ZR01"),
+            billboard: billboard.map(|(center, half_w, half_h)| BillboardVertex {
+                center,
+                half_w,
+                half_h,
+                corner: n as u8,
+            }),
         });
     }
 

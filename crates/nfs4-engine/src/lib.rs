@@ -570,8 +570,15 @@ impl Engine {
         } else {
             None
         };
-        self.scene
-            .transform_into(&vp, lw, lh, fog, lighting, &mut self.rvx);
+        self.scene.transform_into(
+            &vp,
+            lw,
+            lh,
+            fog,
+            lighting,
+            self.camera.position,
+            &mut self.rvx,
+        );
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
         match self.alpha_test {
@@ -587,6 +594,11 @@ impl Engine {
             let bias = if batch.decal { 8.0 / 32768.0 } else { 0.0 };
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
+            if batch.alpha_test {
+                self.thrash.set_alpha_test(7, 0.35);
+            } else {
+                self.thrash.set_alpha_test(0, 0.0);
+            }
             let tex = self.textures.get(&batch.texture).copied();
             self.thrash.set_texture(tex);
             self.thrash
@@ -699,6 +711,12 @@ impl Engine {
                 normal: glam::Vec3::from_array(v.normal),
                 uv: v.uv,
                 color: v.color,
+                billboard: v.billboard.map(|b| crate::scene::Billboard {
+                    center: glam::Vec3::from_array(b.center),
+                    half_w: b.half_w,
+                    half_h: b.half_h,
+                    corner: b.corner,
+                }),
             })
             .collect();
         mesh.batches = assets
@@ -709,6 +727,7 @@ impl Engine {
                 texture: format!("tr:{}", b.texture),
                 indices: b.indices.clone(),
                 decal: b.decal,
+                alpha_test: b.alpha_test,
             })
             .collect();
 
@@ -1059,6 +1078,7 @@ impl Engine {
                     normal: glam::Vec3::Y,
                     uv: tri.uv[i],
                     color: 0xFFFF_FFFF,
+                    billboard: None,
                 });
             }
             if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
@@ -1068,6 +1088,7 @@ impl Engine {
                     texture: key,
                     indices: vec![base, base + 1, base + 2],
                     decal: false,
+                    alpha_test: false,
                 });
             }
             added += 1;

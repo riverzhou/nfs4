@@ -119,7 +119,8 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 
 - ✅ 方向光 + 环境光（TrackEnv sun，`render.lighting`，ambient 0.75）；
 - ✅ UV 世界尺度 4 → 2.5（建筑/墙面细节更接近原版密度）；
-- ⬜ 真正的逐多边形 UV、植被公告板、chunk LOD、kind 3/6、云层。
+- ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
+- ⬜ 真正的逐多边形 UV、chunk LOD、kind 3/6、云层。
 
 ### P5 平台（准备）
 

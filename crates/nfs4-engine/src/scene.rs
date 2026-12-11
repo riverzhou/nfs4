@@ -14,6 +14,33 @@ pub struct SceneVertex {
     pub normal: Vec3,
     pub uv: [f32; 2],
     pub color: u32,
+    /// Camera-facing foliage billboard (None for normal geometry).
+    pub billboard: Option<Billboard>,
+}
+
+/// Billboard quad description; `corner` is 0=BL, 1=BR, 2=TR, 3=TL.
+#[derive(Debug, Clone, Copy)]
+pub struct Billboard {
+    pub center: Vec3,
+    pub half_w: f32,
+    pub half_h: f32,
+    pub corner: u8,
+}
+
+impl Billboard {
+    fn position(&self, camera: Vec3) -> Vec3 {
+        let mut dir = self.center - camera;
+        dir.y = 0.0;
+        let dir = dir.normalize_or_zero();
+        let right = Vec3::Y.cross(dir).normalize_or_zero();
+        let sx = if self.corner == 0 || self.corner == 3 {
+            -1.0
+        } else {
+            1.0
+        };
+        let sy = if self.corner < 2 { -1.0 } else { 1.0 };
+        self.center + right * (self.half_w * sx) + Vec3::Y * (self.half_h * sy)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -24,6 +51,8 @@ pub struct Batch {
     pub indices: Vec<u32>,
     /// Road-marking decal: draw with the THRASH depth bias (state 24).
     pub decal: bool,
+    /// Foliage/prop batch: enable alpha-test cutout.
+    pub alpha_test: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -41,12 +70,14 @@ impl Mesh {
                 texture: b.texture.clone(),
                 indices: b.indices.iter().map(|i| i + base).collect(),
                 decal: b.decal,
+                alpha_test: b.alpha_test,
             });
         }
     }
 
     /// Transform all vertices with `view_projection` into THRASH vertices,
     /// optionally blending the vertex colour towards a fog colour by distance.
+    #[allow(clippy::too_many_arguments)]
     pub fn transform_into(
         &self,
         vp: &Mat4,
@@ -54,11 +85,13 @@ impl Mesh {
         height: f32,
         fog: Option<Fog>,
         lighting: Option<Lighting>,
+        camera: Vec3,
         out: &mut Vec<Rvx>,
     ) {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
-            let clip = *vp * v.position.extend(1.0);
+            let world = v.billboard.map_or(v.position, |b| b.position(camera));
+            let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting {
                 let s = l.shade(v.normal);
@@ -74,7 +107,7 @@ impl Mesh {
                 color = (color & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
             }
             if let Some(f) = fog {
-                let d = (v.position - f.camera).length();
+                let d = (world - f.camera).length();
                 let t = f.factor(d);
                 if t > 0.0 {
                     color = lerp_color(color, f.color, t);
@@ -197,6 +230,7 @@ pub fn demo_scene() -> Mesh {
                     normal: Vec3::Y,
                     uv: [(x0 + dx) / 8.0, (z0 + dz) / 8.0],
                     color: shade,
+                    billboard: None,
                 });
             }
         }
@@ -212,6 +246,7 @@ pub fn demo_scene() -> Mesh {
         texture: "checker".into(),
         indices: ground_indices,
         decal: false,
+        alpha_test: false,
     });
 
     // Pillars to make depth and perspective visible.
@@ -241,6 +276,7 @@ pub fn demo_scene() -> Mesh {
                 normal: Vec3::Y,
                 uv: [0.0, 1.0],
                 color: colour,
+                billboard: None,
             });
         }
         for c in corners {
@@ -249,6 +285,7 @@ pub fn demo_scene() -> Mesh {
                 normal: Vec3::Y,
                 uv: [0.0, 0.0],
                 color: colour,
+                billboard: None,
             });
         }
         for i in 0..4u32 {
@@ -262,6 +299,7 @@ pub fn demo_scene() -> Mesh {
         texture: "checker".into(),
         indices: pillar_indices,
         decal: false,
+        alpha_test: false,
     });
     mesh
 }
@@ -302,6 +340,29 @@ mod tests {
         let e = fog(FogMode::Exp).factor(50.0);
         let e2 = fog(FogMode::Exp2).factor(50.0);
         assert!(e2 < e, "exp2={e2} exp={e}");
+    }
+}
+
+#[cfg(test)]
+mod billboard_tests {
+    use super::*;
+
+    #[test]
+    fn corners_form_a_camera_facing_quad() {
+        let b = Billboard {
+            center: Vec3::new(0.0, 1.0, 0.0),
+            half_w: 1.0,
+            half_h: 1.0,
+            corner: 1,
+        };
+        let br = b.position(Vec3::new(0.0, 1.0, -10.0));
+        assert!((br.x - 1.0).abs() < 1e-5, "br {br:?}");
+        assert!((br.y - 0.0).abs() < 1e-5);
+        let mut tl = b;
+        tl.corner = 3;
+        let p = tl.position(Vec3::new(0.0, 1.0, -10.0));
+        assert!((p.x + 1.0).abs() < 1e-5);
+        assert!((p.y - 2.0).abs() < 1e-5);
     }
 }
 
