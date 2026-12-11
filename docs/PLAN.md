@@ -336,3 +336,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   并会与 HUD 烘焙镜面叠加成脏画面；
 - 已整体移除 `draw_rear_view`，恢复原版 HUD 镜面贴图；H4 回到 ❌；
 - 结论：正确做法是离屏 render target（颜色+深度）再贴到镜面，而不是同帧 scissor 复绘。
+
+### 135 轮：后视镜 scissor 再试（仍失败）
+
+- 全屏渲染验证后视相机方向正确（能看到车后场景）；
+- 加上 scissor 后该 pass 不出像素（rect 位置正确、深度/混合管线键已强制 depthless+blend）；
+  说明当前 renderer 的“同帧 scissor 二次场景绘制”路径不可用；
+- 已在 HEAD 回退；结论不变：需要**离屏 render target**（颜色+深度）才能做真实后视镜。
