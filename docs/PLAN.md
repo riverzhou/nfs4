@@ -702,3 +702,9 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 结果：218 个 BNK、**6,998/6,998 变体解码成功、0 失败**、219,880,565 样本；
   codec 0: 289、7: 1,285、9: 5,424；
 - 证明 MicroTalk 接入后音频资源整包可解。
+
+### 184 轮：音频子系统文档
+
+- 新增 `docs/AUDIO.md`：解码覆盖表（BNK/PCM/ADPCM/MicroTalk/ASF）、混音、SDL3 同步
+  （含 `requested` 帧数修复与漂移数据）、未完成项；
+- 说明 codec 9 经 `assets_audio::Bank::decode` 在游戏内加载路径即可用。
