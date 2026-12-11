@@ -66,6 +66,8 @@ struct CarInstance {
     pos: glam::Vec3,
     yaw: f32,
     speed: f32,
+    vx: f32,
+    vz: f32,
     lateral: f32,
     s: f32,
     spec: Option<nfs4_assets::car::CarSpec>,
@@ -299,12 +301,27 @@ impl Engine {
             car.rpm = 900.0 + car.speed * 60.0;
         }
 
-        // Bicycle steering model: yaw rate = v / wheelbase * tan(steer).
+        // Planar velocity with lateral tyre grip (simple slip model): the
+        // engine pushes along the heading, lateral velocity decays with grip.
+        let mut forward = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+        let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
+        let mut v = glam::Vec3::new(car.vx, 0.0, car.vz);
+        let mut vf = v.dot(forward);
+        let mut vl = v.dot(right);
         let steer_angle = steer.clamp(-1.0, 1.0) * 0.45;
-        let yaw_rate = car.speed / 2.35 * steer_angle.tan();
+        let yaw_rate = vf / 2.35 * steer_angle.tan();
         car.yaw += yaw_rate * dt;
-        let forward = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
-        car.pos += forward * car.speed * dt;
+        forward = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+        let right = glam::Vec3::new(forward.z, 0.0, -forward.x);
+        vf += (car.speed - vf) * (1.0 - (-6.0 * dt).exp());
+        let maxv = car.spec.as_ref().map(|s| s.max_velocity).unwrap_or(75.0);
+        let grip = (7.5 - 3.0 * (vf / maxv.max(1.0)).clamp(0.0, 1.0)).max(2.0);
+        vl *= (-grip * dt).exp();
+        v = forward * vf + right * vl;
+        car.vx = v.x;
+        car.vz = v.z;
+        car.speed = vf.max(0.0);
+        car.pos += v * dt;
         // Follow the road elevation only (free planar motion otherwise).
         let road = spline.nearest(car.pos);
         car.pos.y = road.y + 0.62;
@@ -884,6 +901,8 @@ impl Engine {
             pos: position,
             yaw,
             speed: 0.0,
+            vx: 0.0,
+            vz: 0.0,
             lateral: 0.0,
             s: 0.0,
             spec,

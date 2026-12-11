@@ -89,7 +89,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | HUD / 布局 | 🟡 部分 | `HUD.QFS` 24 精灵 + `GAMEART/*.POS` 已解析并绘制（HUD1：大表盘右下、Lap/Map/Time/后视镜/损坏面板），4:3 letterbox；FFN 文本 + 指针（速度/转速，键控 `debug.demo_speed_kmh`）+ 档位占位；圈速/名次等动态数值待物理接入 |
 | 纹理质量 | 🟡 部分 | 上传时自动生成 mip 链（linear blit）+ 各向异性关闭；远景摩尔纹已明显降低 |
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已解析但合成语义未明，车道多边形纹理未明（跳过），道具动画/LOD 未接 |
-| 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向模型（自由平面朝向）、路面高度跟随、追尾相机、HUD 速度/转速/档位；`--drive`+`debug.autodrive`（中心线前视转向控制器）。悬挂/轮胎/碰撞/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
+| 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向模型（自由平面朝向）、路面高度跟随、追尾相机、HUD 速度/转速/档位；`--drive`+`debug.autodrive`（中心线前视转向控制器）。横向轮胎抓地/侧滑（速度相关），悬挂/碰撞/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK（PCM + EA ADPCM）与 ASF 音乐已在 Rust 解码，输出与参考解码器逐字节一致；MicroTalk（语音，codec 9）未移植，SDL3 输出未接 |
 | 菜单 / 生涯 / 网络 / 电影 | ❌ 未开始 | `.MNU`/`TEXT.*`/`MAD`/`RACENET` 格式已定位 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |
