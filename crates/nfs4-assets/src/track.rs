@@ -287,7 +287,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 .unwrap_or(false);
             let alpha_test = texture_names
                 .get(texture as usize)
-                .map(|n| is_foliage(n))
+                .map(|n| is_foliage(n) || n.starts_with("STR"))
                 .unwrap_or(false);
             TrackBatch {
                 texture,
