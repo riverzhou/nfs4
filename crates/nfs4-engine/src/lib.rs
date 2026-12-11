@@ -254,6 +254,7 @@ pub struct Engine {
     menu_page: Option<MenuPage>,
     menu_data: Option<GameData>,
     texts: Option<nfs4_assets::text::Localization>,
+    menu_language: String,
     rivals: Vec<Rival>,
     traffic: Vec<Rival>,
     police: Option<Rival>,
@@ -336,6 +337,7 @@ impl Engine {
             menu_page: None,
             menu_data: None,
             texts: None,
+            menu_language: "ENG".into(),
             rivals: Vec::new(),
             traffic: Vec::new(),
             police: None,
@@ -1705,6 +1707,11 @@ impl Engine {
     }
 
     /// Select the HUD layout (`render.hud_layout` in `nfs4.yaml`).
+    pub fn set_menu_language(&mut self, language: impl Into<String>) {
+        self.menu_language = language.into();
+        self.texts = None;
+    }
+
     pub fn set_hud_layout(&mut self, layout: impl Into<String>) {
         self.hud_layout = layout.into();
     }
@@ -1807,7 +1814,8 @@ impl Engine {
         let bytes = data.read(path)?;
         let mnu = nfs4_assets::mnu::parse(&bytes)?;
         if self.texts.is_none() {
-            if let Ok(bytes) = data.read("DATA/TEXT/TEXT.ENG") {
+            let path = format!("DATA/TEXT/TEXT.{}", self.menu_language);
+            if let Ok(bytes) = data.read(&path) {
                 match nfs4_assets::text::parse(&bytes) {
                     Ok(t) => self.texts = Some(t),
                     Err(e) => log::warn!("TEXT.ENG parse failed: {e}"),

@@ -349,3 +349,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - `scripts/verify_platform.sh E:/NFS4` exit 0：15 测试二进制、67 tests、selftest、verify 1,279 文件、截图；
 - 代码 12,096 行 Rust、167 次提交；
 - 已知未达成：后视镜（需离屏 RT）、MNU 选项列表、TEXT 多语言、MicroTalk、P5 实机。
+
+### 137 轮：菜单多语言
+
+- 新增 `render.menu_language`（ENG/FRE/GER/ITA/SPA/SWE/MET），菜单文本从
+  `DATA/TEXT/TEXT.<LANG>` 加载；
+- 截图 `docs/images/menu_fre.png`：法文 "Options avancés / Mmoire tampon /
+  Visibilité / Angle de vue / Brouillard" 等；
+- 已知：重音字符（é/è）缺字形（FFN 字符映射未处理），显示为 '?' 或缺笔画。
