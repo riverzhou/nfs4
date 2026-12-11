@@ -306,6 +306,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/REBUILD_ARCHITECTURE.md](docs/REBUILD_ARCHITECTURE.md) | 重建架构设计（线程/时钟/模块/渲染/音频/测试/路线） |
 | [docs/AZHS_CROSSCHECK_FULL.md](docs/AZHS_CROSSCHECK_FULL.md) | AZHS 全面校对（渲染/音频/输入/数据） |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
+| [docs/STAGE_SUMMARY.md](docs/STAGE_SUMMARY.md) | 60 轮阶段总结：交付、证据、未完成项、下一阶段入口 |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |
 | [AGENTS.md](AGENTS.md) | 给后续 AI/人类协作者的硬约束与工作流 |
