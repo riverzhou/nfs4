@@ -363,3 +363,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - `TEXT.<LANG>` 之前按 UTF-8 lossy 解码，重音字符变 U+FFFD；改为 Latin-1 解码；
 - FFN 本身含 àâäçéèêë...（224 字形，单独渲染验证正确）；
 - 法文菜单现在显示 "Mémoire tampon / Visibilité / Options avancés" 等正确重音。
+
+### 139 轮：胎痕（skid marks）
+
+- `|slip| > 0.12` 且车速 > 8 m/s 时，在车后轮位置记录暗色路面四边形（上限 400 条）；
+- 与主场景共帧绘制（半透明黑），沿车头方向延伸；
+- 实测（steer_bias=0.8 autodrive）：日志 `skid marks: 9`，功能生效；
+- 未做：胎痕随时间的淡出/摩擦累积、双后轮独立轨迹（当前为单侧近似）。

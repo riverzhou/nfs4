@@ -260,6 +260,7 @@ pub struct Engine {
     police: Option<Rival>,
     police_pos: glam::Vec3,
     siren_voice: Option<u64>,
+    skid_marks: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     last_player_s: f32,
     tunnel_roof: Vec<glam::Vec3>,
     tunnel_lights: Vec<(glam::Vec3, u32)>,
@@ -343,6 +344,7 @@ impl Engine {
             police: None,
             police_pos: glam::Vec3::ZERO,
             siren_voice: None,
+            skid_marks: Vec::new(),
             last_player_s: 0.0,
             tunnel_roof: Vec::new(),
             tunnel_lights: Vec::new(),
@@ -597,6 +599,17 @@ impl Engine {
         let alpha = vl.atan2(vf.abs().max(2.0));
         car.slip = alpha;
         car.slip_ratio = longitudinal_slip(car.speed, throttle, max_speed);
+        if alpha.abs() > 0.12 && car.speed > 8.0 {
+            let right_off = glam::Vec3::new(forward.z, 0.0, -forward.x);
+            self.skid_marks.push((
+                car.pos - forward * 1.6 + right_off * 0.7,
+                right_off,
+                forward,
+            ));
+            if self.skid_marks.len() > 400 {
+                self.skid_marks.remove(0);
+            }
+        }
         let max_lat_accel = 8.5;
         let lat_accel = (-alpha * 13.0).clamp(-max_lat_accel, max_lat_accel);
         vl += lat_accel * dt;
@@ -874,6 +887,32 @@ impl Engine {
             );
         }
 
+        if !self.skid_marks.is_empty() {
+            self.thrash.state.depth_test = true;
+            self.thrash.set_texture(None);
+            let mut rvx = Vec::with_capacity(self.skid_marks.len() * 4);
+            for (p, right, fwd) in &self.skid_marks {
+                let half_len = 0.9;
+                let half_wid = 0.11;
+                let c = *p + glam::Vec3::Y * 0.02;
+                for corner in [
+                    c - right * half_wid - fwd * half_len,
+                    c + right * half_wid - fwd * half_len,
+                    c + right * half_wid + fwd * half_len,
+                    c - right * half_wid + fwd * half_len,
+                ] {
+                    let clip = vp * corner.extend(1.0);
+                    rvx.push(Rvx::from_clip(clip, lw, lh, 0x6000_0000, 0.5, 0.5));
+                }
+            }
+            let first = self.thrash.upload_vertices(&rvx);
+            let mut indices = Vec::with_capacity(self.skid_marks.len() * 6);
+            for q in 0..self.skid_marks.len() as u32 {
+                let b = q * 4;
+                indices.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+            }
+            self.thrash.draw_indices(first, &indices, [1.0; 4])?;
+        }
         if let Some(car) = &self.car {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
@@ -1050,7 +1089,11 @@ impl Engine {
                     car.speed
                 );
             }
-            log::info!("wall hits: {}", self.wall_hits);
+            log::info!(
+                "wall hits: {} skid marks: {}",
+                self.wall_hits,
+                self.skid_marks.len()
+            );
             if let Some(car) = &self.car {
                 log::debug!(
                     "car pos {:?} speed {:.1} cam {:?}",
