@@ -134,8 +134,8 @@ pub struct Renderer {
     pub extent: vk::Extent2D,
     render_pass: vk::RenderPass,
     pipeline_layout: vk::PipelineLayout,
-    pipeline_3d: vk::Pipeline,
-    pipeline_ui: vk::Pipeline,
+    pipelines: std::collections::HashMap<crate::thrash::ViewStateKey, vk::Pipeline>,
+    view_key: crate::thrash::ViewStateKey,
     depth_image: vk::Image,
     depth_memory: vk::DeviceMemory,
     depth_view: vk::ImageView,
@@ -406,8 +406,7 @@ impl Renderer {
         let pipeline_layout = device.create_pipeline_layout(&layout_info, None)?;
 
         let vert_spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv")))?;
-        let (pipeline_3d, pipeline_ui) =
-            create_pipelines(&device, render_pass, pipeline_layout, &vert_spv)?;
+        let pipelines = create_pipelines(&device, render_pass, pipeline_layout, &vert_spv)?;
 
         // ------------------------------------------------------------- buffers
         let mem_props = instance.get_physical_device_memory_properties(physical);
@@ -490,8 +489,13 @@ impl Renderer {
             extent,
             render_pass,
             pipeline_layout,
-            pipeline_3d,
-            pipeline_ui,
+            pipelines,
+            view_key: crate::thrash::ViewStateKey {
+                depth: true,
+                zwrite: true,
+                cull: false,
+                blend: true,
+            },
             depth_image,
             depth_memory,
             depth_view,
@@ -1034,6 +1038,11 @@ impl Renderer {
         }
     }
 
+    /// Select the state-derived pipeline (vulkana d/z/c/b key).
+    pub fn set_view_key(&mut self, key: crate::thrash::ViewStateKey) {
+        self.view_key = key;
+    }
+
     /// Gamma exponent for subsequent draws (THRASH state 46; 1.0 = off).
     pub fn set_gamma(&mut self, gamma: f32) {
         self.gamma = gamma.clamp(0.1, 4.0);
@@ -1211,16 +1220,28 @@ impl Renderer {
         unsafe {
             let cb = self.command_buffers[self.frame];
             log::trace!("draw_range: pipeline");
-            if self.current_pipeline != Some(ui) {
-                let p = if ui {
-                    self.pipeline_ui
-                } else {
-                    self.pipeline_3d
-                };
-                self.device
-                    .cmd_bind_pipeline(cb, vk::PipelineBindPoint::GRAPHICS, p);
-                self.current_pipeline = Some(ui);
-            }
+            let key = if ui {
+                crate::thrash::ViewStateKey {
+                    depth: false,
+                    zwrite: false,
+                    cull: false,
+                    blend: true,
+                }
+            } else {
+                self.view_key
+            };
+            let fallback = crate::thrash::ViewStateKey {
+                depth: true,
+                zwrite: true,
+                cull: false,
+                blend: true,
+            };
+            let p = *self
+                .pipelines
+                .get(&key)
+                .unwrap_or_else(|| &self.pipelines[&fallback]);
+            self.device
+                .cmd_bind_pipeline(cb, vk::PipelineBindPoint::GRAPHICS, p);
             let tex = self
                 .textures
                 .get(texture.0 as usize)
@@ -1739,7 +1760,8 @@ fn create_pipelines(
     render_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     spirv: &[u32],
-) -> Result<(vk::Pipeline, vk::Pipeline)> {
+) -> Result<std::collections::HashMap<crate::thrash::ViewStateKey, vk::Pipeline>> {
+    use crate::thrash::ViewStateKey;
     unsafe {
         let vert = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::VERTEX)
@@ -1791,36 +1813,40 @@ fn create_pipelines(
         let viewport_state = vk::PipelineViewportStateCreateInfo::default()
             .viewport_count(1)
             .scissor_count(1);
-        let raster = vk::PipelineRasterizationStateCreateInfo::default()
-            .depth_clamp_enable(false)
-            .rasterizer_discard_enable(false)
-            .polygon_mode(vk::PolygonMode::FILL)
-            .cull_mode(vk::CullModeFlags::NONE)
-            .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
-            .depth_bias_enable(false)
-            .line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
             .sample_shading_enable(false)
             .rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        let color_blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
-            .color_write_mask(vk::ColorComponentFlags::RGBA)
-            .blend_enable(true)
-            .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
-            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
-            .color_blend_op(vk::BlendOp::ADD)
-            .src_alpha_blend_factor(vk::BlendFactor::ONE)
-            .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
-            .alpha_blend_op(vk::BlendOp::ADD)];
-        let color_blend =
-            vk::PipelineColorBlendStateCreateInfo::default().attachments(&color_blend_attachment);
         let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
 
-        let make = |depth_test: bool, depth_write: bool| -> Result<vk::Pipeline> {
+        let make = |key: ViewStateKey| -> Result<vk::Pipeline> {
+            let raster = vk::PipelineRasterizationStateCreateInfo::default()
+                .depth_clamp_enable(false)
+                .rasterizer_discard_enable(false)
+                .polygon_mode(vk::PolygonMode::FILL)
+                .cull_mode(if key.cull {
+                    vk::CullModeFlags::BACK
+                } else {
+                    vk::CullModeFlags::NONE
+                })
+                .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+                .depth_bias_enable(false)
+                .line_width(1.0);
+            let color_blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
+                .color_write_mask(vk::ColorComponentFlags::RGBA)
+                .blend_enable(key.blend)
+                .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+                .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .color_blend_op(vk::BlendOp::ADD)
+                .src_alpha_blend_factor(vk::BlendFactor::ONE)
+                .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .alpha_blend_op(vk::BlendOp::ADD)];
+            let color_blend = vk::PipelineColorBlendStateCreateInfo::default()
+                .attachments(&color_blend_attachment);
             let depth_stencil = vk::PipelineDepthStencilStateCreateInfo::default()
-                .depth_test_enable(depth_test)
-                .depth_write_enable(depth_write)
-                .depth_compare_op(if depth_test {
+                .depth_test_enable(key.depth)
+                .depth_write_enable(key.zwrite)
+                .depth_compare_op(if key.depth {
                     vk::CompareOp::LESS_OR_EQUAL
                 } else {
                     vk::CompareOp::ALWAYS
@@ -1848,11 +1874,26 @@ fn create_pipelines(
                 .map(|p| p[0])
                 .map_err(|(_, e)| anyhow!("create graphics pipeline: {e}"))
         };
-        let p3d = make(true, true)?;
-        let pui = make(false, false)?;
+
+        let mut map = std::collections::HashMap::new();
+        for depth in [true, false] {
+            for zwrite in [true, false] {
+                for cull in [false, true] {
+                    for blend in [true, false] {
+                        let key = ViewStateKey {
+                            depth,
+                            zwrite,
+                            cull,
+                            blend,
+                        };
+                        map.insert(key, make(key)?);
+                    }
+                }
+            }
+        }
         device.destroy_shader_module(vert.module, None);
         device.destroy_shader_module(frag.module, None);
-        Ok((p3d, pui))
+        Ok(map)
     }
 }
 
@@ -2001,8 +2042,10 @@ impl Drop for Renderer {
             self.device.destroy_image(self.depth_image, None);
             self.device.free_memory(self.depth_memory, None);
             self.swapchain_fn.destroy_swapchain(self.swapchain, None);
-            self.device.destroy_pipeline(self.pipeline_3d, None);
-            self.device.destroy_pipeline(self.pipeline_ui, None);
+            for p in self.pipelines.values() {
+                self.device.destroy_pipeline(*p, None);
+            }
+            self.pipelines.clear();
             self.device
                 .destroy_pipeline_layout(self.pipeline_layout, None);
             self.device.destroy_render_pass(self.render_pass, None);

@@ -428,6 +428,7 @@ impl ThrashDriver {
             state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
             state::GAMMA => self.renderer.set_gamma(f32::from_bits(value)),
             state::ALPHA_TEST => {
+                self.state.alpha_test = value != 0;
                 let func = if value != 0 { 7 } else { 0 };
                 self.renderer
                     .set_alpha_test(func, self.get_state_f32(state::ALPHA_FUNC));
@@ -437,9 +438,9 @@ impl ThrashDriver {
                 self.renderer.set_alpha_test(value, reference);
             }
             state::TEXTURE_FILTER => self.state.texture_filter_linear = value != 0,
-            state::ALPHA_TEST => self.state.alpha_test = value != 0,
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
         }
+        self.renderer.set_view_key(self.view_state_key());
     }
 
     /// `_THRASH_getstate@4`.
