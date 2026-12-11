@@ -93,3 +93,11 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 P1–P4 的核心链路已可玩、可复现、可验收；P3 的 A/V 漂移与 MicroTalk、
 P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致”与 P5 实机要求，
 因此**不声明目标完成**，剩余项见第 4 节。
+
+## 7. 最终状态（199 轮）
+
+- 参考图：R1 ✅、R2 ✅；R3–R6/T1/T2/T4/H2–H5 🟡；H1/T3 ✅；
+- 可复现验收：verify exit 0、73 tests、selftest PASS、bnk-stats 0 失败、
+  WASAPI 漂移 12.3 ms；
+- **不声明目标完成**：后视镜离屏 RT、音乐流式、EAX、MicroTalk 语音事件、
+  回放/幽灵、CDB 字段、建筑 LOD、P5 实机仍未达成。
