@@ -111,6 +111,14 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ `.ltb/.ctb`：头 + 8 组重定位表偏移（CTB/LTB 各 8 张 512B，8×1KB 块铺满文件）；
 - ⬜ SFX slot 语义、多普勒/遮挡/混响、真实设备漂移校正/断言。
 
+### P5 平台（准备）
+
+- ✅ `scripts/verify_platform.sh`：一条命令跑 fmt/clippy/build/test/selftest/verify/截图，
+  无 Vulkan 时自动跳过渲染并告警；Windows 11 + RTX 4090 已全绿；
+- ✅ [PLATFORM_VERIFICATION.md](PLATFORM_VERIFICATION.md)：三平台步骤、lavapipe/KosmicKrisp、
+  验收表与 CI 说明；
+- ⬜ macOS 26 / Ubuntu 26.04 真机执行并留日志。
+
 ### P3 音频（完整）
 
 - EA ADPCM + MicroTalk（语音）全解码；BNK/ASF；

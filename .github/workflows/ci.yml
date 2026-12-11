@@ -8,7 +8,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  MACOSX_DEPLOYMENT_TARGET: "26.0"
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
 
 jobs:
   build:
@@ -19,9 +19,11 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: ubuntu-26.04
+          # GitHub has no 26.04/macOS 26 images yet; use latest + document
+          # the real-target verification in docs/PLATFORM_VERIFICATION.md.
+          - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-          - os: macos-26
+          - os: macos-latest
             target: aarch64-apple-darwin
 
     runs-on: ${{ matrix.os }}
