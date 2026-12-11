@@ -62,6 +62,8 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Inspect engine sound metadata (`.ltb` / `.ctb`).
     LtbInfo { file: PathBuf },
+    /// Decode every BNK under a directory and report codec coverage.
+    BnkStats { dir: PathBuf },
     /// Inspect a `SAVEDATA/DB/*.CDB` career database header.
     CdbInfo { file: PathBuf },
     /// Inspect `SAVEDATA/config.dat` (original player settings).
@@ -113,6 +115,7 @@ fn main() -> Result<()> {
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
         Cmd::LtbInfo { file } => ltb_info(&file),
+        Cmd::BnkStats { dir } => bnk_stats(&dir),
         Cmd::CdbInfo { file } => cdb_info(&file),
         Cmd::ConfigDat { file } => config_dat(&file),
         Cmd::MnuInfo { file } => mnu_info(&file),
@@ -506,6 +509,57 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
 }
 
 #[allow(clippy::chunks_exact_to_as_chunks)]
+fn bnk_stats(dir: &Path) -> Result<()> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p
+                    .extension()
+                    .map(|e| e.eq_ignore_ascii_case("bnk"))
+                    .unwrap_or(false)
+                {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(dir, &mut files);
+    let mut codecs = std::collections::BTreeMap::new();
+    let (mut ok, mut fail, mut samples) = (0usize, 0usize, 0u64);
+    for file in &files {
+        let bytes = std::fs::read(file)?;
+        let bank = nfs4_assets::audio::parse_bank(&bytes)?;
+        for (slot, variants) in bank.slots.iter().enumerate() {
+            for variant in 0..variants.len() {
+                match bank.decode(slot, variant) {
+                    Ok(pcm) => {
+                        ok += 1;
+                        samples += pcm.len() as u64;
+                        if let Some(h) = bank.slots.get(slot).and_then(|v| v.get(variant)) {
+                            *codecs.entry(h.codec).or_insert(0usize) += 1;
+                        }
+                    }
+                    Err(e) => {
+                        fail += 1;
+                        if fail <= 5 {
+                            log::warn!("{} slot {slot} variant {variant}: {e}", file.display());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("BNK files: {}", files.len());
+    println!("decoded variants: {ok}, failed: {fail}");
+    println!("decoded samples: {samples}");
+    println!("codec coverage: {codecs:?}");
+    Ok(())
+}
+
 fn cdb_info(path: &Path) -> Result<()> {
     let bytes = std::fs::read(path)?;
     println!("{}: {} bytes", path.display(), bytes.len());

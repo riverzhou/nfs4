@@ -695,3 +695,10 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
   <4 kHz 能量 92.5%、DC≈0；多条语音流均可解；
 - 覆盖率：codec 9 占原版 BNK 语音/音效 5,424 条；
 - clippy 0、72 tests、selftest PASS。
+
+### 183 轮：BNK 全量解码验证
+
+- 新增 `nfs4-tools bnk-stats <dir>`：递归解析并解码所有 BNK 变体；
+- 结果：218 个 BNK、**6,998/6,998 变体解码成功、0 失败**、219,880,565 样本；
+  codec 0: 289、7: 1,285、9: 5,424；
+- 证明 MicroTalk 接入后音频资源整包可解。

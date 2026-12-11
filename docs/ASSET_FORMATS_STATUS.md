@@ -139,3 +139,16 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 - 验证：`C1TLOC12.BNK` 头 frames=29,269 → 解码 29,269 样本（22,050 Hz）；
   频谱质心 2.2 kHz、92.5% 能量 <4 kHz、DC≈0、ZCR 0.15（语音特征）；
 - 覆盖率：全部 BNK 中 codec 9 占 5,424 / 6,998 条（另 codec 7 1,285、codec 0 289）。
+
+## BNK 全量解码（183 轮：VERIFIED）
+
+`nfs4-tools bnk-stats E:/NFS4/DATA/AUDIO`：
+
+| 项 | 值 |
+|---|---|
+| BNK 文件 | 218 |
+| 解码变体 | **6,998 / 6,998 成功（0 失败）** |
+| 总样本 | 219,880,565 |
+| codec 覆盖 | 0: 289、7: 1,285、9: 5,424 |
+
+说明 BNK/EA ADPCM/MicroTalk 三条解码路径对整份零售数据均可读。
