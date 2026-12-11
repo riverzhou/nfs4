@@ -34,6 +34,18 @@ enum Cmd {
     TrackInfo { game: PathBuf, track: String },
     /// Print car mesh / texture statistics.
     CarInfo { game: PathBuf, car: String },
+    /// Convert a track to Wavefront OBJ + MTL + PNG textures.
+    TrackObj {
+        game: PathBuf,
+        track: String,
+        out: PathBuf,
+    },
+    /// Convert a car body to Wavefront OBJ + MTL + PNG texture pages.
+    CarObj {
+        game: PathBuf,
+        car: String,
+        out: PathBuf,
+    },
 }
 
 fn main() -> Result<()> {
@@ -44,6 +56,8 @@ fn main() -> Result<()> {
         Cmd::FshPng { input, out } => fsh_png(&input, &out),
         Cmd::TrackInfo { game, track } => track_info(&game, &track),
         Cmd::CarInfo { game, car } => car_info(&game, &car),
+        Cmd::TrackObj { game, track, out } => track_obj(&game, &track, &out),
+        Cmd::CarObj { game, car, out } => car_obj(&game, &car, &out),
     }
 }
 
@@ -173,6 +187,177 @@ fn car_info(game: &Path, name: &str) -> Result<()> {
     if car.fce.triangles.is_empty() {
         bail!("car parsed but has no triangles");
     }
+    Ok(())
+}
+
+fn track_obj(game: &Path, name: &str, out: &Path) -> Result<()> {
+    let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
+    let assets = track::load(&data, name)?;
+    std::fs::create_dir_all(out.join("textures"))?;
+
+    let mut mtl = String::new();
+    let mut texture_file = std::collections::HashMap::new();
+    for (i, image) in assets.fsh.images.iter().enumerate() {
+        if let Some(img) = image {
+            let file = format!("{:04}_{}.png", i, sanitize(&img.name));
+            write_png(
+                &out.join("textures").join(&file),
+                img.width,
+                img.height,
+                &img.rgba,
+            )?;
+            texture_file.insert(i as u32, file.clone());
+            mtl.push_str(&format!(
+                "newmtl tex_{i}
+Kd 1.0 1.0 1.0
+map_Kd textures/{file}
+
+"
+            ));
+        }
+    }
+    std::fs::write(out.join("track.mtl"), mtl)?;
+
+    let mut obj = String::from(
+        "# NFS4 track converted by nfs4-tools
+mtllib track.mtl
+",
+    );
+    for v in &assets.mesh.vertices {
+        obj.push_str(&format!(
+            "v {:.6} {:.6} {:.6}
+",
+            v.position[0], v.position[1], v.position[2]
+        ));
+    }
+    for v in &assets.mesh.vertices {
+        // OBJ has a bottom-left UV origin; FSH UVs are top-left.
+        obj.push_str(&format!(
+            "vt {:.6} {:.6}
+",
+            v.uv[0],
+            1.0 - v.uv[1]
+        ));
+    }
+    for v in &assets.mesh.vertices {
+        obj.push_str(&format!(
+            "vn {:.6} {:.6} {:.6}
+",
+            v.normal[0], v.normal[1], v.normal[2]
+        ));
+    }
+    let mut written = 0usize;
+    for batch in &assets.mesh.batches {
+        let Some(file) = texture_file.get(&batch.texture) else {
+            continue;
+        };
+        let _ = file;
+        obj.push_str(&format!(
+            "usemtl tex_{}
+",
+            batch.texture
+        ));
+        for tri in batch.indices.chunks_exact(3) {
+            let (a, b, c) = (tri[0] + 1, tri[1] + 1, tri[2] + 1);
+            obj.push_str(&format!(
+                "f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}
+"
+            ));
+            written += 1;
+        }
+    }
+    std::fs::write(out.join("track.obj"), obj)?;
+    println!(
+        "track {name}: {} verts, {written} faces, {} textures -> {}",
+        assets.mesh.vertices.len(),
+        texture_file.len(),
+        out.display()
+    );
+    Ok(())
+}
+
+fn car_obj(game: &Path, name: &str, out: &Path) -> Result<()> {
+    let data = GameData::auto_detect(game).context("not an NFS4 installation (no DATA/)")?;
+    let car = nfs4_assets::car::load(&data, name)?;
+    std::fs::create_dir_all(out.join("textures"))?;
+
+    let mut mtl = String::new();
+    for (page, img) in &car.textures {
+        let file = format!("page{page}.png");
+        write_png(
+            &out.join("textures").join(&file),
+            img.width,
+            img.height,
+            &img.rgba,
+        )?;
+        mtl.push_str(&format!(
+            "newmtl page_{page}
+Kd 1.0 1.0 1.0
+map_Kd textures/{file}
+
+"
+        ));
+    }
+    std::fs::write(out.join("car.mtl"), mtl)?;
+
+    let mut obj = String::from(
+        "# NFS4 car converted by nfs4-tools
+mtllib car.mtl
+",
+    );
+    for v in &car.fce.vertices {
+        obj.push_str(&format!(
+            "v {:.6} {:.6} {:.6}
+",
+            v[0], v[1], v[2]
+        ));
+    }
+    let mut current_page = u32::MAX;
+    for tri in &car.fce.triangles {
+        if !car.textures.contains_key(&tri.texture_page) {
+            continue;
+        }
+        if tri.texture_page != current_page {
+            obj.push_str(&format!(
+                "usemtl page_{}
+",
+                tri.texture_page
+            ));
+            current_page = tri.texture_page;
+        }
+        let mut corners = String::new();
+        for (i, &vi) in tri.v.iter().enumerate() {
+            // Emit per-face UVs via vertex+uv indices (v/vt pairs are unique
+            // because we write one vt per face corner below).
+            let uv = tri.uv[i];
+            obj.push_str(&format!(
+                "vt {:.6} {:.6}
+",
+                uv[0],
+                1.0 - uv[1]
+            ));
+            let vt = obj
+                .matches(
+                    "
+vt ",
+                )
+                .count();
+            corners.push_str(&format!("{}/{} ", vi + 1, vt));
+        }
+        obj.push_str(&format!(
+            "f {}
+",
+            corners.trim_end()
+        ));
+    }
+    std::fs::write(out.join("car.obj"), obj)?;
+    println!(
+        "car {name}: {} verts, {} faces, {} pages -> {}",
+        car.fce.vertices.len(),
+        car.fce.triangles.len(),
+        car.textures.len(),
+        out.display()
+    );
     Ok(())
 }
 
