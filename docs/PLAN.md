@@ -39,6 +39,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 | 纹理质量 | mip 链自动生成（✅） | 远景无摩尔纹/无闪烁 |
 | 车辆 | UV 修复后 B911 车身/车轮/涂装正确（✅）；损伤/LOD/多涂装/内饰待接 | `--car-view` 特写对照 |
 
+### R1 视觉正确性（进行中）
+
+- ✅ 定位并默认跳过 chunk 2（低细节重叠层）与 chunk 6（地平线），路面不再出现棕/灰斑块；
+  `NFS4_TRACK_CHUNKS` 可显式覆盖。
+- ⬜ ZR 标线、云层、LOD 选择（按距离切换 chunk 而非固定跳过）。
+
 ### P2 玩法（已开始）
 
 - ✅ P2 预览：`--drive`（W/S/A/D）+ `debug.autodrive`；`CarSpec` 解析 carp.txt

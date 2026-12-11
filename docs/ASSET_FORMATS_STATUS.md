@@ -43,7 +43,7 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 
 | Format | Confidence | Evidence |
 |---|---|---|
-| Polygon chunk roles (UK) | **PARTIAL** | `[3213,385,5658,622,10852,1153,1323,2054,222,1611,0]`; chunk 6 = horizon (bit 11, HZ/MSC2), chunk 7 = foliage/fences (`FTS*`/`FENC`/`BRD*`), chunk 5 = trees/props (`FTY1`/`TRK4`), chunk 4 = road/terrain (`ZR*` asphalt + `TUB1`). `NFS4_TRACK_CHUNKS=0,2,4,7,9` filters for debugging. |
+| Polygon chunk roles (UK) | **PARTIAL** | chunk 2 overlaps chunk 4 (z-fighting brown/grey patches), default renderer skips 2 and 6; `[3213,385,5658,622,10852,1153,1323,2054,222,1611,0]`; chunk 6 = horizon (bit 11, HZ/MSC2), chunk 7 = foliage/fences (`FTS*`/`FENC`/`BRD*`), chunk 5 = trees/props (`FTY1`/`TRK4`), chunk 4 = road/terrain (`ZR*` asphalt + `TUB1`). `NFS4_TRACK_CHUNKS=0,2,4,7,9` filters for debugging. |
 | `TR.FRD` overall layout | **VERIFIED** | 29/29 files parse to **exact EOF, 0 trailing bytes** (`frd.py`) |
 | 28-byte file header + `nBlocks-1` + `numVRoad` | **VERIFIED** | `((numVRoad+7)/8) == nBlocks` holds in all 29 files (NFS4 discriminator) |
 | `VRoadBlock` = 84 B | **VERIFIED** | first block header lands at `36 + numVRoad*84` exactly in all 29 files; `leftWall == rightWall == 4.5` |

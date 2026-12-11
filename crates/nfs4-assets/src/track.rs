@@ -169,9 +169,13 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let mut objects = 0usize;
     let mut chunk_counts = [0usize; 11];
 
+    // Default: skip chunk 2 (overlapping low-detail surface layer that
+    // z-fights with chunk 4, producing brown/grey road patches) and chunk 6
+    // (horizon strip, handled by the sky). NFS4_TRACK_CHUNKS overrides this.
     let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
         .ok()
-        .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect());
+        .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
+        .or_else(|| Some((0u8..11).filter(|c| *c != 2 && *c != 6).collect()));
     for block in &track.blocks {
         for poly in &block.polygons {
             chunk_counts[poly.chunk as usize] += 1;
