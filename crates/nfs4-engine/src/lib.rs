@@ -342,8 +342,22 @@ impl Engine {
             r.speed += (target - r.speed).clamp(-20.0, 20.0) * dt.min(0.1);
             r.speed = r.speed.clamp(20.0, 95.0);
             r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
-            let (_, _, f) = sp.sample(r.s);
+            let (p, right, f) = sp.sample(r.s);
             r.yaw = f.x.atan2(-f.z);
+            // Basic contact: if the rival overlaps the player, back off and
+            // steer around instead of driving through the car.
+            if let Some(car) = self.car.as_mut() {
+                let rpos = p + right * r.lane;
+                let d = glam::Vec2::new(rpos.x - car.pos.x, rpos.z - car.pos.z).length();
+                if d < 2.4 {
+                    r.s -= (2.4 - d) * 0.8;
+                    let side = if r.lane >= 0.0 { 1.0 } else { -1.0 };
+                    let mag = (r.lane.abs() + 0.15).clamp(1.0, 3.2);
+                    r.lane = side * mag;
+                    r.speed = r.speed.min(car.speed.max(5.0)) * 0.94;
+                    car.speed *= 0.97;
+                }
+            }
         }
     }
 
