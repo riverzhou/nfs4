@@ -60,6 +60,8 @@ enum Cmd {
     AsfWav { file: PathBuf, out: PathBuf },
     /// Walk the whole installation and verify every parser (exit 1 on failure).
     Verify { game: PathBuf },
+    /// Inspect engine sound metadata (`.ltb` / `.ctb`).
+    LtbInfo { file: PathBuf },
     /// Dump a HUD layout file (`*.POS`).
     PosDump { file: PathBuf },
     /// Disassemble a SPIR-V shader to WGSL (for driver shader comparison).
@@ -98,6 +100,7 @@ fn main() -> Result<()> {
         Cmd::Verify { game } => verify(&game),
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
+        Cmd::LtbInfo { file } => ltb_info(&file),
         Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),
         Cmd::SpvDump { file, out } => spv_dump(&file, out.as_deref()),
         Cmd::BnkWav {
@@ -479,6 +482,19 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
     } else {
         println!("{text}");
     }
+    Ok(())
+}
+
+fn ltb_info(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let ltb = nfs4_assets::ltb::parse(&bytes)?;
+    println!("{}", path.display());
+    println!("  version: {}", ltb.version);
+    println!("  flags:   0x{:04X}", ltb.flags);
+    println!("  params:  {:08X?}", ltb.params);
+    println!("  params16: {:?}", ltb.params_u16());
+    println!("  slots:   {:?}", ltb.slot_prefix());
+    println!("  data:    {} bytes", ltb.data.len());
     Ok(())
 }
 

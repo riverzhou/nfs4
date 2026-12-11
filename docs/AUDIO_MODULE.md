@@ -91,7 +91,13 @@ audio:
   当前 slot 选择是占位，后续按反编译的 SFX 索引表修正。
 - dummy 证据：`impact sfx: speed 0.0 m/s`（出生点强制压墙触发一次）。
 
-## 3D 空间化（本轮新增）
+## 引擎元数据（LTB/CTB）
+
+见 [ENGINE_METADATA.md](ENGINE_METADATA.md)：`CRDl` v2 头、6 个参数、8520 B 数据区；
+`params16` 中的 15 与 15 个引擎 slot 一致，slot 前缀为升序索引。当前 rpm→slot
+仍是近似映射，待分段格式确认后替换。
+
+## 3D 空间化
 
 - `nfs4_audio::spatial::{Listener, distance_gain, spatial_gain_pan}`：
   - 距离衰减 `(1-t)^2`，`near` 内为 1、`far` 外为 0；
