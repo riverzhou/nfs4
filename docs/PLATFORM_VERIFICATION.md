@@ -104,5 +104,5 @@ git                                工作区干净；无任何游戏数据文件
 verify_platform.sh E:/NFS4          exit 0
 bnk-stats DATA/AUDIO                6,998/6,998 变体；219,880,565 样本
 audio 700 帧（WASAPI）              max A/V drift 18.3 ms
-uk_car 均值                         78/76/86 vs 参考 77/81/90（Δ 1.3/4.3/3.7）
+uk_car 均值                         79/78/88 vs 参考 77/81/90（Δ 2.3/2.7/1.1）
 ```

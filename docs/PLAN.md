@@ -849,4 +849,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 ### 197 轮：最终复测
 
 - verify exit 0；bnk-stats 6998/6998；WASAPI 漂移 18.3 ms；
-- `uk_car` 均值 78/76/86（Δ 1.3/4.3/3.7，R2 保持）；截图刷新。
+- `uk_car` 均值 79/78/88（Δ 2.3/2.7/1.1，R2 保持）；截图刷新。
+
+### 198 轮：数值校正
+
+- 复测截图实际均值为 79/78/88（Δ 2.3/2.7/1.1），已把 PLATFORM_VERIFICATION、
+  FINAL_REPORT、REFERENCE_ACCEPTANCE 中的旧值（78/76/86）统一更正。
