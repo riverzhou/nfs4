@@ -233,3 +233,12 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 效果（`docs/images/menu_mnu.png`）：ADVANCED GRAPHICS / Triple buffer / View distance /
   Z buffer / View angle / Lens flare / Fog 等真实文本；
 - 未做：非 kEnum 的 `kText` token 走 2363 项字符串表的分支。
+
+### 121 轮：菜单导航 + 自测确定性
+
+- `MenuKey`（Up/Down/Left/Right/Confirm/Cancel）由 app 的按键事件路由到菜单：
+  上下切换选中项（黄色高亮条），左右调整 slider（±5%），Esc 关闭菜单；
+  调试 `NFS4_MENU_SEL=n` 可预选中项（截图用）；
+- 修复 selftest 偶发失败：写矩形改为在场景/HUD 之后（`queue_write_rect_top`），
+  写帧数 8、读取帧 6，连续 5 次 PASS；
+- MNU 坐标重叠仍待校准（标题/文本行布局推断）。

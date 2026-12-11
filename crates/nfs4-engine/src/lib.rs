@@ -81,6 +81,18 @@ struct MenuWidget {
 
 struct MenuPage {
     widgets: Vec<MenuWidget>,
+    selected: usize,
+}
+
+/// Discrete menu navigation events (edge-triggered by the app).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuKey {
+    Up,
+    Down,
+    Left,
+    Right,
+    Confirm,
+    Cancel,
 }
 
 struct Rival {
@@ -218,6 +230,7 @@ pub struct Engine {
     pub clear_color: u32,
     track_start: Option<(glam::Vec3, glam::Vec3)>,
     pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
+    pending_rect_top: Option<(f32, f32, u32, u32, Vec<u8>)>,
     sky: Option<Texture>,
     hud: Option<HudTextures>,
     hud_layout: String,
@@ -294,6 +307,7 @@ impl Engine {
             clear_color: 0xFF_10_14_20,
             track_start: None,
             pending_rect: None,
+            pending_rect_top: None,
             sky: None,
             hud: None,
             hud_layout: "HUD1".into(),
@@ -879,6 +893,9 @@ impl Engine {
             self.draw_rear_view(lw, lh, ox, oy, lighting)?;
         }
 
+        if let Some((x, y, w, h, pixels)) = self.pending_rect_top.take() {
+            self.thrash.write_rect(x, y, w, h, &pixels)?;
+        }
         log::debug!("frame end");
         self.thrash.end_frame()?;
         log::debug!("frame presented");
@@ -1707,9 +1724,57 @@ impl Engine {
                 percent,
             });
         }
+        widgets.sort_by(|a, b| {
+            a.y.partial_cmp(&b.y)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+        });
         log::info!("menu page {path}: {} widgets", widgets.len());
-        self.menu_page = Some(MenuPage { widgets });
+        let selected = std::env::var("NFS4_MENU_SEL")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0usize)
+            .min(widgets.len().saturating_sub(1));
+        self.menu_page = Some(MenuPage { widgets, selected });
         Ok(())
+    }
+
+    /// Handle one discrete menu key; returns true when the menu consumed it.
+    pub fn menu_key(&mut self, key: MenuKey) -> bool {
+        let Some(page) = self.menu_page.as_mut() else {
+            return false;
+        };
+        if page.widgets.is_empty() {
+            return false;
+        }
+        match key {
+            MenuKey::Up | MenuKey::Down => {
+                let step = if key == MenuKey::Up {
+                    page.widgets.len() - 1
+                } else {
+                    1
+                };
+                page.selected = (page.selected + step) % page.widgets.len();
+            }
+            MenuKey::Left | MenuKey::Right => {
+                if let Some(w) = page.widgets.get_mut(page.selected) {
+                    if w.kind == "slider" {
+                        let delta = if key == MenuKey::Left { -0.05 } else { 0.05 };
+                        w.percent = (w.percent + delta).clamp(0.0, 1.0);
+                    }
+                }
+            }
+            MenuKey::Confirm => {
+                if let Some(w) = page.widgets.get(page.selected) {
+                    log::info!("menu activate: {} ({})", w.label, w.kind);
+                }
+            }
+            MenuKey::Cancel => {
+                self.menu_page = None;
+                self.menu_lines.clear();
+            }
+        }
+        true
     }
 
     /// Show a full-screen text overlay (empty = no menu).
@@ -1739,9 +1804,10 @@ impl Engine {
             let sx = w / 640.0;
             let sy = h / 480.0;
             let scale = (h / 480.0) * 0.75;
-            for widget in &page.widgets {
+            for (index, widget) in page.widgets.iter().enumerate() {
                 let x = widget.x * sx;
                 let y = widget.y * sy;
+                let selected = index == page.selected;
                 match widget.kind.as_str() {
                     "slider" => {
                         let bar_w = 90.0 * sx;
@@ -1779,7 +1845,20 @@ impl Engine {
                     }
                     _ => {}
                 }
-                self.draw_text(&widget.label, x, y, scale, 0xFFFF_FFFF)?;
+                if selected {
+                    self.thrash.set_texture(None);
+                    self.thrash.draw_quad(
+                        x - 6.0 * sx,
+                        y - 3.0 * sy,
+                        140.0 * sx,
+                        20.0 * sy,
+                        [0.0; 4],
+                        0x60FF_D040,
+                        [1.0; 4],
+                    )?;
+                }
+                let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
+                self.draw_text(&widget.label, x, y, scale, color)?;
             }
             self.menu_page = Some(page);
             return Ok(());
@@ -1831,6 +1910,12 @@ impl Engine {
     }
 
     /// Queue a raw pixel blit for the next frame (tests `THRASH_writerect`).
+    /// Like `queue_write_rect`, but applied after the scene/HUD so tests can
+    /// observe the pixels without the 3D pass covering them.
+    pub fn queue_write_rect_top(&mut self, x: f32, y: f32, width: u32, height: u32, rgba: Vec<u8>) {
+        self.pending_rect_top = Some((x, y, width, height, rgba));
+    }
+
     pub fn queue_write_rect(&mut self, x: f32, y: f32, width: u32, height: u32, rgba: Vec<u8>) {
         self.pending_rect = Some((x, y, width, height, rgba));
     }

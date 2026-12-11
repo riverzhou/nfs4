@@ -276,11 +276,26 @@ fn main() -> Result<()> {
                     ..
                 } => {
                     if key == Keycode::Escape {
-                        break 'run;
+                        if engine.menu_active() {
+                            engine.menu_key(nfs4_engine::MenuKey::Cancel);
+                        } else {
+                            break 'run;
+                        }
                     }
-                    if key == Keycode::Return && !repeat && engine.menu_active() {
-                        engine.set_menu(Vec::new());
+                    if engine.menu_active() && !repeat {
+                        let menu_key = match key {
+                            Keycode::Up => Some(nfs4_engine::MenuKey::Up),
+                            Keycode::Down => Some(nfs4_engine::MenuKey::Down),
+                            Keycode::Left => Some(nfs4_engine::MenuKey::Left),
+                            Keycode::Right => Some(nfs4_engine::MenuKey::Right),
+                            Keycode::Return => Some(nfs4_engine::MenuKey::Confirm),
+                            _ => None,
+                        };
+                        if let Some(k) = menu_key {
+                            engine.menu_key(k);
+                        }
                     }
+                    let _ = repeat;
                     if key == Keycode::F11 && !repeat {
                         let fullscreen =
                             window.fullscreen_state() == sdl3::video::FullscreenType::Off;
@@ -323,15 +338,15 @@ fn main() -> Result<()> {
             }
         }
 
-        if selftest && engine.frames_presented < 4 {
+        if selftest && engine.frames_presented < 8 {
             let mut pixels = vec![0u8; 32 * 32 * 4];
             for px in pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[255, 0, 255, 255]);
             }
-            engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
+            engine.queue_write_rect_top(100.0, 100.0, 32, 32, pixels);
         }
 
-        if selftest && engine.frames_presented < 4 {
+        if selftest && engine.frames_presented < 8 {
             let mut lock = engine.thrash.lock_window();
             for px in lock.pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[0, 0, 0, 0]);
@@ -360,7 +375,7 @@ fn main() -> Result<()> {
             av_max_drift_ms = av_max_drift_ms.max(drift_ms);
         }
 
-        if selftest && engine.frames_presented >= 3 {
+        if selftest && engine.frames_presented >= 6 {
             let (ox, oy) = engine.logical_offset();
             let magenta = engine
                 .thrash
