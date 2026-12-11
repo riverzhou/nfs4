@@ -49,6 +49,37 @@ fogDepthNear, fogDepthFar, gamma
 6. **gamma** 输出修正；
 7. `outColor`。
 
+## 雾 / alpha / gamma 的精确公式（SPIR-V 指令级）
+
+用 `tools/analysis/spv_dump.py`（官方 opcode 表）反汇编 `shader.frag.spvasm` 得到：
+
+### FogVisibility（三种模式）
+
+- **线性**（mode 0）：
+  `vis = FMin((fogDepthFar − coord) / (fogDepthFar − fogDepthNear), 1)`
+- **指数**（mode 1）：
+  `x = FClamp(fogDensity * coord); vis = Exp(−x)`
+- **指数平方**（mode 2）：
+  `x = FClamp(fogDensity * coord); vis = Exp(−x*x)`
+
+其中 `coord` 先由插值 rhw 做透视校正，并支持 `depthRange`/`fogDepthNear/Far` 的
+自定义深度范围（`fogCoordinate` 可按 depthRange 归一）。
+
+### FogColor
+
+`fogColor` 是打包 u32：`R = (c>>16)&255, G = (c>>8)&255, B = c&255`，再 `/255`。
+混合结果用 `FMax(fogColorRGB, colorRGB * visibility)`（预乘式雾色）。
+
+### Alpha test
+
+`fragAlphaFunc` + `fragAlphaRef` 选择比较方式；条件不满足时直接 `OpKill`
+（discard）。另外还有一条 `finalColor.a < 0.5`（或标志位）触发丢弃的分支。
+
+### 高光 / gamma
+
+- `fragFlags` 的某一位（`0x...` bit9 附近）决定 `finalColor.rgb += fragSpecular`；
+- 最后按 `gamma` 做幂修正（`OpExtInst Pow`/相关指令）后写 `outColor`。
+
 ## 与我们 `thrash.wgsl` 的差距
 
 | 特性 | vulkana | 我们 | 影响 |
