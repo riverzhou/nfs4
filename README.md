@@ -315,6 +315,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | 100 轮最终报告：可验证交付、未达成项、下一阶段入口 |
 | [docs/STAGE_SUMMARY.md](docs/STAGE_SUMMARY.md) | 60 轮阶段总结：交付、证据、未完成项、下一阶段入口 |
 | [docs/REFERENCE_ACCEPTANCE.md](docs/REFERENCE_ACCEPTANCE.md) | 三张原版参考截图的逐项验收标准（最低门槛） |
+| [docs/SAVEDATA.md](docs/SAVEDATA.md) | 原版 SAVEDATA 结构（config.dat/DB/RECORDS/replay），保持原生格式 |
 | [docs/ROAD_MARKINGS.md](docs/ROAD_MARKINGS.md) | ZR 路面/标线纹理亮度分析（ZR21/ZR40 为标线候选） |
 | [docs/REFERENCES.md](docs/REFERENCES.md) | 8 个参考项目的调研结论与采纳清单 |
 | [docs/research/](docs/research/) | 逐仓库深度调研报告（含 file:line 证据） |

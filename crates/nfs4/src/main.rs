@@ -18,23 +18,6 @@ use nfs4_engine::camera::Camera;
 use nfs4_engine::config::Config;
 use nfs4_engine::{Engine, Input};
 
-/// Player-facing settings changed through the in-game menus; persisted so the
-/// next launch starts with the same options (YAML only).
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
-struct SavedSettings {
-    fog: Option<bool>,
-    hud: Option<bool>,
-    opponent_list: Option<bool>,
-}
-
-const SETTINGS_PATH: &str = "cache/settings.yaml";
-
-fn load_saved_settings() -> SavedSettings {
-    std::fs::read_to_string(SETTINGS_PATH)
-        .ok()
-        .and_then(|text| serde_yaml::from_str(&text).ok())
-        .unwrap_or_default()
-}
 use nfs4_vfs::GameData;
 
 #[derive(Parser, Debug)]
@@ -197,16 +180,6 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
-    let saved = load_saved_settings();
-    if let Some(on) = saved.hud {
-        engine.set_show_hud(on);
-    }
-    if let Some(on) = saved.opponent_list {
-        engine.set_show_opponent_list(on);
-    }
-    if let Some(on) = saved.fog {
-        engine.set_gpu_fog(on);
-    }
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);
     engine.set_lighting(cfg.render.lighting);
@@ -493,21 +466,6 @@ fn main() -> Result<()> {
                 cfg.sync.max_drift_ms
             );
         }
-    }
-    if engine.settings_dirty() {
-        let (fog, hud, opponent_list) = engine.menu_settings();
-        let saved = SavedSettings {
-            fog: Some(fog),
-            hud: Some(hud),
-            opponent_list: Some(opponent_list),
-        };
-        if let Ok(text) = serde_yaml::to_string(&saved) {
-            let _ = std::fs::create_dir_all("cache");
-            if std::fs::write(SETTINGS_PATH, text).is_ok() {
-                log::info!("settings saved to {SETTINGS_PATH}");
-            }
-        }
-        engine.clear_settings_dirty();
     }
     log::info!("shutting down");
     Ok(())

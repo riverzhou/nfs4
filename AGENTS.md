@@ -64,6 +64,9 @@ docs/               文档；docs/research/ 为逐仓库调研
    原版 `TR.INI`/`TRN.INI` 只允许在首次导入时解析一次并写成
    `cache/env/<TRACK>.yaml`，运行时只读 YAML；`nfs4.ini` 属于原版 exe/驱动，本项目不读。
    新增配置一律 YAML，PR 里出现新的 INI 配置即拒绝。
+   **例外（必须遵守）**：`SAVEDATA/` 是原版玩家数据（config.dat、DB/*.CDB、
+   RECORDS.DAT、ghost.gst、replay.rp4、CARS、CARSPECS），按原版二进制格式读写，
+   不得迁移到 YAML；详见 `docs/SAVEDATA.md`。
 9. **反编译优先**：游戏逻辑以 `re/decompiled/` 的 Hex-Rays 参考源码为准（该目录与
    `re/ida/bin/drivers/` 均为零售/第三方二进制衍生内容，已 gitignore，不提交）；Rust 移植遵守 `docs/PORTING.md`，
    地道、标准、可测试，禁止伪代码直译。原函数地址写进注释/文档。
