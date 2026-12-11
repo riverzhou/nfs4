@@ -176,6 +176,23 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
         arc.push(total);
     }
+    let mut arc = Vec::with_capacity(track.vroad.len());
+    let mut total = 0.0f32;
+    for (i, v) in track.vroad.iter().enumerate() {
+        if i > 0 {
+            let p = track.vroad[i - 1].ref_pt;
+            total += ((v.ref_pt[0] - p[0]).powi(2)
+                + (v.ref_pt[1] - p[1]).powi(2)
+                + (v.ref_pt[2] - p[2]).powi(2))
+            .sqrt();
+        }
+        arc.push(total);
+    }
+    let road: Vec<([f32; 3], [f32; 3], [f32; 3])> = track
+        .vroad
+        .iter()
+        .map(|v| (v.ref_pt, v.right, v.forward))
+        .collect();
     let mut mesh = TrackMesh::default();
     let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     let mut objects = 0usize;
@@ -204,6 +221,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &block.shading,
                 [0.0; 3],
                 &texture_names,
+                &road,
+                &arc,
             );
         }
         for obj in &block.objects {
@@ -220,6 +239,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &obj.shading,
                         obj.position,
                         &texture_names,
+                        &road,
+                        &arc,
                     );
                 }
             }
@@ -237,6 +258,8 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                     &obj.shading,
                     obj.position,
                     &texture_names,
+                    &road,
+                    &arc,
                 );
             }
         }
@@ -358,6 +381,8 @@ fn emit_polygon(
     shading: &[u32],
     offset: [f32; 3],
     texture_names: &[String],
+    road: &[([f32; 3], [f32; 3], [f32; 3])],
+    arc: &[f32],
 ) {
     // Lane polygons (bit 11) do not index the FSH directory: on UK their low
     // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which
@@ -424,10 +449,30 @@ fn emit_polygon(
         } else {
             shading.get(idx[n] as usize).copied()
         };
+        let uv = if tex_name.starts_with("ZR") && !road.is_empty() {
+            let cx = corners.iter().take(3).map(|p| p[0]).sum::<f32>() / 3.0;
+            let cz = corners.iter().take(3).map(|p| p[2]).sum::<f32>() / 3.0;
+            let (mut best, mut bd) = (0usize, f32::MAX);
+            for (i, r) in road.iter().enumerate() {
+                let d = (r.0[0] - cx).powi(2) + (r.0[2] - cz).powi(2);
+                if d < bd {
+                    bd = d;
+                    best = i;
+                }
+            }
+            let (rp, right, fwd) = road[best];
+            let dx = pos[0] - rp[0];
+            let dz = pos[2] - rp[2];
+            let u = (dx * right[0] + dz * right[2]) / 6.0;
+            let along = dx * fwd[0] + dz * fwd[2];
+            [u, (arc[best] + along) / 6.0]
+        } else {
+            planar_uv(*pos, normal)
+        };
         mesh.vertices.push(TrackVertex {
             position: *pos,
             normal,
-            uv: planar_uv(*pos, normal),
+            uv,
             color: color.unwrap_or(0xFFFF_FFFF),
             decal: tex_name.starts_with("ZR") && !tex_name.eq_ignore_ascii_case("ZR01"),
             billboard: billboard.map(|(center, half_w, half_h)| BillboardVertex {
