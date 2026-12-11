@@ -62,6 +62,8 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Inspect engine sound metadata (`.ltb` / `.ctb`).
     LtbInfo { file: PathBuf },
+    /// Inspect a `SAVEDATA/DB/*.CDB` career database header.
+    CdbInfo { file: PathBuf },
     /// Inspect `SAVEDATA/config.dat` (original player settings).
     ConfigDat { file: PathBuf },
     /// Inspect a `.MNU` menu definition.
@@ -111,6 +113,7 @@ fn main() -> Result<()> {
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
         Cmd::LtbInfo { file } => ltb_info(&file),
+        Cmd::CdbInfo { file } => cdb_info(&file),
         Cmd::ConfigDat { file } => config_dat(&file),
         Cmd::MnuInfo { file } => mnu_info(&file),
         Cmd::CurveDump { file, block } => curve_dump(&file, block),
@@ -499,6 +502,18 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
     } else {
         println!("{text}");
     }
+    Ok(())
+}
+
+fn cdb_info(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    println!("{}: {} bytes", path.display(), bytes.len());
+    let dwords: Vec<u32> = bytes
+        .chunks_exact(4)
+        .take(8)
+        .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    println!("  header dwords: {dwords:02X?}");
     Ok(())
 }
 
