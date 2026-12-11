@@ -261,18 +261,11 @@ impl Engine {
             | ((sky.sky_bottom[0] as u32) << 16)
             | ((sky.sky_bottom[1] as u32) << 8)
             | sky.sky_bottom[2] as u32;
-        // Vertical sky gradient: top -> horizon colour.
-        let mut gradient = Vec::with_capacity(256 * 4);
-        for i in 0..256u32 {
-            let t = i as f32 / 255.0;
-            for c in 0..3 {
-                let a = sky.sky_top[c] as f32;
-                let b = sky.sky_bottom[c] as f32;
-                gradient.push((a + (b - a) * t) as u8);
-            }
-            gradient.push(255);
-        }
-        match self.thrash.alloc_texture(1, 256, &gradient) {
+        // Bake gradient + sun + SKY.QFS cloud sprites into one full-screen
+        // texture. CPU compositing sidesteps the unknown additive blend mode
+        // of the sky sprites.
+        let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref());
+        match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
             Err(e) => log::warn!("sky texture upload failed: {e}"),
         }
@@ -369,6 +362,59 @@ impl Engine {
 
     pub fn run_seconds(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
+    }
+}
+
+fn build_sky_image(
+    w: usize,
+    h: usize,
+    env: &nfs4_assets::track::TrackEnv,
+    sky: Option<&nfs4_assets::fsh::FshArchive>,
+) -> Vec<u8> {
+    let mut img = vec![255u8; w * h * 4];
+    for y in 0..h {
+        let t = y as f32 / (h - 1).max(1) as f32;
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            for c in 0..3 {
+                let a = env.sky_top[c] as f32;
+                let b = env.sky_bottom[c] as f32;
+                img[i + c] = (a + (b - a) * t) as u8;
+            }
+        }
+    }
+    let sx = w as f32 * (0.5 + env.sun_angle.sin() * 0.4);
+    let sy = h as f32 * 0.12;
+    let r = 70.0f32;
+    for y in (sy - r) as i32..(sy + r) as i32 {
+        for x in (sx - r) as i32..(sx + r) as i32 {
+            if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
+                continue;
+            }
+            let d = (((x as f32 - sx).powi(2) + (y as f32 - sy).powi(2)).sqrt()) / r;
+            if d >= 1.0 {
+                continue;
+            }
+            let a = ((1.0 - d).powf(1.6) * 0.9).clamp(0.0, 1.0);
+            blend_px(&mut img, w, x as usize, y as usize, env.sun_color, a);
+        }
+    }
+    // NOTE: SKY.QFS CLD* entries are tileable cloud layers, not billboards;
+    // naively stamping them looks wrong. They stay parsed (assets.sky) until
+    // the original horizon/cloud composition is recovered from nfs4.exe.
+    let _ = sky;
+    // alpha channel stays 255: the sky is opaque.
+    for px in img.chunks_exact_mut(4) {
+        px[3] = 255;
+    }
+    img
+}
+
+fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha: f32) {
+    let i = (y * w + x) * 4;
+    for c in 0..3 {
+        let dst = img[i + c] as f32;
+        img[i + c] = (dst + (color[c] as f32 - dst) * alpha) as u8;
     }
 }
 

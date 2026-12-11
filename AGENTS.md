@@ -142,8 +142,8 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
    lockwindow→unlockwindow 回读。`setstate/getstate` 已按原版 ID（texture=1/cull=2/
    depth=4/filter=7/alpha=10/fog=21/alphaTest=36/zwrite=57/guard=63）+ stage 高 16 位
    记录；剩完整状态语义（光照/逐顶点雾/纹理 stage）对照 `vulkana.dll` 48 导出。
-3. 赛道表现：TR.INI 天空渐变 + 距离雾已接（`nfs4-assets::ini`）；下一步云/太阳、
-   道具动画/LOD，以及从 IDA 恢复精确 UV（绘制路径反编译）。
+3. 赛道表现：TR.INI 天空渐变 + 太阳 + 距离雾已接；`SKY.QFS` 云层已加载但合成
+   语义待还原。下一步道具动画/LOD，以及从 IDA 恢复精确 UV（绘制路径反编译）。
 4. 车辆：FCE + TGA 已渲染车身；下一步轮/内饰/损伤/LOD、`carp.txt` 参数、OpenNFS 物理移植。
 5. 音频：BNK/ASF + EA ADPCM 已在 Rust 解码（与参考逐字节一致）；下一步 MicroTalk(codec 9)、SDL3 音频回调、3D/引擎声混音。
 6. 平台：macOS 26 + KosmicKrisp 实机、Ubuntu 26.04 + lavapipe CI 截图回归。

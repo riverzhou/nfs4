@@ -52,6 +52,12 @@ pub struct TrackEnv {
     /// 0..100 as stored in the file.
     pub fog_density: f32,
     pub horizon_offset: f32,
+    pub sun_color: [u8; 3],
+    /// `[strip] hrzAngle`, radians.
+    pub sun_angle: f32,
+    /// `[clouds] cloudBright`, 0..255.
+    pub cloud_bright: u8,
+    pub wind_speed: f32,
 }
 
 impl Default for TrackEnv {
@@ -62,6 +68,10 @@ impl Default for TrackEnv {
             fog_color: [30, 30, 60],
             fog_density: 50.0,
             horizon_offset: 0.0,
+            sun_color: [238, 182, 81],
+            sun_angle: 0.0,
+            cloud_bright: 200,
+            wind_speed: 10.0,
         }
     }
 }
@@ -74,6 +84,8 @@ pub struct TrackAssets {
     pub blocks: usize,
     pub objects: usize,
     pub env: TrackEnv,
+    /// `SKY.QFS` cloud/haze sprites (ARGB8888), when the track ships one.
+    pub sky: Option<FshArchive>,
 }
 
 /// Load track `name` (e.g. `UK`) from `DATA/TRACKS/<name>/`.
@@ -104,6 +116,24 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         env.fog_color,
         env.fog_density
     );
+
+    let sky = game.read(&format!("{dir}/SKY.QFS")).ok().and_then(|raw| {
+        let bytes = if is_qfs(&raw) {
+            decompress_qfs(&raw).ok()?
+        } else {
+            raw
+        };
+        match fsh::parse(&bytes) {
+            Ok(f) => {
+                log::info!("track {name}: sky archive has {} textures", f.len());
+                Some(f)
+            }
+            Err(e) => {
+                log::warn!("track {name}: SKY.QFS parse failed: {e}");
+                None
+            }
+        }
+    });
 
     let frd_bytes = game.read(&format!("{dir}/TR.FRD"))?;
     let track = frd::parse(&frd_bytes)?;
@@ -181,6 +211,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         blocks: track.blocks.len(),
         objects,
         env,
+        sky,
     })
 }
 
@@ -192,6 +223,12 @@ fn parse_env(text: &str) -> TrackEnv {
     env.fog_color = ini.rgb("fog", "fogColor", env.fog_color);
     env.fog_density = ini.f32("fog", "fogDensity", env.fog_density);
     env.horizon_offset = ini.f32("strip", "hrzBottomYOff", 0.0);
+    env.sun_color = ini.rgb("strip", "hrzSunColor", env.sun_color);
+    env.sun_angle = ini.f32("strip", "hrzAngle", env.sun_angle);
+    env.cloud_bright = ini
+        .i32("clouds", "cloudBright", env.cloud_bright as i32)
+        .clamp(0, 255) as u8;
+    env.wind_speed = ini.f32("clouds", "windSpeed", env.wind_speed);
     env
 }
 
