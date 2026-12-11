@@ -117,7 +117,7 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 
 ### P1 视觉（100 轮计划，进行中）
 
-- ✅ 方向光 + 环境光（TrackEnv sun，`render.lighting`，ambient 0.75）；
+- ✅ 方向光 + 环境光（`render.lighting`，ambient 0.75）；默认 gamma 0.65（颜色统计对照参考图校准）；
 - ✅ UV 世界尺度 4 → 2.5（建筑/墙面细节更接近原版密度）；
 - ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
   `render.billboards`（YAML，默认开）可关闭对比；
