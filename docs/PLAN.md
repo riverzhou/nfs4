@@ -167,6 +167,13 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 4. 所有配置 YAML；INI 仅导入一次；
 5. 不提交游戏数据；不缩水功能。
 
+### 91 轮验收快照
+
+- `scripts/verify_platform.sh E:/NFS4` exit 0（fmt/clippy/build/tests/selftest/verify/截图）；
+- 参考图验收：R1/R3/R4/R5/R6、T1/T4、H4 🟡；R2/T2/H5 ❌；
+- 视觉新增：墙面一致 UV、后视镜实时+镜像、云层、车辆光照/高光、gamma 校准；
+- 未达参考图标准，继续按 REFERENCE_ACCEPTANCE 推进。
+
 ### 75 轮路线调整（按收益/风险排序）
 
 1. **chunk LOD / kind 3/6**：独立于绘制路径，补景物数量最直接；
