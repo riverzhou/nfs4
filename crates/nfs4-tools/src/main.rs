@@ -505,6 +505,7 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn cdb_info(path: &Path) -> Result<()> {
     let bytes = std::fs::read(path)?;
     println!("{}: {} bytes", path.display(), bytes.len());
