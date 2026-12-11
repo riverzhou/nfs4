@@ -285,3 +285,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - 临界阻尼弹簧 `spring_step`（k=60, c=10）驱动 `y_off/y_vel`，渲染时车体沿 Y 偏移；
 - 单测：600 步后收敛到目标 ±0.01；
 - 未做：真实避震行程/路面接缝脉冲（需 PERF 数据或道路细分）。
+
+### 128 轮：纵向滑移率（起步打滑）
+
+- `longitudinal_slip(speed, throttle, max_v)`：低速+大油门时 0→1，30 m/s 后趋 0（1 单测）；
+- 结果写入 `CarInstance.slip_ratio`，用于：
+  - 引擎声 rpm 加成（+1200×slip），起步空转声更明显；
+  - 滑移声增益取 `skid_gain(...)` 与 `0.35×slip_ratio` 的最大值。
+- 未做：真正的轮胎模型（滑移率→纵向力曲线、ABS/TC）。

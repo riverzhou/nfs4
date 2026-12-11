@@ -126,6 +126,7 @@ struct CarInstance {
     prev_speed: f32,
     y_off: f32,
     y_vel: f32,
+    slip_ratio: f32,
 }
 
 #[derive(Clone)]
@@ -510,6 +511,7 @@ impl Engine {
         let mut v = glam::Vec3::new(car.vx, 0.0, car.vz);
         let mut vf = v.dot(forward);
         let mut vl = v.dot(right);
+        let max_speed = car.spec.as_ref().map(|s| s.max_velocity).unwrap_or(75.0);
         let steer_angle = steer.clamp(-1.0, 1.0) * 0.45;
         let yaw_rate = vf / 2.35 * steer_angle.tan();
         car.yaw += yaw_rate * dt;
@@ -521,6 +523,7 @@ impl Engine {
         // understeer/oversteer instead of a simple damping term.
         let alpha = vl.atan2(vf.abs().max(2.0));
         car.slip = alpha;
+        car.slip_ratio = longitudinal_slip(car.speed, throttle, max_speed);
         let max_lat_accel = 8.5;
         let lat_accel = (-alpha * 13.0).clamp(-max_lat_accel, max_lat_accel);
         vl += lat_accel * dt;
@@ -607,7 +610,7 @@ impl Engine {
         let slip = car.slip;
         let speed = car.speed;
         if let Some(state) = self.audio.clone() {
-            let rpm = car.rpm.max(800.0);
+            let rpm = (car.rpm + car.slip_ratio * 1200.0).max(800.0);
             let (slot, g0, g1) = engine_slot_mix(rpm, self.engine_slots);
             let rate = (rpm / 4000.0).clamp(0.55, 2.4);
             let load = 0.3 + 0.4 * (car.speed / 60.0).clamp(0.0, 1.0);
@@ -623,7 +626,7 @@ impl Engine {
                     guard.set_voice(*id, rate, gain);
                 }
                 if let Some(id) = self.skid_voice {
-                    let g = skid_gain(slip, speed);
+                    let g = skid_gain(slip, speed).max(car.slip_ratio * 0.35);
                     if g > 0.0 {
                         self.skid_triggers += 1;
                     }
@@ -1577,6 +1580,7 @@ impl Engine {
             prev_speed: 0.0,
             y_off: 0.0,
             y_vel: 0.0,
+            slip_ratio: 0.0,
         });
         log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
         Ok(())
@@ -2198,6 +2202,13 @@ fn prettify_symbol(symbol: &str) -> String {
     out
 }
 
+/// Longitudinal slip ratio: how much the driven wheels spin faster than the
+/// road speed under full throttle at low speed (0 = grip, 1 = full wheelspin).
+fn longitudinal_slip(speed: f32, throttle: f32, max_speed: f32) -> f32 {
+    let low = (1.0 - speed / 18.0).clamp(0.0, 1.0);
+    (throttle.clamp(0.0, 1.0) * low * (max_speed / 60.0).min(1.0)).clamp(0.0, 1.0)
+}
+
 /// Critically-damped spring step used for the visual suspension.
 fn spring_step(value: &mut f32, velocity: &mut f32, target: f32, dt: f32) {
     let dt = dt.clamp(0.0, 0.1);
@@ -2379,6 +2390,13 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheelspin_only_at_low_speed() {
+        assert!(longitudinal_slip(0.0, 1.0, 90.0) > 0.9);
+        assert!(longitudinal_slip(30.0, 1.0, 90.0) < 0.05);
+        assert_eq!(longitudinal_slip(5.0, 0.0, 90.0), 0.0);
+    }
 
     #[test]
     fn suspension_spring_converges() {
