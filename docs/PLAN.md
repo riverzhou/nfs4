@@ -121,7 +121,7 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - ✅ UV 世界尺度 4 → 2.5（建筑/墙面细节更接近原版密度）；
 - ✅ 植被公告板：FTS/FTR/FTY/TRE/BRD/HAY/GRS/LFT/TUA 四边形按相机朝向重建 + alpha test；
 - ✅ ZR 路面恢复 VRoad 帧 UV；`NFS4_ROAD_TEXTURE` 调试开关可强制单张贴片；
-- ❌ 实验否定“ZR21=车道线”假设（强制后仅变亮，无线条）→ 标线可能来自贴花层；
+- ❌ “ZR21=车道线”被否定；chunk 9 检查也**没有独立贴花层** → 标线应在 ZR 贴片/绘制路径里；
 - ⬜ 逐多边形 UV（建筑）、chunk LOD、kind 3/6、云层。
 
 ### P5 平台（准备）
