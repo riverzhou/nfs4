@@ -188,10 +188,18 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
         arc.push(total);
     }
-    let road: Vec<([f32; 3], [f32; 3], [f32; 3])> = track
+    let road: Vec<([f32; 3], [f32; 3], [f32; 3], f32, f32)> = track
         .vroad
         .iter()
-        .map(|v| (v.ref_pt, v.right, v.forward))
+        .map(|v| {
+            (
+                v.ref_pt,
+                v.right,
+                v.forward,
+                v.left_wall.max(1.0),
+                v.right_wall.max(1.0),
+            )
+        })
         .collect();
     let mut mesh = TrackMesh::default();
     let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
@@ -381,7 +389,7 @@ fn emit_polygon(
     shading: &[u32],
     offset: [f32; 3],
     texture_names: &[String],
-    road: &[([f32; 3], [f32; 3], [f32; 3])],
+    road: &[([f32; 3], [f32; 3], [f32; 3], f32, f32)],
     arc: &[f32],
 ) {
     // Lane polygons (bit 11) do not index the FSH directory: on UK their low
@@ -473,12 +481,13 @@ fn emit_polygon(
                     best = i;
                 }
             }
-            let (rp, right, fwd) = road[best];
+            let (rp, right, fwd, lw, rw) = road[best];
             let dx = pos[0] - rp[0];
             let dz = pos[2] - rp[2];
-            let u = (dx * right[0] + dz * right[2]) / 6.0;
+            let lateral = dx * right[0] + dz * right[2];
+            let u = (lateral + lw) / (lw + rw);
             let along = dx * fwd[0] + dz * fwd[2];
-            [u, (arc[best] + along) / 6.0]
+            [u, (arc[best] + along) / 8.0]
         } else {
             planar_uv(*pos, normal)
         };
