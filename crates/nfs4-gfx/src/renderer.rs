@@ -175,6 +175,7 @@ pub struct Renderer {
     last_frame_size: (u32, u32),
     scissor: Option<vk::Rect2D>,
     logical: vk::Rect2D,
+    viewport_dirty: bool,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -554,6 +555,7 @@ impl Renderer {
             last_frame: Vec::new(),
             last_frame_size: (0, 0),
             scissor: None,
+            viewport_dirty: true,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1096,6 +1098,7 @@ impl Renderer {
         if width == 0 || height == 0 {
             return;
         }
+        self.viewport_dirty = true;
         self.logical = vk::Rect2D {
             offset: vk::Offset2D {
                 x: x as i32,
@@ -1317,6 +1320,18 @@ impl Renderer {
                 &[tex.descriptor],
                 &[dynamic_offset],
             );
+            if self.viewport_dirty {
+                let vp = vk::Viewport {
+                    x: self.logical.offset.x as f32,
+                    y: self.logical.offset.y as f32,
+                    width: self.logical.extent.width as f32,
+                    height: self.logical.extent.height as f32,
+                    min_depth: 0.0,
+                    max_depth: 1.0,
+                };
+                self.device.cmd_set_viewport(cb, 0, &[vp]);
+                self.viewport_dirty = false;
+            }
             if let Some(rect) = self.scissor {
                 self.device.cmd_set_scissor(cb, 0, &[rect]);
             } else {

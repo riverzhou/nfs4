@@ -211,6 +211,7 @@ fn main() -> Result<()> {
     engine.set_menu_text_bias(cfg.render.menu_text_bias);
     engine.set_tunnel_reverb(cfg.audio.tunnel_reverb);
     engine.set_police_enabled(cfg.race.police);
+    engine.set_live_mirror(cfg.render.live_mirror);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);

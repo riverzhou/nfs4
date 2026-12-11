@@ -69,6 +69,8 @@ pub struct RenderConfig {
     /// HUD layout file under DATA/GAMEART (HUD0 4:3 top dials, HUD1 widescreen
     /// with big dials bottom-right, HUD2 alternate).
     pub hud_layout: String,
+    /// Render a live rear-view mirror into the HUD RearView rect.
+    pub live_mirror: bool,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Extra vertical offset (pixels at 480p) for menu labels.
@@ -179,6 +181,7 @@ impl Default for RenderConfig {
             sky: true,
             fog: true,
             hud: true,
+            live_mirror: true,
             cull_distance: 1500.0,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),

@@ -281,6 +281,8 @@ pub struct Engine {
     glow_texture: Option<Texture>,
     sfx_scale: f32,
     cull_distance: f32,
+    live_mirror: bool,
+    logical_rect: (u32, u32, f32, f32),
     wrong_way_timer: f32,
     wrong_way: bool,
     tunnel_reverb: f32,
@@ -401,6 +403,8 @@ impl Engine {
             glow_texture: None,
             sfx_scale: 1.0,
             cull_distance: 1500.0,
+            live_mirror: true,
+            logical_rect: (0, 0, 0.0, 0.0),
             wrong_way_timer: 0.0,
             wrong_way: false,
             tunnel_reverb: 0.35,
@@ -565,6 +569,58 @@ impl Engine {
             log::info!("tunnel reverb -> {wet:.2}");
             self.reverb_active = inside;
         }
+    }
+
+    /// Live rear-view mirror: re-render the track into the HUD RearView rect
+    /// with a camera behind the car (single pass, mid-frame viewport switch).
+    fn draw_live_mirror(&mut self) -> Result<()> {
+        let Some((ox, oy, lw, lh)) = Some(self.logical_rect).filter(|r| r.2 > 0.0) else {
+            return Ok(());
+        };
+        let Some(car) = self.car.as_ref() else {
+            return Ok(());
+        };
+        let rect = self
+            .hud
+            .as_ref()
+            .and_then(|h| h.layout.get("RearView"))
+            .map(|i| (i.x, i.y, i.width, i.height))
+            .unwrap_or((0.312, 0.006, 0.300, 0.138));
+        let (rx, ry, rw, rh) = rect;
+        if rw <= 0.0 || rh <= 0.0 {
+            return Ok(());
+        }
+        let mx = ox as f32 + rx * lw;
+        let my = oy as f32 + ry * lh;
+        let mw = (rw * lw).max(16.0);
+        let mh = (rh * lh).max(16.0);
+        self.thrash
+            .set_logical_rect(mx as u32, my as u32, mw as u32, mh as u32);
+        let mut cam = self.camera.clone();
+        cam.position = car.pos - glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos()) * 2.2
+            + glam::Vec3::Y * (1.25 + car.y_off);
+        cam.yaw = car.yaw + std::f32::consts::PI;
+        cam.pitch = -0.03;
+        cam.fov_y = 55f32.to_radians();
+        let vp = cam.view_projection(mw / mh.max(1.0));
+        self.rvx.clear();
+        self.scene
+            .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
+        let first_vertex = self.thrash.upload_vertices(&self.rvx);
+        self.thrash.state.depth_test = false;
+        for batch in &self.scene.batches {
+            let distance = (batch.center - cam.position).length();
+            if distance > 600.0 {
+                continue;
+            }
+            let texture = self.textures.get(&batch.texture).copied();
+            self.thrash.set_texture(texture);
+            self.thrash
+                .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+        }
+        self.thrash.set_texture(None);
+        self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
+        Ok(())
     }
 
     /// Wrong-way detection from heading vs the spline tangent.
@@ -993,6 +1049,7 @@ impl Engine {
         let oy = ((h as f32 - lh) * 0.5) as u32;
         self.logical_offset = (ox, oy);
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
+        self.logical_rect = (ox, oy, lw, lh);
         let aspect = lw / lh.max(1.0);
         let vp: Mat4 = self.camera.view_projection(aspect);
         if self.sky_enabled {
@@ -1287,6 +1344,10 @@ impl Engine {
                 )?;
             }
         }
+        if self.live_mirror && !self.menu_active() && self.show_hud {
+            self.draw_live_mirror()?;
+        }
+
         if self.lens_flare && !self.menu_active() {
             self.draw_lens_flare(&vp, lw, lh)?;
         }
@@ -1702,7 +1763,7 @@ impl Engine {
                 "Speedometer" | "BigSpeedometer" => self.hud_speedo,
                 "Tachometer" | "BigTachometer" => self.hud_tach,
                 "Map" => self.hud_map,
-                "RearView" => self.hud_mirror,
+                "RearView" => self.hud_mirror && !self.live_mirror,
                 "Times" => self.hud_times,
                 "DamageMeter" => self.hud_damage,
                 "CopRadar" => self.police.is_some(),
@@ -2490,6 +2551,10 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_live_mirror(&mut self, on: bool) {
+        self.live_mirror = on;
     }
 
     pub fn set_police_enabled(&mut self, on: bool) {

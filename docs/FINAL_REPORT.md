@@ -70,7 +70,7 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 
 | 项 | 原因 / 现状 |
 |---|---|
-| 后视镜离屏 RT | 需要第二 render pass / 视口切换重构，未完成 |
+| 后视镜 | ✅ 实时重绘（车后相机 + 单 pass 视口切换，`render.live_mirror`），但仅赛道层（无对手车辆） |
 | 音乐流式播放 | 仍整段加载 |
 | 混响 / EAX | 未实现 |
 | MicroTalk 语音事件映射 | 解码已通，警用电台/计时语音触发逻辑未接 |

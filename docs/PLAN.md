@@ -817,3 +817,12 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 14,185 行 Rust、243 次提交、73 tests、clippy 0、selftest PASS；
 - 参考图表：R1/R2/H1/T3 ✅，其余 🟡；未声明目标完成；
 - 交接见 `docs/HANDOVER.md`，最终报告见 `docs/FINAL_REPORT.md`。
+
+### 193 轮：实时后视镜（单 pass 视口切换）
+
+- 渲染器支持帧内 `set_logical_rect` → `viewport_dirty`，在 `draw_range` 前重设 Vulkan viewport；
+- 引擎 `draw_live_mirror()`：按 HUD `RearView` 矩形，用“车后 2.2 m、yaw+π”的相机
+  重新投影赛道批次（600 m 内、无深度测试、按纹理顺序绘制），再恢复主视口；
+- `render.live_mirror` 默认开启；HUD 的烘焙 `rear` 精灵在此时跳过；
+- 截图 `docs/images/mirror_live.png`：镜中为实时后方赛道；
+- 局限：镜中暂无对手/交通车辆（仅赛道层），H4 仍 🟡。
