@@ -55,6 +55,9 @@ struct Args {
     /// Write the last presented frame to this PNG path.
     #[arg(long)]
     screenshot: Option<String>,
+    /// Drive the car with W/S/A/D and a chase camera (P2 preview).
+    #[arg(long, default_value_t = false)]
+    drive: bool,
     /// Debug: place the camera beside the spawned car.
     #[arg(long, default_value_t = false)]
     car_view: bool,
@@ -140,6 +143,7 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.demo_speed_kmh = cfg.debug.demo_speed_kmh;
+    engine.autodrive = cfg.debug.autodrive;
     engine.camera = Camera::default();
 
     if let (Some(data), Some(track)) = (&data, &track) {
@@ -152,6 +156,9 @@ fn main() -> Result<()> {
                             log::info!("spawned car {car}");
                             if args.car_view {
                                 engine.view_car_side();
+                            }
+                            if args.drive {
+                                engine.set_drive_mode(true);
                             }
                         }
                         Err(e) => log::warn!("car {car} not spawned: {e:#}"),

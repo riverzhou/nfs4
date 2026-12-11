@@ -61,6 +61,79 @@ fn format_time(t: f32) -> String {
     format!("{m}:{s:05.2}")
 }
 
+struct CarInstance {
+    mesh: Mesh,
+    pos: glam::Vec3,
+    yaw: f32,
+    speed: f32,
+    lateral: f32,
+    s: f32,
+}
+
+struct Spline {
+    pts: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
+    arc: Vec<f32>,
+}
+
+impl Spline {
+    fn from_vroad(v: &[nfs4_assets::frd::VRoad]) -> Self {
+        let mut arc = Vec::with_capacity(v.len());
+        let mut total = 0.0;
+        for (i, s) in v.iter().enumerate() {
+            if i > 0 {
+                let p = v[i - 1].ref_pt;
+                total += ((s.ref_pt[0] - p[0]).powi(2)
+                    + (s.ref_pt[1] - p[1]).powi(2)
+                    + (s.ref_pt[2] - p[2]).powi(2))
+                .sqrt();
+            }
+            arc.push(total);
+        }
+        let pts = v
+            .iter()
+            .map(|s| {
+                (
+                    glam::Vec3::from_array(s.ref_pt),
+                    glam::Vec3::from_array(s.right).normalize_or_zero(),
+                    glam::Vec3::from_array(s.forward).normalize_or_zero(),
+                )
+            })
+            .collect();
+        Self { pts, arc }
+    }
+
+    fn total(&self) -> f32 {
+        self.arc.last().copied().unwrap_or(0.0)
+    }
+
+    fn sample(&self, s: f32) -> (glam::Vec3, glam::Vec3, glam::Vec3) {
+        if self.pts.is_empty() {
+            return (glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::NEG_Z);
+        }
+        let s = s.rem_euclid(self.total().max(1.0));
+        let idx = match self.arc.binary_search_by(|v| v.partial_cmp(&s).unwrap()) {
+            Ok(i) => i.min(self.pts.len() - 1),
+            Err(i) => i.saturating_sub(1),
+        };
+        let i = idx.min(self.pts.len().saturating_sub(2));
+        let j = (i + 1).min(self.pts.len() - 1);
+        let a0 = self.arc[i];
+        let a1 = self.arc[j];
+        let t = if a1 > a0 {
+            ((s - a0) / (a1 - a0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (p0, r0, f0) = self.pts[i];
+        let (p1, r1, f1) = self.pts[j];
+        (
+            p0.lerp(p1, t),
+            r0.lerp(r1, t).normalize_or_zero(),
+            f0.lerp(f1, t).normalize_or_zero(),
+        )
+    }
+}
+
 pub struct Engine {
     pub thrash: ThrashDriver,
     pub camera: Camera,
@@ -78,6 +151,10 @@ pub struct Engine {
     /// Placeholder until P2 physics drives the HUD (km/h).
     pub demo_speed_kmh: f32,
     last_car: Option<(glam::Vec3, f32)>,
+    car: Option<CarInstance>,
+    spline: Option<Spline>,
+    drive_mode: bool,
+    pub autodrive: bool,
     /// Race state driving the HUD; physics will own this in P2.
     pub race: RaceState,
     env: Option<nfs4_assets::track::TrackEnv>,
@@ -122,6 +199,10 @@ impl Engine {
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
             last_car: None,
+            car: None,
+            spline: None,
+            drive_mode: false,
+            autodrive: false,
             race: RaceState::default(),
             env: None,
             fog_enabled: true,
@@ -134,8 +215,44 @@ impl Engine {
         })
     }
 
+    pub fn set_drive_mode(&mut self, on: bool) {
+        self.drive_mode = on;
+    }
+
+    fn update_drive(&mut self, dt: f32, input: &Input) {
+        let (Some(car), Some(spline)) = (self.car.as_mut(), self.spline.as_ref()) else {
+            return;
+        };
+        let mut dt = dt;
+        let mut throttle = input.forward.max(0.0);
+        let mut steer = input.strafe;
+        if self.autodrive {
+            dt = 1.0 / 60.0;
+            throttle = 1.0;
+            steer = 0.35 * (car.s * 0.02).sin();
+        }
+        let brake = (-input.forward).max(0.0);
+        car.speed += (throttle * 11.0 - brake * 18.0) * dt;
+        car.speed -= car.speed * 0.55 * dt;
+        car.speed = car.speed.clamp(0.0, 75.0); // ~270 km/h
+        car.lateral = (car.lateral + steer * dt * 4.0).clamp(-3.5, 3.5);
+        car.lateral *= 1.0 - 1.5 * dt;
+        car.s += car.speed * dt;
+        let (p, right, forward) = spline.sample(car.s);
+        car.pos = p + right * car.lateral + glam::Vec3::Y * 0.62;
+        car.yaw = forward.x.atan2(forward.z);
+        self.camera.position = car.pos - forward * 6.0 + glam::Vec3::Y * 1.9;
+        self.camera.yaw = (-forward.x).atan2(-forward.z);
+        self.camera.pitch = -0.05;
+        self.demo_speed_kmh = car.speed * 3.6;
+    }
+
     pub fn update(&mut self, dt: f32, input: &Input) {
         self.race.time += dt;
+        if self.drive_mode {
+            self.update_drive(dt, input);
+            return;
+        }
         let speed = if input.boost { 120.0 } else { 25.0 };
         self.camera
             .move_local(input.forward, input.strafe, input.up, dt * speed);
@@ -219,6 +336,23 @@ impl Engine {
             );
         }
 
+        if let Some(car) = &self.car {
+            let model =
+                glam::Mat4::from_translation(car.pos) * glam::Mat4::from_rotation_y(car.yaw);
+            let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
+            for v in &car.mesh.vertices {
+                let clip = vp * model * v.position.extend(1.0);
+                car_rvx.push(Rvx::from_clip(clip, lw, lh, v.color, v.uv[0], v.uv[1]));
+            }
+            let first_vertex = self.thrash.upload_vertices(&car_rvx);
+            for batch in &car.mesh.batches {
+                let tex = self.textures.get(&batch.texture).copied();
+                self.thrash.set_texture(tex);
+                self.thrash
+                    .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+            }
+        }
+
         if self.show_hud {
             self.draw_hud(lw, lh)?;
         }
@@ -241,6 +375,14 @@ impl Engine {
                 self.camera.position.y,
                 self.camera.position.z
             );
+            if let Some(car) = &self.car {
+                log::debug!(
+                    "car pos {:?} speed {:.1} cam {:?}",
+                    car.pos,
+                    car.speed,
+                    self.camera.position
+                );
+            }
             self.frames = 0;
             self.last_log = Instant::now();
         }
@@ -289,6 +431,7 @@ impl Engine {
             })
             .collect();
 
+        self.spline = Some(Spline::from_vroad(&assets.vroad));
         if let Some(start) = assets.vroad.first() {
             self.track_start = Some((
                 glam::Vec3::from_array(start.ref_pt),
@@ -604,8 +747,6 @@ impl Engine {
         }
 
         let model = glam::Mat4::from_rotation_y(yaw);
-        // FCE vertices are centred on the model; lift the car so its lowest
-        // vertex (the tyres) sits on the road surface.
         let lift = -car
             .fce
             .vertices
@@ -613,6 +754,7 @@ impl Engine {
             .map(|v| v[1])
             .fold(f32::INFINITY, f32::min);
         let position = position + glam::Vec3::Y * lift;
+        let mut mesh = Mesh::default();
         let mut added = 0usize;
         for tri in &car.fce.triangles {
             let key = format!("car:{}", tri.texture_page);
@@ -642,6 +784,14 @@ impl Engine {
             added += 1;
         }
         self.last_car = Some((position, yaw));
+        self.car = Some(CarInstance {
+            mesh,
+            pos: position,
+            yaw,
+            speed: 0.0,
+            lateral: 0.0,
+            s: 0.0,
+        });
         log::info!("spawned car {name}: {added} triangles at {position:?}");
         Ok(())
     }

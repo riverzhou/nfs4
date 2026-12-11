@@ -47,6 +47,8 @@ pub struct DebugConfig {
     pub selftest: bool,
     /// Placeholder speed for HUD needles until P2 physics is wired (km/h).
     pub demo_speed_kmh: f32,
+    /// Auto-throttle + gentle steering for the P2 preview.
+    pub autodrive: bool,
 }
 
 impl Default for Config {
@@ -90,6 +92,7 @@ impl Default for DebugConfig {
             screenshot: None,
             selftest: false,
             demo_speed_kmh: 0.0,
+            autodrive: false,
         }
     }
 }
