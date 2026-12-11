@@ -100,6 +100,23 @@ pan      = byte_5AED80[pan_index or 127 - pan_index]
 即：**512 字节表 = 512 个参数的逐点曲线**；+32 的段列表决定当前播放哪些 loop slot。
 `127` 在表值中很可能是“无样本”哨兵。`byte_5AED80` 是等功率/正弦声像表。
 
+## 曲线实测（`curve-dump`）
+
+`nfs4-tools curve-dump careng.ltb 0`（每 32 点采样）：
+
+```
+[  0] variant= 90 gain=   0
+[ 32] variant=111 gain=   8
+[ 64] variant=115 gain=  16
+[ 96] variant=104 gain=  23
+[128] variant= 83 gain=  31
+[160] variant= 52 gain=  39
+```
+
+- gain 曲线单调上升（0..127 的 7 位振幅），与 `0x42F350` 的 `>>7` 缩放一致；
+- variant 曲线在 50..127 间起伏，**不是** BNK slot id（slot 是 2/36..40/69..72/117..120），
+  更像播放频率/循环变体/样本偏移，需结合 `sub_549C20` 的调用参数确认。
+
 ## 尚未确定
 
 - 16.16 参数的物理含义（rpm？轮速？油门？）与曲线是否插值；
