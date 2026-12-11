@@ -62,6 +62,8 @@ enum Cmd {
     Verify { game: PathBuf },
     /// Inspect engine sound metadata (`.ltb` / `.ctb`).
     LtbInfo { file: PathBuf },
+    /// Inspect a `.MNU` menu definition.
+    MnuInfo { file: PathBuf },
     /// Sample the engine curves of an LTB/CTB block.
     CurveDump {
         file: PathBuf,
@@ -107,6 +109,7 @@ fn main() -> Result<()> {
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
         Cmd::LtbInfo { file } => ltb_info(&file),
+        Cmd::MnuInfo { file } => mnu_info(&file),
         Cmd::CurveDump { file, block } => curve_dump(&file, block),
         Cmd::FfnText { font, text, out } => ffn_text(&font, &text, &out),
         Cmd::SpvDump { file, out } => spv_dump(&file, out.as_deref()),
@@ -492,6 +495,17 @@ fn spv_dump(path: &Path, out: Option<&Path>) -> Result<()> {
         );
     } else {
         println!("{text}");
+    }
+    Ok(())
+}
+
+fn mnu_info(path: &Path) -> Result<()> {
+    let bytes = std::fs::read(path)?;
+    let mnu = nfs4_assets::mnu::parse(&bytes)?;
+    println!("{} sections", mnu.sections.len());
+    for section in &mnu.sections {
+        let keys: Vec<&str> = section.fields.keys().map(String::as_str).collect();
+        println!("  [{}] keys={:?}", section.name, keys);
     }
     Ok(())
 }

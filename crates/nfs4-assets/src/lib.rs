@@ -19,6 +19,7 @@ pub mod fsh;
 pub mod hud;
 pub mod ini;
 pub mod ltb;
+pub mod mnu;
 pub mod pos;
 pub mod text;
 pub mod tga;

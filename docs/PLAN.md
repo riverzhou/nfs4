@@ -206,3 +206,11 @@ P3/P4/P5 未开始。详见 [HANDOVER.md](HANDOVER.md)。
 - CH* 云层：平铺尺度 480→1100 px（云更大更软），alpha = lum×0.9×地平线淡出（上限 0.75）；
 - 效果：天空出现更自然的云翳（右上方可见），不再是纯色渐变；
 - R5 保持 🟡（云形仍非原版烘焙，但可见度提升）。
+
+### 118 轮：`.MNU` 菜单定义解析（P4 起步）
+
+- 发现 `DATA/MENUS/*.MNU` 是 **INI 风格文本**：`[slider]/[button]/[cascade]/[text]` 段 +
+  `x/y/priority/text/codelink/listname/...` 字段；
+- 新增 `nfs4_assets::mnu` 解析器（2 单测）与 `nfs4-tools mnu-info`；
+- 实测 `ADVGRPH.MNU`：25 个段（slider/button/cascade），字段齐全；
+- 注意：MNU 是原版菜单资产，解析它不违反“本项目配置仅 YAML”的规则。
