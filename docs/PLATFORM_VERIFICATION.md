@@ -88,3 +88,12 @@ scripts/verify_platform.sh /path/to/NFS4
 结论：纯 Rust 的格式/资源层已证明可跨目标编译；图形/音频/应用层需要目标平台
 工具链（macOS: Xcode CLT + SDL3；Ubuntu 26.04: build-essential、cmake、libvulkan-dev、
 SDL3 依赖），只能在实机验证——P5 仍未达标。
+
+## 最终验收证据（198 轮，Windows 11 / RTX 4090）
+
+```
+verify_platform.sh E:/NFS4          exit 0（15 测试二进制、73 tests、selftest、verify、截图）
+bnk-stats DATA/AUDIO                218 文件、6,998/6,998 变体、0 失败、219,880,565 样本
+audio 700 帧（WASAPI）              max A/V drift 12.3 ms（阈值 100 ms）
+git                                工作区干净；无任何游戏数据文件被跟踪
+```
