@@ -76,7 +76,7 @@ bash scripts/verify_platform.sh E:/NFS4               # exit 0
 | MicroTalk 语音事件映射 | 解码已通，警用电台/计时语音触发逻辑未接 |
 | 回放 `replay.rp4` / 幽灵 `ghost.gst` | 仅定位读写入口（0x485640/0x4C6660），格式未解 |
 | 生涯 CDB 记录字段 | 仅头部勘察，未解字段语义 |
-| 3400 弧长路面格纹 | chunk 0 贴地大面覆盖，绘制优先级未解 |
+| 3400 弧长路面格纹 | 已定性：`WARN` 黄黑警示纹理的大块贴地四边形（原版标线），非解码错误 |
 | 建筑 LOD / 远景细节 | 只有 chunk2/4 切换 |
 | P5 实机（macOS 26 / Ubuntu 26.04） | 仅交叉 `cargo check`（vfs/assets 通过）；图形/引擎需实机工具链 |
 
