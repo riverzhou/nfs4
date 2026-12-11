@@ -287,6 +287,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/THRASH_DRIVERS.md](docs/THRASH_DRIVERS.md) | 8 驱动槽位表与 22 个函数指针恢复映射 |
 | [docs/THRASH_STATES.md](docs/THRASH_STATES.md) | THRASH 状态 ID 0..86 全表（AZHS 对照） |
 | [docs/AZHS_CROSSCHECK.md](docs/AZHS_CROSSCHECK.md) | 反编译源码与 AZHS 的逐项校对与偏差 |
+| [docs/RENDERER_VALUES.md](docs/RENDERER_VALUES.md) | 顶点格式/像素格式/状态取值对照（RTLVX、雾密度、gamma、混合） |
 | [docs/FCE_STRUCTS.md](docs/FCE_STRUCTS.md) | FCE 文件/源三角形/运行时三角形布局（修正 132B 误判） |
 | [docs/FCE_LOADER.md](docs/FCE_LOADER.md) | FCE 加载器与默认头证据 |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | 全量反编译流水线与读法 |

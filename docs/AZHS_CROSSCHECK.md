@@ -64,7 +64,15 @@ AZHS `ToggleGameWindow` = `EndRendererScene()` + 检查 lock + `ToggleRenderer()
   已在 THRASH_API 记录；
 - AZHS 的 D3D6/7/3DS 三个模块实现同一 ABI，印证“THRASH 是纯驱动接口”的判断。
 
-## 7. 行动项
+## 7. 取值细节
+
+逐状态取值（alpha blend/fog density/vertex type 等）见
+[RENDERER_VALUES.md](RENDERER_VALUES.md)；其中：
+- `state 14` 雾密度、`state 46` gamma 都是 **float 位模式**；
+- `state 10` 只接受 0/2（1/3 失败），混合因子在 `state 56`；
+- `RTLVX`（32 B）与我们的 `Rvx` 完全一致，`RTLVX2`（40 B）为双 UV 变体。
+
+## 8. 行动项
 
 1. `set_state` 引入值类型（u32/f32/ptr），修正 46 的 gamma 语义（P2/P3 淡入淡出会用到）；
 2. 把 `THRASH_STATES.md` 接进 `docs/THRASH_API.md` 的状态表；
