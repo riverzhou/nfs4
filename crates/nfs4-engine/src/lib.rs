@@ -293,6 +293,7 @@ pub struct Engine {
     probe_done: bool,
     hide_car: bool,
     hide_opponents: bool,
+    car_bounds: Option<(glam::Vec3, glam::Vec3)>,
     player_name: String,
     reverb_active: bool,
     menu_text_bias: f32,
@@ -422,6 +423,7 @@ impl Engine {
             probe_done: false,
             hide_car: false,
             hide_opponents: false,
+            car_bounds: None,
             player_name: "RIVER".into(),
             reverb_active: false,
             menu_text_bias: 3.5,
@@ -1521,6 +1523,47 @@ impl Engine {
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
             }
+            // Tail lights: emissive red pair plus a soft glow (the reference
+            // tunnel shot shows bright brake lights).
+            if let Some((min, max)) = self.car_bounds {
+                let rear = max.z + 0.02;
+                let y = min.y + (max.y - min.y) * 0.60;
+                let half_w = (max.x - min.x) * 0.5;
+                self.thrash.set_texture(None);
+                for sx in [-1.0f32, 1.0] {
+                    let cx = sx * half_w * 0.60;
+                    let mut light = Vec::with_capacity(4);
+                    for (lx, ly) in [
+                        (cx - 0.10, y - 0.035),
+                        (cx + 0.10, y - 0.035),
+                        (cx + 0.10, y + 0.035),
+                        (cx - 0.10, y + 0.035),
+                    ] {
+                        let clip = vp * model * glam::Vec4::new(lx, ly, rear, 1.0);
+                        light.push(Rvx::from_clip(clip, lw, lh, 0xFFFF_3010, 0.5, 0.5));
+                    }
+                    let first = self.thrash.upload_vertices(&light);
+                    self.thrash.state.depth_test = false;
+                    self.thrash
+                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                    let mut glow = Vec::with_capacity(4);
+                    for (lx, ly) in [
+                        (cx - 0.19, y - 0.09),
+                        (cx + 0.19, y - 0.09),
+                        (cx + 0.19, y + 0.09),
+                        (cx - 0.19, y + 0.09),
+                    ] {
+                        let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.03, 1.0);
+                        glow.push(Rvx::from_clip(clip, lw, lh, 0x38FF_2010, 0.5, 0.5));
+                    }
+                    let first = self.thrash.upload_vertices(&glow);
+                    self.thrash.state.alpha_blend = true;
+                    self.thrash
+                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                    self.thrash.state.alpha_blend = false;
+                    self.thrash.state.depth_test = true;
+                }
+            }
         }
 
         self.draw_tunnel_lights(&vp, lw, lh)?;
@@ -2521,6 +2564,16 @@ impl Engine {
     }
 
     /// Spawn `car` on the start line of the loaded track.
+    fn car_bbox(mesh: &crate::scene::Mesh) -> (glam::Vec3, glam::Vec3) {
+        let mut min = glam::Vec3::splat(f32::MAX);
+        let mut max = glam::Vec3::splat(f32::MIN);
+        for v in &mesh.vertices {
+            min = min.min(v.position);
+            max = max.max(v.position);
+        }
+        (min, max)
+    }
+
     pub fn spawn_car_at_start(&mut self, data: &GameData, car: &str) -> Result<()> {
         self.car_name = Some(car.to_string());
         let (ref_pt, forward) = match self.spline.as_ref() {
@@ -2545,6 +2598,7 @@ impl Engine {
         self.spawn_car(data, car, position, yaw)?;
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
+            self.car_bounds = Some(Self::car_bbox(&car.mesh));
         }
         if let Err(err) = self.start_engine_sound(data, car) {
             log::warn!("engine sound unavailable: {err}");
