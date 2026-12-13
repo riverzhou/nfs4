@@ -3219,8 +3219,26 @@ impl Engine {
             // Own panel: the HUD sprite is a low-res baked sample.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
-            self.thrash
-                .draw_quad(tx, ty, tw, th, [0.0; 4], 0xFF10_1830, [1.0; 4])?;
+            // Retail panel is a vertical gradient, not a flat fill.
+            for (i, (f0, f1, col)) in [
+                (0.0f32, 0.55f32, 0xFF11_1B3Au32),
+                (0.55, 0.85, 0xFF0E_1732),
+                (0.85, 1.0, 0xFF0B_1228),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let _ = i;
+                self.thrash.draw_quad(
+                    tx,
+                    ty + th * f0,
+                    tw,
+                    th * (f1 - f0),
+                    [0.0; 4],
+                    *col,
+                    [1.0; 4],
+                )?;
+            }
             let frame = 0xFF7C_D8D8u32;
             self.thrash
                 .draw_quad(tx, ty, tw, 2.0, [0.0; 4], frame, [1.0; 4])?;
