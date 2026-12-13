@@ -653,6 +653,10 @@ impl Engine {
             [0.50, 0.57, 0.42, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.74, 1.0]
+        } else if name.starts_with("FNC") {
+            // White picket texture tinted to weathered wood, matching the
+            // reference fence on the HILLS bank.
+            [0.35, 0.27, 0.18, 1.0]
         } else {
             [1.0; 4]
         }
