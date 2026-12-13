@@ -117,3 +117,16 @@ cargo test --workspace               73 tests passed
 nfs4 --selftest --frames 14          PASS
 nfs4-tools verify E:/NFS4            all parsers OK
 ```
+
+## 2026-12-13 最终一致性检查（goal 56）
+
+```text
+git status                                     clean
+git ls-files 游戏数据/二进制                     none
+cargo build --workspace --locked               OK
+cargo clippy --workspace --all-targets         0 warnings
+cargo test --workspace                         73 tests passed
+nfs4 --selftest --frames 14                    PASS
+nfs4-tools verify E:/NFS4                      all parsers OK
+scripts/verify_platform.sh E:/NFS4             exit 0
+```

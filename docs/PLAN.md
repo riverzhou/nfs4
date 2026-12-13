@@ -1212,3 +1212,7 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 ### 收尾 R54：对手间距可配置
 
 - `debug.rival_spacing`；S2 用 12 m，前方车流更接近参考。
+
+### 收尾 R56：最终一致性检查
+
+- 仓库干净、无游戏数据入库；build/clippy/test/selftest/verify/platform 全部通过。
