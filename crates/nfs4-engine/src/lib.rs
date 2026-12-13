@@ -656,7 +656,7 @@ impl Engine {
         } else if name.starts_with("RC") || name.starts_with("RN") {
             [1.90, 1.86, 1.80, 1.0]
         } else if name.starts_with("CA0") || name.starts_with("CA1") {
-            [1.30, 1.32, 1.45, 1.0]
+            [0.92, 1.02, 1.10, 1.0]
         } else if name.starts_with("WEL") {
             // Near-field asphalt reads too dark against the baked blue shading.
             [1.75, 1.75, 1.85, 1.0]
