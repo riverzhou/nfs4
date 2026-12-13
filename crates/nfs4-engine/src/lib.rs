@@ -832,7 +832,8 @@ impl Engine {
         };
         // Reference mirror is wider/taller (about 3:1); use a dedicated rect for
         // the live view so it matches the reference framing.
-        let rect = (0.316, 0.006, 0.345, 0.205);
+        // Measured from uk_hud (960x540): x 340..575, y 3..80.
+        let rect = (0.354, 0.006, 0.245, 0.143);
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
             return Ok(());
