@@ -658,7 +658,7 @@ impl Engine {
 
     /// Raycast a screen pixel against the track mesh and log the hit triangle
     /// (batch texture name + world positions) for material debugging.
-
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     fn probe_screen(&self, vp: &glam::Mat4, lw: f32, lh: f32, px: f32, py: f32) {
         let ndc = glam::Vec2::new(px / lw * 2.0 - 1.0, py / lh * 2.0 - 1.0);
         let inv = vp.inverse();
