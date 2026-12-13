@@ -8,6 +8,9 @@ render:
   cull_distance: 600.0
   live_mirror: true
 debug:
+  # VRoad node 100 (reverse): chosen with the yellow-line side as a hard
+  # constraint, so the frame reproduces uk_road's composition (yellow edge line
+  # on the right, dashed white centre line, road curving right).
   # VRoad node 960 (reverse), the best of the full-track camera scan against
   # uk_road (tools/research/scan_all.py).
   # The uk_road reference looks along the start straight towards the stone
@@ -17,4 +20,4 @@ debug:
   hide_opponents: true
   race_time_s: 25.29
   best_lap_s: 93.84
-  static_cam: [-502.57, 10.21, 257.57, -2.8023, -0.02, 62.0]
+  static_cam: [70.74, -4.08, -337.56, 2.0309, -0.02, 62.0]
