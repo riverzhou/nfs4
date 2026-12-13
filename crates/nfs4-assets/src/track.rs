@@ -79,6 +79,13 @@ pub struct TrackEnv {
     pub fog_density: f32,
     pub horizon_offset: f32,
     pub sun_color: [u8; 3],
+    /// `[light] AmbientRed/Green/Blue` (0..255 each).
+    pub ambient: [u8; 3],
+    /// `[light] lightTheta` / `lightRho`: spherical sun direction.
+    pub light_theta: f32,
+    pub light_rho: f32,
+    /// `[light] carshadow`: RGBA bytes used for the contact shadow.
+    pub car_shadow: [u8; 4],
     /// `[strip] hrzAngle`, radians.
     pub sun_angle: f32,
     /// `[clouds] cloudBright`, 0..255.
@@ -112,6 +119,10 @@ impl Default for TrackEnv {
             fog_density: 50.0,
             horizon_offset: 0.0,
             sun_color: [238, 182, 81],
+            ambient: [100, 100, 100],
+            light_theta: 0.77,
+            light_rho: 0.15,
+            car_shadow: [111, 255, 255, 255],
             sun_angle: 0.0,
             cloud_bright: 200,
             wind_speed: 10.0,
@@ -460,6 +471,19 @@ pub fn parse_env(text: &str) -> TrackEnv {
         .i32("clouds", "cloudBright", env.cloud_bright as i32)
         .clamp(0, 255) as u8;
     env.wind_speed = ini.f32("clouds", "windSpeed", env.wind_speed);
+    env.ambient = [
+        ini.i32("light", "AmbientRed", env.ambient[0] as i32)
+            .clamp(0, 255) as u8,
+        ini.i32("light", "AmbientGreen", env.ambient[1] as i32)
+            .clamp(0, 255) as u8,
+        ini.i32("light", "AmbientBlue", env.ambient[2] as i32)
+            .clamp(0, 255) as u8,
+    ];
+    env.light_theta = ini.f32("light", "lightTheta", env.light_theta);
+    env.light_rho = ini.f32("light", "lightRho", env.light_rho);
+    if let Some(rgba) = ini.rgba("light", "carshadow") {
+        env.car_shadow = rgba;
+    }
     // Slice-ranged fog regions (`fogNumRegions` blocks).
     let n = ini.i32("fog", "fogNumRegions", 0).clamp(0, 32) as usize;
     for i in 0..n {

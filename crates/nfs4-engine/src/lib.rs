@@ -1740,6 +1740,9 @@ impl Engine {
         }
         let lighting = if self.lighting_enabled && !tex_id_dbg && !src_id_dbg {
             self.env.clone().map(|env| crate::scene::Lighting {
+                // `[light] lightTheta/lightRho` describe the sun; the projection into
+                // world space is not yet confirmed against the retail build, so the
+                // validated direction stays in use (data kept for later).
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
                 sun_color: {
@@ -1753,6 +1756,7 @@ impl Engine {
                         env.sun_color[2] as f32 / 255.0 * k,
                     ]
                 },
+                // `[light] AmbientRed/Green/Blue` (0..255) -> scalar ambient.
                 ambient: if self.inside_tunnel() {
                     1.0
                 } else {
@@ -1923,12 +1927,16 @@ impl Engine {
                 let right = glam::Vec3::new(car.yaw.cos(), 0.0, -car.yaw.sin());
                 let fwd = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
                 let c = car.pos + glam::Vec3::Y * 0.02;
-                for (w, l, col) in [
-                    (0.98, 1.95, 0x4000_0000u32),
-                    (0.82, 1.70, 0x3400_0000),
-                    (0.64, 1.42, 0x2800_0000),
-                    (0.44, 1.12, 0x1C00_0000),
+                // `[light] carshadow` is an RGBA tint (alpha 111 for HILLS); split it
+                // over the four layers so the total coverage matches.
+                let sa = self.env.as_ref().map(|e| e.car_shadow[3]).unwrap_or(111) as u32;
+                for (w, l, k) in [
+                    (0.98, 1.95, 0.42f32),
+                    (0.82, 1.70, 0.30),
+                    (0.64, 1.42, 0.20),
+                    (0.44, 1.12, 0.12),
                 ] {
+                    let col = (((sa as f32 * k) as u32).min(255) << 24) | 0x0000_0000;
                     for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                         let p = c + right * (sx * w) + fwd * (sz * l);
                         let clip = vp * p.extend(1.0);

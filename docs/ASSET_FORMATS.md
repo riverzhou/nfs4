@@ -1099,3 +1099,24 @@ fogNumRegions=4
 - `density` 同时决定能见距离 `end = clamp(2600 - density*20, 300, 4000)`；
 - 旧缓存 `cache/env/*.yaml` 无 `fog_regions`，加载时自动用 `TR.INI` 刷新一次并回写；
 - 日志 `NFS4_FOG_DEBUG=1` 可验证：S1 机位 slice 密度 **56.7**、颜色 (150,150,200)。
+
+### TR.INI `[light]`（R190，INFERRED）
+
+```
+[light]
+AmbientRed=100 / AmbientGreen=100 / AmbientBlue=100
+lightTheta=0.77 / lightRho=0.15
+carshadow=[111,255,255,255]
+```
+
+已解析进 `TrackEnv::ambient / light_theta / light_rho / car_shadow`（`Ini::rgba` 新增）。
+
+**实测结论（诚实记录）**：把 `AmbientRed/Green/Blue`（100 → 0.39）直接当环境光系数会让画面整体偏暗
+（S2 29.1 → 32.2），说明**我们的地形贴图本身已是“烘焙光照”**，零售的 ambient 很可能是**叠加**而非乘算，
+或与 THRASH 的顶点光照契约不同。因此：
+
+- 数据已解析并保留（供后续按反编译确认公式后启用）；
+- 渲染仍用经过验证的 0.75 环境光；
+- `carshadow` 的 alpha（111）已用于车底阴影分层（R188 的半透明叠加）。
+
+`lightTheta/lightRho` 的世界空间映射尚未确认，暂用 `hrzAngle` 的已验证方向。

@@ -70,6 +70,23 @@ impl Ini {
             _ => default,
         }
     }
+
+    /// Parse `[a,b,c,d]` (or comma separated); returns `None` when short.
+    pub fn rgba(&self, section: &str, key: &str) -> Option<[u8; 4]> {
+        let v = self.raw(section, key)?;
+        let v = v.trim().trim_start_matches('[').trim_end_matches(']');
+        let mut it = v.split(',').filter_map(|p| p.trim().parse::<i32>().ok());
+        let a = it.next()?;
+        let b = it.next()?;
+        let c = it.next()?;
+        let d = it.next()?;
+        Some([
+            a.clamp(0, 255) as u8,
+            b.clamp(0, 255) as u8,
+            c.clamp(0, 255) as u8,
+            d.clamp(0, 255) as u8,
+        ])
+    }
 }
 
 #[cfg(test)]
