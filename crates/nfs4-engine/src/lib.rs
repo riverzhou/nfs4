@@ -2946,13 +2946,6 @@ impl Engine {
 
         // Procedural dials (opt-in; still being calibrated against the retail art).
         let procedural_dials = std::env::var("NFS4_DIALS_PROC").is_ok();
-        let (speed_rect, tach_rect) = match &self.hud {
-            Some(h) => (
-                h.layout.get("BigSpeedometer").map(|r| (r.x, r.y, r.width)),
-                h.layout.get("BigTachometer").map(|r| (r.x, r.y, r.width)),
-            ),
-            None => (None, None),
-        };
         #[allow(unused_variables)]
         let (hud_speed, hud_rpm) = if let Some(car) = &self.car {
             (car.speed * 3.6, car.rpm)
@@ -2961,23 +2954,54 @@ impl Engine {
         };
         let dial_label = (h / 480.0) * 0.32;
         if procedural_dials {
-            if let Some((sx, sy, sw)) = speed_rect {
-                let r = sw * w * 0.35;
-                self.draw_dial(sx * w + r, sy * h + r, r, 0.0, 250.0, hud_speed, dial_label)?;
-            }
-            if let Some((tx, ty, tw)) = tach_rect {
-                let r = tw * w * 0.35;
-                self.draw_dial(
-                    tx * w + r,
-                    ty * h + r,
-                    r,
-                    0.0,
-                    9.0,
-                    hud_rpm / 1000.0,
-                    dial_label,
+            // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
+            // tacho (901,394) r33.
+            let (scx, scy, sr) = (w * 0.9375, h * 0.8833, w * 0.0573);
+            let (tcx, tcy, tr) = (w * 0.9385, h * 0.7296, w * 0.0344);
+            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed, dial_label)?;
+            self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label)?;
+            let start = 135.0f32.to_radians();
+            let sweep = 270.0f32.to_radians();
+            // Red zone 7k..9k on the tacho.
+            for i in 0..=16 {
+                let f0 = 7.0 / 9.0 + (2.0 / 9.0) * i as f32 / 16.0;
+                let a = start + sweep * f0;
+                let b = start + sweep * (f0 + 0.004);
+                self.thrash.draw_line(
+                    tcx + a.cos() * tr * 0.99,
+                    tcy + a.sin() * tr * 0.99,
+                    tcx + b.cos() * tr * 0.99,
+                    tcy + b.sin() * tr * 0.99,
+                    2.6,
+                    0xFFFF_3020,
+                    [1.0; 4],
                 )?;
             }
+            let unit = dial_label * 0.9;
+            for (dy, txt) in [(0.40f32, "0 kph"), (0.60f32, "0 mph")] {
+                let tw = self.text_width(txt, unit);
+                self.draw_text_bottom(txt, scx - tw * 0.5, scy + sr * dy, unit, 0xFFFF_FFFF)?;
+            }
+            let gear = gear_label.to_string();
+            let gw = self.text_width(&gear, dial_label * 1.3);
+            self.thrash.draw_quad(
+                tcx + tr * 0.5,
+                tcy + tr * 0.5,
+                dial_label * 13.0,
+                dial_label * 15.0,
+                [0.0; 4],
+                0xFF10_1018,
+                [1.0; 4],
+            )?;
+            self.draw_text_bottom(
+                &gear,
+                tcx + tr * 0.5 + dial_label * 6.5 - gw * 0.5,
+                tcy + tr * 0.5 + dial_label * 12.0,
+                dial_label * 1.3,
+                0xFFFF_FFFF,
+            )?;
         }
+
         Ok(())
     }
 
