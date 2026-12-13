@@ -280,6 +280,7 @@ pub struct Engine {
     widescreen: bool,
     lens_flare: bool,
     glow_texture: Option<Texture>,
+    cloud_texture: Option<Texture>,
     sfx_scale: f32,
     cull_distance: f32,
     live_mirror: bool,
@@ -410,6 +411,7 @@ impl Engine {
             widescreen: false,
             lens_flare: true,
             glow_texture: None,
+            cloud_texture: None,
             sfx_scale: 1.0,
             cull_distance: 2500.0,
             live_mirror: true,
@@ -1320,6 +1322,30 @@ impl Engine {
                 self.thrash
                     .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
             }
+            if let Some(cloud) = self.cloud_texture {
+                self.thrash.set_texture(Some(cloud));
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                for (ux, uy, x0, y0, w, h) in [
+                    (0.0, 0.0, 0.0, 0.0, 0.62, 0.30),
+                    (0.62, 0.0, 0.38, 0.0, 0.62, 0.30),
+                    (0.0, 0.5, 0.0, 0.22, 0.70, 0.24),
+                    (0.5, 0.55, 0.30, 0.26, 0.70, 0.22),
+                ] {
+                    self.thrash.draw_quad(
+                        lw * x0,
+                        lh * y0,
+                        lw * w,
+                        lh * h,
+                        [ux, uy, ux + 1.0, uy + 1.0],
+                        0xFFFF_FFFF,
+                        [1.0; 4],
+                    )?;
+                }
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+            }
+            self.thrash.set_texture(None);
             // Soft cloud streaks: a handful of blended quads give the overcast
             // some structure without a cloud texture dependency.
             self.thrash
@@ -2012,6 +2038,22 @@ impl Engine {
         // texture. CPU compositing sidesteps the unknown additive blend mode
         // of the sky sprites.
 
+        if let Some(cloud) = assets.sky.as_ref().and_then(|s| {
+            s.images.iter().flatten().find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
+        }) {
+            let mut rgba = Vec::with_capacity(cloud.rgba.len());
+            for px in cloud.rgba.chunks(4) {
+                let a = px[3];
+                let lum = (px[0] as f32 + px[1] as f32 + px[2] as f32) / 765.0;
+                let g = (188.0 + 45.0 * lum).clamp(0.0, 255.0) as u8;
+                let a = (a as f32 * 0.62) as u8;
+                rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
+            }
+            match self.thrash.alloc_texture(cloud.width, cloud.height, &rgba) {
+                Ok(tex) => self.cloud_texture = Some(tex),
+                Err(e) => log::warn!("cloud texture upload failed: {e}"),
+            }
+        }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
