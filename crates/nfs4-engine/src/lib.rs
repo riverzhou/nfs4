@@ -1444,15 +1444,24 @@ impl Engine {
                 .ok()
                 .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
                 .unwrap_or(0xFF0C_0E1C);
+            let hexenv = |k: &str, d: u32| -> u32 {
+                std::env::var(k)
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .unwrap_or(d)
+            };
+            let sky2 = hexenv("NFS4_SKY_2", 0xFFA3_A6DC);
+            let sky3 = hexenv("NFS4_SKY_3", 0xFF99_9BAC);
+            let sky4 = hexenv("NFS4_SKY_4", 0xFF97_99AA);
             let top_end = std::env::var("NFS4_SKY_TOP_END")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(0.08);
             for (y0, y1, col) in [
                 (0.0, top_end, top),
-                (top_end, 0.45, 0xFFA3_A6DC),
-                (0.45, 0.70, 0xFF99_9BAC),
-                (0.68, 1.0, 0xFF97_99AA),
+                (top_end, 0.45, sky2),
+                (0.45, 0.70, sky3),
+                (0.68, 1.0, sky4),
             ] {
                 self.thrash
                     .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
@@ -1526,11 +1535,24 @@ impl Engine {
         let mut fog = if self.fog_enabled && !tex_id_dbg && !src_id_dbg {
             self.env.map(|env| Fog {
                 camera: self.camera.position,
-                color: [
-                    (env.fog_color[0] as f32 * 0.45 + 170.0 * 0.55) / 255.0,
-                    (env.fog_color[1] as f32 * 0.45 + 176.0 * 0.55) / 255.0,
-                    (env.fog_color[2] as f32 * 0.45 + 190.0 * 0.55) / 255.0,
-                ],
+                color: {
+                    let f = |k: &str, d: f32| -> f32 {
+                        std::env::var(k)
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(d)
+                    };
+                    let base = [
+                        f("NFS4_FOG_R", 170.0),
+                        f("NFS4_FOG_G", 176.0),
+                        f("NFS4_FOG_B", 190.0),
+                    ];
+                    [
+                        (env.fog_color[0] as f32 * 0.45 + base[0] * 0.55) / 255.0,
+                        (env.fog_color[1] as f32 * 0.45 + base[1] * 0.55) / 255.0,
+                        (env.fog_color[2] as f32 * 0.45 + base[2] * 0.55) / 255.0,
+                    ]
+                },
                 start: std::env::var("NFS4_FOG_START")
                     .ok()
                     .and_then(|v| v.parse().ok())
