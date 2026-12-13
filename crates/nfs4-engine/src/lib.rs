@@ -1564,10 +1564,11 @@ impl Engine {
                 let rear = max.z + 0.02;
                 let y = min.y + (max.y - min.y) * 0.60;
                 let half_w = (max.x - min.x) * 0.5;
+                let cx0 = (min.x + max.x) * 0.5;
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
                 for sx in [-1.0f32, 1.0] {
-                    let cx = sx * half_w * 0.60;
+                    let cx = cx0 + sx * half_w * 0.60;
                     for (w, h, color) in [
                         (0.135, 0.05, 0x7F10_1010u32),
                         (0.105, 0.038, 0xE030_2020),
@@ -1588,6 +1589,27 @@ impl Engine {
                             .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
                     }
                 }
+                // Soft glow behind each lamp; the HUD re-enables blending itself.
+                for sx in [-1.0f32, 1.0] {
+                    let cx = cx0 + sx * half_w * 0.60;
+                    let mut glow = Vec::with_capacity(4);
+                    for (lx, ly) in [
+                        (cx - 0.20, y - 0.10),
+                        (cx + 0.20, y - 0.10),
+                        (cx + 0.20, y + 0.10),
+                        (cx - 0.20, y + 0.10),
+                    ] {
+                        let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.05, 1.0);
+                        glow.push(Rvx::from_clip(clip, lw, lh, 0x40FF_3010, 0.5, 0.5));
+                    }
+                    let first = self.thrash.upload_vertices(&glow);
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                    self.thrash
+                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                }
                 self.thrash.state.depth_test = true;
                 // Licence plate: white quad plus the reference plate text.
                 let plate_y = min.y + (max.y - min.y) * 0.36;
@@ -1595,10 +1617,10 @@ impl Engine {
                 let ph = 0.075f32;
                 let mut plate = Vec::with_capacity(4);
                 for (lx, ly) in [
-                    (-pw, plate_y - ph),
-                    (pw, plate_y - ph),
-                    (pw, plate_y + ph),
-                    (-pw, plate_y + ph),
+                    (cx0 - pw, plate_y - ph),
+                    (cx0 + pw, plate_y - ph),
+                    (cx0 + pw, plate_y + ph),
+                    (cx0 - pw, plate_y + ph),
                 ] {
                     let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.005, 1.0);
                     plate.push(Rvx::from_clip(clip, lw, lh, 0xFFF0_F0F0, 0.5, 0.5));
@@ -2215,6 +2237,10 @@ impl Engine {
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
         self.thrash.state.depth_test = false;
+        // HUD sprites and glyphs rely on alpha blending; make it explicit so a
+        // previous 3D pass (e.g. a blended glow) cannot leave it switched off.
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
         for (pos_name, sprite_name) in HUD_MAP {
             let Some(item) = hud.layout.get(pos_name) else {
                 continue;
