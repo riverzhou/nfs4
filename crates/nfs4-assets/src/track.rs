@@ -518,7 +518,13 @@ fn emit_polygon(
     } else {
         [p0, p1, p2, p0]
     };
-    let billboard = if quad && is_foliage(tex_name) {
+    // Only short tree cards are billboarded; long hedgerow/forest strips must
+    // stay in world space (rotating them around their centre produced giant
+    // swinging "green walls").
+    let card_w =
+        ((corners[0][0] - corners[2][0]).powi(2) + (corners[0][2] - corners[2][2]).powi(2)).sqrt();
+    let card_h = (corners[2][1] - corners[0][1]).abs();
+    let billboard = if quad && is_foliage(tex_name) && card_w <= 14.0 && card_h <= 18.0 {
         let n = 4usize;
         let center = corners[..n].iter().fold([0.0f32; 3], |mut a, p| {
             a[0] += p[0] / n as f32;
