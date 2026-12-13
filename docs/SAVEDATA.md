@@ -211,3 +211,17 @@ YAML 只用于我们自己的运行时配置（渲染/音频/同步/调试）与
 
 所以 `replay.rp4` 自带的赛道 id 也是 0（Celtic Ruins / HILLS），与 ghost 的 1087 节点数、
 文件访问时间三方一致——**赛道身份已确认无误**。
+
+## replay.rp4 结构核对（tools replay-info）
+
+`nfs4-tools replay-info <file>` 输出：
+
+```text
+config header 6308 · race type 0 · track id 0 · laps 2 · player 0
+payload head: 0 14471 (frames)
+bytes after header: 161280 (11.145 per frame; 11 B/frame => 159181)
+```
+
+即 14,471 tick 帧 × 11 B = 159,181 B，另有 2,099 B 余量（可能是前置索引或尾部保留块）；
+帧数据为高位压缩/打包格式，尚未解出（社区资料只有 "replay checker / ghost 定制" 讨论，
+没有公开的 rp4 帧格式）。

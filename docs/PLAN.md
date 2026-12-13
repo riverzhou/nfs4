@@ -1246,3 +1246,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 
 - goal 恢复（120 轮）；ghost 回放整圈验证；TR.CAM 7 机位解码并渲染（非参考机位）；
 - 起跑图待用 replay.rp4 逐 tick 帧定位。
+
+### 回放 R62：replay-info 工具
+
+- 新增 `nfs4-tools replay-info`；核对 rp4 头部：track id 0、2 圈、14,471 tick 帧；
+- 帧为位压缩，下一步用“回放帧 vs ghost 关键帧”同 tick 位置必须一致来验证候选解码。

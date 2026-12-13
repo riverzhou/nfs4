@@ -60,6 +60,8 @@ enum Cmd {
     },
     /// Decode an ASF (SCHl/SCDl) music stream to WAV.
     AsfWav { file: PathBuf, out: PathBuf },
+    /// Print the header of a `replay.rp4` (track id, laps, racers, size).
+    ReplayInfo { file: PathBuf },
     /// Walk the whole installation and verify every parser (exit 1 on failure).
     Verify { game: PathBuf },
     /// Inspect engine sound metadata (`.ltb` / `.ctb`).
@@ -113,6 +115,7 @@ fn main() -> Result<()> {
         Cmd::CarObj { game, car, out } => car_obj(&game, &car, &out),
         Cmd::BnkInfo { file } => bnk_info(&file),
         Cmd::AsfWav { file, out } => asf_wav(&file, &out),
+        Cmd::ReplayInfo { file } => replay_info(&file),
         Cmd::Verify { game } => verify(&game),
         Cmd::TextDump { game, lang, out } => text_dump(&game, &lang, out.as_deref()),
         Cmd::PosDump { file } => pos_dump(&file),
@@ -693,6 +696,50 @@ fn read_parse<T>(
 ) -> Result<T> {
     let bytes = std::fs::read(path)?;
     Ok(f(&bytes)?)
+}
+
+fn replay_info(file: &Path) -> Result<()> {
+    let data = std::fs::read(file)?;
+    if data.len() < 6320 {
+        anyhow::bail!("replay too short: {} bytes", data.len());
+    }
+    let u32_at = |off: usize| -> u32 {
+        u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]])
+    };
+    println!("file: {}", file.display());
+    println!("size: {}", data.len());
+    println!("config header: {} (expect 6308)", u32_at(0));
+    println!("race type: {} (0..4)", u32_at(4080));
+    println!("track id: {} (<=18)", u32_at(4320));
+    println!("laps: {}", u32_at(4328));
+    println!("player index: {}", u32_at(4384));
+    let head = 6308usize;
+    let a = u32_at(head);
+    let b = u32_at(head + 4);
+    println!("payload head: {} {} (frames={})", a, b, b);
+    let frames = data.len().saturating_sub(head + 8);
+    if b > 0 {
+        println!(
+            "bytes after header: {} ({:.3} per frame; 11 B/frame => {} bytes)",
+            frames,
+            frames as f64 / b as f64,
+            b as usize * 11
+        );
+    }
+    for i in 0..8 {
+        let off = 4464 + 112 * i;
+        if off + 8 > data.len() {
+            break;
+        }
+        println!(
+            "racer {}: id={} namePtr={} time={}",
+            i,
+            u32_at(off),
+            u32_at(off + 4),
+            u32_at(off + 8)
+        );
+    }
+    Ok(())
 }
 
 fn verify(game: &Path) -> Result<()> {
