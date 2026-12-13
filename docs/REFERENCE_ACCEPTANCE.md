@@ -422,3 +422,22 @@ S2 区域残差（参考 → 当前）：天花板 54/55/67 → 37/40/54；左�
 | HUD `uk_hud` | 46.5 | **45.3** |
 
 - 同一帧也确认：白色车漆、4 圆尾灯 + 泛光、RIVER 车牌、尾翼、后视镜位置与我们的实现一致。
+
+## 实机 RenderDoc 抓帧（R144）
+
+游戏以 `ThrashDriver=vulkan`（`drivers/vulkan/vulkana.dll`）运行，因此可用 RenderDoc 抓帧：
+
+```bash
+renderdoccmd capture -d "E:\NFS4" -c "<out>/cap" "E:\NFS4\nfs4.exe"   # 启动
+python tools/research/sendkey.py <pid> f12                            # 抓帧
+renderdoccmd thumb --out=<png> --format=png <capture.rdc>             # 导出帧图
+```
+
+- 已抓到比赛中一帧（`build/rdc/race.rdc`，2048×1152），导出图保存为
+  `docs/images/reference/uk_tunnel_live.png`；
+- 该帧正好是**隧道/涵洞出口望向城堡与山谷**，与 `uk_tunnel.jpg` 同一类构图；
+  对比显示我们的隧道是“混凝土梁式廊道”，零售是**岩土开凿的涵洞**（深色岩壁、无横梁），
+  这是我们下一步要核对的几何层问题；
+- 该帧 HUD 实测（换算到 960×540）：LAP 5..95、小地图 5..94×32..165、TIME 100..190×5..95、
+  引擎面板 810..950、名次列表 5..140×440..535、表盘 830..960×400..540 —— 与 2730×1536
+  的参考图相比 HUD 明显更小，说明零售 HUD 的缩放随分辨率变化，需按各自分辨率还原。
