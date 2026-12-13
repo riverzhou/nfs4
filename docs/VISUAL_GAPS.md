@@ -1105,3 +1105,14 @@
   但只画 body 零件（part 7）时仍有局部折面，说明还需按零件的损伤遮挡规则处理；
 - 参考图中的 HUD 样式在这次实机画面里得到验证：**绿色网格小地图 + 白轮廓 + 彩色对手圆点**、
   TIME 深蓝面板 + 青框、后视镜位置——与我们的实现一致（对手圆点本轮已补上）。
+
+## R142：实机渲染路径与 Vulkan 抓帧工具
+
+- 实机 `nfs4.ini`：`ThrashDriver=vulkan` → 游戏通过 **`drivers/vulkan/vulkana.dll`**（32 位，
+  用 Vulkan 实现 THRASH）渲染；同目录还有 `shader.vert.spv` / `shader.frag.spv` 与 `vulkan.ini`；
+- `vulkan.ini` 关键项：`AnisotropicFiltering = 16`、`AntiAliasing = 8`、`Widescreen = 1`、
+  `FixedCarLOD = 1`、`FixedTrackLOD = 1`、`UncappedFPS = 1`；
+- 驱动 shader 的接口（从 SPIR-V 字符串）：`FogColor`、`FogVisibility`、`alphaTestFunc/Reference`、
+  `depthBias`、`screenSize`、`flags` —— 与我们的 THRASH 着色器契约一致；
+- 已下载 **RenderDoc 1.47 portable**（`build/tools/RenderDoc_1.47_64`，含 32 位 `x86/renderdoc.dll`），
+  可用 `renderdoccmd capture` 让游戏在 Vulkan 层下启动并抓帧（需重启游戏、进比赛后按 F12）。
