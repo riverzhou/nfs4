@@ -2560,6 +2560,8 @@ impl Engine {
     }
 
     fn draw_opponent_list(&mut self, w: f32, h: f32) -> Result<()> {
+        self.thrash
+            .set_point_filter(std::env::var("NFS4_TEXT_POINT").is_ok());
         if !self.show_opponent_list {
             return Ok(());
         }
@@ -3373,6 +3375,10 @@ impl Engine {
             self.draw_needle(cx, cy, len, angle, width, color)?;
             self.thrash.state.depth_test = true;
         }
+        // Glyph bitmaps are smoothed by default; NFS4_TEXT_POINT=1 gives the
+        // blocky retail look at display resolutions.
+        self.thrash
+            .set_point_filter(std::env::var("NFS4_TEXT_POINT").is_ok());
         for (text, x, bottom, s, color) in texts {
             // Faux-bold with a 1 px dark outline, like the retail HUD glyphs.
             for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
@@ -3382,6 +3388,7 @@ impl Engine {
         }
         self.thrash.state.depth_test = true;
 
+        self.thrash.set_point_filter(true);
         // Procedural dials (opt-in; still being calibrated against the retail art).
         let procedural_dials = std::env::var("NFS4_DIALS_SPRITE").is_err();
         #[allow(unused_variables)]
