@@ -3307,11 +3307,20 @@ impl Engine {
             if !self.textures.contains_key(&key) {
                 continue;
             }
+            // Per-face normal from the FCE triangle: the car used to be lit with
+            // an all-up normal, which flattened every body panel.
+            let p0 = glam::Vec3::from_array(car.fce.vertices[tri.v[0] as usize]);
+            let p1 = glam::Vec3::from_array(car.fce.vertices[tri.v[1] as usize]);
+            let p2 = glam::Vec3::from_array(car.fce.vertices[tri.v[2] as usize]);
+            let mut normal = (p1 - p0).cross(p2 - p0).normalize_or_zero();
+            if normal.length_squared() < 0.5 {
+                normal = glam::Vec3::Y;
+            }
             let base = mesh.vertices.len() as u32;
             for (i, &vi) in tri.v.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
                     position: glam::Vec3::from_array(car.fce.vertices[vi as usize]),
-                    normal: glam::Vec3::Y,
+                    normal,
                     uv: tri.uv[i],
                     color: 0xFFFF_FFFF,
                     billboard: None,
