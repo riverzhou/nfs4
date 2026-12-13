@@ -259,6 +259,7 @@ fn main() -> Result<()> {
     });
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
+    engine.set_fog_range(cfg.render.fog_start, cfg.render.fog_end);
     engine.set_gpu_fog(cfg.render.gpu_fog);
     engine.set_lighting(cfg.render.lighting);
     engine.set_billboards(cfg.render.billboards);

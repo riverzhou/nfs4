@@ -88,6 +88,10 @@ pub struct RenderConfig {
     pub fog_mode: crate::scene::FogMode,
     /// Exponential fog density (exp/exp2 only).
     pub fog_density: f32,
+    /// Linear fog start distance in metres (default 300).
+    pub fog_start: f32,
+    /// Linear fog end distance in metres (default from TR.INI).
+    pub fog_end: f32,
     /// Alpha-test reference for foliage cutout (0..1).
     pub foliage_alpha_ref: f32,
     /// Camera-facing foliage billboards.
@@ -208,6 +212,8 @@ impl Default for RenderConfig {
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            fog_start: 300.0,
+            fog_end: 0.0,
             foliage_alpha_ref: 0.35,
             billboards: true,
             lighting: true,

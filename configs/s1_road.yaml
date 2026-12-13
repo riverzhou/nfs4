@@ -3,6 +3,8 @@ track: HILLS
 car: LDIA
 render:
   live_mirror: true
+  fog_start: 40.0
+  fog_end: 450.0
 debug:
   hide_car: true
   hide_opponents: true

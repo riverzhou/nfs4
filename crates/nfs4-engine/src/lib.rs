@@ -336,6 +336,8 @@ pub struct Engine {
     fog_enabled: bool,
     fog_mode: crate::scene::FogMode,
     fog_density: f32,
+    fog_start: f32,
+    fog_end: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
     billboards_enabled: bool,
@@ -471,6 +473,8 @@ impl Engine {
             fog_enabled: true,
             fog_mode: crate::scene::FogMode::Linear,
             fog_density: 0.006,
+            fog_start: 300.0,
+            fog_end: 0.0,
             gpu_fog: true,
             lighting_enabled: true,
             billboards_enabled: true,
@@ -1437,8 +1441,20 @@ impl Engine {
                     (env.fog_color[1] as f32 * 0.45 + 176.0 * 0.55) / 255.0,
                     (env.fog_color[2] as f32 * 0.45 + 190.0 * 0.55) / 255.0,
                 ],
-                start: 300.0,
-                end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
+                start: std::env::var("NFS4_FOG_START")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(self.fog_start),
+                end: std::env::var("NFS4_FOG_END")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or_else(|| {
+                        if self.fog_end > 0.0 {
+                            self.fog_end
+                        } else {
+                            (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0)
+                        }
+                    }),
                 mode: self.fog_mode,
                 density: self.fog_density,
             })
@@ -2962,6 +2978,12 @@ impl Engine {
     pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
+    }
+
+    /// Override the linear fog range (metres). `end = 0` keeps the track default.
+    pub fn set_fog_range(&mut self, start: f32, end: f32) {
+        self.fog_start = start.max(0.0);
+        self.fog_end = end.max(0.0);
     }
 
     /// Share the audio state with the engine so car sounds can be driven.
