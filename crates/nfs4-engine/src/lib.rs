@@ -3405,10 +3405,10 @@ fn add_road_markings(
         let r = glam::Vec3::from_array(vroad[i].right);
         let rn = (r0 + r).normalize_or_zero();
         let w = vroad[i].right_wall.max(2.0);
-        // Left edge (white solid) and right edge (yellow solid).
-        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF);
-        quad(mesh, a - r0 * 3.5, b - r * 3.5, rn, 0xFFFF_FF00);
-        let dash = (arc[i] % 6.0) < 3.0;
+        // Reference: no left edge line; one yellow solid on the right edge.
+        let yoff = -(w - 0.35).max(2.4);
+        quad(mesh, a + r0 * yoff, b + r * yoff, rn, 0xFFFF_FF00);
+        let dash = (arc[i] % 9.0) < 4.0;
         if dash {
             let limit = w - 1.2;
             for off in [0.0f32] {

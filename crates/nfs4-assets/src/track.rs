@@ -442,6 +442,11 @@ fn flush_batches(
         if name.starts_with("SHD") {
             continue;
         }
+        if let Ok(only) = std::env::var("NFS4_ONLY_TEX") {
+            if !name.starts_with(&only) {
+                continue;
+            }
+        }
         out.push(TrackBatch {
             texture,
             indices,
