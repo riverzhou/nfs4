@@ -2376,7 +2376,9 @@ impl Engine {
         }
         // Reference layout: bottom-left panel, blue POSITION label + white n/m
         // on the header line, then slowest..leader, player last with dashes.
-        let (x, y, row_h) = (w * 0.008, h * 0.745, h * 0.0245);
+        // 4:3-anchored panel: x*720, width ~155 px at 540p like the reference.
+        let hw = h * 4.0 / 3.0;
+        let (x, y, row_h) = (hw * 0.010, h * 0.745, h * 0.0245);
         let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
         let player_s = self
             .car
@@ -2416,9 +2418,10 @@ impl Engine {
                 player: false,
             })
             .collect();
+        // Retail list runs leader-first down to the player.
         rows.sort_by(|a, b| {
-            a.progress
-                .partial_cmp(&b.progress)
+            b.progress
+                .partial_cmp(&a.progress)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         rows.push(Row {
@@ -2439,12 +2442,12 @@ impl Engine {
             .map(|r| r.progress)
             .fold(0.0f32, f32::max)
             .max(1.0);
-        let panel_w = w * 0.20;
+        let panel_w = hw * 0.215;
         let panel_h = row_h * (rows.len() as f32 + 2.2);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xC810_1830, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xE010_1828, [1.0; 4])?;
         // cyan frame like the retail list
         let frame = 0xFF60_D0D0u32;
         self.thrash
