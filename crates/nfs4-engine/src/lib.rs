@@ -2811,7 +2811,7 @@ impl Engine {
                 cy + a.sin() * r0,
                 cx + a.cos() * r1,
                 cy + a.sin() * r1,
-                if major { 1.8 } else { 1.0 },
+                if major { 2.0 } else { 1.0 },
                 ring,
                 [1.0; 4],
             )?;
@@ -2822,8 +2822,6 @@ impl Engine {
                 } else {
                     (v.round() as i32, -1)
                 };
-                // The retail speedo prints the two scales side by side
-                // ("50 80", "100 160", ...), not as concentric rings.
                 let outer_txt = format!("{outer}");
                 let inner_txt = if inner >= 0 {
                     format!("{inner}")
@@ -2867,10 +2865,11 @@ impl Engine {
             cy,
             cx + a.cos() * r * 0.86,
             cy + a.sin() * r * 0.86,
-            2.4,
+            (r * 0.038).max(2.0),
             0xFFFF_3020,
             [1.0; 4],
         )?;
+        self.fill_disc(cx, cy, (r * 0.06).max(2.0), 12, 0xFF20_2020, 1.0, 1.0)?;
         Ok(())
     }
 
