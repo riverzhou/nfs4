@@ -289,6 +289,7 @@ pub struct Engine {
     track_texture_names: Vec<String>,
     police_enabled: bool,
     selftest_mode: bool,
+    probe_done: bool,
     hide_car: bool,
     hide_opponents: bool,
     reverb_active: bool,
@@ -415,6 +416,7 @@ impl Engine {
             track_texture_names: Vec::new(),
             police_enabled: false,
             selftest_mode: false,
+            probe_done: false,
             hide_car: false,
             hide_opponents: false,
             reverb_active: false,
@@ -605,6 +607,73 @@ impl Engine {
             [0.78, 0.84, 0.74, 1.0]
         } else {
             [1.0; 4]
+        }
+    }
+
+    /// Raycast a screen pixel against the track mesh and log the hit triangle
+    /// (batch texture name + world positions) for material debugging.
+    #[allow(clippy::chunks_exact_to_as_chunks)]
+    fn probe_screen(&self, vp: &glam::Mat4, lw: f32, lh: f32, px: f32, py: f32) {
+        let ndc = glam::Vec2::new(px / lw * 2.0 - 1.0, py / lh * 2.0 - 1.0);
+        let inv = vp.inverse();
+        let a = inv * glam::Vec4::new(ndc.x, ndc.y, 0.0, 1.0);
+        let b = inv * glam::Vec4::new(ndc.x, ndc.y, 1.0, 1.0);
+        let a = a.truncate() / a.w;
+        let b = b.truncate() / b.w;
+        let dir = (b - a).normalize_or_zero();
+        let mut best: Option<(f32, &str, [glam::Vec3; 3])> = None;
+        for batch in &self.scene.batches {
+            let name = batch
+                .texture
+                .strip_prefix("tr:")
+                .and_then(|n| n.parse::<usize>().ok())
+                .and_then(|i| self.track_texture_names.get(i))
+                .map(String::as_str)
+                .unwrap_or(batch.texture.as_str());
+            for tri in batch.indices.chunks_exact(3) {
+                let (i0, i1, i2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+                let (Some(v0), Some(v1), Some(v2)) = (
+                    self.scene.vertices.get(i0),
+                    self.scene.vertices.get(i1),
+                    self.scene.vertices.get(i2),
+                ) else {
+                    continue;
+                };
+                let p0 = v0.position;
+                let p1 = v1.position;
+                let p2 = v2.position;
+                let e1 = p1 - p0;
+                let e2 = p2 - p0;
+                let h = dir.cross(e2);
+                let det = e1.dot(h);
+                if det.abs() < 1e-6 {
+                    continue;
+                }
+                let inv_det = 1.0 / det;
+                let sv = a - p0;
+                let u = sv.dot(h) * inv_det;
+                if !(0.0..=1.0).contains(&u) {
+                    continue;
+                }
+                let q = sv.cross(e1);
+                let v = dir.dot(q) * inv_det;
+                if v < 0.0 || u + v > 1.0 {
+                    continue;
+                }
+                let t = e2.dot(q) * inv_det;
+                if t > 0.0 && best.map(|b| t < b.0).unwrap_or(true) {
+                    best = Some((t, name, [p0, p1, p2]));
+                }
+            }
+        }
+        match best {
+            Some((t, name, p)) => log::info!(
+                "probe ({px},{py}) -> {name} t={t:.2} p0={:?} p1={:?} p2={:?}",
+                p[0],
+                p[1],
+                p[2]
+            ),
+            None => log::info!("probe ({px},{py}) -> no hit"),
         }
     }
 
@@ -1298,6 +1367,19 @@ impl Engine {
                 batch.texture,
                 batch.indices.len()
             );
+        }
+
+        if let Ok(spec) = std::env::var("NFS4_PROBE") {
+            if !self.probe_done {
+                self.probe_done = true;
+                let parts: Vec<f32> = spec
+                    .split(',')
+                    .filter_map(|v| v.trim().parse::<f32>().ok())
+                    .collect();
+                if parts.len() >= 2 {
+                    self.probe_screen(&vp, lw, lh, parts[0], parts[1]);
+                }
+            }
         }
 
         if !self.skid_marks.is_empty() {

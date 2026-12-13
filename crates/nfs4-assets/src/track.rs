@@ -477,7 +477,8 @@ fn flush_batches(
 
 fn is_foliage(name: &str) -> bool {
     [
-        "FTS", "FTR", "FTY", "TRE", "TRB", "TRF", "BRD", "HAY", "GRS", "LFT", "TUA",
+        "FTS", "FTR", "FTY", "TRE", "TRB", "TRF", "BRD", "HAY", "GRS", "LFT", "TUA", "CAA", "CAB",
+        "CAC",
     ]
     .iter()
     .any(|p| name.starts_with(p))

@@ -992,3 +992,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - NFS4_SRC_ID：按 chunk/object kind 上色；NFS4_SKIP_SRC：按来源跳过；
 - 巨面非 chunk0/chunk7/已知纹理前缀；chunk0=路面，chunk7=中景植被带；
 - 下一步：射线探针定位命中三角形来源。
+
+### 视觉专项 R9：树冠（CA*）定位与修复
+
+- 射线探针定位绿色巨面 = CA*（CAB/CAC 树冠贴图）；
+- 树冠加入植被 billboard/alpha-test/单次 UV，绿色巨墙消失；
+- 截图 `docs/images/static_grove.png`。
