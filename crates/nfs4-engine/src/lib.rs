@@ -2798,6 +2798,17 @@ impl Engine {
     /// `x*720`, right panels are anchored to the right screen edge (which is
     /// how the retail widescreen HUD is laid out).
     fn hud_rect(item: &nfs4_assets::pos::PosItem, w: f32, h: f32) -> (f32, f32, f32, f32) {
+        // Measured from the retail 16:9 frames (uk_chase): the shipped POS table
+        // is authored on a 4:3 canvas, but the widescreen HUD scales by ~1.65x.
+        let measured: Option<(f32, f32, f32, f32)> = match item.name.as_str() {
+            // The map panel is the one element the shipped POS table gets badly
+            // wrong; the others match the references better with the raw POS.
+            "Map" => Some((0.000, 0.000, 0.176, 0.462)),
+            _ => None,
+        };
+        if let Some((mx, my, mw, mh)) = measured {
+            return (mx * w, my * h, mw * w, mh * h);
+        }
         let hw = h * 4.0 / 3.0;
         let rw = item.width * hw;
         let rh = item.height * h;
@@ -2969,7 +2980,7 @@ impl Engine {
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
                 self.thrash
-                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1C_2038, [1.0; 4])?;
+                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xF01A_2440, [1.0; 4])?;
                 let grid = 0xFF02_5004;
                 let step = 4.0f32;
                 let mut gx = mp_x + step;
@@ -3447,21 +3458,10 @@ impl Engine {
             if normal.length_squared() < 0.5 {
                 normal = glam::Vec3::Y;
             }
-            // Prefer the mesh's own smooth normals when the file ships them.
-            let vi0 = tri.v[0] as usize;
-            let supplied = car
-                .fce
-                .normals
-                .get(vi0)
-                .map(|n| glam::Vec3::from_array(*n))
-                .filter(|n| n.length_squared() > 0.5);
-            // Orient the triangle so its winding agrees with the authored
-            // normal, then back-face culling stays correct and no interior
-            // panel shows through.
-            let oriented = match supplied {
-                Some(n) if normal.dot(n) < 0.0 => [tri.v[0], tri.v[2], tri.v[1]],
-                _ => tri.v,
-            };
+
+            // Keep the authored vertex order: swapping the winding also needs the
+            // UVs swapped, otherwise the texture scramble shows as a patchwork.
+            let oriented = tri.v;
             let base = mesh.vertices.len() as u32;
             for (i, &vi) in oriented.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
