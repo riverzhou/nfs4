@@ -2949,6 +2949,7 @@ impl Engine {
             ),
             None => (None, None),
         };
+        #[allow(unused_variables)]
         let (hud_speed, hud_rpm) = if let Some(car) = &self.car {
             (car.speed * 3.6, car.rpm)
         } else {
