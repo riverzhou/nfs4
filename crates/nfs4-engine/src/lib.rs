@@ -3103,7 +3103,7 @@ impl Engine {
                 * std::env::var("NFS4_TIME_TS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(0.10)
+                    .unwrap_or(0.09)
                 / 18.0)
                 .max(0.4);
             texts.push((
