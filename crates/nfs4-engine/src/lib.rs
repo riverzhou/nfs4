@@ -1817,7 +1817,9 @@ impl Engine {
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
-            self.thrash.state.cull = true;
+            // Car meshes ship mixed winding: culling drops whole panels (the body
+            // then reads as a flat box). Render them double-sided.
+            self.thrash.state.cull = false;
             let skip_batch = std::env::var("NFS4_SKIP_CAR_BATCH")
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
@@ -3316,7 +3318,13 @@ impl Engine {
         }
         let mut mesh = Mesh::default();
         let mut added = 0usize;
+        let page_filter = std::env::var("NFS4_CAR_PAGE")
+            .ok()
+            .and_then(|v| v.parse::<u32>().ok());
         for tri in &car.fce.triangles {
+            if page_filter.is_some_and(|p| p != tri.texture_page) {
+                continue;
+            }
             let key = format!("car:{}", tri.texture_page);
             if !self.textures.contains_key(&key) {
                 continue;
@@ -3330,12 +3338,28 @@ impl Engine {
             if normal.length_squared() < 0.5 {
                 normal = glam::Vec3::Y;
             }
+            // Prefer the mesh's own smooth normals when the file ships them.
+            let vi0 = tri.v[0] as usize;
+            let supplied = car
+                .fce
+                .normals
+                .get(vi0)
+                .map(|n| glam::Vec3::from_array(*n))
+                .filter(|n| n.length_squared() > 0.5);
             let base = mesh.vertices.len() as u32;
             for (i, &vi) in tri.v.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
                     position: glam::Vec3::from_array(car.fce.vertices[vi as usize]),
-                    normal,
-                    uv: tri.uv[i],
+                    normal: if std::env::var("NFS4_FLAT_NORMALS").is_ok() {
+                        normal
+                    } else {
+                        supplied.unwrap_or(normal)
+                    },
+                    uv: if std::env::var("NFS4_CAR_FLIP_V").is_ok() {
+                        [tri.uv[i][0], 1.0 - tri.uv[i][1]]
+                    } else {
+                        tri.uv[i]
+                    },
                     color: 0xFFFF_FFFF,
                     billboard: None,
                 });
