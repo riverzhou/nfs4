@@ -2898,8 +2898,8 @@ impl Engine {
                 self.thrash.state.depth_test = false;
                 self.thrash
                     .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1C_2038, [1.0; 4])?;
-                let grid = 0xFF39_3D6E;
-                let step = 11.0f32;
+                let grid = 0xFF02_5004;
+                let step = 4.0f32;
                 let mut gx = mp_x + step;
                 while gx < mp_x + mp_w {
                     self.thrash
