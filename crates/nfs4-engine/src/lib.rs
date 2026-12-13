@@ -2657,7 +2657,11 @@ impl Engine {
                 let a = px[3];
                 let lum = (px[0] as f32 + px[1] as f32 + px[2] as f32) / 765.0;
                 let g = (110.0 + 120.0 * lum).clamp(0.0, 255.0) as u8;
-                let a = (a as f32 * 0.40) as u8;
+                let ka: f32 = std::env::var("NFS4_CLOUD_ALPHA")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.40);
+                let a = (a as f32 * ka) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
             match self.thrash.alloc_texture(cloud.width, cloud.height, &rgba) {
