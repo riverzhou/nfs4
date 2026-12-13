@@ -653,8 +653,10 @@ impl Engine {
             [0.50, 0.57, 0.42, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.78, 1.0]
+        } else if name.starts_with("RC") || name.starts_with("RN") {
+            [1.90, 1.86, 1.80, 1.0]
         } else if name.starts_with("CA0") || name.starts_with("CA1") {
-            [0.95, 0.98, 1.12, 1.0]
+            [1.30, 1.32, 1.45, 1.0]
         } else if name.starts_with("WEL") {
             // Near-field asphalt reads too dark against the baked blue shading.
             [1.75, 1.75, 1.85, 1.0]
@@ -1298,10 +1300,10 @@ impl Engine {
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
             for (y0, y1, col) in [
-                (0.0, 0.08, 0xFF98_9AAAu32),
-                (0.08, 0.45, 0xFFAE_B0BE),
-                (0.45, 0.70, 0xFFA3_A5B4),
-                (0.68, 1.0, 0xFFA1_A3B2),
+                (0.0, 0.08, 0xFF82_8698u32),
+                (0.08, 0.45, 0xFF9C_9EAE),
+                (0.45, 0.70, 0xFF99_9BAC),
+                (0.68, 1.0, 0xFF97_99AA),
             ] {
                 self.thrash
                     .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
