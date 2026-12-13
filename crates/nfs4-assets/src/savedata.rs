@@ -102,3 +102,73 @@ mod tests {
         assert!(ConfigDat::parse(&[0u8; 10]).is_err());
     }
 }
+
+/// One ghost keyframe (every 8 ticks / ~0.133 s in the retail game).
+#[derive(Debug, Clone, Copy)]
+pub struct GhostKey {
+    /// VRoad slice index the keyframe belongs to.
+    pub slice: u16,
+    /// Fixed-point offsets (1/256 m) from the slice reference point.
+    pub offset: [f32; 3],
+}
+
+/// Parse `SAVEDATA/ghost.gst`: a `config.dat` copy (6,308 B), a `u32` keyframe
+/// count and `count` records of 9 little-endian `i16` values. `i16[1]` is the
+/// slice index, `i16[2..5]` are xyz offsets in 1/256 m (decompiled from
+/// `sub_4C6380`: `(delta << 8) + node*65536`, then `* 1/65536`).
+pub fn parse_ghost(data: &[u8]) -> Result<Vec<GhostKey>, AssetError> {
+    let head = CONFIG_DAT_SIZE;
+    if data.len() < head + 4 {
+        return Err(AssetError::BadValue("ghost: short header"));
+    }
+    let count =
+        u32::from_le_bytes([data[head], data[head + 1], data[head + 2], data[head + 3]]) as usize;
+    let need = head + 4 + count * 18;
+    if count == 0 || count > 1_000_000 || data.len() < need {
+        return Err(AssetError::BadValue("ghost: bad keyframe count"));
+    }
+    let mut keys = Vec::with_capacity(count);
+    for i in 0..count {
+        let r = &data[head + 4 + i * 18..head + 4 + (i + 1) * 18];
+        let f = |o: usize| i16::from_le_bytes([r[o], r[o + 1]]);
+        let slice = f(2) as u16;
+        keys.push(GhostKey {
+            slice,
+            offset: [
+                f(4) as f32 / 256.0,
+                f(6) as f32 / 256.0,
+                f(8) as f32 / 256.0,
+            ],
+        });
+    }
+    Ok(keys)
+}
+
+#[cfg(test)]
+mod ghost_tests {
+    use super::*;
+
+    #[test]
+    fn parses_synthetic_ghost() {
+        let mut d = vec![0u8; CONFIG_DAT_SIZE + 4 + 2 * 18];
+        d[CONFIG_DAT_SIZE..CONFIG_DAT_SIZE + 4].copy_from_slice(&2u32.to_le_bytes());
+        let put = |d: &mut Vec<u8>, i: usize, f: usize, v: i16| {
+            let o = CONFIG_DAT_SIZE + 4 + i * 18 + f * 2;
+            d[o..o + 2].copy_from_slice(&v.to_le_bytes());
+        };
+        put(&mut d, 0, 1, 100);
+        put(&mut d, 0, 2, 256);
+        put(&mut d, 1, 1, 101);
+        let k = parse_ghost(&d).expect("ghost");
+        assert_eq!(k.len(), 2);
+        assert_eq!(k[0].slice, 100);
+        assert!((k[0].offset[0] - 1.0).abs() < 1e-6);
+        assert_eq!(k[1].slice, 101);
+    }
+
+    #[test]
+    fn rejects_bad_count() {
+        let d = vec![0u8; CONFIG_DAT_SIZE + 4];
+        assert!(parse_ghost(&d).is_err());
+    }
+}

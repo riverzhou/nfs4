@@ -297,6 +297,10 @@ pub struct Engine {
     car_bounds: Option<(glam::Vec3, glam::Vec3)>,
     player_name: String,
     rival_spacing: f32,
+    ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
+    ghost_vroad: Vec<glam::Vec3>,
+    ghost_active: bool,
+    ghost_t: f32,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -429,6 +433,10 @@ impl Engine {
             car_bounds: None,
             player_name: "RIVER".into(),
             rival_spacing: 30.0,
+            ghost_keys: Vec::new(),
+            ghost_vroad: Vec::new(),
+            ghost_active: false,
+            ghost_t: 0.0,
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -1259,6 +1267,22 @@ impl Engine {
         }
         if self.race.go_timer > 0.0 {
             self.race.go_timer -= dt;
+        }
+        if self.ghost_active && !self.drive_mode {
+            self.ghost_t += dt;
+            self.race.time += dt;
+            if let Some((pos, cam_yaw, car_yaw)) = self.ghost_sample() {
+                if let Some(car) = self.car.as_mut() {
+                    car.pos = pos;
+                    car.yaw = car_yaw;
+                    car.speed = 0.0;
+                }
+                let fwd = glam::Vec3::new(cam_yaw.sin(), 0.0, -cam_yaw.cos());
+                self.camera.position = pos - fwd * 6.0 + glam::Vec3::Y * 1.9;
+                self.camera.yaw = cam_yaw;
+                self.camera.pitch = -0.05;
+            }
+            return;
         }
         self.race.time += dt;
         if self.drive_mode {
@@ -3146,6 +3170,67 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    /// Load a `ghost.gst` replay and place the virtual car from its keyframes.
+    pub fn load_ghost(&mut self, data: &[u8]) -> Result<()> {
+        let keys = nfs4_assets::savedata::parse_ghost(data)?;
+        if let Some(sp) = &self.spline {
+            self.ghost_vroad = sp.pts.iter().map(|p| p.0).collect();
+        }
+        if self.ghost_vroad.is_empty() {
+            anyhow::bail!("ghost: track not loaded");
+        }
+        log::info!("ghost: {} keyframes", keys.len());
+        self.ghost_keys = keys;
+        self.ghost_active = true;
+        self.ghost_t = 0.0;
+        Ok(())
+    }
+
+    pub fn set_ghost_playback(&mut self, on: bool) {
+        self.ghost_active = on;
+    }
+
+    fn ghost_sample(&self) -> Option<(glam::Vec3, f32, f32)> {
+        let keys = &self.ghost_keys;
+        if keys.is_empty() || self.ghost_vroad.is_empty() {
+            return None;
+        }
+        let tick = (self.ghost_t * 60.0).max(0.0);
+        let kf = tick / 8.0;
+        let k = (kf as usize).min(keys.len() - 1);
+        let k2 = (k + 1).min(keys.len() - 1);
+        let frac = (kf - k as f32).clamp(0.0, 1.0);
+        let a = keys[k];
+        let b = keys[k2];
+        let pa = self
+            .ghost_vroad
+            .get(a.slice as usize)
+            .copied()
+            .unwrap_or_default()
+            + glam::Vec3::from_array(a.offset);
+        let pb = self
+            .ghost_vroad
+            .get(b.slice as usize)
+            .copied()
+            .unwrap_or_default()
+            + glam::Vec3::from_array(b.offset);
+        // Node y is the road reference height; the ghost's own y offset is the
+        // car body centre, so let the car y_off place the wheels instead.
+        let mut pos = pa.lerp(pb, frac);
+        pos.y = self
+            .ghost_vroad
+            .get(k.min(self.ghost_vroad.len() - 1))
+            .map(|p| p.y)
+            .unwrap_or(pos.y);
+        let dir = (pb - pa).normalize_or_zero();
+        let (cam_yaw, car_yaw) = if dir.length_squared() > 0.01 {
+            (dir.x.atan2(-dir.z), dir.x.atan2(dir.z))
+        } else {
+            (self.camera.yaw, self.camera.yaw + std::f32::consts::PI)
+        };
+        Some((pos, cam_yaw, car_yaw))
     }
 
     pub fn set_rival_spacing(&mut self, metres: f32) {

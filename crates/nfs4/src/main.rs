@@ -57,6 +57,10 @@ struct Args {
     /// Write the last presented frame to this PNG path.
     #[arg(long)]
     screenshot: Option<String>,
+    /// Play a `ghost.gst` replay: the camera follows the recorded car without
+    /// any driving input (e.g. E:/NFS4/SAVEDATA/ghost.gst).
+    #[arg(long)]
+    replay: Option<String>,
     /// Drive the car with W/S/A/D and a chase camera (P2 preview).
     #[arg(long, default_value_t = false)]
     drive: bool,
@@ -194,6 +198,11 @@ fn main() -> Result<()> {
         .context("create SDL3 Vulkan window")?;
     if fullscreen {
         window.set_fullscreen(true)?;
+    }
+    // Automated runs (screenshots/CI) must not steal the user's desktop.
+    let automated_window = args.frames.is_some() || args.screenshot.is_some();
+    if automated_window {
+        window.hide();
     }
 
     let (pw, ph) = window.size_in_pixels();
@@ -341,6 +350,16 @@ fn main() -> Result<()> {
         }
     }
 
+    if let Some(replay) = args.replay.as_deref() {
+        match std::fs::read(replay) {
+            Ok(data) => match engine.load_ghost(&data) {
+                Ok(()) => log::info!("replay: {replay}"),
+                Err(e) => log::warn!("replay load failed: {e:#}"),
+            },
+            Err(e) => log::warn!("replay read failed: {e:#}"),
+        }
+    }
+
     // Static reference shots: apply the pose *after* spawning (spawn sets a
     // chase camera) and start the race immediately.
     if let Some(cam) = cfg.debug.static_cam {
@@ -376,7 +395,12 @@ fn main() -> Result<()> {
     }
 
     let mouse = sdl.mouse();
-    mouse.set_relative_mouse_mode(&window, true);
+    // Only capture the cursor for interactive play; automated frame-limited or
+    // screenshot runs must leave the desktop usable.
+    let automated = args.frames.is_some() || args.screenshot.is_some();
+    if args.drive && !automated {
+        mouse.set_relative_mouse_mode(&window, true);
+    }
 
     let mut pump = sdl
         .event_pump()

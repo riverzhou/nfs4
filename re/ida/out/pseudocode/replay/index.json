@@ -1,0 +1,68 @@
+[
+ {
+  "ea": 4738576,
+  "name": "sub_484E10",
+  "string": "%sreplay.rp4",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00484e10.c"
+ },
+ {
+  "ea": 4740672,
+  "name": "sub_485640",
+  "string": "%sghost.gst",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00485640.c"
+ },
+ {
+  "ea": 4741296,
+  "name": "sub_4858B0",
+  "string": "%sreplay.rp4",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_004858b0.c"
+ },
+ {
+  "ea": 4741488,
+  "name": "sub_485970",
+  "string": "%sreplay.vcr",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00485970.c"
+ },
+ {
+  "ea": 4744448,
+  "name": "sub_486500",
+  "string": "%sreplay.%s",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00486500.c"
+ },
+ {
+  "ea": 4807136,
+  "name": "sub_4959E0",
+  "string": "SAVE_REPLAY",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_004959e0.c"
+ },
+ {
+  "ea": 4808688,
+  "name": "sub_495FF0",
+  "string": "SAVE_REPLAY",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00495ff0.c"
+ },
+ {
+  "ea": 4824096,
+  "name": "sub_499C20",
+  "string": "viewreplay",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00499c20.c"
+ },
+ {
+  "ea": 5006944,
+  "name": "sub_4C6660",
+  "string": "%sghost.gst",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_004c6660.c"
+ },
+ {
+  "ea": 5318512,
+  "name": "sub_512770",
+  "string": "%sreplay.%s",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00512770.c"
+ },
+ {
+  "ea": 5320816,
+  "name": "sub_513070",
+  "string": "%sreplay.%s",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\replay\\f_00513070.c"
+ }
+]

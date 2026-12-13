@@ -1,0 +1,42 @@
+[
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6540",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6540.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6540",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6540.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ },
+ {
+  "target": "0x4c6380",
+  "caller": "0x4c6a70",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\xrefs\\f_004c6a70.c"
+ }
+]
