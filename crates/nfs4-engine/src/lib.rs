@@ -574,6 +574,7 @@ impl Engine {
     }
 
     /// Screen-space sun glare + ghosts when the sun is in view.
+    #[allow(dead_code)]
     fn draw_lens_flare(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
         let Some(env) = self.env else { return Ok(()) };
         // Overcast tracks have no visible sun disc; the flare would render as a
