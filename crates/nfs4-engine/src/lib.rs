@@ -1541,7 +1541,7 @@ impl Engine {
                             - (model * v.position.extend(1.0)).truncate())
                         .normalize_or_zero();
                         let half = (l.sun + view).normalize_or_zero();
-                        let spec = wn.normalize_or_zero().dot(half).max(0.0).powf(8.0) * 0.8;
+                        let spec = wn.normalize_or_zero().dot(half).max(0.0).powf(12.0) * 1.4;
                         let add = (spec * 255.0) as u32;
                         let ch = |sh: u32| ((base >> sh) & 0xFF).saturating_add(add).min(255);
                         (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
@@ -2355,6 +2355,19 @@ impl Engine {
         }
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
+        if let Some(laps) = hud.layout.get("Laps") {
+            let best = match self.race.best {
+                Some(t) => format_time(t),
+                None => "--:--.--".to_string(),
+            };
+            texts.push((
+                format!("BEST {best}"),
+                (laps.x + laps.width * 0.10) * w,
+                (laps.y + laps.height * 0.90) * h,
+                (laps.height * h * 0.20 / 18.0).max(0.3),
+                0xFFFF_FFFF,
+            ));
+        }
         if let Some(laps) = hud.layout.get("Laps") {
             texts.push((
                 format!("{}/{}", self.race.lap, self.race.laps),
