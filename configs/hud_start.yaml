@@ -7,8 +7,6 @@ render:
   road_uv: [5.0, 8.0]
   sun_scale: 0.2
   live_mirror: true
-  fog_start: 40.0
-  fog_end: 450.0
 debug:
   # VRoad node 140 (forward): best of the full-track scan for uk_hud, matching the
   # castle-on-the-left framing of the reference.

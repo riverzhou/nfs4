@@ -8,8 +8,6 @@ render:
   cull_distance: 600.0
   sun_scale: 0.4
   live_mirror: true
-  fog_start: 40.0
-  fog_end: 700.0
 debug:
   # Rock tunnel mouth on HILLS (VRoad node 660, forward): found by a full-track
   # camera scan scored against uk_tunnel (see tools/research/scan_all.py).

@@ -69,7 +69,7 @@ impl TrackMesh {
 }
 
 /// Environment description imported from `TR.INI`/`TRN.INI` and cached as YAML.
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct TrackEnv {
     pub sky_top: [u8; 3],
@@ -84,6 +84,23 @@ pub struct TrackEnv {
     /// `[clouds] cloudBright`, 0..255.
     pub cloud_bright: u8,
     pub wind_speed: f32,
+    /// `[fog region N]` sections: slice-ranged haze with its own start/centre/end
+    /// colour and density (TR.INI, loaded by `sub_4C70A0`).
+    pub fog_regions: Vec<FogRegion>,
+}
+
+/// One `[fog region N]` block from TR.INI.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FogRegion {
+    pub start_slice: f32,
+    pub start_color: [u8; 3],
+    pub start_density: f32,
+    pub center_slice: f32,
+    pub center_color: [u8; 3],
+    pub center_density: f32,
+    pub end_slice: f32,
+    pub end_color: [u8; 3],
+    pub end_density: f32,
 }
 
 impl Default for TrackEnv {
@@ -98,6 +115,7 @@ impl Default for TrackEnv {
             sun_angle: 0.0,
             cloud_bright: 200,
             wind_speed: 10.0,
+            fog_regions: Vec::new(),
         }
     }
 }
@@ -410,7 +428,8 @@ fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
     env
 }
 
-fn parse_env(text: &str) -> TrackEnv {
+/// Parse a track `TR.INI` environment block (exposed for tests/tools).
+pub fn parse_env(text: &str) -> TrackEnv {
     let ini = Ini::parse(text);
     let mut env = TrackEnv::default();
     env.sky_top = ini.rgb("strip", "hrzSkyTopColor", env.sky_top);
@@ -424,6 +443,26 @@ fn parse_env(text: &str) -> TrackEnv {
         .i32("clouds", "cloudBright", env.cloud_bright as i32)
         .clamp(0, 255) as u8;
     env.wind_speed = ini.f32("clouds", "windSpeed", env.wind_speed);
+    // Slice-ranged fog regions (`fogNumRegions` blocks).
+    let n = ini.i32("fog", "fogNumRegions", 0).clamp(0, 32) as usize;
+    for i in 0..n {
+        let sec = format!("fog region {i}");
+        let mut r = FogRegion {
+            start_slice: ini.f32(&sec, "startSlice", 0.0),
+            start_color: ini.rgb(&sec, "s_color", env.fog_color),
+            start_density: ini.f32(&sec, "s_density", env.fog_density),
+            center_slice: ini.f32(&sec, "centerSlice", 0.0),
+            center_color: ini.rgb(&sec, "c_color", env.fog_color),
+            center_density: ini.f32(&sec, "c_density", env.fog_density),
+            end_slice: ini.f32(&sec, "endSlice", 0.0),
+            end_color: ini.rgb(&sec, "e_color", env.fog_color),
+            end_density: ini.f32(&sec, "e_density", env.fog_density),
+        };
+        if r.end_slice > r.start_slice {
+            r.center_slice = r.center_slice.clamp(r.start_slice, r.end_slice);
+            env.fog_regions.push(r);
+        }
+    }
     env
 }
 
@@ -940,4 +979,23 @@ fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
     let u = (p[0] * t[0] + p[1] * t[1] + p[2] * t[2]) * s;
     let v = (p[0] * b[0] + p[1] * b[1] + p[2] * b[2]) * s * flip;
     [u, v]
+}
+
+#[cfg(test)]
+mod fog_region_tests {
+    use super::parse_env;
+
+    #[test]
+    fn parses_tr_ini_fog_regions() {
+        let text = "[fog]\nfogColor=[150,150,200]\nfogDensity=30\nfogNumRegions=2\n\
+[fog region 0]\nstartSlice=850\ns_color=[150,150,200]\ns_density=30\n\
+centerSlice=910\nc_color=[150,150,200]\nc_density=90\nendSlice=1000\n\
+e_color=[150,150,200]\ne_density=30\n\
+[fog region 1]\nstartSlice=1000\nendSlice=1086\n";
+        let env = parse_env(text);
+        assert_eq!(env.fog_regions.len(), 2);
+        assert_eq!(env.fog_regions[0].start_slice, 850.0);
+        assert_eq!(env.fog_regions[0].center_density, 90.0);
+        assert_eq!(env.fog_regions[1].end_slice, 1086.0);
+    }
 }

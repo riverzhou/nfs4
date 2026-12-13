@@ -598,7 +598,9 @@ impl Engine {
 
     /// Screen-space sun glare + ghosts when the sun is in view.
     fn draw_lens_flare(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
-        let Some(env) = self.env else { return Ok(()) };
+        let Some(env) = self.env.clone() else {
+            return Ok(());
+        };
         // Overcast tracks have no visible sun disc; the flare would render as a
         // flat quad and never appears in the reference shots.
         if env.cloud_bright > 100 {
@@ -1470,7 +1472,7 @@ impl Engine {
             // Sky colours come from the track environment (TR.INI
             // hrzSkyTopColor / sky_bottom / fogColor, imported to
             // cache/env/<TRACK>.yaml), not from per-scene constants.
-            let env = self.env;
+            let env = self.env.clone();
             let pack = |c: [u8; 3], a: u8| -> u32 {
                 ((a as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32
             };
@@ -1572,7 +1574,7 @@ impl Engine {
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
         let src_id_dbg = std::env::var("NFS4_SRC_ID").is_ok();
         let mut fog = if self.fog_enabled && !tex_id_dbg && !src_id_dbg {
-            self.env.map(|env| Fog {
+            self.env.clone().map(|env| Fog {
                 camera: self.camera.position,
                 color: {
                     let f = |k: &str, d: f32| -> f32 {
@@ -1592,10 +1594,18 @@ impl Engine {
                         (env.fog_color[2] as f32 * 0.45 + base[2] * 0.55) / 255.0,
                     ]
                 },
+                // Retail fog comes from TR.INI: fogDensity is where the haze
+                // begins, the falloff is derived below.
                 start: std::env::var("NFS4_FOG_START")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or(self.fog_start),
+                    .unwrap_or_else(|| {
+                        if self.fog_start > 0.0 {
+                            self.fog_start
+                        } else {
+                            env.fog_density.max(0.0)
+                        }
+                    }),
                 end: std::env::var("NFS4_FOG_END")
                     .ok()
                     .and_then(|v| v.parse().ok())
@@ -1629,7 +1639,7 @@ impl Engine {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
         let lighting = if self.lighting_enabled && !tex_id_dbg && !src_id_dbg {
-            self.env.map(|env| crate::scene::Lighting {
+            self.env.clone().map(|env| crate::scene::Lighting {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
                 sun_color: {
@@ -2448,8 +2458,8 @@ impl Engine {
         }
         self.scene = mesh;
         self.textures = textures;
-        self.env = Some(assets.env);
-        let sky = assets.env;
+        self.env = Some(assets.env.clone());
+        let sky = assets.env.clone();
         self.clear_color = 0xFF00_0000;
         // Bake gradient + sun + SKY.QFS cloud sprites into one full-screen
         // texture. CPU compositing sidesteps the unknown additive blend mode

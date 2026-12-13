@@ -7,8 +7,6 @@ render:
   road_uv: [12.0, 32.0]
   cull_distance: 600.0
   live_mirror: true
-  fog_start: 40.0
-  fog_end: 450.0
 debug:
   # VRoad node 960 (reverse), the best of the full-track camera scan against
   # uk_road (tools/research/scan_all.py).

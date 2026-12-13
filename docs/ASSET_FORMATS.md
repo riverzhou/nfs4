@@ -1073,3 +1073,19 @@ for each tri:
   高位（0x10/0x1000…）在此函数里**不参与转换**，属其它系统；
 - 因此“把全部三角形一起画”本身没错——近看出现裂缝/粉片的更可能原因是
   **共面三角形 z-fighting / 双面绘制**，而不是重复几何。
+
+### TR.INI `[fog region N]`（R185，VERIFIED）
+
+`sub_4C70A0` 按 `fogNumRegions` 循环读取 `fog region %d` 段，每段 9 个键
+（`startSlice/s_color/s_density`、`centerSlice/c_color/c_density`、
+`endSlice/e_color/e_density`），存入 36 字节/项的数组。HILLS 的实例：
+
+```
+fogNumRegions=4
+[fog region 0] startSlice=850  centerSlice=910  endSlice=1000  (density 30/90/30)
+[fog region 1] startSlice=1000 centerSlice=1066 endSlice=1086  (density 30/50/30)
+```
+
+已解析为 `TrackEnv::fog_regions`（`nfs4-assets/src/track.rs`），并有单测
+`parses_tr_ini_fog_regions` 覆盖。**尚未接入渲染**：当前雾仍按相机距离线性衰减；
+接入时应按相机所在 slice 在 start/center/end 之间插值 `color/density`。
