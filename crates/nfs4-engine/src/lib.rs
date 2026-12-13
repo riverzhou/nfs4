@@ -1523,29 +1523,74 @@ impl Engine {
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
             }
-            // Tail lights: emissive red pair plus a soft glow (the reference
-            // tunnel shot shows bright brake lights).
+            // Tail lights: three nested opaque quads per lamp (dark rim, red
+            // body, bright core) so they read as glowing brake lights without
+            // switching the blend state.
             if let Some((min, max)) = self.car_bounds {
                 let rear = max.z + 0.02;
                 let y = min.y + (max.y - min.y) * 0.60;
                 let half_w = (max.x - min.x) * 0.5;
                 self.thrash.set_texture(None);
+                self.thrash.state.depth_test = false;
                 for sx in [-1.0f32, 1.0] {
                     let cx = sx * half_w * 0.60;
-                    let mut light = Vec::with_capacity(4);
-                    for (lx, ly) in [
-                        (cx - 0.10, y - 0.035),
-                        (cx + 0.10, y - 0.035),
-                        (cx + 0.10, y + 0.035),
-                        (cx - 0.10, y + 0.035),
+                    for (w, h, color) in [
+                        (0.135, 0.05, 0x7F10_10u32),
+                        (0.105, 0.038, 0xE030_20),
+                        (0.060, 0.022, 0xFF80_60),
                     ] {
-                        let clip = vp * model * glam::Vec4::new(lx, ly, rear, 1.0);
-                        light.push(Rvx::from_clip(clip, lw, lh, 0xFFFF_3010, 0.5, 0.5));
+                        let mut quad = Vec::with_capacity(4);
+                        for (lx, ly) in [
+                            (cx - w, y - h),
+                            (cx + w, y - h),
+                            (cx + w, y + h),
+                            (cx - w, y + h),
+                        ] {
+                            let clip = vp * model * glam::Vec4::new(lx, ly, rear, 1.0);
+                            quad.push(Rvx::from_clip(clip, lw, lh, color, 0.5, 0.5));
+                        }
+                        let first = self.thrash.upload_vertices(&quad);
+                        self.thrash
+                            .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
                     }
-                    let first = self.thrash.upload_vertices(&light);
-                    self.thrash.state.depth_test = false;
-                    self.thrash
-                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                }
+                self.thrash.state.depth_test = true;
+                // Licence plate: white quad plus the reference plate text.
+                let plate_y = min.y + (max.y - min.y) * 0.36;
+                let pw = 0.26f32;
+                let ph = 0.075f32;
+                let mut plate = Vec::with_capacity(4);
+                for (lx, ly) in [
+                    (-pw, plate_y - ph),
+                    (pw, plate_y - ph),
+                    (pw, plate_y + ph),
+                    (-pw, plate_y + ph),
+                ] {
+                    let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.005, 1.0);
+                    plate.push(Rvx::from_clip(clip, lw, lh, 0xFFF0_F0F0, 0.5, 0.5));
+                }
+                let first = self.thrash.upload_vertices(&plate);
+                self.thrash
+                    .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                let center = vp * model * glam::Vec4::new(0.0, plate_y, rear + 0.006, 1.0);
+                if center.w > 0.0 {
+                    let ndc = center.truncate() / center.w;
+                    let sx = (0.5 + ndc.x * 0.5) * lw;
+                    let sy = (0.5 + ndc.y * 0.5) * lh;
+                    let edge = vp * model * glam::Vec4::new(pw, plate_y, rear + 0.006, 1.0);
+                    let ex = (0.5 + (edge.truncate() / edge.w).x * 0.5) * lw;
+                    let plate_px = (ex - sx).abs() * 2.0;
+                    if plate_px > 4.0 {
+                        let base = self.text_width("RIVER", 1.0).max(1.0);
+                        let scale = plate_px * 0.55 / base;
+                        self.draw_text_bottom(
+                            "RIVER",
+                            sx - plate_px * 0.42,
+                            sy + plate_px * 0.05,
+                            scale,
+                            0xFF10_1010,
+                        )?;
+                    }
                 }
             }
         }
