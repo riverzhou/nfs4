@@ -1916,18 +1916,18 @@ impl Engine {
                 * glam::Mat4::from_rotation_y(car.yaw)
                 * glam::Mat4::from_rotation_z(car.roll)
                 * glam::Mat4::from_rotation_x(car.pitch);
-            // Contact shadow: nested opaque quads (no blending) give a soft
-            // dark patch under the car without touching the blend state.
-            {
+            // Contact shadow: nested translucent quads (retail draws a soft blob
+            // under each car, not a hard black patch).
+            if std::env::var("NFS4_NO_SHADOW").is_err() {
                 let mut shadow = Vec::new();
                 let right = glam::Vec3::new(car.yaw.cos(), 0.0, -car.yaw.sin());
                 let fwd = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
                 let c = car.pos + glam::Vec3::Y * 0.02;
                 for (w, l, col) in [
-                    (1.05, 2.20, 0x2E22_2222u32),
-                    (0.88, 1.92, 0x281E_1E1E),
-                    (0.72, 1.66, 0x221A_1A1A),
-                    (0.52, 1.36, 0x1C14_1414),
+                    (0.98, 1.95, 0x4000_0000u32),
+                    (0.82, 1.70, 0x3400_0000),
+                    (0.64, 1.42, 0x2800_0000),
+                    (0.44, 1.12, 0x1C00_0000),
                 ] {
                     for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                         let p = c + right * (sx * w) + fwd * (sz * l);
@@ -1938,6 +1938,8 @@ impl Engine {
                 let first = self.thrash.upload_vertices(&shadow);
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = true;
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
                 self.thrash.draw_indices(
                     first,
                     &(0..6)
@@ -1945,6 +1947,8 @@ impl Engine {
                         .collect::<Vec<_>>(),
                     [1.0; 4],
                 )?;
+                self.thrash
+                    .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
             }
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
             for v in &car.mesh.vertices {
