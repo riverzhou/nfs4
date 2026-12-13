@@ -2008,6 +2008,79 @@ impl Engine {
                 }
             }
             add_road_markings(&mut marks, &assets.vroad, &road_pts, min_arc, max_arc);
+            if let Some(idx) = assets
+                .fsh
+                .images
+                .iter()
+                .enumerate()
+                .find(|(_, img)| img.is_some())
+                .map(|(i, _)| i)
+                .filter(|_| {
+                    self.track_texture_names
+                        .iter()
+                        .any(|n| n == "WEL4" || n == "WEL2")
+                })
+            {
+                let _ = idx;
+            }
+            // Only fill spline spans that have no WEL road polygons of their own.
+            let mut covered = vec![false; assets.vroad.len()];
+            {
+                let mut buckets: std::collections::HashMap<(i32, i32), Vec<[f32; 3]>> =
+                    std::collections::HashMap::new();
+                for b in &assets.mesh.batches {
+                    let name = assets
+                        .texture_names
+                        .get(b.texture as usize)
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    if !name.starts_with("WEL") {
+                        continue;
+                    }
+                    for &i in &b.indices {
+                        if let Some(v) = assets.mesh.vertices.get(i as usize) {
+                            let key = (
+                                (v.position[0] / 8.0).floor() as i32,
+                                (v.position[2] / 8.0).floor() as i32,
+                            );
+                            buckets.entry(key).or_default().push(v.position);
+                        }
+                    }
+                }
+                for (i, vr) in assets.vroad.iter().enumerate() {
+                    let key = (
+                        (vr.ref_pt[0] / 8.0).floor() as i32,
+                        (vr.ref_pt[2] / 8.0).floor() as i32,
+                    );
+                    'outer: for dx in -1..=1 {
+                        for dz in -1..=1 {
+                            if let Some(list) = buckets.get(&(key.0 + dx, key.1 + dz)) {
+                                for p in list {
+                                    let d = (p[0] - vr.ref_pt[0]).powi(2)
+                                        + (p[2] - vr.ref_pt[2]).powi(2);
+                                    if d < 36.0 {
+                                        covered[i] = true;
+                                        break 'outer;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let before = marks.vertices.len();
+            add_road_surface(
+                &mut marks,
+                &assets.vroad,
+                &road_pts,
+                min_arc,
+                max_arc,
+                &covered,
+            );
+            log::info!(
+                "road surface ribbon: +{} verts",
+                marks.vertices.len() - before
+            );
         }
         if !marks.vertices.is_empty() {
             let shift = mesh.vertices.len() as u32;
@@ -3961,6 +4034,84 @@ fn build_sky_image(
 /// Painted road lines generated from VRoad: solid yellow along the right
 /// shoulder plus dashed white lane lines. `min_arc`/`max_arc` limit the range
 /// for incremental verification.
+/// Fallback asphalt ribbon generated from the VRoad path. Some FRD blocks (e.g.
+/// the HILLS forest section) only carry the bit-11 lane detail strip, so without
+/// this the road surface is missing and the sky colour shows through.
+fn add_road_surface(
+    mesh: &mut Mesh,
+    vroad: &[nfs4_assets::frd::VRoad],
+    road_pts: &[[f32; 3]],
+    min_arc: f32,
+    max_arc: f32,
+    covered: &[bool],
+) {
+    if vroad.len() < 2 {
+        return;
+    }
+    let snap_y = |p: glam::Vec3| -> f32 {
+        let mut best = f32::MAX;
+        let mut y = p.y;
+        for q in road_pts {
+            let d = (q[0] - p.x).powi(2) + (q[2] - p.z).powi(2);
+            if d < best {
+                best = d;
+                y = q[1];
+            }
+        }
+        if best.sqrt() < 7.0 {
+            y - 0.02
+        } else {
+            p.y - 0.02
+        }
+    };
+    let mut arc = vec![0.0f32; vroad.len()];
+    for i in 1..vroad.len() {
+        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
+        let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        arc[i] = arc[i - 1] + (b - a).length();
+    }
+    let mut indices: Vec<u32> = Vec::new();
+    let half = 6.0f32;
+    for i in 1..vroad.len() {
+        if arc[i] < min_arc || arc[i] > max_arc || covered[i] || covered[i - 1] {
+            continue;
+        }
+        let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
+        let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        let r0 = glam::Vec3::from_array(vroad[i - 1].right).normalize_or_zero();
+        let r = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
+        let v0 = arc[i - 1] / 2.5;
+        let v1 = arc[i] / 2.5;
+        let pts = [a - r0 * half, a + r0 * half, b + r * half, b - r * half];
+        let uvs = [[0.0, v0], [2.0, v0], [2.0, v1], [0.0, v1]];
+        for (pos, uv) in pts.iter().zip(uvs) {
+            let mut p = *pos;
+            p.y = snap_y(p);
+            mesh.vertices.push(SceneVertex {
+                position: p,
+                normal: glam::Vec3::Y,
+                uv,
+                color: 0xFF60_6672,
+                billboard: None,
+            });
+        }
+        let start = mesh.vertices.len() as u32 - 4;
+        indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+    }
+    if indices.is_empty() {
+        return;
+    }
+    mesh.batches.push(Batch {
+        texture: "white".into(),
+        indices,
+        decal: false,
+        alpha_test: false,
+        center: glam::Vec3::ZERO,
+        lod: 0,
+        overlay: false,
+    });
+}
+
 fn add_road_markings(
     mesh: &mut Mesh,
     vroad: &[nfs4_assets::frd::VRoad],

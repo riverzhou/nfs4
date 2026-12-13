@@ -554,11 +554,33 @@ fn emit_polygon(
     let quad = idx[3] != idx[2] && idx[3] != idx[0];
 
     let base = mesh.vertices.len() as u32;
-    let corners = if quad {
+    let mut corners = if quad {
         [p0, p1, p2, p(idx[3])]
     } else {
         [p0, p1, p2, p0]
     };
+    if quad {
+        // FRD quads are sometimes stored as a strip (0,1,3,2); the naive fan
+        // would then produce a bow-tie and only half the quad shows up (this is
+        // why the bit-11 lane surface rendered as a narrow strip).
+        let tri_area = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| {
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let n = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
+        };
+        let fan = tri_area(corners[0], corners[1], corners[2])
+            + tri_area(corners[0], corners[2], corners[3]);
+        let strip = tri_area(corners[0], corners[1], corners[3])
+            + tri_area(corners[1], corners[2], corners[3]);
+        if strip > fan * 1.05 {
+            corners = [corners[0], corners[1], corners[3], corners[2]];
+        }
+    }
     // Long TRE strips are rows of trees in the data; split them into one card
     // per ~5 m so each segment billboards as an individual tree (the reference
     // shows spaced trees, not a continuous green wall).
