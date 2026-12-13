@@ -3820,8 +3820,7 @@ fn add_road_markings(
     }
     let mut indices: Vec<u32> = Vec::new();
     let mut quad =
-        |mesh: &mut Mesh, a: glam::Vec3, b: glam::Vec3, right: glam::Vec3, color: u32| {
-            let half = 0.07;
+        |mesh: &mut Mesh, a: glam::Vec3, b: glam::Vec3, right: glam::Vec3, color: u32, half: f32| {
             for mut pos in [
                 a - right * half,
                 a + right * half,
@@ -3852,9 +3851,9 @@ fn add_road_markings(
         let w = vroad[i].right_wall.max(2.0);
         // Reference: white solid on the left edge, yellow solid on the right.
         let _ = w;
-        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF);
+        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF, 0.09);
         let yoff = -3.5f32;
-        quad(mesh, a + r0 * yoff, b + r * yoff, rn, 0xFFFF_FF00);
+        quad(mesh, a + r0 * yoff, b + r * yoff, rn, 0xFFFF_FF00, 0.11);
         let dash = (arc[i] % 9.0) < 4.0;
         if dash {
             let limit = w - 1.2;
@@ -3862,7 +3861,7 @@ fn add_road_markings(
                 if off.abs() > limit {
                     continue;
                 }
-                quad(mesh, a + r0 * off, b + r * off, rn, 0xFFFF_FFFF);
+                quad(mesh, a + r0 * off, b + r * off, rn, 0xFFFF_FFFF, 0.09);
             }
         }
     }
