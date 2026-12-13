@@ -486,14 +486,56 @@ impl Engine {
     }
 
     /// True when the camera sits inside a TUB* geometry box (tunnel/overpass).
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     fn inside_tunnel(&self) -> bool {
         let p = self.camera.position;
-        self.tunnel_roof.iter().any(|r| {
+        if self.tunnel_roof.iter().any(|r| {
             (r.x - p.x).abs() < 9.0
                 && (r.z - p.z).abs() < 9.0
                 && r.y > p.y + 2.5
                 && r.y < p.y + 14.0
-        })
+        }) {
+            return true;
+        }
+        // No TUB* metadata on every track: cast a short ray upwards and treat
+        // any geometry within 15 m as a roof/overpass.
+        let dir = glam::Vec3::Y;
+        for batch in &self.scene.batches {
+            for tri in batch.indices.chunks_exact(3) {
+                let (i0, i1, i2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+                let (Some(v0), Some(v1), Some(v2)) = (
+                    self.scene.vertices.get(i0),
+                    self.scene.vertices.get(i1),
+                    self.scene.vertices.get(i2),
+                ) else {
+                    continue;
+                };
+                let (p0, p1, p2) = (v0.position, v1.position, v2.position);
+                let e1 = p1 - p0;
+                let e2 = p2 - p0;
+                let h = dir.cross(e2);
+                let det = e1.dot(h);
+                if det.abs() < 1e-6 {
+                    continue;
+                }
+                let inv = 1.0 / det;
+                let sv = p - p0;
+                let u = sv.dot(h) * inv;
+                if !(0.0..=1.0).contains(&u) {
+                    continue;
+                }
+                let q = sv.cross(e1);
+                let v = dir.dot(q) * inv;
+                if v < 0.0 || u + v > 1.0 {
+                    continue;
+                }
+                let t = e2.dot(q) * inv;
+                if t > 0.0 && t < 15.0 {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     fn draw_tunnel_lights(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
@@ -616,7 +658,7 @@ impl Engine {
 
     /// Raycast a screen pixel against the track mesh and log the hit triangle
     /// (batch texture name + world positions) for material debugging.
-    #[allow(clippy::chunks_exact_to_as_chunks)]
+
     fn probe_screen(&self, vp: &glam::Mat4, lw: f32, lh: f32, px: f32, py: f32) {
         let ndc = glam::Vec2::new(px / lw * 2.0 - 1.0, py / lh * 2.0 - 1.0);
         let inv = vp.inverse();
@@ -1305,12 +1347,15 @@ impl Engine {
             self.env.map(|env| crate::scene::Lighting {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
-                sun_color: [
-                    env.sun_color[0] as f32 / 255.0,
-                    env.sun_color[1] as f32 / 255.0,
-                    env.sun_color[2] as f32 / 255.0,
-                ],
-                ambient: if self.inside_tunnel() { 0.3 } else { 0.75 },
+                sun_color: {
+                    let k = if self.inside_tunnel() { 0.15 } else { 1.0 };
+                    [
+                        env.sun_color[0] as f32 / 255.0 * k,
+                        env.sun_color[1] as f32 / 255.0 * k,
+                        env.sun_color[2] as f32 / 255.0 * k,
+                    ]
+                },
+                ambient: if self.inside_tunnel() { 0.85 } else { 0.75 },
             })
         } else {
             None
