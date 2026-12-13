@@ -2920,7 +2920,12 @@ impl Engine {
         // header bar
         self.thrash
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
-        let scale = (h / 480.0) * 0.30;
+        // Same measured ratio as the TIME panel: retail HUD text is 0.0164 * h tall.
+        let scale = (h * 0.000432).max(0.2)
+            * std::env::var("NFS4_LIST_TS")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(1.0);
         self.draw_text_bottom(
             "POSITION",
             x + 8.0,
