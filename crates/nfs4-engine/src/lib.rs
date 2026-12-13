@@ -2533,6 +2533,70 @@ impl Engine {
             .draw_line(cx, cy, end_x, end_y, width, color, [1.0; 4])
     }
 
+    /// Procedural gauge: white ring with major/minor ticks, numbers and a red
+    /// needle. The retail dials are drawn at runtime, not from the tiny sprites.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_dial(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        r: f32,
+        vmin: f32,
+        vmax: f32,
+        value: f32,
+        label_scale: f32,
+    ) -> Result<()> {
+        let ring = 0xFFE8_E8E8u32;
+        let seg = 48;
+        let mut prev: Option<(f32, f32)> = None;
+        for i in 0..=seg {
+            let a = std::f32::consts::PI * 2.0 * i as f32 / seg as f32;
+            let p = (cx + a.cos() * r, cy + a.sin() * r);
+            if let Some(q) = prev {
+                self.thrash
+                    .draw_line(q.0, q.1, p.0, p.1, 1.6, ring, [1.0; 4])?;
+            }
+            prev = Some(p);
+        }
+        let start = 135.0f32.to_radians();
+        let sweep = 270.0f32.to_radians();
+        let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
+        for i in 0..=25 {
+            let t = i as f32 / 25.0;
+            let major = i % 5 == 0;
+            let a = start + sweep * t;
+            let r0 = r * if major { 0.78 } else { 0.88 };
+            let r1 = r * 0.97;
+            self.thrash.draw_line(
+                cx + a.cos() * r0,
+                cy + a.sin() * r0,
+                cx + a.cos() * r1,
+                cy + a.sin() * r1,
+                if major { 1.8 } else { 1.0 },
+                ring,
+                [1.0; 4],
+            )?;
+            if major {
+                let txt = format!("{}", (vmin + (vmax - vmin) * t).round() as i32);
+                let tw = self.text_width(&txt, label_scale);
+                let tx = cx + a.cos() * r * 0.62 - tw * 0.5;
+                let ty = cy + a.sin() * r * 0.62 + self.text_height(label_scale) * 0.5;
+                self.draw_text_bottom(&txt, tx, ty, label_scale, 0xFFE8_E8E8)?;
+            }
+        }
+        let a = start + sweep * frac;
+        self.thrash.draw_line(
+            cx,
+            cy,
+            cx + a.cos() * r * 0.86,
+            cy + a.sin() * r * 0.86,
+            2.4,
+            0xFFFF_3020,
+            [1.0; 4],
+        )?;
+        Ok(())
+    }
+
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
@@ -2825,22 +2889,7 @@ impl Engine {
             )
         };
         let mut needles: Vec<(f32, f32, f32, f32, f32, u32)> = Vec::new();
-        if let Some(speed) = hud.layout.get("BigSpeedometer") {
-            let cx = (speed.x + speed.width * 0.5) * w;
-            let cy = (speed.y + speed.height * 0.56) * h;
-            let len = speed.height * 0.40 * h;
-            let t = (hud_speed / 250.0).clamp(0.0, 1.0);
-            let angle = (-120.0 + 240.0 * t).to_radians();
-            needles.push((cx, cy, len, angle, (2.5 * scale).max(2.0), 0xFFFF_3020));
-        }
-        if let Some(tach) = hud.layout.get("BigTachometer") {
-            let cx = (tach.x + tach.width * 0.5) * w;
-            let cy = (tach.y + tach.height * 0.56) * h;
-            let len = tach.height * 0.40 * h;
-            let t = (hud_rpm / 9000.0).clamp(0.0, 1.0);
-            let angle = (-120.0 + 240.0 * t).to_radians();
-            needles.push((cx, cy, len, angle, (2.0 * scale).max(2.0), 0xFFFF_3020));
-        }
+        let _ = &mut needles;
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
         if let Some(times) = hud.layout.get("Times") {
@@ -2890,6 +2939,40 @@ impl Engine {
             self.draw_text_bottom(&text, x, bottom, s, color)?;
         }
         self.thrash.state.depth_test = true;
+
+        // Procedural dials (opt-in; still being calibrated against the retail art).
+        let procedural_dials = std::env::var("NFS4_DIALS_PROC").is_ok();
+        let (speed_rect, tach_rect) = match &self.hud {
+            Some(h) => (
+                h.layout.get("BigSpeedometer").map(|r| (r.x, r.y, r.width)),
+                h.layout.get("BigTachometer").map(|r| (r.x, r.y, r.width)),
+            ),
+            None => (None, None),
+        };
+        let (hud_speed, hud_rpm) = if let Some(car) = &self.car {
+            (car.speed * 3.6, car.rpm)
+        } else {
+            (self.demo_speed_kmh, 900.0 + self.demo_speed_kmh * 25.0)
+        };
+        let dial_label = (h / 480.0) * 0.32;
+        if procedural_dials {
+            if let Some((sx, sy, sw)) = speed_rect {
+                let r = sw * w * 0.35;
+                self.draw_dial(sx * w + r, sy * h + r, r, 0.0, 250.0, hud_speed, dial_label)?;
+            }
+            if let Some((tx, ty, tw)) = tach_rect {
+                let r = tw * w * 0.35;
+                self.draw_dial(
+                    tx * w + r,
+                    ty * h + r,
+                    r,
+                    0.0,
+                    9.0,
+                    hud_rpm / 1000.0,
+                    dial_label,
+                )?;
+            }
+        }
         Ok(())
     }
 
