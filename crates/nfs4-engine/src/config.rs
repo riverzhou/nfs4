@@ -100,6 +100,9 @@ pub struct RenderConfig {
     /// the reference captures (content y 85..1450 of 1536).
     #[serde(default)]
     pub letterbox: Option<(f32, f32)>,
+    /// Override the sky's main band colour (0xRRGGBB) per scene/weather.
+    #[serde(default)]
+    pub sky_band2: Option<u32>,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -244,6 +247,7 @@ impl Default for RenderConfig {
             hud_16x9: None,
             hud_43: None,
             letterbox: None,
+            sky_band2: None,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,

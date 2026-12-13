@@ -1471,7 +1471,9 @@ impl Engine {
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
                     .unwrap_or(d)
             };
-            let sky2 = hexenv("NFS4_SKY_2", 0xFFA3_A6DC);
+            // Sampled so the rendered sky matches the reference's (104,107,134)
+            // in the letterboxed content band.
+            let sky2 = hexenv("NFS4_SKY_2", 0xFF24_2858);
             let sky3 = hexenv("NFS4_SKY_3", 0xFF99_9BAC);
             let sky4 = hexenv("NFS4_SKY_4", 0xFF97_99AA);
             let top_end = std::env::var("NFS4_SKY_TOP_END")
