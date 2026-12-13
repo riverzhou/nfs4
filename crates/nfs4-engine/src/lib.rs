@@ -1489,6 +1489,36 @@ impl Engine {
                 * glam::Mat4::from_rotation_y(car.yaw)
                 * glam::Mat4::from_rotation_z(car.roll)
                 * glam::Mat4::from_rotation_x(car.pitch);
+            // Contact shadow: nested opaque quads (no blending) give a soft
+            // dark patch under the car without touching the blend state.
+            {
+                let mut shadow = Vec::new();
+                let right = glam::Vec3::new(car.yaw.cos(), 0.0, -car.yaw.sin());
+                let fwd = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+                let c = car.pos + glam::Vec3::Y * 0.02;
+                for (w, l, col) in [
+                    (1.35, 2.55, 0x3A20_2020u32),
+                    (1.15, 2.25, 0x3220_2020),
+                    (0.95, 1.95, 0x2818_1818),
+                    (0.70, 1.60, 0x2014_1414),
+                ] {
+                    for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        let p = c + right * (sx * w) + fwd * (sz * l);
+                        let clip = vp * p.extend(1.0);
+                        shadow.push(Rvx::from_clip(clip, lw, lh, col, 0.5, 0.5));
+                    }
+                }
+                let first = self.thrash.upload_vertices(&shadow);
+                self.thrash.set_texture(None);
+                self.thrash.state.depth_test = true;
+                self.thrash.draw_indices(
+                    first,
+                    &(0..6)
+                        .flat_map(|q| [q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3])
+                        .collect::<Vec<_>>(),
+                    [1.0; 4],
+                )?;
+            }
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
             for v in &car.mesh.vertices {
                 let clip = vp * model * v.position.extend(1.0);
