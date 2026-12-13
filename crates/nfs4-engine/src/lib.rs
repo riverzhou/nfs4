@@ -1635,13 +1635,13 @@ impl Engine {
                     let cx = cx0 + sx * half_w * 0.60;
                     let mut glow = Vec::with_capacity(4);
                     for (lx, ly) in [
-                        (cx - 0.20, y - 0.10),
-                        (cx + 0.20, y - 0.10),
-                        (cx + 0.20, y + 0.10),
-                        (cx - 0.20, y + 0.10),
+                        (cx - 0.34, y - 0.18),
+                        (cx + 0.34, y - 0.18),
+                        (cx + 0.34, y + 0.18),
+                        (cx - 0.34, y + 0.18),
                     ] {
                         let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.05, 1.0);
-                        glow.push(Rvx::from_clip(clip, lw, lh, 0x40FF_3010, 0.5, 0.5));
+                        glow.push(Rvx::from_clip(clip, lw, lh, 0x34FF_3010, 0.5, 0.5));
                     }
                     let first = self.thrash.upload_vertices(&glow);
                     self.thrash
