@@ -335,18 +335,35 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 
 ---
 
-## 验收记录（Windows 11 + RTX 4090，2026-12-11）
+## 验收记录（Windows 11 + RTX 4090，2026-12-13）
 
 ```text
 cargo build --workspace --locked                 OK
-cargo test --workspace                           15 tests passed
-nfs4 --selftest --frames 10                      PASS (writerect/readrect + lockwindow/unlockwindow)
-nfs4 --track UK --frames 20 --screenshot ...     105,605 verts / 52,795 tris / 124 batches / 169 textures
+cargo test --workspace                           73 tests passed
+nfs4 --selftest --frames 14                      PASS (writerect/readrect + lockwindow/unlockwindow)
+nfs4 --track HILLS --frames 20 --screenshot ...  114k verts / 57k tris / 828 batches / 156 textures
 nfs4-tools verify E:/NFS4                        1,279 files, all parsers OK
   VIV 92 / members 2,827 / QFS 317 / FSH 7,267 / FRD 4,020 blocks (1,033,516 polys)
   BNK 7,175 slots / ASF 23 / TEXT 18,904 strings / tracks 19 / cars 23
 re/ida/out                                       7 JSON exports, 6,369 functions, 80 Hex-Rays seeds
 ```
+
+### 静态渲染专项（HILLS = Celtic Ruins）
+
+固定机位：`configs/s1_road.yaml`（公路）、`configs/s2_tunnel.yaml`（拱桥）。
+对照图与指标见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`。
+
+| 区域（960×540 均值） | 参考 | 当前 |
+|---|---|---|
+| 天空 | 171/171/186 | 174/179/191 |
+| 中景 | 84/89/97 | 86/88/87 |
+| 路面 | 70/72/86 | 66/65/80 |
+| 隧道内路面 | 52/50/52 | 43/31/26 |
+
+已对齐：画幅/机位、天空（色带 + 原版 CH 云纹理）、中景/路面色调、三条标线（左白/中虚/右黄）、
+尾灯自发光 + 光晕、车底阴影、HUD POSITION/LAP/TIME、后视镜比例与黑框、拱下补光。
+数据限制未复现：岩石明洞（HILLS 为混凝土拱桥）、木栏（仅白色 `FNC1`）、成排树、
+石墙材质、车牌（已移除）。
 
 本机为 Windows；macOS 26 + KosmicKrisp 与 Ubuntu 26.04 + lavapipe 的 CI 配置已就绪，
 但尚未在真实机器/CI 上跑过，状态矩阵中仍标为“待实机验证”。玩法层（物理、AI、菜单、
