@@ -1851,7 +1851,9 @@ impl Engine {
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
             }
-            self.thrash.state.cull = true;
+            // Retail pipelines use VK_CULL_MODE_NONE (verified in the RenderDoc
+            // capture), so keep everything double-sided.
+            self.thrash.state.cull = false;
             // Tail lights: three nested opaque quads per lamp (dark rim, red
             // body, bright core) so they read as glowing brake lights without
             // switching the blend state.
