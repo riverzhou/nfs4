@@ -2563,7 +2563,9 @@ impl Engine {
         // on the header line, then slowest..leader, player last with dashes.
         // 4:3-anchored panel: x*720, width ~155 px at 540p like the reference.
         let hw = h * 4.0 / 3.0;
-        let (x, y, row_h) = (hw * 0.010, h * 0.745, h * 0.0245);
+        // Measured from the capture: panel x 0..266, y 988..1149 at 2048x1152
+        // (row height ~18 px, nine lines including the header).
+        let (x, y, row_h) = (hw * 0.010, h * 0.857, h * 0.0156);
         let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
         let player_s = self
             .car
@@ -2632,7 +2634,7 @@ impl Engine {
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
             .map(|f| w * f)
-            .unwrap_or(w * 0.122);
+            .unwrap_or(w * 0.130);
         let panel_h = row_h * (rows.len() as f32 + 2.2);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
@@ -2665,7 +2667,7 @@ impl Engine {
         // header bar
         self.thrash
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
-        let scale = (h / 480.0) * 0.42;
+        let scale = (h / 480.0) * 0.30;
         self.draw_text_bottom(
             "POSITION",
             x + 8.0,
@@ -4670,6 +4672,10 @@ impl Engine {
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
         if let Some(page) = self.menu_page.take() {
             self.thrash.state.depth_test = false;
+            // Retail menu art is 640x480 stretched to the frame; point sampling
+            // keeps it crisp instead of smearing the text and capsules.
+            self.thrash.set_point_filter(true);
+            let _ = &page;
             if let Some(bg) = self.menu_background {
                 self.thrash.set_texture(Some(bg));
                 self.thrash.draw_quad(
