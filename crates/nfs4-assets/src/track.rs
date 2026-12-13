@@ -483,7 +483,6 @@ fn is_foliage(name: &str) -> bool {
     .any(|p| name.starts_with(p))
 }
 
-#[allow(clippy::too_many_arguments)]
 /// Per-tree UVs for long vegetation strips: repeat the tree card every ~5 m
 /// horizontally and map the quad height to 0..1 so the trunk sits on the ground.
 fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f32) -> [f32; 2] {
