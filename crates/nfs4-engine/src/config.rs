@@ -80,6 +80,10 @@ pub struct RenderConfig {
     /// authored sky-bottom colour). 0.3 is the value validated against the refs.
     #[serde(default)]
     pub ambient_tint: Option<f32>,
+    /// Track environment variant: `TR` (day, default), `TRN` (night) or `TRNW`
+    /// (night wet). The retail build ships `TR.INI` / `TRN.INI` / `TRNW.INI`.
+    #[serde(default)]
+    pub env_variant: Option<String>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -249,6 +253,7 @@ impl Default for RenderConfig {
             widescreen: Some(true),
             lens_flare: None,
             ambient_tint: None,
+            env_variant: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

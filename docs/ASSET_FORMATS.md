@@ -1120,3 +1120,23 @@ carshadow=[111,255,255,255]
 - `carshadow` 的 alpha（111）已用于车底阴影分层（R188 的半透明叠加）。
 
 `lightTheta/lightRho` 的世界空间映射尚未确认，暂用 `hrzAngle` 的已验证方向。
+
+### 赛道环境变体 `TRN.INI` / `TRNW.INI`（R210，VERIFIED）
+
+零售版每个赛道目录带**三份环境 INI**：`TR.INI`（白天）、`TRN.INI`（夜晚）、`TRNW.INI`（夜雨）。
+`sub_4C70A0` 的字符串表里就有 `Tr.ini` / `TrN.ini` / `TrNW.ini` / `TrW.ini`。
+
+HILLS 实测差异：
+
+| 键 | TR.INI | TRN.INI | TRNW.INI |
+|---|---|---|---|
+| `hrzSkyTopColor` | [160,160,200] | [0,0,0] | [0,0,0] |
+| `hrzEarthBotColor` | [102,117,115] | [44,13,8] | [17,12,8] |
+| `fogColor` | [150,150,200] | [10,0,30] | [5,11,16] |
+| `fogDensity` | 30 | **70** | **60** |
+| `cloudBright` | 180 | 200 | 255 |
+| `lightTheta` | 0.77 | 0.75 | 0.95 |
+
+**已接入**：YAML `render.env_variant: "TRN" | "TRNW"`（默认 `TR`），
+导入结果分别缓存为 `cache/env/<TRACK>_<VARIANT>.yaml`。
+实测夜晚画面整体亮度 (79,82,86) → **(58,56,64)**，白天路径指标不变（33.8 / 26.3 / 29.4）。

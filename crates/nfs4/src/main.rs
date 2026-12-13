@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if let Some(v) = &cfg.render.env_variant {
+        unsafe { std::env::set_var("NFS4_ENV_VARIANT", v) };
+    }
     engine.set_cull_distance(cfg.render.cull_distance);
     engine.set_lod_distances(cfg.render.lod_near, cfg.render.lod_far);
     engine.set_menu_text_bias(cfg.render.menu_text_bias);

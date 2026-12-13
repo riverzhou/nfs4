@@ -411,16 +411,25 @@ pub fn cache_dir() -> std::path::PathBuf {
 /// original `TR.INI` once and write `cache/env/<TRACK>.yaml`. After that the
 /// runtime no longer parses INI for environment data.
 fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
-    let path = cache_dir()
-        .join("env")
-        .join(format!("{}.yaml", name.to_ascii_uppercase()));
+    // The retail build ships day / night / night-wet variants of TR.INI
+    // (Tr.ini, TrN.ini, TrNW.ini); `NFS4_ENV_VARIANT=TRN|TRNW` selects one.
+    let variant = std::env::var("NFS4_ENV_VARIANT")
+        .ok()
+        .map(|v| v.to_ascii_uppercase())
+        .filter(|v| !v.is_empty());
+    let ini_name = variant.clone().unwrap_or_else(|| "TR".to_string());
+    let cache_name = match &variant {
+        Some(v) => format!("{}_{}", name.to_ascii_uppercase(), v),
+        None => name.to_ascii_uppercase(),
+    };
+    let path = cache_dir().join("env").join(format!("{cache_name}.yaml"));
     if let Ok(text) = std::fs::read_to_string(&path) {
         match serde_yaml::from_str::<TrackEnv>(&text) {
             Ok(mut env) => {
                 // Older caches predate the slice fog regions; refresh them once
                 // from TR.INI so the renderer sees the full environment.
                 if env.fog_regions.is_empty() {
-                    if let Ok(b) = game.read(&format!("{dir}/TR.INI")) {
+                    if let Ok(b) = game.read(&format!("{dir}/{ini_name}.INI")) {
                         let fresh = parse_env(&String::from_utf8_lossy(&b));
                         if !fresh.fog_regions.is_empty() {
                             env.fog_regions = fresh.fog_regions;
@@ -441,7 +450,7 @@ fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
         }
     }
     let env = game
-        .read(&format!("{dir}/TR.INI"))
+        .read(&format!("{dir}/{ini_name}.INI"))
         .ok()
         .map(|b| parse_env(&String::from_utf8_lossy(&b)))
         .unwrap_or_default();
@@ -451,7 +460,7 @@ fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
     match serde_yaml::to_string(&env) {
         Ok(text) => match std::fs::write(&path, text) {
             Ok(()) => log::info!(
-                "track {name}: imported TR.INI -> {} (INI is now import-only)",
+                "track {name}: imported {ini_name}.INI -> {} (INI is now import-only)",
                 path.display()
             ),
             Err(e) => log::warn!("track {name}: cannot write {}: {e}", path.display()),
