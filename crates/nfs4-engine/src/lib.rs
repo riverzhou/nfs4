@@ -2508,6 +2508,18 @@ impl Engine {
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
+        if std::env::var("NFS4_HUD_DUMP").is_ok() {
+            for it in &hud.layout.items {
+                log::info!(
+                    "hud-item {} x={:.3} y={:.3} w={:.3} h={:.3}",
+                    it.name,
+                    it.x,
+                    it.y,
+                    it.width,
+                    it.height
+                );
+            }
+        }
         self.thrash.state.depth_test = false;
         // HUD sprites and glyphs rely on alpha blending; make it explicit so a
         // previous 3D pass (e.g. a blended glow) cannot leave it switched off.
@@ -2552,6 +2564,33 @@ impl Engine {
             } else {
                 0.0
             };
+            // mpfs contains the LAP strip on top; rotate only the map body so
+            // the strip and our own LAP text stay upright.
+            let map_uv = [0.0, 0.16, 1.0, 1.0];
+            if *pos_name == "Map" && angle.abs() > 1e-4 {
+                self.thrash.draw_quad_rotated(
+                    item.x * w,
+                    item.y * h + item.height * h * 0.16,
+                    item.width * w,
+                    item.height * h * 0.84,
+                    map_uv,
+                    angle,
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+                continue;
+            } else if *pos_name == "Map" {
+                self.thrash.draw_quad(
+                    item.x * w,
+                    item.y * h,
+                    item.width * w,
+                    item.height * h,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+                continue;
+            }
             if angle.abs() > 1e-4 {
                 self.thrash.draw_quad_rotated(
                     item.x * w,
