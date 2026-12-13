@@ -17,12 +17,12 @@ def refmask(name):
         m[y0:y1, x0:x1] = False
     return a, m
 
-refs = {n: refmask(f'docs/images/reference/{n}.jpg') for n in ('uk_road', 'uk_tunnel', 'uk_hud')}
+refs = {n: refmask(f'docs/images/reference/{n}.jpg') for n in ('uk_road', 'uk_tunnel')}
 
 tmpl = """game: "E:/NFS4"
 track: HILLS
 car: LDIA
-render: {{hud: false, live_mirror: false, fog_start: 40.0, fog_end: 700.0, cull_distance: 600.0}}
+render: {{hud: false, live_mirror: false, cull_distance: 600.0, letterbox: [0.055, 0.056]}}
 debug:
   hide_car: true
   hide_opponents: true
@@ -31,7 +31,7 @@ debug:
 """
 results = []
 n = len(F.vroads)
-for node in range(0, n, 2):
+for node in range(0, n, 6):
     v = F.vroads[node]
     rp, fw = v.refpt, v.forward
     fl = math.hypot(fw[0], fw[2]) or 1.0
