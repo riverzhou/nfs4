@@ -92,6 +92,10 @@ pub struct RenderConfig {
     /// stretched 4:3 references (engine panel/tickets are shorter there).
     #[serde(default)]
     pub hud_16x9: Option<bool>,
+    /// Match the stretched 4:3 HUD framing of the uk_* references (list/rows are
+    /// taller there than in the native 16:9 capture).
+    #[serde(default)]
+    pub hud_43: Option<bool>,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -234,6 +238,7 @@ impl Default for RenderConfig {
             hud_time_dx: None,
             road_uv: None,
             hud_16x9: None,
+            hud_43: None,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,

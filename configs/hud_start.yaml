@@ -2,6 +2,7 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  hud_43: true
   road_uv: [5.0, 8.0]
   sun_scale: 0.2
   live_mirror: true

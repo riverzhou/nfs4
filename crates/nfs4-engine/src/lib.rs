@@ -2569,7 +2569,14 @@ impl Engine {
         let hw = h * 4.0 / 3.0;
         // Measured from the capture: panel x 0..266, y 988..1149 at 2048x1152
         // (row height ~18 px, nine lines including the header).
-        let (x, y, row_h) = (hw * 0.010, h * 0.857, h * 0.0156);
+        // uk_* references: list panel 354x414 at (0,1117) of 2730x1536.
+        // Native 16:9 capture: 266x161 at (0,988) of 2048x1152.
+        let stretched = std::env::var("NFS4_HUD_43").is_ok();
+        let (x, y, row_h) = if stretched {
+            (hw * 0.010, h * 0.727, h * 0.027)
+        } else {
+            (hw * 0.010, h * 0.857, h * 0.0156)
+        };
         let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
         let player_s = self
             .car
@@ -4719,7 +4726,7 @@ impl Engine {
 
             // Two-column layout: labels left, values right, one row per distinct
             // MNU y (buttons/cascades often share a y and collide otherwise).
-            let scale = (h / 480.0) * 0.70;
+            let scale = (h / 480.0) * 0.95;
             let rows: Vec<&MenuWidget> = page.widgets.iter().collect();
             let is_footer = |label: &str| {
                 matches!(
@@ -4779,6 +4786,9 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
+                // Retail menu text is the 18 px FFN bitmap upscaled with point
+                // sampling, which stays crisp; bilinear makes it blurry.
+                self.thrash.set_point_filter(true);
                 // Centre on the glyph ink (FFN heights include padding), biased
                 // slightly down so labels sit on the capsule baseline.
                 // Bottom-align: glyph box bottom sits on the capsule bottom.
@@ -4820,6 +4830,7 @@ impl Engine {
                 if !value.is_empty() {
                     self.draw_text_bottom(&value, 336.0 * sx, text_bottom, scale, color)?;
                 }
+                self.thrash.set_point_filter(false);
             }
             // Footer buttons sit on one line at the bottom of the page.
             let foot_n = foot_idx.len().max(1) as f32;
@@ -4858,6 +4869,9 @@ impl Engine {
                     }
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
+                // Retail menu text is the 18 px FFN bitmap upscaled with point
+                // sampling, which stays crisp; bilinear makes it blurry.
+                self.thrash.set_point_filter(true);
                 // Bottom-align: glyph box bottom sits on the capsule bottom.
                 let text_bottom = ly + 15.0 * sy - 1.0 * sy;
                 self.draw_text_bottom(&w.label, (bx + 22.0) * sx, text_bottom, scale, color)?;
