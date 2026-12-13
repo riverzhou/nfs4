@@ -3548,6 +3548,13 @@ impl Engine {
                     [1.0; 4],
                 )?;
             } else {
+                // The reference engine/ticket panels are darker than the raw
+                // sprite; a tint scale (A/B via NFS4_SPRITE_TINT) matches them.
+                let tk: f32 = std::env::var("NFS4_SPRITE_TINT")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    // The reference panels measure ~0.79x the raw sprite brightness.
+                    .unwrap_or(0.8);
                 self.thrash.draw_quad(
                     item_x,
                     item_y,
@@ -3555,7 +3562,7 @@ impl Engine {
                     item_h,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
-                    [1.0; 4],
+                    [tk, tk, tk, 1.0],
                 )?;
             }
         }
