@@ -2,6 +2,7 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  cull_distance: 600.0
   sun_scale: 0.4
   live_mirror: true
   fog_start: 40.0

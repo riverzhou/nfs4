@@ -1640,6 +1640,9 @@ impl Engine {
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         log::debug!("vertices uploaded at {first_vertex}");
 
+        let stats = std::env::var("NFS4_RENDER_STATS").is_ok();
+        let mut drawn_batches = 0usize;
+        let mut drawn_indices = 0usize;
         for batch in &self.scene.batches {
             let dist = (batch.center - self.camera.position).length();
             if self.cull_distance > 0.0 && dist > self.cull_distance {
@@ -1685,11 +1688,27 @@ impl Engine {
             };
             self.thrash
                 .draw_indices(first_vertex, &batch.indices, tint)?;
+            drawn_batches += 1;
+            drawn_indices += batch.indices.len();
             log::debug!(
                 "batch {} drawn ({} indices)",
                 batch.texture,
                 batch.indices.len()
             );
+        }
+
+        if stats {
+            log::info!(
+                "render stats: {drawn_batches} batches, {drawn_indices} indices ({} verts uploaded)",
+                self.rvx.len()
+            );
+            let mut by_lod: std::collections::BTreeMap<u8, (usize, usize)> = Default::default();
+            for batch in &self.scene.batches {
+                let e = by_lod.entry(batch.lod).or_default();
+                e.0 += 1;
+                e.1 += batch.indices.len();
+            }
+            log::info!("render batches by lod: {by_lod:?}");
         }
 
         if let Ok(spec) = std::env::var("NFS4_PROBE") {
