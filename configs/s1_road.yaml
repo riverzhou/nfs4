@@ -4,4 +4,6 @@ car: LDIA
 render:
   live_mirror: true
 debug:
+  hide_car: true
+  hide_opponents: true
   static_cam: [135.96, 5.66, -107.20, 0.617, -0.06, 58.0]

@@ -289,6 +289,8 @@ pub struct Engine {
     track_texture_names: Vec<String>,
     police_enabled: bool,
     selftest_mode: bool,
+    hide_car: bool,
+    hide_opponents: bool,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -413,6 +415,8 @@ impl Engine {
             track_texture_names: Vec::new(),
             police_enabled: false,
             selftest_mode: false,
+            hide_car: false,
+            hide_opponents: false,
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -627,6 +631,9 @@ impl Engine {
         lh: f32,
         lighting: Option<crate::scene::Lighting>,
     ) -> Result<()> {
+        if self.hide_opponents {
+            return Ok(());
+        }
         let sp = self.spline.clone();
         if let Some(sp) = sp {
             for r in self
@@ -1275,7 +1282,12 @@ impl Engine {
                 self.textures.get(&batch.texture).copied()
             };
             self.thrash.set_texture(tex);
-            let tint = self.batch_tint(&batch.texture);
+
+            let tint = if batch.overlay {
+                [1.0, 1.0, 1.0, 0.55]
+            } else {
+                self.batch_tint(&batch.texture)
+            };
             self.thrash
                 .draw_indices(first_vertex, &batch.indices, tint)?;
             log::debug!(
@@ -1320,7 +1332,7 @@ impl Engine {
             }
             self.thrash.draw_indices(first, &indices, [1.0; 4])?;
         }
-        if let Some(car) = &self.car {
+        if let Some(car) = self.car.as_ref().filter(|_| !self.hide_car) {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
                 car.mesh.vertices.len(),
@@ -1590,6 +1602,7 @@ impl Engine {
                 alpha_test: b.alpha_test,
                 center: glam::Vec3::from_array(b.center),
                 lod: b.lod,
+                overlay: b.overlay,
             })
             .collect();
 
@@ -1853,16 +1866,29 @@ impl Engine {
             .map(|i| i as u32 + 1)
             .unwrap_or(1);
         self.race.racers = rows.len() as u32;
+        let position_now = rows
+            .iter()
+            .position(|r| r.3)
+            .map(|i| i as u32 + 1)
+            .unwrap_or(1);
         let panel_w = w * 0.19;
-        let panel_h = row_h * (rows.len() as f32 + 1.6);
+        let panel_h = row_h * (rows.len() as f32 + 2.4);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
             .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xB000_0000, [1.0; 4])?;
         let scale = (h / 480.0) * 0.62;
         let leader = rows[0].1.max(1.0);
+        let header = format!("POSITION {position_now}/{}", rows.len());
+        self.draw_text_bottom(
+            &header,
+            x + 6.0,
+            y + row_h * 1.15,
+            scale * 0.95,
+            0xFF00_FFFF,
+        )?;
         for (i, (name, progress, lap, is_player)) in rows.iter().enumerate() {
-            let ty = y + row_h * (i as f32 + 0.97);
+            let ty = y + row_h * (i as f32 + 2.1);
             let color = if *is_player { 0xFFFF_D040 } else { 0xFFFF_FFFF };
             let gap = (leader - progress).max(0.0) / 55.0;
             let t = self.race.time + gap;
@@ -2196,6 +2222,7 @@ impl Engine {
                     alpha_test: false,
                     center: glam::Vec3::ZERO,
                     lod: 0,
+                    overlay: false,
                 });
             }
             added += 1;
@@ -2695,6 +2722,14 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_hide_opponents(&mut self, on: bool) {
+        self.hide_opponents = on;
+    }
+
+    pub fn set_hide_car(&mut self, on: bool) {
+        self.hide_car = on;
     }
 
     pub fn set_selftest_mode(&mut self, on: bool) {
@@ -3469,6 +3504,7 @@ fn add_road_markings(
             alpha_test: false,
             center: glam::Vec3::ZERO,
             lod: 0,
+            overlay: false,
         });
     }
 }

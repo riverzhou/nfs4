@@ -163,6 +163,10 @@ pub struct DebugConfig {
     pub start_s: f32,
     /// Static camera `[x, y, z, yaw, pitch, fov_deg]` for reference shots.
     pub static_cam: Option<[f32; 6]>,
+    /// Spawn the car and rivals but do not draw the player car.
+    pub hide_car: bool,
+    /// Spawn opponents for the HUD but do not draw their cars.
+    pub hide_opponents: bool,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.

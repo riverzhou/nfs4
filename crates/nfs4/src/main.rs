@@ -227,6 +227,8 @@ fn main() -> Result<()> {
         );
     }
     engine.set_selftest_mode(selftest);
+    engine.set_hide_car(cfg.debug.hide_car);
+    engine.set_hide_opponents(cfg.debug.hide_opponents);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);
@@ -309,7 +311,7 @@ fn main() -> Result<()> {
         match engine.load_track(data, track) {
             Ok(()) => {
                 log::info!("loaded track {track}");
-                if !args.no_car {
+                if !args.no_car || cfg.debug.hide_car {
                     match engine.spawn_car_at_start(data, &car) {
                         Ok(()) => {
                             log::info!("spawned car {car}");

@@ -970,3 +970,11 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 新增材质定位开关 `NFS4_SKIP_TEX=<prefix>`；用前缀扫描尝试定位绿色巨面未果
   （SHD/WEL 影响最大，分别对应路肩/路面），下一轮改用“按纹理着色”的调试图定位；
 - S1 区域均值：天空 Δ≈6、中景 Δ≈20、路面 Δ≈15。
+
+### 视觉专项 R6：仅聚焦 HILLS + HUD 骨架
+
+- 赛道确认：hill=Celtic Ruins（TRKGO 顺序映射）；
+- hide_car/hide_opponents：HUD 满 8 行但不画车；
+- HUD 加 POSITION 标题；
+- 修复 alpha_blend 泄漏导致 LAP/TIME 白块；
+- HZ 地面色块暂缓（会在路面刷绿/黑矩形）。

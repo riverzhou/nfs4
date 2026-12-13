@@ -52,6 +52,8 @@ pub struct TrackBatch {
     /// Road-marking decal (ZR02..ZR40): render with a depth bias so it wins
     /// against the asphalt polygon it shares.
     pub decal: bool,
+    /// Chunk-6 ground-detail overlay (alpha-blended HZ colour patch).
+    pub overlay: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -312,7 +314,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             if keep_separate {
                 merged.insert(
                     (
-                        b.texture * 4 + b.lod as u32,
+                        b.texture * 8 + b.lod as u32 * 2 + b.overlay as u32,
                         i32::MIN,
                         b.center[0] as i32,
                         b.center[2] as i32,
@@ -426,8 +428,9 @@ fn flush_batches(
     center: [f32; 3],
 ) {
     for (key, indices) in buckets {
-        let texture = key / 4;
-        let lod = (key % 4) as u8;
+        let texture = key / 8;
+        let lod = ((key % 8) / 2) as u8;
+        let overlay = key % 2 == 1;
         let name = texture_names
             .get(texture as usize)
             .map(String::as_str)
@@ -464,6 +467,7 @@ fn flush_batches(
             decal,
             center,
             lod,
+            overlay,
         });
     }
 }
@@ -505,7 +509,11 @@ fn emit_polygon(
     // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which
     // renders as huge coloured triangles. The real mapping is still unknown,
     // so skip them until the D3D road path is recovered (see docs/ASSET_FORMATS.md).
-    if poly.is_lane() {
+    let overlay = poly.is_lane();
+    // Chunk-6 HZ colour patches are ground tints; blending them naively paints
+    // green/black rectangles over the road, so keep them off until the original
+    // ground-decal pass is recovered.
+    if overlay {
         return;
     }
     let idx = poly.v;
@@ -645,7 +653,9 @@ fn emit_polygon(
         4 => 2u8,
         _ => 0,
     };
-    let list = buckets.entry(tex_index * 4 + lod as u32).or_default();
+    let list = buckets
+        .entry(tex_index * 8 + lod as u32 * 2 + overlay as u32)
+        .or_default();
     list.extend_from_slice(&[base, base + 1, base + 2]);
     if quad {
         list.extend_from_slice(&[base, base + 2, base + 3]);

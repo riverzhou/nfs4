@@ -57,6 +57,8 @@ pub struct Batch {
     pub center: Vec3,
     /// 0 = always, 1 = low-detail (chunk 2), 2 = high-detail (chunk 4).
     pub lod: u8,
+    /// Chunk-6 ground-detail overlay (alpha-blended colour patch).
+    pub overlay: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -77,6 +79,7 @@ impl Mesh {
                 alpha_test: b.alpha_test,
                 center: b.center,
                 lod: b.lod,
+                overlay: b.overlay,
             });
         }
     }
@@ -264,6 +267,7 @@ pub fn demo_scene() -> Mesh {
         alpha_test: false,
         center: Vec3::ZERO,
         lod: 0,
+        overlay: false,
     });
 
     // Pillars to make depth and perspective visible.
@@ -319,6 +323,7 @@ pub fn demo_scene() -> Mesh {
         alpha_test: false,
         center: Vec3::ZERO,
         lod: 0,
+        overlay: false,
     });
     mesh
 }

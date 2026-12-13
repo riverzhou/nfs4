@@ -131,3 +131,24 @@
   仍有明显差距（多为城市/隧道/错误材质），**尚未找到与参考一致的构图**；
 - 结论：参考路段可能位于尚未覆盖的弧长（步长 30 采样），或需要按“石墙+木栏+
   独立树”的地标而非颜色来定位。
+
+## 聚焦 HILLS（Celtic Ruins）·第 7 轮
+
+- 确认赛道：TRKGO.VIV 的顺序（atla/hill/coun/cost/uk/empr/home/park/germ/lost/gt1-3/redr/roky/fran/snow/summ/aqua）
+  与赛道名列表一一对应 → **hill = Celtic Ruins**，cost = Dolphin Cove，uk = Durham Road；
+- 新增 `debug.hide_car` / `debug.hide_opponents`：为 HUD 生成 8 名对手但不在画面里画车，
+  与参考图（无车、HUD 满 8 行）一致；
+- HUD 对手列表加 “POSITION n/m” 标题与列表行偏移；
+- 发现并修复：`alpha_blend` 状态从地面 overlay 泄漏到 HUD，导致 LAP/TIME 变成白块；
+- chunk-6 `HZ*` 地面色块（lane 位）暂不绘制：直接 alpha 混合会在路面刷出绿/黑矩形，
+  需要原版 ground-decal 语义后再接；
+- 当前 HILLS 区域均值（960×540）：
+
+| 区域 | 参考 | 当前 | Δ |
+|---|---|---|---|
+| 天空 | 133/135/156 | 125/127/148 | 8/8/9 |
+| 中景 | 84/89/97 | 107/109/115 | 24/21/18 |
+| 路面 | 70/72/86 | 58/58/66 | 11/14/20 |
+| HUD 列表区 | 65/65/91 | 54/58/59 | 11/6/31 |
+
+下一步（只做 HILLS）：草坡材质与受光、石墙/木栏、稀疏 TRE 树、天空云细节、HUD 配色。
