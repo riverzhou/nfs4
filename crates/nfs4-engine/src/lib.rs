@@ -3415,10 +3415,11 @@ impl Engine {
                     continue;
                 }
             }
-            if flag_filter.is_none() && std::env::var("NFS4_CAR_ALL_TRIS").is_err() {
-                if tri.flags & 3 != 0 {
-                    continue;
-                }
+            if flag_filter.is_none()
+                && std::env::var("NFS4_CAR_ALL_TRIS").is_err()
+                && tri.flags & 3 != 0
+            {
+                continue;
             }
             if let Ok(mode) = std::env::var("NFS4_CAR_FLAGS_MODE") {
                 let keep = match mode.as_str() {
