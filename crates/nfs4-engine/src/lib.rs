@@ -2673,6 +2673,47 @@ impl Engine {
         Ok(())
     }
 
+    /// Screen-space filled disc (triangle fan) for HUD badges.
+    #[allow(clippy::too_many_arguments)]
+    fn fill_disc(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        r: f32,
+        segs: usize,
+        color: u32,
+        w: f32,
+        h: f32,
+    ) -> Result<()> {
+        let mut verts = Vec::with_capacity(segs + 1);
+        let to_rhw = |x: f32, y: f32| -> nfs4_gfx::thrash::Rvx {
+            let ndc_x = (x / w) * 2.0 - 1.0;
+            let ndc_y = (y / h) * 2.0 - 1.0;
+            nfs4_gfx::thrash::Rvx::from_clip(
+                glam::Vec4::new(ndc_x, ndc_y, 0.0, 1.0),
+                w,
+                h,
+                color,
+                0.5,
+                0.5,
+            )
+        };
+        verts.push(to_rhw(cx, cy));
+        for k in 0..segs {
+            let a = std::f32::consts::TAU * k as f32 / segs as f32;
+            verts.push(to_rhw(cx + a.cos() * r, cy + a.sin() * r));
+        }
+        let mut indices = Vec::with_capacity(segs * 3);
+        for k in 0..segs {
+            indices.push(0u32);
+            indices.push(1 + k as u32);
+            indices.push(1 + ((k + 1) % segs) as u32);
+        }
+        self.thrash.set_texture(None);
+        let first = self.thrash.upload_vertices(&verts);
+        self.thrash.draw_indices(first, &indices, [1.0; 4])
+    }
+
     fn draw_needle(
         &mut self,
         cx: f32,
@@ -3256,10 +3297,21 @@ impl Engine {
         if procedural_dials {
             // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
             // tacho (901,394) r33.
-            let (scx, scy, sr) = (w * 0.9375, h * 0.8833, w * 0.0573);
-            let (tcx, tcy, tr) = (w * 0.9385, h * 0.7296, w * 0.0344);
+            // Measured from the retail 16:9 frame (uk_chase): speedo centre
+            // (893, 489) r 50, tacho centre (894, 408) r 25 at 960x540.
+            let (scx, scy, sr) = (w * 0.9302, h * 0.9056, w * 0.0521);
+            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260);
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
+            // Gear indicator: a dark disc with the white gear digit (retail style).
+            let (gx, gy, gr) = (tcx + tr * 1.35, tcy + tr * 0.85, tr * 0.62);
+            self.thrash.set_texture(None);
+            self.thrash.state.depth_test = false;
+            self.fill_disc(gx, gy, gr, 20, 0xFF10_1010, w, h)?;
+            let gs = (h / 480.0) * 0.55;
+            let gw = self.text_width(&gear_label, gs);
+            let gh = self.text_height(gs);
+            self.draw_text_bottom(&gear_label, gx - gw * 0.5, gy + gh * 0.5, gs, 0xFFFF_FFFF)?;
             let start = 135.0f32.to_radians();
             let sweep = 270.0f32.to_radians();
             // Red zone 7k..9k on the tacho.
