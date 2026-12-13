@@ -2875,7 +2875,7 @@ impl Engine {
 
         // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
         // both sweeping -120..+120 degrees like the retail HUD.
-        let (hud_speed, hud_rpm, gear_label) = if let Some(car) = &self.car {
+        let (hud_speed, _hud_rpm, gear_label) = if let Some(car) = &self.car {
             (
                 car.speed * 3.6,
                 car.rpm,
