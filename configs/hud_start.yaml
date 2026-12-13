@@ -6,9 +6,11 @@ render:
   fog_start: 40.0
   fog_end: 450.0
 debug:
-  # Chase view at the start with live HUD, for the uk_hud panel comparison.
-  start_s: 0.0
+  # Same viewpoint as s1_road, looking along the gateway direction with the
+  # player car ahead; matches the uk_hud layout (LAP/TIME/POSITION/mirror/dials).
   hide_opponents: false
   rival_spacing: 12.0
   skip_countdown: true
-  camera: chase
+  flip_car: true
+  best_lap_s: 93.84
+  static_cam: [9.96, 1.29, -6.3, -2.216, -0.04, 62.0]

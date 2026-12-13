@@ -589,7 +589,6 @@ impl Engine {
     }
 
     /// Screen-space sun glare + ghosts when the sun is in view.
-    #[allow(dead_code)]
     fn draw_lens_flare(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
         let Some(env) = self.env else { return Ok(()) };
         // Overcast tracks have no visible sun disc; the flare would render as a
@@ -1828,7 +1827,9 @@ impl Engine {
 
         // Lens flare is disabled until a radial glow texture is available: the
         // placeholder renders as a flat quad (visible at the HILLS start).
-        let _ = self.lens_flare;
+        if self.lens_flare {
+            self.draw_lens_flare(&vp, lw, lh)?;
+        }
 
         if self.wrong_way && !self.menu_active() {
             let blink = (self.race.time * 2.0).fract() < 0.7;
@@ -2618,7 +2619,7 @@ impl Engine {
         }
         if let Some(times) = hud.layout.get("Times") {
             self.thrash.draw_quad(
-                (times.x + times.width * 0.03) * w,
+                (times.x + times.width * 0.12) * w,
                 (times.y + times.height * 0.05) * h,
                 times.width * 0.94 * w,
                 times.height * 0.90 * h,
@@ -2673,7 +2674,7 @@ impl Engine {
             ));
         }
         if let Some(times) = hud.layout.get("Times") {
-            let ts = (times.height * h * 0.13 / 18.0).max(0.4);
+            let ts = (times.height * h * 0.26 / 18.0).max(0.4);
             texts.push((
                 "TIME".into(),
                 (times.x + times.width * 0.12) * w,
