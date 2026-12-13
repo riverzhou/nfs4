@@ -6,4 +6,4 @@ render:
 debug:
   start_s: 971.5
   hide_opponents: true
-  static_cam: [-321.76, 37.88, -574.43, -1.499, -0.03, 62.0]
+  static_cam: [-324.26, 37.83, -574.61, -1.499, -0.03, 62.0]
