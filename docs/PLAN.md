@@ -1241,3 +1241,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - replay.rp4 / ghost.gst 头部为 config.dat 副本；ghost = 1808 × 18B；
 - 字段 1 范围 0..1086 与 HILLS 1087 个 VRoad 完全吻合 → 确认赛道为 HILLS；
 - 幽灵首帧 slice≈1065 → 真起跑点在赛道末端附近，而非 slice 0。
+
+### 目标恢复 R61：回放相机 + 起跑定位
+
+- goal 恢复（120 轮）；ghost 回放整圈验证；TR.CAM 7 机位解码并渲染（非参考机位）；
+- 起跑图待用 replay.rp4 逐 tick 帧定位。
