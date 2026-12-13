@@ -489,6 +489,7 @@ fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f
     [along / 5.0, (pos[1] - min_y) / h]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
     buckets: &mut BTreeMap<u32, Vec<u32>>,
