@@ -3155,12 +3155,12 @@ impl Engine {
                     let smooth = std::env::var("NFS4_MAP_SMOOTH")
                         .ok()
                         .and_then(|v| v.parse::<usize>().ok())
-                        .unwrap_or(5)
+                        .unwrap_or(1)
                         .max(1);
                     let stride = std::env::var("NFS4_MAP_STRIDE")
                         .ok()
                         .and_then(|v| v.parse::<usize>().ok())
-                        .unwrap_or(3)
+                        .unwrap_or(1)
                         .max(1);
                     let pts = &sp.pts;
                     let n = pts.len();
@@ -3187,7 +3187,10 @@ impl Engine {
                                 py,
                                 cur.0,
                                 cur.1,
-                                2.2,
+                                std::env::var("NFS4_MAP_LINE")
+                                    .ok()
+                                    .and_then(|v| v.parse::<f32>().ok())
+                                    .unwrap_or(2.2),
                                 0xFFFF_FFFF,
                                 [1.0; 4],
                             );
@@ -3225,7 +3228,8 @@ impl Engine {
                             // Reference marker: a shaded grey ball with a dark rim.
                             let (cx, cy) = project(car.pos);
                             let bs = h / 540.0;
-                            let _ = self.thrash.draw_quad(
+                            self.thrash.set_texture(None);
+                            self.thrash.draw_quad(
                                 cx - 5.5 * bs,
                                 cy - 5.5 * bs,
                                 11.0 * bs,
@@ -3233,8 +3237,8 @@ impl Engine {
                                 [0.0; 4],
                                 0xFF3A_3E46,
                                 [1.0; 4],
-                            );
-                            let _ = self.thrash.draw_quad(
+                            )?;
+                            self.thrash.draw_quad(
                                 cx - 4.0 * bs,
                                 cy - 4.0 * bs,
                                 8.0 * bs,
@@ -3242,7 +3246,7 @@ impl Engine {
                                 [0.0; 4],
                                 0xFFB8_BCD0,
                                 [1.0; 4],
-                            );
+                            )?;
                         }
                     }
                 }
