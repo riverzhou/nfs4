@@ -894,9 +894,13 @@ impl Engine {
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
+        // Give the mirror its own depth range inside the shared depth buffer.
         self.thrash.state.depth_test = false;
-        // No depth buffer for this pass (it holds main-view depths), so sort
-        // batches far-to-near for a painter's-algorithm approximation.
+        self.thrash
+            .clear_depth_rect(mx as u32, my as u32, mw as u32, mh as u32);
+        self.thrash.state.depth_test = true;
+        // Sorting is no longer required once depth testing is on, but keep it for
+        // a stable order of coincident surfaces.
         let mut batches: Vec<(f32, &crate::scene::Batch)> = self
             .scene
             .batches

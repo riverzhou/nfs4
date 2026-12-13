@@ -1444,6 +1444,42 @@ impl Renderer {
         )
     }
 
+    /// Clear the depth buffer inside a screen-space rectangle so a secondary
+    /// view (rear-view mirror) can depth-test against its own geometry.
+    pub fn clear_depth_rect(&mut self, x: u32, y: u32, w: u32, h: u32) {
+        if w == 0 || h == 0 {
+            return;
+        }
+        unsafe {
+            let cb = self.command_buffers[self.frame];
+            let value = vk::ClearValue {
+                depth_stencil: vk::ClearDepthStencilValue {
+                    depth: 1.0,
+                    stencil: 0,
+                },
+            };
+            let attachment = vk::ClearAttachment::default()
+                .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                .color_attachment(1)
+                .clear_value(value);
+            let rect = vk::ClearRect::default()
+                .rect(vk::Rect2D {
+                    offset: vk::Offset2D {
+                        x: x as i32,
+                        y: y as i32,
+                    },
+                    extent: vk::Extent2D {
+                        width: w,
+                        height: h,
+                    },
+                })
+                .base_array_layer(0)
+                .layer_count(1);
+            self.device
+                .cmd_clear_attachments(cb, &[attachment], &[rect]);
+        }
+    }
+
     /// Select nearest-neighbour sampling for subsequent draws (HUD art).
     pub fn set_point_filter(&mut self, on: bool) {
         self.use_point = on;

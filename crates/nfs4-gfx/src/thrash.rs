@@ -251,6 +251,11 @@ impl ThrashDriver {
 
     /// Nearest-neighbour sampling for HUD art (retail upscales tiny HUD sprites
     /// with point sampling).
+    /// Clear depth inside a screen rect (secondary views).
+    pub fn clear_depth_rect(&mut self, x: u32, y: u32, w: u32, h: u32) {
+        self.renderer.clear_depth_rect(x, y, w, h);
+    }
+
     pub fn set_point_filter(&mut self, on: bool) {
         self.renderer.set_point_filter(on);
     }
