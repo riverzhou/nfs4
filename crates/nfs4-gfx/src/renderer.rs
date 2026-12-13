@@ -145,6 +145,7 @@ pub struct Renderer {
     depth_image: vk::Image,
     depth_memory: vk::DeviceMemory,
     depth_view: vk::ImageView,
+    sample_count: vk::SampleCountFlags,
     msaa_color_image: vk::Image,
     msaa_color_memory: vk::DeviceMemory,
     msaa_color_view: vk::ImageView,
@@ -388,15 +389,17 @@ impl Renderer {
             MSAA_SAMPLES,
         )?;
 
+        let sample_count = pick_sample_count(&instance, physical);
+        log::info!("MSAA samples: {}", sample_count.as_raw());
         let (msaa_image, msaa_memory, msaa_view) = create_color_target(
             &instance,
             &device,
             physical,
             extent,
             format.format,
-            MSAA_SAMPLES,
+            sample_count,
         )?;
-        let render_pass = create_render_pass(&device, format.format, depth_format)?;
+        let render_pass = create_render_pass(&device, format.format, depth_format, sample_count)?;
         let framebuffers = create_framebuffers(
             &device,
             &render_pass,
@@ -449,7 +452,13 @@ impl Renderer {
         let pipeline_layout = device.create_pipeline_layout(&layout_info, None)?;
 
         let vert_spv = read_spv(include_bytes!(concat!(env!("OUT_DIR"), "/thrash.spv")))?;
-        let pipelines = create_pipelines(&device, render_pass, pipeline_layout, &vert_spv)?;
+        let pipelines = create_pipelines(
+            &device,
+            render_pass,
+            pipeline_layout,
+            &vert_spv,
+            sample_count,
+        )?;
 
         // ------------------------------------------------------------- buffers
         let mem_props = instance.get_physical_device_memory_properties(physical);
@@ -560,6 +569,7 @@ impl Renderer {
             depth_image,
             depth_memory,
             depth_view,
+            sample_count,
             msaa_color_image: msaa_image,
             msaa_color_memory: msaa_memory,
             msaa_color_view: msaa_view,
@@ -1617,7 +1627,7 @@ impl Renderer {
             self.physical,
             extent,
             pick_depth_format(&self.instance, self.physical),
-            MSAA_SAMPLES,
+            self.sample_count,
         )?;
         self.depth_image = di;
         self.depth_memory = dm;
@@ -1632,7 +1642,7 @@ impl Renderer {
             self.physical,
             extent,
             self.format,
-            MSAA_SAMPLES,
+            self.sample_count,
         )?;
         self.msaa_color_image = mi;
         self.msaa_color_memory = mm;
@@ -1716,6 +1726,23 @@ fn create_image_views(
             device.create_image_view(&info, None).map_err(Into::into)
         })
         .collect()
+}
+
+/// Highest MSAA the device supports, capped at 8x.
+fn pick_sample_count(
+    instance: &ash::Instance,
+    physical: vk::PhysicalDevice,
+) -> vk::SampleCountFlags {
+    let props = unsafe { instance.get_physical_device_properties(physical) };
+    let counts = props.limits.framebuffer_color_sample_counts;
+    // 8x crashed the NVIDIA driver with the current depth format, so the
+    // highest validated level is 4x.
+    for c in [vk::SampleCountFlags::TYPE_4, vk::SampleCountFlags::TYPE_2] {
+        if counts.contains(c) {
+            return c;
+        }
+    }
+    vk::SampleCountFlags::TYPE_1
 }
 
 fn pick_depth_format(instance: &ash::Instance, physical: vk::PhysicalDevice) -> vk::Format {
@@ -1846,12 +1873,13 @@ fn create_render_pass(
     device: &ash::Device,
     color_format: vk::Format,
     depth_format: vk::Format,
+    samples: vk::SampleCountFlags,
 ) -> Result<vk::RenderPass> {
     let attachments = [
         // 0: multisampled colour, resolved into attachment 2
         vk::AttachmentDescription::default()
             .format(color_format)
-            .samples(MSAA_SAMPLES)
+            .samples(samples)
             .load_op(vk::AttachmentLoadOp::CLEAR)
             .store_op(vk::AttachmentStoreOp::DONT_CARE)
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
@@ -1861,7 +1889,7 @@ fn create_render_pass(
         // 1: multisampled depth
         vk::AttachmentDescription::default()
             .format(depth_format)
-            .samples(MSAA_SAMPLES)
+            .samples(samples)
             .load_op(vk::AttachmentLoadOp::CLEAR)
             .store_op(vk::AttachmentStoreOp::DONT_CARE)
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
@@ -1944,6 +1972,7 @@ fn create_pipelines(
     render_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     spirv: &[u32],
+    samples: vk::SampleCountFlags,
 ) -> Result<std::collections::HashMap<crate::thrash::ViewStateKey, vk::Pipeline>> {
     use crate::thrash::ViewStateKey;
     unsafe {
@@ -1999,7 +2028,7 @@ fn create_pipelines(
             .scissor_count(1);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
             .sample_shading_enable(false)
-            .rasterization_samples(MSAA_SAMPLES);
+            .rasterization_samples(samples);
         let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
 
