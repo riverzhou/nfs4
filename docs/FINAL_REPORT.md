@@ -327,3 +327,49 @@ HUD POSITION/LAP/TIME、后视镜、隧道内补光、前方车流、HUD 混合�
 | HUD `uk_hud` | 29.4 | **29.7** | `docs/images/accept_hud.png` |
 
 本轮周期（R170–R206）累计：S1 36.2 → 33.8、S2 36.3 → 26.3、HUD 46.0 → 29.4（960 口径）。
+
+## 11. 交接摘要（第 209 轮）
+
+### 复现命令
+
+```bash
+cargo build --release --locked
+./target/release/nfs4.exe --config configs/s1_road.yaml   --frames 2 --screenshot s1.png
+./target/release/nfs4.exe --config configs/s2_tunnel.yaml --frames 2 --screenshot s2.png
+./target/release/nfs4.exe --config configs/hud_start.yaml --frames 2 --screenshot hud.png
+# 原生 4K 对照
+./target/release/nfs4.exe --config configs/s1_road.yaml --width 2730 --height 1536 ...
+```
+
+> 自动化运行（`--frames`/`--screenshot`）会**创建隐藏窗口**，不占用桌面。
+
+### 验收数字（0–255 平均绝对差）
+
+| 参考 | 960×540 | 原生 2730×1536 | 天空分区 | 路面分区 |
+|---|---|---|---|---|
+| `uk_road` | 33.8 | 34.2 | 41.2 | 16.8 |
+| `uk_tunnel` | 26.3 | 26.4 | 41.2 | 8.9 |
+| `uk_hud` | 29.4 | 29.7 | 57.0 | 12.7 |
+
+### 机位（均由扫描 + 构图硬约束选出，注释写在 YAML 里）
+
+- `uk_road` → VRoad 节点 100 反向（黄线在右）
+- `uk_tunnel` → 节点 576 正向（暗色拱顶）
+- `uk_hud` → 节点 510 正向 + 前方车辆（场景+镜内联合评分）
+
+### 仍需后续处理（未完成）
+
+| 项 | 现状 |
+|---|---|
+| 天空结构 | 参考为渐变+稀疏云带；我们是平色带+云面，改成渐变净收益为 0 |
+| 行道树 | 该路段数据最近植被批次 1096 m 外，属数据/机位限制 |
+| 三参考天气差异 | 天空均值 146/104/73，单一 TR.INI 环境无法同时贴合 |
+| `[light]` ambient | 语义未确认（直接使用偏暗），暂用经验证 0.75 + 天空反弹 0.3 |
+| 尾灯发光 | 未实现（参考机位无车） |
+| 抓帧机位 HUD 字号 | 仍有漂移，抓帧仅作分区参考 |
+
+### 关键工具（都在 `tools/research/`）
+
+`scan_all.py`（全赛道双向扫描）、`scan_side.py`（黄线方向约束）、`scan_tunnel.py`（拱顶约束）、
+`scan_hud.py`（石墙+车辆约束）、`scan_tree.py`（树列约束）、`scan_yellow.py`（黄线可见性）。
+全部输出 `build/scan_*/best.json`，主线程不阻塞。
