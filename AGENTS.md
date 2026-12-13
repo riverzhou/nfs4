@@ -149,21 +149,24 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
   部件表只有前 `nParts` 项有效（B911 的 20–23 是脏数据）。
 - 所有解析器必须拒绝越界计数（见各文件中的 sanity limits），不得 panic。
 
-## 8. 当前交接（195/200 轮）
+## 8. 当前交接（静态渲染专项 40+ 轮后）
 
-1. 视觉：FRD 全解析、chunk2/4 LOD、距离裁剪、车道标线/胎痕/隧道灯、动态小地图、
-   太阳光晕；gamma 0.55 已对齐参考图 R2；后视镜已实时重绘（单 pass 视口切换；无独立深度缓冲）。
-2. 玩法：悬挂/滑移率/OBB 碰撞/圈数/对手/交通；3-2-1-GO；逆行警告；
-   `race.police: true` 才生成警车/警笛/雷达。
-3. 音频：BNK（PCM/ADPCM/**MicroTalk**）全量解码（6,998/6,998 变体）、混音器、
-   隧道 Schroeder 混响、ASF 音乐循环；真实设备 A/V 漂移 12–17 ms；
-   仍缺流式播放、EAX、语音事件映射。
-4. 菜单/存档：`.MNU`/`FEART`/`TEXT`、暂停菜单、Audio/Graphics/Cameras/HUD 子页、
-   音量写回 `SAVEDATA/config.dat`；CDB 记录字段、回放/幽灵格式未解。
-5. 平台：vfs/assets 交叉 `cargo check` 通过 Linux/macOS；gfx/engine 需实机工具链，
-   P5 未达标。
-6. 下一步优先级：后视镜独立深度/离屏 RT → 回放/幽灵格式 → 建筑 LOD →
-   音乐流式 → P5 实机。
+1. 视觉：FRD 全解析、chunk2/4 LOD、距离裁剪、车道标线（左白/中虚/右黄，宽 0.18/0.22 m）、
+   胎痕、隧道灯、动态小地图、太阳光晕；静态参考机位与验收见
+   `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`。
+2. 静态参考（HILLS = Celtic Ruins，TRKGO 顺序映射已核对）：
+   - 固定机位：`configs/s1_road.yaml`（起跑线后 2 m）、`configs/s2_tunnel.yaml`（拱下 4 m）；
+   - 天空：4 条横向色带 + 12 条云带（`draw_quad`，逐帧稳定，Δ≤7）；
+   - 中景 84/86/86 vs 84/89/97；路面 66/65/80 vs 70/72/86；天空 173/178/191 vs 171/171/186；
+   - 尾灯三层嵌套 + 深度测试光晕、车底四层阴影、HUD POSITION/LAP/TIME 对齐、
+     后视镜 3:1 + 黑框；
+   - 数据限制未复现：岩石明洞（HILLS 为混凝土拱桥）、木栏（仅白色 FNC1）、
+     成排树、石墙材质、车牌。
+3. 玩法/音频/菜单/平台状态与上一版一致（悬挂、碰撞、圈数、对手、BNK 全解码、
+   MNU/SAVE、平台交叉检查），未在本专项内改动。
+4. 调试开关：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、
+   `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*`。
+5. 下一步优先级：天空云纹理合成 pass → 隧道侧墙补光 → 建筑 LOD → 音乐流式 → P5 实机。
 
 ## 9. 完成定义（Definition of Done）
 
