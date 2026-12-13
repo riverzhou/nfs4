@@ -1608,6 +1608,24 @@ impl Engine {
                 log::info!("tunnel range {s0:.0}..{arc:.0} m");
             }
         }
+        {
+            let mut missing: Vec<&str> = Vec::new();
+            for b in &mesh.batches {
+                if !textures.contains_key(&b.texture) {
+                    missing.push(&b.texture);
+                }
+            }
+            if !missing.is_empty() {
+                missing.sort();
+                missing.dedup();
+                log::warn!(
+                    "track {}: {} batches with missing textures: {:?}",
+                    name,
+                    missing.len(),
+                    &missing[..missing.len().min(12)]
+                );
+            }
+        }
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env);

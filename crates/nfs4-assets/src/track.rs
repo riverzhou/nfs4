@@ -530,7 +530,16 @@ fn emit_polygon(
         } else {
             shading.get(idx[n] as usize).copied()
         };
-        let uv = if tex_name.starts_with("ZR") && !road.is_empty() {
+        let uv = if billboard.is_some() {
+            // Foliage/props: map the texture once across the quad instead of
+            // tiling it every 2.5 m (tiling turned tree cards into "walls").
+            match n {
+                0 => [0.0, 1.0],
+                1 => [1.0, 1.0],
+                2 => [1.0, 0.0],
+                _ => [0.0, 0.0],
+            }
+        } else if (tex_name.starts_with("ZR") || tex_name.starts_with("WEL")) && !road.is_empty() {
             let cx = corners.iter().take(3).map(|p| p[0]).sum::<f32>() / 3.0;
             let cz = corners.iter().take(3).map(|p| p[2]).sum::<f32>() / 3.0;
             let (mut best, mut bd) = (0usize, f32::MAX);
@@ -547,7 +556,7 @@ fn emit_polygon(
             let lateral = dx * right[0] + dz * right[2];
             let u = (lateral + lw) / (lw + rw);
             let along = dx * fwd[0] + dz * fwd[2];
-            [u, (arc[best] + along) / 8.0]
+            [u, (arc[best] + along) / 12.0]
         } else {
             planar_uv(*pos, normal)
         };

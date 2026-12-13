@@ -920,3 +920,10 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
   使**基线统一**：底部齐平、顶部自然参差、g/y 等降部伸到基线以下；
 - `draw_text_bottom()` 的 `bottom` 现在就是基线（`text_height = ascent*scale`）；
 - 影响全部文本（菜单/HUD/列表/倒计时/FINISH），截图已刷新；clippy 0、73 tests、selftest PASS。
+
+### 203 轮：视觉差距专项立项 + 首批修复
+
+- 建立 `docs/VISUAL_GAPS.md` 与对照图 `docs/images/compare_reference.png`；
+- 修复：路面 UV（WEL/ZR 用道路坐标，纵向 /12m）消除蓝色条纹；
+  植被 billboard UV 改 0..1 单次映射，消除“条纹绿墙”；
+- 列出 P1–P10 待办（天空/树/草地/车灯阴影/隧道/HUD/后视镜/标线/相机/自动驾驶）。
