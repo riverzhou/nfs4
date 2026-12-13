@@ -249,7 +249,7 @@ pub struct Engine {
     pending_rect: Option<(f32, f32, u32, u32, Vec<u8>)>,
     pending_rect_top: Option<(f32, f32, u32, u32, Vec<u8>)>,
     sky: Option<Texture>,
-    sky_dome: Option<crate::scene::Mesh>,
+
     hud: Option<HudTextures>,
     hud_layout: String,
     logical_offset: (u32, u32),
@@ -381,7 +381,7 @@ impl Engine {
             pending_rect: None,
             pending_rect_top: None,
             sky: None,
-            sky_dome: None,
+
             hud: None,
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
@@ -1288,31 +1288,27 @@ impl Engine {
         let aspect = lw / lh.max(1.0);
         let vp: Mat4 = self.camera.view_projection(aspect);
         if self.sky_enabled {
-            if let Some(dome) = &self.sky_dome {
-                let mut cam = self.camera.clone();
-                cam.position = glam::Vec3::ZERO;
-                let vp_sky = cam.view_projection(aspect);
-                self.rvx.clear();
-                dome.transform_into(
-                    &vp_sky,
+            // Stable overcast sky: three opaque bands (no blend, no vertex
+            // ring reliance) so every frame gets the same sky.
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            for (y0, y1, col) in [
+                (0.0, 0.08, 0xFF8C_8EA0u32),
+                (0.08, 0.45, 0xFFA6_A8B6),
+                (0.45, 0.70, 0xFFA3_A5B4),
+                (0.68, 1.0, 0xFFA1_A3B2),
+            ] {
+                self.thrash.draw_quad(
+                    0.0,
+                    lh * y0,
                     lw,
-                    lh,
-                    None,
-                    None,
-                    self.camera.position,
-                    false,
-                    &mut self.rvx,
-                );
-                if !self.rvx.is_empty() {
-                    let first = self.thrash.upload_vertices(&self.rvx);
-                    self.thrash.state.depth_test = false;
-                    self.thrash.set_texture(None);
-                    for batch in &dome.batches {
-                        self.thrash.draw_indices(first, &batch.indices, [1.0; 4])?;
-                    }
-                    self.thrash.state.depth_test = true;
-                }
+                    lh * (y1 - y0),
+                    [0.0; 4],
+                    col,
+                    [1.0; 4],
+                )?;
             }
+            self.thrash.state.depth_test = true;
         }
 
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
@@ -1941,7 +1937,7 @@ impl Engine {
         // Bake gradient + sun + SKY.QFS cloud sprites into one full-screen
         // texture. CPU compositing sidesteps the unknown additive blend mode
         // of the sky sprites.
-        self.sky_dome = Some(build_sky_dome(assets.sky.as_ref()));
+
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
@@ -3694,81 +3690,6 @@ impl Engine {
 
     pub fn run_seconds(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
-    }
-}
-
-/// World-space sky dome: vertex-coloured hemisphere with the CH cloud sheet
-/// sampled by azimuth/elevation, so the mirror and main view agree.
-fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::Mesh {
-    use crate::scene::{Batch, Mesh, SceneVertex};
-    let rings = 16usize;
-    let segs = 48usize;
-    let radius = 4500.0f32;
-    let cloud = sky.and_then(|s| {
-        s.images
-            .iter()
-            .flatten()
-            .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
-    });
-    let mut verts = Vec::with_capacity((rings + 1) * (segs + 1));
-    for r in 0..=rings {
-        let elev = -0.05 + (r as f32 / rings as f32) * (std::f32::consts::FRAC_PI_2 + 0.05);
-        let (se, ce) = elev.sin_cos();
-        for sgm in 0..=segs {
-            let az = sgm as f32 / segs as f32 * std::f32::consts::TAU;
-            let (sa, ca) = az.sin_cos();
-            let dir = glam::Vec3::new(ce * ca, se.max(-0.05), ce * sa);
-            // Flat bright overcast with cloud patches from the CH sheet.
-            let mut c = [214.0, 217.0, 232.0];
-            if let Some(cl) = cloud {
-                let cw = cl.width.max(1) as usize;
-                let chh = cl.height.max(1) as usize;
-                let u = (az / std::f32::consts::TAU * 2.0 * cw as f32) as usize % cw;
-                let v = ((se.max(0.0)).acos() / std::f32::consts::FRAC_PI_2 * 2.0 * chh as f32)
-                    as usize
-                    % chh;
-                let si = (v * cw + u) * 4;
-                let lum = (cl.rgba[si] as f32 + cl.rgba[si + 1] as f32 + cl.rgba[si + 2] as f32)
-                    / (3.0 * 255.0);
-                // Only the darkest parts of the cloud sheet darken the sky;
-                // the rest stays the bright overcast colour.
-                let dark = ((0.30 - lum).max(0.0) / 0.30).powi(2) * 85.0;
-                for slot in c.iter_mut() {
-                    *slot = (*slot - dark).clamp(0.0, 255.0);
-                }
-            }
-            let color = 0xFF00_0000 | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32;
-            verts.push(SceneVertex {
-                position: dir * radius,
-                normal: -dir,
-                uv: [0.5, 0.5],
-                color,
-                billboard: None,
-            });
-        }
-    }
-    let stride = segs + 1;
-    let mut indices = Vec::with_capacity(rings * segs * 6);
-    for r in 0..rings {
-        for sgm in 0..segs {
-            let a = (r * stride + sgm) as u32;
-            let b = (r * stride + sgm + 1) as u32;
-            let c = ((r + 1) * stride + sgm) as u32;
-            let d = ((r + 1) * stride + sgm + 1) as u32;
-            indices.extend_from_slice(&[a, c, b, b, c, d]);
-        }
-    }
-    Mesh {
-        vertices: verts,
-        batches: vec![Batch {
-            texture: "white".into(),
-            indices,
-            decal: false,
-            alpha_test: false,
-            center: glam::Vec3::ZERO,
-            lod: 0,
-            overlay: false,
-        }],
     }
 }
 
