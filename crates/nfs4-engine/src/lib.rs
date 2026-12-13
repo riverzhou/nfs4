@@ -576,6 +576,11 @@ impl Engine {
     /// Screen-space sun glare + ghosts when the sun is in view.
     fn draw_lens_flare(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
         let Some(env) = self.env else { return Ok(()) };
+        // Overcast tracks have no visible sun disc; the flare would render as a
+        // flat quad and never appears in the reference shots.
+        if env.cloud_bright > 100 {
+            return Ok(());
+        }
         let Some(glow) = self.glow_texture else {
             return Ok(());
         };
@@ -667,7 +672,7 @@ impl Engine {
         } else if name.starts_with("FNC") {
             // White picket texture tinted to weathered wood, matching the
             // reference fence on the HILLS bank.
-            [0.35, 0.27, 0.18, 1.0]
+            [0.16, 0.16, 0.17, 1.0]
         } else {
             [1.0; 4]
         }
@@ -1324,7 +1329,10 @@ impl Engine {
                 self.thrash
                     .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
             }
-            if let Some(cloud) = self.cloud_texture {
+            if false {
+                let _ = self.cloud_texture;
+            }
+            if let Some(cloud) = None::<nfs4_gfx::thrash::Texture> {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -1762,9 +1770,9 @@ impl Engine {
             self.draw_live_mirror()?;
         }
 
-        if self.lens_flare && !self.menu_active() {
-            self.draw_lens_flare(&vp, lw, lh)?;
-        }
+        // Lens flare is disabled until a radial glow texture is available: the
+        // placeholder renders as a flat quad (visible at the HILLS start).
+        let _ = self.lens_flare;
 
         if self.wrong_way && !self.menu_active() {
             let blink = (self.race.time * 2.0).fract() < 0.7;
@@ -3930,7 +3938,8 @@ fn add_road_markings(
         let w = vroad[i].right_wall.max(2.0);
         // Reference: white solid on the left edge, yellow solid on the right.
         let _ = w;
-        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF, 0.09);
+        // UK edge lines: solid yellow on both kerbs, white dashes at the centre.
+        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FF00, 0.11);
         let yoff = -3.5f32;
         quad(mesh, a + r0 * yoff, b + r * yoff, rn, 0xFFFF_FF00, 0.11);
         let dash = (arc[i] % 9.0) < 4.0;

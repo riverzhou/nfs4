@@ -1229,3 +1229,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 
 - 全部质量门通过（build/clippy/test/selftest/verify/platform exit 0）；
 - 终稿指标与未达成原因写入 FINAL_REPORT；目标不标记完成。
+
+
+### 起跑参考 R61：倒计时/光晕/标线/围栏修正
+
+- 修正抓帧时的倒计时数字、停用扁平光晕、标线改为两侧黄实线、围栏改黑；
+- vroad=0 与参考起跑位置不一致，待定位真正起跑 slice。

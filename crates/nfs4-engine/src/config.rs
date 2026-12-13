@@ -171,6 +171,8 @@ pub struct DebugConfig {
     pub player_name: String,
     /// Rival start spacing along the spline (metres, default 30).
     pub rival_spacing: f32,
+    /// Skip the 3-2-1 countdown for static reference screenshots.
+    pub skip_countdown: bool,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.

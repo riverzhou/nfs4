@@ -215,7 +215,7 @@ fn main() -> Result<()> {
     if let Some(wide) = cfg.render.widescreen {
         engine.set_widescreen(wide);
     }
-    if cfg.debug.static_cam.is_some() {
+    if cfg.debug.static_cam.is_some() || cfg.debug.skip_countdown {
         engine.skip_countdown();
     }
     if let Some(cam) = cfg.debug.static_cam {

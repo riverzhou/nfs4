@@ -1,0 +1,11 @@
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+render:
+  live_mirror: true
+debug:
+  hide_car: true
+  hide_opponents: false
+  rival_spacing: 14.0
+  skip_countdown: true
+  start_s: 0.0
