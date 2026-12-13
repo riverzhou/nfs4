@@ -2032,6 +2032,37 @@ impl Engine {
             }
         }
 
+        // The reference captures are letterboxed (content y 85..1450 of 1536);
+        // bars are drawn over the scene and under the HUD.
+        if let Ok(spec) = std::env::var("NFS4_LETTERBOX") {
+            let parts: Vec<f32> = spec
+                .split(',')
+                .filter_map(|v| v.trim().parse().ok())
+                .collect();
+            if parts.len() == 2 {
+                self.thrash.state.depth_test = false;
+                self.thrash.set_texture(None);
+                self.thrash.draw_quad(
+                    0.0,
+                    0.0,
+                    lw,
+                    lh * parts[0],
+                    [0.0; 4],
+                    0xFF00_0000,
+                    [1.0; 4],
+                )?;
+                self.thrash.draw_quad(
+                    0.0,
+                    lh * (1.0 - parts[1]),
+                    lw,
+                    lh * parts[1],
+                    [0.0; 4],
+                    0xFF00_0000,
+                    [1.0; 4],
+                )?;
+            }
+        }
+
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {

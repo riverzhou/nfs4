@@ -255,6 +255,9 @@ fn main() -> Result<()> {
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
     }
+    if let Some((top, bottom)) = cfg.render.letterbox {
+        unsafe { std::env::set_var("NFS4_LETTERBOX", format!("{top},{bottom}")) };
+    }
     if cfg.render.hud_43 == Some(true) {
         unsafe { std::env::set_var("NFS4_HUD_43", "1") };
     }
@@ -407,6 +410,9 @@ fn main() -> Result<()> {
     }
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
+    }
+    if let Some((top, bottom)) = cfg.render.letterbox {
+        unsafe { std::env::set_var("NFS4_LETTERBOX", format!("{top},{bottom}")) };
     }
     if cfg.render.hud_43 == Some(true) {
         unsafe { std::env::set_var("NFS4_HUD_43", "1") };
