@@ -286,6 +286,7 @@ pub struct Engine {
     wrong_way_timer: f32,
     wrong_way: bool,
     tunnel_reverb: f32,
+    track_texture_names: Vec<String>,
     police_enabled: bool,
     selftest_mode: bool,
     reverb_active: bool,
@@ -409,6 +410,7 @@ impl Engine {
             wrong_way_timer: 0.0,
             wrong_way: false,
             tunnel_reverb: 0.35,
+            track_texture_names: Vec::new(),
             police_enabled: false,
             selftest_mode: false,
             reverb_active: false,
@@ -556,6 +558,16 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         Ok(())
+    }
+
+    /// Forest backdrop cards (TRB/TRF) are 16 m tall texture walls; keep them
+    /// only in the distance so they read as tree lines instead of green walls.
+    fn is_backdrop(&self, key: &str) -> bool {
+        key.strip_prefix("tr:")
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|i| self.track_texture_names.get(i))
+            .map(|n| n.starts_with("TRB") || n.starts_with("TRF"))
+            .unwrap_or(false)
     }
 
     fn apply_tunnel_reverb(&mut self) {
@@ -1201,6 +1213,9 @@ impl Engine {
             if self.cull_distance > 0.0 && dist > self.cull_distance {
                 continue;
             }
+            if dist < 200.0 && self.is_backdrop(&batch.texture) {
+                continue;
+            }
             if self.lod_far > 0.0 {
                 // Hard switch at lod_far: chunk-2 below the threshold, chunk-4
                 // above, so the two detail layers never overlap.
@@ -1578,6 +1593,7 @@ impl Engine {
             mesh.vertices.extend(marks.vertices);
             mesh.batches.extend(marks.batches);
         }
+        self.track_texture_names = assets.texture_names.clone();
         self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names);
         self.tunnel_lights = tunnel_light_positions(&assets.vroad, &self.tunnel_roof);
         log::info!("tunnel lights: {}", self.tunnel_lights.len());
