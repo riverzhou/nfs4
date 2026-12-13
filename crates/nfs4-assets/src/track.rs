@@ -440,6 +440,18 @@ fn flush_batches(
         }
         // SHD* are baked shadow polygons; drawing them opaque produced black
         // holes. Skip them until a proper multiply/soft-shadow path exists.
+        // TRB*/TRF* are long forest-backdrop planes; with our tiling they read
+        // as flat green walls, so skip them unless explicitly requested.
+        if (name.starts_with("TRB") || name.starts_with("TRF"))
+            && std::env::var("NFS4_BACKDROP").is_err()
+        {
+            continue;
+        }
+        if let Ok(skip) = std::env::var("NFS4_SKIP_TEX") {
+            if name.starts_with(&skip) {
+                continue;
+            }
+        }
         if let Ok(only) = std::env::var("NFS4_ONLY_TEX") {
             if !name.starts_with(&only) {
                 continue;
@@ -465,6 +477,18 @@ fn is_foliage(name: &str) -> bool {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Per-tree UVs for long vegetation strips: repeat the tree card every ~5 m
+/// horizontally and map the quad height to 0..1 so the trunk sits on the ground.
+fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f32) -> [f32; 2] {
+    let dx = corners[1][0] - corners[0][0];
+    let dz = corners[1][2] - corners[0][2];
+    let len = (dx * dx + dz * dz).sqrt().max(0.001);
+    let (ux, uz) = (dx / len, dz / len);
+    let along = (pos[0] - corners[0][0]) * ux + (pos[2] - corners[0][2]) * uz;
+    let h = (max_y - min_y).max(0.001);
+    [along / 5.0, (pos[1] - min_y) / h]
+}
+
 fn emit_polygon(
     mesh: &mut TrackMesh,
     buckets: &mut BTreeMap<u32, Vec<u32>>,
@@ -560,7 +584,17 @@ fn emit_polygon(
         } else {
             shading.get(idx[n] as usize).copied()
         };
-        let uv = if billboard.is_some() {
+        let cmin_y = corners.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let cmax_y = corners
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let uv = if billboard.is_none()
+            && is_foliage(tex_name)
+            && corners[2][1] - corners[0][1] > 2.0
+        {
+            foliage_strip_uv(&corners, *pos, cmin_y, cmax_y)
+        } else if billboard.is_some() {
             // Foliage/props: map the texture once across the quad instead of
             // tiling it every 2.5 m (tiling turned tree cards into "walls").
             match n {
