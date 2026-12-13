@@ -646,8 +646,8 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
             continue;
         }
         let s = sums.entry(key_of(v.position)).or_insert([0.0; 3]);
-        for i in 0..3 {
-            s[i] += v.normal[i];
+        for (slot, n) in s.iter_mut().zip(v.normal.iter()) {
+            *slot += *n;
         }
     }
     for v in &mut mesh.vertices {
