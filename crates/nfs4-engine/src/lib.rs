@@ -850,8 +850,15 @@ impl Engine {
         cam.position = car.pos - glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos()) * 2.2
             + glam::Vec3::Y * (1.25 + car.y_off);
         cam.yaw = car.yaw + std::f32::consts::PI;
-        cam.pitch = -0.03;
-        cam.fov_y = 55f32.to_radians();
+        cam.pitch = std::env::var("NFS4_MIRROR_PITCH")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(-0.03);
+        cam.fov_y = std::env::var("NFS4_MIRROR_FOV")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(55.0)
+            .to_radians();
         let vp = cam.view_projection(mw / mh.max(1.0));
         self.rvx.clear();
         self.scene
@@ -2397,24 +2404,24 @@ impl Engine {
             color: u32,
             player: bool,
         }
-        // Reference list palette: red / white / yellow / blue / grey mix rather
-        // than one colour per car class.
-        const LIST_COLORS: [u32; 6] = [
-            0xFFFF_6060,
-            0xFFFF_FFFF,
-            0xFFFF_FF60,
-            0xFF80_80FF,
-            0xFFB8_B8B8,
-            0xFFFF_D060,
-        ];
+        // Retail list colours are fixed per racer name.
+        fn name_color(name: &str) -> u32 {
+            match name {
+                n if n.eq_ignore_ascii_case("bogey") => 0xFFFF_4040,
+                n if n.eq_ignore_ascii_case("wild 1") => 0xFFFF_FF40,
+                n if n.eq_ignore_ascii_case("sleepy") => 0xFF70_90FF,
+                n if n.eq_ignore_ascii_case("bully") => 0xFFB0_B0B0,
+                n if n.eq_ignore_ascii_case("scream") => 0xFFFF_C860,
+                _ => 0xFFFF_FFFF,
+            }
+        }
         let mut rows: Vec<Row> = self
             .rivals
             .iter()
-            .enumerate()
-            .map(|(i, r)| Row {
+            .map(|r| Row {
                 name: r.name.clone(),
                 progress: r.laps as f32 * total + if r.finished { 0.0 } else { r.s },
-                color: LIST_COLORS[i % LIST_COLORS.len()],
+                color: name_color(&r.name),
                 player: false,
             })
             .collect();
