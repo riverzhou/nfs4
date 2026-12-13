@@ -3555,7 +3555,6 @@ fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::M
             let (sa, ca) = az.sin_cos();
             let dir = glam::Vec3::new(ce * ca, se.max(-0.05), ce * sa);
             // Flat bright overcast with cloud patches from the CH sheet.
-            let t = (se.max(0.0)).powf(1.1);
             let mut c = [214.0, 217.0, 232.0];
             if let Some(cl) = cloud {
                 let cw = cl.width.max(1) as usize;
