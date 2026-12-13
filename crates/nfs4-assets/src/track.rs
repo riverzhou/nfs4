@@ -551,6 +551,72 @@ fn emit_polygon(
     } else {
         [p0, p1, p2, p0]
     };
+    // Long TRE strips are rows of trees in the data; split them into one card
+    // per ~5 m so each segment billboards as an individual tree (the reference
+    // shows spaced trees, not a continuous green wall).
+    if quad && tex_name.starts_with("TRE") {
+        let dx = corners[1][0] - corners[0][0];
+        let dz = corners[1][2] - corners[0][2];
+        let len = (dx * dx + dz * dz).sqrt();
+        if len > 7.0 {
+            let n = ((len / 5.0).round() as usize).clamp(2, 16);
+            let lod = match poly.chunk {
+                2 => 1u8,
+                4 => 2u8,
+                _ => 0,
+            };
+            let list = buckets.entry(tex_index * 8 + lod as u32 * 2).or_default();
+            for k in 0..n {
+                let t0 = k as f32 / n as f32;
+                let t1 = (k + 1) as f32 / n as f32;
+                let lerp = |a: [f32; 3], b: [f32; 3], t: f32| {
+                    [
+                        a[0] + (b[0] - a[0]) * t,
+                        a[1] + (b[1] - a[1]) * t,
+                        a[2] + (b[2] - a[2]) * t,
+                    ]
+                };
+                let bottom0 = lerp(corners[0], corners[1], t0);
+                let bottom1 = lerp(corners[0], corners[1], t1);
+                let top0 = lerp(corners[3], corners[2], t0);
+                let top1 = lerp(corners[3], corners[2], t1);
+                let sub = [bottom0, bottom1, top1, top0];
+                let center = [
+                    (bottom0[0] + bottom1[0] + top0[0] + top1[0]) * 0.25,
+                    (bottom0[1] + bottom1[1] + top0[1] + top1[1]) * 0.25,
+                    (bottom0[2] + bottom1[2] + top0[2] + top1[2]) * 0.25,
+                ];
+                let half_w =
+                    ((bottom1[0] - bottom0[0]).powi(2) + (bottom1[2] - bottom0[2]).powi(2)).sqrt()
+                        * 0.5;
+                let half_h = ((top0[1] - bottom0[1]).abs()).max(0.2) * 0.5;
+                let color = shading.get(idx[0] as usize).copied().unwrap_or(0xFFFF_FFFF);
+                let start = mesh.vertices.len() as u32;
+                for (c, pos) in sub.iter().enumerate() {
+                    mesh.vertices.push(TrackVertex {
+                        position: *pos,
+                        normal: [0.0, 1.0, 0.0],
+                        uv: match c {
+                            0 => [0.0, 1.0],
+                            1 => [1.0, 1.0],
+                            2 => [1.0, 0.0],
+                            _ => [0.0, 0.0],
+                        },
+                        color,
+                        decal: false,
+                        billboard: Some(BillboardVertex {
+                            center,
+                            half_w: half_w.max(0.2),
+                            half_h,
+                            corner: c as u8,
+                        }),
+                    });
+                }
+                list.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+            }
+            return;
+        }
+    }
     // Only short tree cards are billboarded; long hedgerow/forest strips must
     // stay in world space (rotating them around their centre produced giant
     // swinging "green walls").

@@ -978,3 +978,11 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - HUD 加 POSITION 标题；
 - 修复 alpha_blend 泄漏导致 LAP/TIME 白块；
 - HZ 地面色块暂缓（会在路面刷绿/黑矩形）。
+
+### 视觉专项 R7：HILLS 树列切分
+
+- 长 `TRE*` 面片按每 ~5 m 切成独立树卡并 billboard（`emit_polygon` 内特判）；
+- 通过“逐前缀跳过 + 角区域差异”仍未定位到覆盖画面的大面积绿色面片：
+  所有已知前缀（TRE/TRB/TRF/SHD/SN/GRS/CLA/HZ/STR…）单独关闭都不改变左上角区域；
+- 结论：该几何可能来自对象/特殊 chunk 的独立绘制路径，下一步在 `emit_polygon`
+  入口加“按多边形来源（block/object/chunk）打标签”的调试图彻底定位。
