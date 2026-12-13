@@ -2653,6 +2653,9 @@ impl Engine {
                 _ => true,
             };
             if !visible {
+                if std::env::var("NFS4_HUD_SPRITES").is_ok() {
+                    log::info!("sprite skip {pos_name} {sprite_name}");
+                }
                 continue;
             }
             if *pos_name == "Map" || *pos_name == "Times" {
@@ -2671,6 +2674,9 @@ impl Engine {
             // ~1.5x larger than the raw normalised rect on a 16:9 screen.
             let (item_x, item_y, item_w, item_h) = Self::hud_rect(item, w, h);
             let mscale = 1.0;
+            if std::env::var("NFS4_HUD_SPRITES").is_ok() {
+                log::info!("sprite draw {pos_name} {sprite_name} rect={item_x:.0},{item_y:.0} {item_w:.0}x{item_h:.0}");
+            }
             self.thrash.set_texture(Some(*tex));
             // The retail minimap sprite is drawn heading-up: rotate it around
             // its centre by the car's heading.
@@ -2870,23 +2876,6 @@ impl Engine {
                 }
             }
         }
-
-        // The HUD.QFS "laps"/"time" strips contain baked sample values; clear
-        // the numeric region before drawing live text so it does not double.
-        self.thrash.set_texture(None);
-        self.thrash.state.depth_test = false;
-        if let Some(times) = hud.layout.get("Times") {
-            self.thrash.draw_quad(
-                (times.x + times.width * 0.10) * w * 1.5,
-                (times.y + times.height * 0.42) * h * 1.5,
-                times.width * 0.94 * w,
-                times.height * 0.56 * h,
-                [0.0; 4],
-                0xFF10_1018,
-                [1.0; 4],
-            )?;
-        }
-        self.thrash.state.depth_test = true;
 
         // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
         // both sweeping -120..+120 degrees like the retail HUD.
