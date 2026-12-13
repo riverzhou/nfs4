@@ -901,6 +901,57 @@ impl Engine {
         Ok(())
     }
 
+    /// Retail cars carry a dynamic number plate with the player's name on the
+    /// rear bumper; draw it as a screen-space quad at the projected plate anchor.
+    fn draw_plate(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
+        let Some(car) = self.car.as_ref() else {
+            return Ok(());
+        };
+        let fwd = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
+        let world = car.pos - fwd * 2.05 + glam::Vec3::Y * (car.y_off + 0.30);
+        let clip = *vp * world.extend(1.0);
+        if clip.w <= 0.05 {
+            return Ok(());
+        }
+        let ndc = clip.truncate() / clip.w;
+        if ndc.x.abs() > 1.0 || ndc.y.abs() > 1.0 {
+            return Ok(());
+        }
+        let sx = (0.5 + ndc.x * 0.5) * lw;
+        let sy = (0.5 + ndc.y * 0.5) * lh;
+        // Perspective size: 0.50 m wide plate.
+        let dist = clip.w.max(0.5);
+        let pw = (0.38 / dist * lw * 0.9).clamp(18.0, 200.0);
+        let ph = pw * 0.26;
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        self.thrash.draw_quad(
+            sx - pw * 0.5,
+            sy - ph * 0.5,
+            pw,
+            ph,
+            [0.0; 4],
+            0xFF10_1010,
+            [1.0; 4],
+        )?;
+        let name = if self.player_name.is_empty() {
+            "RIVER".to_string()
+        } else {
+            self.player_name.clone()
+        };
+        let name = name.as_str();
+        let mut scale = ph * 0.55;
+        let w = self.text_width(name, scale);
+        if w > pw * 0.86 {
+            scale *= pw * 0.86 / w.max(1.0);
+        }
+        let tw = self.text_width(name, scale);
+        let th = self.text_height(scale);
+        self.draw_text_bottom(name, sx - tw * 0.5, sy + th * 0.35, scale, 0xFFE8_E8E8)?;
+        self.thrash.state.depth_test = true;
+        Ok(())
+    }
+
     /// Wrong-way detection from heading vs the spline tangent.
     fn update_wrong_way(&mut self, dt: f32) {
         if std::env::var("NFS4_WRONG_WAY").is_ok() {
@@ -1869,6 +1920,7 @@ impl Engine {
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
+            self.draw_plate(&vp, lw, lh)?;
             self.draw_hud(lw, lh)?;
             self.draw_opponent_list(lw, lh)?;
         }
