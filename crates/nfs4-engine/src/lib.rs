@@ -503,6 +503,9 @@ impl Engine {
     #[allow(clippy::chunks_exact_to_as_chunks)]
     fn inside_tunnel(&self) -> bool {
         let p = self.camera.position;
+        if std::env::var("NFS4_FORCE_TUNNEL").is_ok() {
+            return true;
+        }
         if self.tunnel_roof.iter().any(|r| {
             (r.x - p.x).abs() < 9.0
                 && (r.z - p.z).abs() < 9.0
@@ -2068,7 +2071,7 @@ impl Engine {
                     }
                 }
             }
-            let roof_points = tunnel_roof_points(&mesh, &assets.texture_names);
+            let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
             let wel_index = assets
                 .texture_names
                 .iter()
@@ -2132,7 +2135,7 @@ impl Engine {
             mesh.batches.extend(marks.batches);
         }
         self.track_texture_names = assets.texture_names.clone();
-        self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names);
+        self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
         self.tunnel_lights = tunnel_light_positions(&assets.vroad, &self.tunnel_roof);
         log::info!("tunnel lights: {}", self.tunnel_lights.len());
         {
@@ -4422,7 +4425,37 @@ fn tunnel_light_positions(
     out
 }
 
-fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
+fn tunnel_roof_points(
+    mesh: &Mesh,
+    names: &[String],
+    vroad: &[nfs4_assets::frd::VRoad],
+) -> Vec<glam::Vec3> {
+    // Only keep roofs that actually hang over the racing line: bucket the
+    // spline samples on an 8 m grid and require the polygon to sit above one.
+    let mut grid: std::collections::HashMap<(i32, i32), Vec<glam::Vec3>> =
+        std::collections::HashMap::new();
+    for v in vroad {
+        let p = glam::Vec3::from_array(v.ref_pt);
+        grid.entry(((p.x / 8.0).floor() as i32, (p.z / 8.0).floor() as i32))
+            .or_default()
+            .push(p);
+    }
+    let over_road = |c: glam::Vec3| -> bool {
+        let key = ((c.x / 8.0).floor() as i32, (c.z / 8.0).floor() as i32);
+        for dx in -2..=2 {
+            for dz in -2..=2 {
+                if let Some(list) = grid.get(&(key.0 + dx, key.1 + dz)) {
+                    for p in list {
+                        let d = (p.x - c.x).powi(2) + (p.z - c.z).powi(2);
+                        if d < 144.0 && c.y > p.y + 2.0 {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
+    };
     // HILLS' tunnels/overpasses are built from BRD/MU/OVR geometry, not a "TUB"
     // texture, so detect roofs geometrically: downward-facing polygons that are
     // not vegetation (tree canopies would otherwise count as tunnels).
@@ -4452,7 +4485,11 @@ fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
                 if n.length_squared() > 1e-6 {
                     let ny = n.normalize().y;
                     if ny < -0.35 {
-                        out.push((a.position + b.position + c.position) / 3.0);
+                        for v in [a.position, b.position, c.position] {
+                            if over_road(v) {
+                                out.push(v);
+                            }
+                        }
                     }
                 }
             }

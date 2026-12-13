@@ -188,14 +188,14 @@ impl Lighting {
         if self.tunnel {
             let n = normal.normalize_or_zero();
             let prof = if n.y < -0.3 {
-                0.55 // soffit / ceiling underside
+                0.75 // soffit / ceiling underside
             } else if n.y.abs() < 0.4 {
-                1.95 // side walls
+                2.2 // side walls
             } else {
-                1.45 // road / ground
+                2.4 // road / ground
             };
             for o in out.iter_mut() {
-                *o = (*o * prof).min(1.6);
+                *o = (*o * prof).min(3.0);
             }
         }
         out
