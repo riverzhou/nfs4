@@ -883,7 +883,16 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
 }
 
 fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
-    let s = 1.0 / UV_WORLD_SCALE;
+    // Production scale is UV_WORLD_SCALE; NFS4_UV_SCALE overrides it for tuning.
+    static SCALE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    let world = *SCALE.get_or_init(|| {
+        std::env::var("NFS4_UV_SCALE")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| *v > 0.1)
+            .unwrap_or(UV_WORLD_SCALE)
+    });
+    let s = 1.0 / world;
     let mut nn = [n[0], n[1], n[2]];
     let len = (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt();
     if len > 1e-6 {

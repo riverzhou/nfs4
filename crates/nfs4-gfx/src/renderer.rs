@@ -483,10 +483,17 @@ impl Renderer {
             .address_mode_w(vk::SamplerAddressMode::REPEAT)
             .anisotropy_enable(anisotropy)
             .max_anisotropy(if anisotropy {
-                limits.max_sampler_anisotropy.min(16.0)
+                // Highest visual standard: use the device's maximum anisotropy.
+                limits.max_sampler_anisotropy
             } else {
                 1.0
             })
+            .mip_lod_bias(
+                std::env::var("NFS4_MIP_BIAS")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.0),
+            )
             .min_lod(0.0)
             .max_lod(12.0);
         let default_sampler = device.create_sampler(&sampler_info, None)?;

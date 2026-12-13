@@ -75,6 +75,9 @@ pub struct RenderConfig {
     pub widescreen: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
+    /// Draw every FRD geometry layer at every distance (highest visual standard,
+    /// no LOD band culling).
+    pub max_detail: bool,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -207,7 +210,8 @@ impl Default for RenderConfig {
             hud: true,
             live_mirror: true,
             widescreen: Some(true),
-            cull_distance: 6000.0,
+            cull_distance: 20000.0,
+            max_detail: true,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,

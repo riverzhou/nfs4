@@ -283,6 +283,7 @@ pub struct Engine {
     cloud_texture: Option<Texture>,
     sfx_scale: f32,
     cull_distance: f32,
+    max_detail: bool,
     live_mirror: bool,
     logical_rect: (u32, u32, f32, f32),
     wrong_way_timer: f32,
@@ -420,7 +421,8 @@ impl Engine {
             glow_texture: None,
             cloud_texture: None,
             sfx_scale: 1.0,
-            cull_distance: 6000.0,
+            cull_distance: 20000.0,
+            max_detail: true,
             live_mirror: true,
             logical_rect: (0, 0, 0.0, 0.0),
             wrong_way_timer: 0.0,
@@ -1527,7 +1529,7 @@ impl Engine {
             if dist < 200.0 && self.is_backdrop(&batch.texture) {
                 continue;
             }
-            if self.lod_far > 0.0 {
+            if self.lod_far > 0.0 && !self.max_detail {
                 // Hard switch at lod_far: chunk-2 below the threshold, chunk-4
                 // above, so the two detail layers never overlap.
                 match batch.lod {
@@ -3738,6 +3740,11 @@ impl Engine {
     pub fn set_lod_distances(&mut self, near: f32, far: f32) {
         self.lod_near = near.max(0.0);
         self.lod_far = far.max(near + 1.0);
+    }
+
+    /// Highest visual standard: draw every geometry layer at every distance.
+    pub fn set_max_detail(&mut self, on: bool) {
+        self.max_detail = on;
     }
 
     pub fn set_cull_distance(&mut self, metres: f32) {

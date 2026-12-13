@@ -55,3 +55,22 @@
 - 车身镀铬/投影纹理（Car chrome / Proj. tex）：依赖原版 D3D 反射路径，未实现；
 - 正/反向跑法：赛道支持正向与反向（参考图是**反向取景**），
   验收机位 `configs/s1_road.yaml` 已按反向取景校准。
+
+## 最高画质模式（R98，默认开启）
+
+用户要求“用最高标准绘制，不考虑开销”，因此默认值进一步拉满：
+
+| 参数 | 值 | 说明 |
+|---|---|---|
+| `render.max_detail` | **true** | 所有 FRD 几何层（chunk 0/2/4/6/7/9）**全部绘制**，不做 LOD 分带剔除 |
+| 距离剔除 `cull_distance` | **20000 m** | 基本不剔除 |
+| 纹理各向异性 | **设备最大值** | 之前上限 16×，改为 `limits.max_sampler_anisotropy` |
+| 层叠顺序 | chunk0 基础 + chunk2 中景 + chunk4 近景 + 6/7/9 细节 | 实测三层叠加绘制（非二选一） |
+
+调试：`NFS4_MIP_BIAS`（纹理 LOD 偏移）、`NFS4_UV_SCALE`（世界 UV 尺度）、`NFS4_TRACK_CHUNKS`。
+
+尚未实现的“最高标准”项：
+
+- **MSAA**（4×/8×）：目前 `rasterization_samples = 1`，边缘锯齿比原版明显；
+  需要多采样颜色/深度附件 + resolve，属于下一项重点；
+- 每像素光照：当前光照在 CPU 逐顶点计算（THRASH ABI 无 normal 字段）。

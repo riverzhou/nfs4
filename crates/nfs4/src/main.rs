@@ -262,6 +262,7 @@ fn main() -> Result<()> {
         30.0
     });
     engine.set_menu_text_align(&cfg.render.menu_text_align);
+    engine.set_max_detail(cfg.render.max_detail);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_fog_range(cfg.render.fog_start, cfg.render.fog_end);
     engine.set_gpu_fog(cfg.render.gpu_fog);
