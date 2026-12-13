@@ -156,6 +156,9 @@ pub struct Lighting {
     /// Ignore baked vertex shading (used inside tunnels so rock faces read
     /// uniformly instead of following the outdoor lightmap).
     pub flat: bool,
+    /// Inside a tunnel: brighten walls/road and darken the soffit so the
+    /// interior reads like the reference's rock cut-and-cover.
+    pub tunnel: bool,
 }
 
 impl Lighting {
@@ -165,6 +168,19 @@ impl Lighting {
         let mut out = [0.0f32; 3];
         for (o, c) in out.iter_mut().zip(self.sun_color.iter()) {
             *o = factor * (1.0 + (c - 1.0) * 0.35);
+        }
+        if self.tunnel {
+            let n = normal.normalize_or_zero();
+            let prof = if n.y < -0.3 {
+                0.55 // soffit / ceiling underside
+            } else if n.y.abs() < 0.4 {
+                1.95 // side walls
+            } else {
+                1.45 // road / ground
+            };
+            for o in out.iter_mut() {
+                *o = (*o * prof).min(1.6);
+            }
         }
         out
     }
@@ -418,6 +434,7 @@ mod lighting_tests {
             sun_color: [1.0; 3],
             ambient: 0.3,
             flat: false,
+            tunnel: false,
         };
         let up = l.shade(Vec3::Y)[0];
         let down = l.shade(Vec3::NEG_Y)[0];
