@@ -2370,7 +2370,7 @@ impl Engine {
         Ok(())
     }
 
-    fn draw_opponent_list(&mut self, w: f32, h: f32) -> Result<()> {
+    fn draw_opponent_list(&mut self, _w: f32, h: f32) -> Result<()> {
         if !self.show_opponent_list {
             return Ok(());
         }
