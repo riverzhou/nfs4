@@ -855,8 +855,16 @@ impl Engine {
         self.thrash
             .set_logical_rect(mx as u32, my as u32, mw as u32, mh as u32);
         let mut cam = self.camera.clone();
-        cam.position = car.pos - glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos()) * 2.2
-            + glam::Vec3::Y * (1.25 + car.y_off);
+        let mdist: f32 = std::env::var("NFS4_MIRROR_DIST")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2.2);
+        let mheight: f32 = std::env::var("NFS4_MIRROR_H")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.25);
+        cam.position = car.pos - glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos()) * mdist
+            + glam::Vec3::Y * (mheight + car.y_off);
         cam.yaw = car.yaw + std::f32::consts::PI;
         cam.pitch = std::env::var("NFS4_MIRROR_PITCH")
             .ok()
