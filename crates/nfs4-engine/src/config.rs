@@ -71,6 +71,8 @@ pub struct RenderConfig {
     pub hud_layout: String,
     /// Render a live rear-view mirror into the HUD RearView rect.
     pub live_mirror: bool,
+    /// Override the widescreen flag from config.dat (None = use the save).
+    pub widescreen: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Extra vertical offset (pixels at 480p) for menu labels.
@@ -159,6 +161,8 @@ pub struct DebugConfig {
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
+    /// Static camera `[x, y, z, yaw, pitch, fov_deg]` for reference shots.
+    pub static_cam: Option<[f32; 6]>,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.
@@ -182,6 +186,7 @@ impl Default for RenderConfig {
             fog: true,
             hud: true,
             live_mirror: true,
+            widescreen: Some(true),
             cull_distance: 2500.0,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),

@@ -1,0 +1,7 @@
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+render:
+  live_mirror: true
+debug:
+  static_cam: [159.42, 6.86, -147.94, 0.314, -0.03, 62.0]

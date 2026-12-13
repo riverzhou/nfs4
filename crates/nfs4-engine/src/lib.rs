@@ -2659,6 +2659,24 @@ impl Engine {
         self.selftest_mode = on;
     }
 
+    /// Start the race immediately (static reference shots skip the countdown).
+    pub fn skip_countdown(&mut self) {
+        self.race.countdown = 0.0;
+        self.race.go_timer = 0.0;
+    }
+
+    pub fn set_widescreen(&mut self, on: bool) {
+        self.widescreen = on;
+    }
+
+    /// Freeze the camera at a fixed pose (static reference screenshots).
+    pub fn set_camera_pose(&mut self, position: glam::Vec3, yaw: f32, pitch: f32, fov_deg: f32) {
+        self.camera.position = position;
+        self.camera.yaw = yaw;
+        self.camera.pitch = pitch;
+        self.camera.fov_y = fov_deg.to_radians();
+    }
+
     pub fn set_live_mirror(&mut self, on: bool) {
         self.live_mirror = on;
     }

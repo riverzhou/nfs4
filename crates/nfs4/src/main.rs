@@ -212,6 +212,20 @@ fn main() -> Result<()> {
     engine.set_tunnel_reverb(cfg.audio.tunnel_reverb);
     engine.set_police_enabled(cfg.race.police);
     engine.set_live_mirror(cfg.render.live_mirror && !selftest);
+    if let Some(wide) = cfg.render.widescreen {
+        engine.set_widescreen(wide);
+    }
+    if cfg.debug.static_cam.is_some() {
+        engine.skip_countdown();
+    }
+    if let Some(cam) = cfg.debug.static_cam {
+        engine.set_camera_pose(
+            glam::Vec3::new(cam[0], cam[1], cam[2]),
+            cam[3],
+            cam[4],
+            cam[5],
+        );
+    }
     engine.set_selftest_mode(selftest);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
@@ -312,6 +326,18 @@ fn main() -> Result<()> {
             }
             Err(e) => log::error!("track {track} failed to load: {e:#}"),
         }
+    }
+
+    // Static reference shots: apply the pose *after* spawning (spawn sets a
+    // chase camera) and start the race immediately.
+    if let Some(cam) = cfg.debug.static_cam {
+        engine.skip_countdown();
+        engine.set_camera_pose(
+            glam::Vec3::new(cam[0], cam[1], cam[2]),
+            cam[3],
+            cam[4],
+            cam[5],
+        );
     }
 
     if std::env::var("NFS4_FINISH_TEST").is_ok() {

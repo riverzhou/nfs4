@@ -305,6 +305,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         use std::collections::HashMap;
         let mut merged: HashMap<(u32, i32, i32, i32), TrackBatch> = HashMap::new();
         for b in batches {
+            let keep_separate = texture_names
+                .get(b.texture as usize)
+                .map(|n| n.starts_with("TRB") || n.starts_with("TRF"))
+                .unwrap_or(false);
+            if keep_separate {
+                merged.insert(
+                    (b.texture * 4 + b.lod as u32, i32::MIN, b.center[0] as i32, b.center[2] as i32),
+                    b,
+                );
+                continue;
+            }
             let cell = |v: f32| (v / 250.0).floor() as i32;
             let key = (
                 b.texture,
@@ -419,6 +430,11 @@ fn flush_batches(
             || name.starts_with("HZ");
         let alpha_test = is_foliage(name) || name.starts_with("STR");
         if indices.is_empty() {
+            continue;
+        }
+        // SHD* are baked shadow polygons; drawing them opaque produced black
+        // holes. Skip them until a proper multiply/soft-shadow path exists.
+        if name.starts_with("SHD") {
             continue;
         }
         out.push(TrackBatch {
