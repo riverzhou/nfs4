@@ -7,7 +7,7 @@ render:
   sun_scale: 0.4
   live_mirror: true
   fog_start: 40.0
-  fog_end: 450.0
+  fog_end: 700.0
 debug:
   # Under the HILLS portal at arc 1387 m: dark ceiling overhead, bright exit and
   # castle hills beyond, matching the uk_tunnel reference framing.
