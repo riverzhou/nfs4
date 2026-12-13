@@ -4672,10 +4672,9 @@ impl Engine {
     fn draw_menu(&mut self, w: f32, h: f32) -> Result<()> {
         if let Some(page) = self.menu_page.take() {
             self.thrash.state.depth_test = false;
-            // Retail menu art is 640x480 stretched to the frame; point sampling
-            // keeps it crisp instead of smearing the text and capsules.
-            self.thrash.set_point_filter(true);
-            let _ = &page;
+            // Retail keeps the menu on the bilinear path (point sampling makes
+            // the 640x480 art alias badly), unlike the HUD sprites.
+            self.thrash.set_point_filter(false);
             if let Some(bg) = self.menu_background {
                 self.thrash.set_texture(Some(bg));
                 self.thrash.draw_quad(
