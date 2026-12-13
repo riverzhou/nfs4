@@ -1184,7 +1184,8 @@ impl Engine {
         }
 
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
-        let mut fog = if self.fog_enabled && !tex_id_dbg {
+        let src_id_dbg = std::env::var("NFS4_SRC_ID").is_ok();
+        let mut fog = if self.fog_enabled && !tex_id_dbg && !src_id_dbg {
             self.env.map(|env| Fog {
                 camera: self.camera.position,
                 color: [
@@ -1216,7 +1217,7 @@ impl Engine {
         } else {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
-        let lighting = if self.lighting_enabled && !tex_id_dbg {
+        let lighting = if self.lighting_enabled && !tex_id_dbg && !src_id_dbg {
             self.env.map(|env| crate::scene::Lighting {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
@@ -1276,14 +1277,16 @@ impl Engine {
             } else {
                 self.thrash.set_alpha_test(0, 0.0);
             }
-            let tex = if tex_id_dbg {
+            let tex = if tex_id_dbg || src_id_dbg {
                 None
             } else {
                 self.textures.get(&batch.texture).copied()
             };
             self.thrash.set_texture(tex);
 
-            let tint = if batch.overlay {
+            let tint = if src_id_dbg {
+                [1.0; 4]
+            } else if batch.overlay {
                 [1.0, 1.0, 1.0, 0.55]
             } else {
                 self.batch_tint(&batch.texture)

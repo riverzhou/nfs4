@@ -986,3 +986,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
   所有已知前缀（TRE/TRB/TRF/SHD/SN/GRS/CLA/HZ/STR…）单独关闭都不改变左上角区域；
 - 结论：该几何可能来自对象/特殊 chunk 的独立绘制路径，下一步在 `emit_polygon`
   入口加“按多边形来源（block/object/chunk）打标签”的调试图彻底定位。
+
+### 视觉专项 R8：来源调试图
+
+- NFS4_SRC_ID：按 chunk/object kind 上色；NFS4_SKIP_SRC：按来源跳过；
+- 巨面非 chunk0/chunk7/已知纹理前缀；chunk0=路面，chunk7=中景植被带；
+- 下一步：射线探针定位命中三角形来源。

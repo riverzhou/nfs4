@@ -237,6 +237,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 &mut mesh,
                 &mut buckets,
                 poly,
+                poly.chunk,
                 &block.vertices,
                 &block.shading,
                 [0.0; 3],
@@ -255,6 +256,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &mut mesh,
                         &mut buckets,
                         poly,
+                        8 + obj.kind as u8,
                         &obj.vertices,
                         &obj.shading,
                         obj.position,
@@ -287,6 +289,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &mut mesh,
                         &mut buckets,
                         poly,
+                        8 + obj.kind as u8,
                         &obj.vertices,
                         &obj.shading,
                         obj.position,
@@ -494,10 +497,12 @@ fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn emit_polygon(
     mesh: &mut TrackMesh,
     buckets: &mut BTreeMap<u32, Vec<u32>>,
     poly: &Polygon,
+    src_tag: u8,
     vertices: &[[f32; 3]],
     shading: &[u32],
     offset: [f32; 3],
@@ -509,6 +514,11 @@ fn emit_polygon(
     // bits point at HZ01..HZ09 horizon swatches (green/blue 1x1 texels), which
     // renders as huge coloured triangles. The real mapping is still unknown,
     // so skip them until the D3D road path is recovered (see docs/ASSET_FORMATS.md).
+    if let Ok(skip) = std::env::var("NFS4_SKIP_SRC") {
+        if skip.parse::<u8>().ok() == Some(src_tag) {
+            return;
+        }
+    }
     let overlay = poly.is_lane();
     // Chunk-6 HZ colour patches are ground tints; blending them naively paints
     // green/black rectangles over the road, so keep them off until the original
@@ -654,7 +664,7 @@ fn emit_polygon(
         None
     };
     for (n, pos) in corners.iter().take(if quad { 4 } else { 3 }).enumerate() {
-        let color = if n == 0 {
+        let mut color = if n == 0 {
             shading.get(idx[0] as usize).copied()
         } else {
             shading.get(idx[n] as usize).copied()
@@ -664,6 +674,20 @@ fn emit_polygon(
             .iter()
             .map(|p| p[1])
             .fold(f32::NEG_INFINITY, f32::max);
+        if std::env::var("NFS4_SRC_ID").is_ok() {
+            let palette = [
+                0xFFFF_4040u32,
+                0xFF40_FF40,
+                0xFF40_40FF,
+                0xFFFF_FF40,
+                0xFFFF_40FF,
+                0xFF40_FFFF,
+                0xFFFF_8040,
+                0xFF80_80FF,
+                0xFFFF_FFFF,
+            ];
+            color = Some(palette[(src_tag as usize) % palette.len()]);
+        }
         let uv = if billboard.is_none()
             && is_foliage(tex_name)
             && corners[2][1] - corners[0][1] > 2.0
