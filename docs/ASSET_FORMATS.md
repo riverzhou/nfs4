@@ -1008,3 +1008,23 @@ were searched but contain no NFS4 asset decoders (NFS3's asset code is a static
 recompilation, HighStakesRE delegates import to an external Blender add-on
 `speedtools`, and the NFS5/Porsche projects only implement the `BIGF` container
 and NFS5-era formats).
+
+## FRD 几何层（chunk 0/2/4/6/7/9）不是“同一模型的高低模”
+
+按 HILLS 实测（136 个 block）：
+
+| chunk | 多边形 | 三角形 | 作用（验证中） |
+|---|---|---|---|
+| 0 | 5,826 | 11,652 | **基础层**（路面/地形/远景轮廓） |
+| 2 | 8,412 | 16,824 | 中景附加层 |
+| 4 | 14,337 | 28,674 | **近景高细节附加层** |
+| 6 | 2,342 | 4,684 | 地面/细节（车道条、色块） |
+| 7 | 1,741 | 3,482 | 道具/植被 billboard |
+| 9 | 1,716 | 3,432 | 远景/道具 |
+
+只用 chunk 0 或只用 chunk 4 渲染都只剩“空路面”（实测截图 `build/ch04.png`），
+说明这些层是**叠加绘制**的几何层，不是二选一的高低模。原版按距离决定叠加哪些层。
+
+我们的处理：chunk 0 始终绘制；chunk 2 在 `lod_far` 以内（近处）跳过、远处绘制；
+chunk 4 在 `lod_far` 以外跳过；其余细节层（6/7/9）始终绘制。
+“看起来像低模”主要来自贴图分辨率与逐顶点光照，而不是模型层数。

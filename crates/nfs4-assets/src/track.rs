@@ -591,9 +591,10 @@ fn emit_polygon(
         if len > 7.0 {
             let n = ((len / 5.0).round() as usize).clamp(2, 16);
             let lod = match poly.chunk {
-                2 => 1u8,
-                4 => 2u8,
-                _ => 0,
+                0 => 0u8, // low detail
+                2 => 1u8, // mid detail
+                4 => 2u8, // high detail
+                _ => 3u8, // detail layers (objects, decals) always drawn
             };
             let list = buckets.entry(tex_index * 8 + lod as u32 * 2).or_default();
             for k in 0..n {
@@ -766,9 +767,10 @@ fn emit_polygon(
     }
 
     let lod = match poly.chunk {
-        2 => 1u8,
-        4 => 2u8,
-        _ => 0,
+        0 => 0u8, // low detail
+        2 => 1u8, // mid detail
+        4 => 2u8, // high detail
+        _ => 3u8, // detail layers (objects, decals) always drawn
     };
     let list = buckets
         .entry(tex_index * 8 + lod as u32 * 2 + overlay as u32)
