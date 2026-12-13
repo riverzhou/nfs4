@@ -675,8 +675,15 @@ impl Engine {
             .and_then(|i| self.track_texture_names.get(i))
             .map(String::as_str)
             .unwrap_or("");
+        let envf = |k: &str, d: f32| -> f32 {
+            std::env::var(k)
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(d)
+        };
         if name.starts_with("SHD") || name.starts_with("SN") {
-            [0.75, 0.75, 0.73, 1.0]
+            let t = envf("NFS4_SHD_TINT", 0.75);
+            [t, t, t * 0.97, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.78, 1.0]
         } else if name.starts_with("RC") || name.starts_with("RN") {
@@ -685,7 +692,8 @@ impl Engine {
             [0.92, 1.02, 1.10, 1.0]
         } else if name.starts_with("WEL") {
             // Near-field asphalt reads too dark against the baked blue shading.
-            [1.45, 1.45, 1.50, 1.0]
+            let t = envf("NFS4_WEL_TINT", 1.45);
+            [t, t, t * 1.034, 1.0]
         } else if name.starts_with("FNC") {
             // White picket texture: the uk_road reference fence is white wood,
             // so keep the original light tint instead of a dark iron look.
@@ -1552,7 +1560,14 @@ impl Engine {
                         env.sun_color[2] as f32 / 255.0 * k,
                     ]
                 },
-                ambient: if self.inside_tunnel() { 1.0 } else { 0.75 },
+                ambient: if self.inside_tunnel() {
+                    1.0
+                } else {
+                    std::env::var("NFS4_AMBIENT")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(0.75)
+                },
                 flat: false,
                 tunnel: self.inside_tunnel(),
             })
