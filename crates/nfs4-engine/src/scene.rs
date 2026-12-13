@@ -97,7 +97,8 @@ impl Mesh {
     ) {
         out.reserve(self.vertices.len());
         for v in &self.vertices {
-            let world = match (billboards, v.billboard) {
+            let bb = billboards && std::env::var("NFS4_NO_BILLBOARD").is_err();
+            let world = match (bb, v.billboard) {
                 (true, Some(b)) => b.position(camera),
                 _ => v.position,
             };

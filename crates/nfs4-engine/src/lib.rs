@@ -573,6 +573,22 @@ impl Engine {
     /// Per-material tint: the retail data bakes dirt shoulders (SHD*) that read
     /// far too bright next to grass; darken them toward the reference verge.
     fn batch_tint(&self, key: &str) -> [f32; 4] {
+        if std::env::var("NFS4_TEX_ID").is_ok() {
+            let idx = key
+                .strip_prefix("tr:")
+                .and_then(|n| n.parse::<u32>().ok())
+                .unwrap_or(0);
+            let name = self
+                .track_texture_names
+                .get(idx as usize)
+                .map(String::as_str)
+                .unwrap_or("?");
+            let r = ((idx * 37) % 200 + 40) as f32 / 255.0;
+            let g = ((idx * 73) % 200 + 40) as f32 / 255.0;
+            let b = ((idx * 109) % 200 + 40) as f32 / 255.0;
+            log::info!("texid {idx} {name} tint {r:.3} {g:.3} {b:.3}");
+            return [r, g, b, 1.0];
+        }
         let name = key
             .strip_prefix("tr:")
             .and_then(|n| n.parse::<usize>().ok())
@@ -1160,7 +1176,8 @@ impl Engine {
             }
         }
 
-        let mut fog = if self.fog_enabled {
+        let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
+        let mut fog = if self.fog_enabled && !tex_id_dbg {
             self.env.map(|env| Fog {
                 camera: self.camera.position,
                 color: [
@@ -1192,7 +1209,7 @@ impl Engine {
         } else {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
-        let lighting = if self.lighting_enabled {
+        let lighting = if self.lighting_enabled && !tex_id_dbg {
             self.env.map(|env| crate::scene::Lighting {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
@@ -1252,7 +1269,11 @@ impl Engine {
             } else {
                 self.thrash.set_alpha_test(0, 0.0);
             }
-            let tex = self.textures.get(&batch.texture).copied();
+            let tex = if tex_id_dbg {
+                None
+            } else {
+                self.textures.get(&batch.texture).copied()
+            };
             self.thrash.set_texture(tex);
             let tint = self.batch_tint(&batch.texture);
             self.thrash

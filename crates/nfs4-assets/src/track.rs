@@ -486,7 +486,7 @@ fn foliage_strip_uv(corners: &[[f32; 3]; 4], pos: [f32; 3], min_y: f32, max_y: f
     let (ux, uz) = (dx / len, dz / len);
     let along = (pos[0] - corners[0][0]) * ux + (pos[2] - corners[0][2]) * uz;
     let h = (max_y - min_y).max(0.001);
-    [along / 5.0, (pos[1] - min_y) / h]
+    [along / 12.0, (pos[1] - min_y) / h]
 }
 
 #[allow(clippy::too_many_arguments)]
