@@ -806,14 +806,8 @@ impl Engine {
         let Some(car) = self.car.as_ref() else {
             return Ok(());
         };
-        let rect = self
-            .hud
-            .as_ref()
-            .and_then(|h| h.layout.get("RearView"))
-            .map(|i| (i.x, i.y, i.width, i.height))
-            .unwrap_or((0.312, 0.006, 0.300, 0.138));
-        // Reference mirror is wider/taller (2.9:1); use a dedicated rect for the
-        // live view so it matches the reference framing.
+        // Reference mirror is wider/taller (about 3:1); use a dedicated rect for
+        // the live view so it matches the reference framing.
         let rect = (0.316, 0.006, 0.345, 0.205);
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
