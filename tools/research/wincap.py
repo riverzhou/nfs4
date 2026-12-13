@@ -21,6 +21,16 @@ k32 = C.WinDLL("kernel32", use_last_error=True)
 psapi = C.WinDLL("psapi", use_last_error=True)
 
 PROCESS_QUERY_INFORMATION = 0x0400
+# --- proper 64-bit signatures (ctypes defaults truncate handles) ---
+k32.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
+k32.OpenProcess.restype = W.HANDLE
+k32.CloseHandle.argtypes = [W.HANDLE]
+k32.CloseHandle.restype = W.BOOL
+psapi.EnumProcesses.argtypes = [C.POINTER(W.DWORD), W.DWORD, C.POINTER(W.DWORD)]
+psapi.EnumProcesses.restype = W.BOOL
+psapi.GetModuleBaseNameW.argtypes = [W.HANDLE, W.HMODULE, W.LPWSTR, W.DWORD]
+psapi.GetModuleBaseNameW.restype = W.DWORD
+
 
 
 def pid_of(name: str) -> int:
@@ -37,7 +47,7 @@ def pid_of(name: str) -> int:
         try:
             buf = C.create_unicode_buffer(1024)
             n = W.DWORD()
-            if psapi.GetModuleBaseNameW(h, None, buf, 1024, C.byref(n)):
+            if psapi.GetModuleBaseNameW(h, None, buf, 1024):
                 if buf.value.lower() == name.lower():
                     return pid
         finally:
@@ -99,4 +109,6 @@ def capture(pid: int, dst: str) -> bool:
 
 
 if __name__ == "__main__":
-    capture(pid_of(sys.argv[1]), sys.argv[2])
+    arg = sys.argv[1]
+    pid = int(arg) if arg.isdigit() else pid_of(arg)
+    capture(pid, sys.argv[2])
