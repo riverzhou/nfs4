@@ -2503,6 +2503,12 @@ impl Engine {
         let assets = nfs4_assets::track::load(data, name)?;
         let mut textures = HashMap::new();
         let key_foliage = std::env::var("NFS4_FOLIAGE_KEY").is_ok();
+        let contrast_prefixes: Vec<String> = std::env::var("NFS4_TEX_CONTRAST_PREFIXES")
+            .unwrap_or_else(|_| "GR".to_string())
+            .split(',')
+            .map(|s| s.trim().to_ascii_uppercase())
+            .filter(|s| !s.is_empty())
+            .collect();
         for (i, image) in assets.fsh.images.iter().enumerate() {
             if let Some(img) = image {
                 // Retail tree/foliage sheets carry a black background that the
@@ -2517,7 +2523,11 @@ impl Engine {
                     }
                     keyed = px;
                     &keyed
-                } else if std::env::var("NFS4_TEX_CONTRAST").is_ok() && img.name.starts_with("GR") {
+                } else if std::env::var("NFS4_TEX_CONTRAST").is_ok()
+                    && contrast_prefixes
+                        .iter()
+                        .any(|p| img.name.starts_with(p.as_str()))
+                {
                     // The output gamma (0.68) compresses mid-tone contrast, so the
                     // grass reads flatter than the reference; restore it at upload
                     // time for the ground textures only.
