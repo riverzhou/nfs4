@@ -733,7 +733,11 @@ fn emit_polygon(
                 2 => [1.0, 0.0],
                 _ => [0.0, 0.0],
             }
-        } else if (tex_name.starts_with("ZR") || tex_name.starts_with("WEL")) && !road.is_empty() {
+        } else if (tex_name.starts_with("ZR")
+            || tex_name.starts_with("WEL")
+            || tex_name.starts_with("INF"))
+            && !road.is_empty()
+        {
             let cx = corners.iter().take(3).map(|p| p[0]).sum::<f32>() / 3.0;
             let cz = corners.iter().take(3).map(|p| p[2]).sum::<f32>() / 3.0;
             let (mut best, mut bd) = (0usize, f32::MAX);
@@ -750,8 +754,18 @@ fn emit_polygon(
             let lateral = dx * right[0] + dz * right[2];
             let along = dx * fwd[0] + dz * fwd[2];
             // Tile the 32 px asphalt instead of stretching it across the whole
-            // road: one repeat per 4 m laterally, per 6 m along the arc.
-            [lateral / 5.0, (arc[best] + along) / 8.0]
+            // road. Sweeping against uk_road puts the optimum at ~12 m laterally
+            // and ~32 m along the arc (fewer visible seams than 5/8), and the
+            // INF* family is the other asphalt set the track uses.
+            let along_scale = std::env::var("NFS4_ROAD_V")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(32.0);
+            let lat_scale = std::env::var("NFS4_ROAD_U")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(12.0);
+            [lateral / lat_scale, (arc[best] + along) / along_scale]
         } else {
             planar_uv(*pos, normal)
         };

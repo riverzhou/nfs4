@@ -255,6 +255,14 @@ fn main() -> Result<()> {
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
     }
+    if let Some((u, v)) = cfg.render.road_uv {
+        // The track mesh bakes its UVs at load time, so hand the scales over
+        // through the environment before the track is built.
+        unsafe {
+            std::env::set_var("NFS4_ROAD_U", u.to_string());
+            std::env::set_var("NFS4_ROAD_V", v.to_string());
+        }
+    }
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,
         "low" => 2,
@@ -393,6 +401,14 @@ fn main() -> Result<()> {
     }
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
+    }
+    if let Some((u, v)) = cfg.render.road_uv {
+        // The track mesh bakes its UVs at load time, so hand the scales over
+        // through the environment before the track is built.
+        unsafe {
+            std::env::set_var("NFS4_ROAD_U", u.to_string());
+            std::env::set_var("NFS4_ROAD_V", v.to_string());
+        }
     }
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,
