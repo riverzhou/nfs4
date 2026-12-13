@@ -999,6 +999,49 @@ impl Engine {
         Ok(())
     }
 
+    /// Rear light glow: two soft red discs at the tail lamps, brighter under
+    /// braking. Retail draws additive light sprites over the lamp textures.
+    fn draw_tail_lights(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
+        let Some((pos, yaw, y_off, speed)) = self
+            .car
+            .as_ref()
+            .filter(|_| !self.hide_car)
+            .map(|c| (c.pos, c.yaw, c.y_off, c.speed))
+        else {
+            return Ok(());
+        };
+        let brake = speed < 0.5;
+        let right = glam::Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+        let fwd = glam::Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+        for side in [-1.0f32, 1.0] {
+            let world = pos + right * (side * 0.72) + fwd * -1.98 + glam::Vec3::Y * (y_off + 0.26);
+            let clip = *vp * world.extend(1.0);
+            if clip.w <= 0.05 {
+                continue;
+            }
+            let ndc = clip.truncate() / clip.w;
+            if ndc.x.abs() > 1.2 || ndc.y.abs() > 1.2 {
+                continue;
+            }
+            let sx = (0.5 + ndc.x * 0.5) * lw;
+            let sy = (0.5 + ndc.y * 0.5) * lh;
+            let dist = clip.w.max(0.5);
+            // Subtle: the lamp is ~0.18 m across, so the glow stays near it.
+            let r = (0.11 / dist * lw).clamp(1.5, 16.0);
+            let a = if brake { 0x58 } else { 0x24 };
+            self.fill_disc(sx, sy, r, 12, (a << 24) | 0x00FF_3020, lw, lh)?;
+            self.fill_disc(sx, sy, r * 0.5, 10, (a << 24) | 0x00FF_A080, lw, lh)?;
+        }
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+        self.thrash.state.depth_test = true;
+        Ok(())
+    }
+
     /// Retail cars carry a dynamic number plate with the player's name on the
     /// rear bumper; draw it as a screen-space quad at the projected plate anchor.
     fn draw_plate(&mut self, vp: &glam::Mat4, lw: f32, lh: f32) -> Result<()> {
@@ -1614,21 +1657,43 @@ impl Engine {
                 // Sample one quadrant of the cloud sheet per quad so the UVs
                 // stay inside 0..1 (clamped samplers smeared edge texels before
                 // and the clouds read as a flat tint).
-                for (uv, x0, y0, w, h) in [
-                    ([0.0, 0.0, 0.5, 0.5], 0.00, 0.00, 0.55, 0.26),
-                    ([0.5, 0.0, 1.0, 0.5], 0.45, 0.00, 0.55, 0.26),
-                    ([0.0, 0.5, 0.5, 1.0], 0.00, 0.22, 0.55, 0.18),
-                    ([0.5, 0.5, 1.0, 1.0], 0.45, 0.22, 0.55, 0.18),
-                ] {
-                    self.thrash.draw_quad(
-                        lw * x0,
-                        lh * y0,
-                        lw * w,
-                        lh * h,
-                        uv,
-                        0xFFFF_FFFF,
-                        [1.0; 4],
-                    )?;
+                // Optional full-width band mask: the cloud sheet is stretched
+                // across the sky with its alpha fading towards the horizon, which
+                // is how the reference's sparse cloud bands read.
+                let bands: u32 = std::env::var("NFS4_CLOUD_BANDS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0u32);
+                let mut quads: Vec<([f32; 4], f32, f32, f32, f32, u32)> = Vec::new();
+                if bands > 0 {
+                    let top = 0.0f32;
+                    let bottom = 0.52f32;
+                    for k in 0..bands {
+                        let t0 = k as f32 / bands as f32;
+                        let t1 = (k + 1) as f32 / bands as f32;
+                        let a = (0.55 * (1.0 - t1 * 1.8).max(0.05) * 255.0) as u32;
+                        quads.push((
+                            [0.0, t0, 1.0, t1],
+                            0.0,
+                            top + (bottom - top) * t0,
+                            1.0,
+                            (bottom - top) / bands as f32,
+                            0xFF00_0000 | (a << 24) | 0x00FF_FFFF,
+                        ));
+                    }
+                } else {
+                    for (uv, x0, y0, w, h) in [
+                        ([0.0, 0.0, 0.5, 0.5], 0.00, 0.00, 0.55, 0.26),
+                        ([0.5, 0.0, 1.0, 0.5], 0.45, 0.00, 0.55, 0.26),
+                        ([0.0, 0.5, 0.5, 1.0], 0.00, 0.22, 0.55, 0.18),
+                        ([0.5, 0.5, 1.0, 1.0], 0.45, 0.22, 0.55, 0.18),
+                    ] {
+                        quads.push((uv, x0, y0, w, h, 0xFFFF_FFFF));
+                    }
+                }
+                for (uv, x0, y0, w, h, tint) in quads {
+                    self.thrash
+                        .draw_quad(lw * x0, lh * y0, lw * w, lh * h, uv, tint, [1.0; 4])?;
                 }
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
@@ -2294,6 +2359,9 @@ impl Engine {
             if !self.hide_car {
                 // The plate belongs to the player's car; hide it with the mesh.
                 self.draw_plate(&vp, lw, lh)?;
+                if std::env::var("NFS4_NO_TAILGLOW").is_err() {
+                    self.draw_tail_lights(&vp, lw, lh)?;
+                }
             }
             self.draw_hud(lw, lh)?;
             self.draw_opponent_list(lw, lh)?;
