@@ -85,6 +85,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道调试 | ✅ | `debug.start_s` 可把车/相机放到 VRoad 任意弧长位置，便于逐段核对（`NFS4_TRACK_CHUNKS` 可过滤 chunk） |
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
+| 实机取证 | ✅ | RenderDoc 抓帧（569 draw/16,956 顶点、全管线 `cull=NONE`、RGBA8+mip、4K 目标）+ 只读内存 dump（车模型与磁盘一致、132 B 运行时三角形布局）+ 窗口抓图；详见 `docs/LIVE_CAPTURE.md` |
 | 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素：S1 39.1、S2 38.3、HUD 50.8；HUD 已按 4:3 画布重排、表盘程序化、动态车牌；参考地点无法在 HILLS 定位（证据见 FINAL_REPORT） |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
 | 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、75 tests、selftest、verify、`verify_platform.sh` 全绿 |
