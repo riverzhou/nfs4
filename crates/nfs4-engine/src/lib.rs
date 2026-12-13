@@ -2198,7 +2198,10 @@ impl Engine {
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
         } else if self.show_hud {
-            self.draw_plate(&vp, lw, lh)?;
+            if !self.hide_car {
+                // The plate belongs to the player's car; hide it with the mesh.
+                self.draw_plate(&vp, lw, lh)?;
+            }
             self.draw_hud(lw, lh)?;
             self.draw_opponent_list(lw, lh)?;
         }
