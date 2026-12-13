@@ -313,13 +313,17 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     }
     {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        // Global props: flush per object so each batch carries its own centre.
+        // A single merged batch would average to the origin and then be culled
+        // as "far away", which is why roadside trees/bushes never appeared.
         for obj in &track.global_objects {
             if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
+                let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
                 for poly in &obj.polygons {
                     emit_polygon(
                         &mut mesh,
-                        &mut buckets,
+                        &mut obj_buckets,
                         poly,
                         8 + obj.kind as u8,
                         &obj.vertices,
@@ -330,9 +334,10 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                         &arc,
                     );
                 }
+                flush_batches(&mut batches, obj_buckets, &texture_names, obj.position);
             }
         }
-        flush_batches(&mut batches, buckets, &texture_names, [0.0; 3]);
+        let _ = &mut buckets;
     }
 
     // Merge per-block batches into ~250 m cells so the draw count stays well

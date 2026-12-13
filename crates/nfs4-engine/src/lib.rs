@@ -1796,6 +1796,28 @@ impl Engine {
         let mut drawn_indices = 0usize;
         for batch in &self.scene.batches {
             let dist = (batch.center - self.camera.position).length();
+            if std::env::var("NFS4_TREE_DEBUG").is_ok() {
+                if let Some(name) = batch
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                {
+                    if name.starts_with("TRE")
+                        || name.starts_with("TRB")
+                        || name.starts_with("TRF")
+                        || name.starts_with("GLB")
+                        || name.starts_with("CLB")
+                        || name.starts_with("WOOD")
+                    {
+                        log::info!(
+                            "batch {name} dist {dist:.1} cull {} lod {}",
+                            self.cull_distance > 0.0 && dist > self.cull_distance,
+                            batch.lod
+                        );
+                    }
+                }
+            }
             if self.cull_distance > 0.0 && dist > self.cull_distance {
                 continue;
             }
@@ -2574,6 +2596,25 @@ impl Engine {
                     missing.len(),
                     &missing[..missing.len().min(12)]
                 );
+            }
+        }
+        if std::env::var("NFS4_TEX_SUMMARY").is_ok() {
+            let mut counts: std::collections::HashMap<String, usize> =
+                std::collections::HashMap::new();
+            for b in &mesh.batches {
+                let name = b
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| assets.texture_names.get(i))
+                    .cloned()
+                    .unwrap_or_else(|| "?".to_string());
+                *counts.entry(name).or_default() += b.indices.len() / 3;
+            }
+            let mut v: Vec<(String, usize)> = counts.into_iter().collect();
+            v.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+            for (name, tris) in v.iter().take(24) {
+                log::info!("tex summary {name}: {tris} tris");
             }
         }
         self.scene = mesh;
