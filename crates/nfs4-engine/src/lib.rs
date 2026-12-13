@@ -2748,11 +2748,7 @@ impl Engine {
             if map.width > 0.0 && map.height > 0.0 {
                 // Retail map panel is 1.5x the raw normalised rect (480x360 canvas).
                 // The LAP strip shares the panel's top: start the map body below it.
-                let lap_h = hud
-                    .layout
-                    .get("Laps")
-                    .map(|l| l.height * h * 1.5)
-                    .unwrap_or(0.0);
+                let lap_h = hud.layout.get("Laps").map(|l| l.height * h).unwrap_or(0.0);
                 let (mp_x, mp_y) = (map.x * w, map.y * h + lap_h);
                 let (mp_w, mp_h) = (
                     map.width * w * 1.5,
@@ -2870,8 +2866,8 @@ impl Engine {
             self.thrash.draw_quad(
                 (times.x + times.width * 0.10) * w * 1.5,
                 (times.y + times.height * 0.42) * h * 1.5,
-                times.width * 0.94 * w * 1.5,
-                times.height * 0.56 * h * 1.5,
+                times.width * 0.94 * w,
+                times.height * 0.56 * h,
                 [0.0; 4],
                 0xFF10_1018,
                 [1.0; 4],
