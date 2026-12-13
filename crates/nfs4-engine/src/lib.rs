@@ -2891,7 +2891,9 @@ impl Engine {
         let measured: Option<(f32, f32, f32, f32)> = match item.name.as_str() {
             // The map panel is the one element the shipped POS table gets badly
             // wrong; the others match the references better with the raw POS.
-            "Map" => Some((0.000, 0.000, 0.176, 0.462)),
+            // Native measurements (uk_hud 2730x1536): map panel 276x390 px =
+            // 0.101w x 0.254h, matching the POS-derived 4:3 rect, so no override.
+            "Map" => None,
             _ => None,
         };
         if let Some((mx, my, mw, mh)) = measured {
@@ -3075,11 +3077,22 @@ impl Engine {
                 self.thrash
                     .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xF01A_2440, [1.0; 4])?;
                 let grid = 0xFF02_5004;
-                let step = 8.0f32;
+                // Retail grid cell is ~11 px at 960p; scale with the frame so the
+                // density stays constant across resolutions.
+                // Retail grid cell is ~11 px at 960p; scale with the frame so the
+                // density is constant across resolutions.
+                let step = 11.0 * (h / 540.0);
                 let mut gx = mp_x + step;
                 while gx < mp_x + mp_w {
-                    self.thrash
-                        .draw_quad(gx, mp_y, 1.0, mp_h, [0.0; 4], grid, [1.0; 4])?;
+                    self.thrash.draw_quad(
+                        gx,
+                        mp_y,
+                        1.0 * (h / 540.0),
+                        mp_h,
+                        [0.0; 4],
+                        grid,
+                        [1.0; 4],
+                    )?;
                     gx += step;
                 }
                 let mut gy = mp_y + step;
@@ -3202,20 +3215,21 @@ impl Engine {
                         if let Some(car) = &self.car {
                             // Reference marker: a shaded grey ball with a dark rim.
                             let (cx, cy) = project(car.pos);
+                            let bs = h / 540.0;
                             let _ = self.thrash.draw_quad(
-                                cx - 5.5,
-                                cy - 5.5,
-                                11.0,
-                                11.0,
+                                cx - 5.5 * bs,
+                                cy - 5.5 * bs,
+                                11.0 * bs,
+                                11.0 * bs,
                                 [0.0; 4],
                                 0xFF3A_3E46,
                                 [1.0; 4],
                             );
                             let _ = self.thrash.draw_quad(
-                                cx - 4.0,
-                                cy - 4.0,
-                                8.0,
-                                8.0,
+                                cx - 4.0 * bs,
+                                cy - 4.0 * bs,
+                                8.0 * bs,
+                                8.0 * bs,
                                 [0.0; 4],
                                 0xFFB8_BCD0,
                                 [1.0; 4],
