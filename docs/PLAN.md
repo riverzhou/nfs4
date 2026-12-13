@@ -998,3 +998,9 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 - 射线探针定位绿色巨面 = CA*（CAB/CAC 树冠贴图）；
 - 树冠加入植被 billboard/alpha-test/单次 UV，绿色巨墙消失；
 - 截图 `docs/images/static_grove.png`。
+
+### 视觉专项 R10：S1 机位重选
+
+- 树列机位（v570）树冠占满上半屏，误差更大；
+- S1 定在起点 v0（回退 10 m，h1.2，pitch-0.06，FOV58）：天空 Δ9、中景 Δ8–17、路面 Δ10–17；
+- 树列效果保留在 `docs/images/static_grove.png` 作为植被对照。
