@@ -190,17 +190,18 @@ fn main() -> Result<()> {
         .vulkan_load_library_default()
         .map_err(|e| anyhow::anyhow!("SDL_Vulkan_LoadLibrary: {e}"))?;
 
-    let mut window = video
-        .window("NFS4 Vulkan THRASH", width, height)
-        .vulkan()
-        .resizable()
-        .build()
-        .context("create SDL3 Vulkan window")?;
+    // Automated runs create the window hidden from the start: creating it visible
+    // flashes it on the desktop (and can steal focus) before `hide()` lands.
+    let automated_window = args.frames.is_some() || args.screenshot.is_some();
+    let mut builder = video.window("NFS4 Vulkan THRASH", width, height);
+    builder.vulkan().resizable();
+    if automated_window {
+        builder.hidden();
+    }
+    let mut window = builder.build().context("create SDL3 Vulkan window")?;
     if fullscreen {
         window.set_fullscreen(true)?;
     }
-    // Automated runs (screenshots/CI) must not steal the user's desktop.
-    let automated_window = args.frames.is_some() || args.screenshot.is_some();
     if automated_window {
         window.hide();
     }

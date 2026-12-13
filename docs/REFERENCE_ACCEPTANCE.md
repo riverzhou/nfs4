@@ -840,3 +840,9 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 
 脚本每 40–60 节点打印进度、最终把候选写入 `build/scan_*/best.json`；
 主线程继续做其它工作，**不阻塞等待**，之后再读取 `best.json` 做全图复核。
+
+### 扫描时的窗口行为（重要）
+
+自动化运行（带 `--frames`/`--screenshot`，扫描脚本都是如此）现在**在创建时就使用隐藏窗口**
+（`WindowBuilder::hidden()`），而不是先建可见窗口再 `hide()`——后者会让窗口在桌面上闪一下、
+甚至抢焦点。窗口隐藏后 Vulkan 仍正常渲染与回读，指标不变（S1 34.0）。
