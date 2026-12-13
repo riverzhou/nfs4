@@ -3371,8 +3371,12 @@ impl Engine {
             // tacho (901,394) r33.
             // Measured from the retail 16:9 frame (uk_chase): speedo centre
             // (893, 489) r 50, tacho centre (894, 408) r 25 at 960x540.
-            let (scx, scy, sr) = (w * 0.9302, h * 0.9056, w * 0.0521);
-            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260);
+            let dscale = std::env::var("NFS4_DIAL_SCALE")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(1.0);
+            let (scx, scy, sr) = (w * 0.9302, h * 0.9056, w * 0.0521 * dscale);
+            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260 * dscale);
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
             // Gear indicator: a dark disc with the white gear digit (retail style).
