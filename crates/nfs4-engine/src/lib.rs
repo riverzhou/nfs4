@@ -1936,7 +1936,7 @@ impl Engine {
                     (0.64, 1.42, 0.20),
                     (0.44, 1.12, 0.12),
                 ] {
-                    let col = (((sa as f32 * k) as u32).min(255) << 24) | 0x0000_0000;
+                    let col = ((sa as f32 * k) as u32).min(255) << 24;
                     for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                         let p = c + right * (sx * w) + fwd * (sz * l);
                         let clip = vp * p.extend(1.0);
