@@ -92,6 +92,10 @@ pub struct RenderConfig {
     /// equals the authored TR.INI colour.
     #[serde(default)]
     pub sky_precompensate: Option<bool>,
+    /// Mid-tone contrast applied to the ground (GR*) textures at upload, to undo
+    /// the flattening of the output gamma. `None` = untouched.
+    #[serde(default)]
+    pub texture_contrast: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -264,6 +268,7 @@ impl Default for RenderConfig {
             env_variant: None,
             sky_mode: None,
             sky_precompensate: None,
+            texture_contrast: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

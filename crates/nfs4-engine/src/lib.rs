@@ -2517,6 +2517,23 @@ impl Engine {
                     }
                     keyed = px;
                     &keyed
+                } else if std::env::var("NFS4_TEX_CONTRAST").is_ok() && img.name.starts_with("GR") {
+                    // The output gamma (0.68) compresses mid-tone contrast, so the
+                    // grass reads flatter than the reference; restore it at upload
+                    // time for the ground textures only.
+                    let k: f32 = std::env::var("NFS4_TEX_CONTRAST")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(1.2);
+                    let mut px = img.rgba.clone();
+                    for chunk in px.chunks_mut(4) {
+                        for c in chunk.iter_mut().take(3) {
+                            let v = (*c as f32 - 128.0) * k + 128.0;
+                            *c = v.clamp(0.0, 255.0) as u8;
+                        }
+                    }
+                    keyed = px;
+                    &keyed
                 } else {
                     &img.rgba
                 };

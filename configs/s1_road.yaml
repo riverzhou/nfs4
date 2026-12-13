@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The 0.68 output gamma flattens ground texture contrast; restore it for this
+  # (sunlit, low-haze) shot so the grass reads like the reference.
+  texture_contrast: 1.6
   # `retail` reproduces sub_4C9C30's 8-step two-colour sky gradient; on this shot
   # it matches the reference sky better than the hand-authored bands.
   sky_mode: retail
