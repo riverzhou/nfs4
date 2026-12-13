@@ -1577,7 +1577,9 @@ impl Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(4000.0f32);
-        add_road_markings(&mut marks, &assets.vroad, min_arc, max_arc);
+        if std::env::var("NFS4_NO_MARKINGS").is_err() {
+            add_road_markings(&mut marks, &assets.vroad, min_arc, max_arc);
+        }
         if !marks.vertices.is_empty() {
             let shift = mesh.vertices.len() as u32;
             log::info!(

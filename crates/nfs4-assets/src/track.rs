@@ -439,9 +439,6 @@ fn flush_batches(
         }
         // SHD* are baked shadow polygons; drawing them opaque produced black
         // holes. Skip them until a proper multiply/soft-shadow path exists.
-        if name.starts_with("SHD") {
-            continue;
-        }
         if let Ok(only) = std::env::var("NFS4_ONLY_TEX") {
             if !name.starts_with(&only) {
                 continue;
