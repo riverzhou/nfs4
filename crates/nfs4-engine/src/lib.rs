@@ -1461,21 +1461,37 @@ impl Engine {
             // ring reliance) so every frame gets the same sky.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
-            let top = std::env::var("NFS4_SKY_TOP")
-                .ok()
-                .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
-                .unwrap_or(0xFF0C_0E1C);
             let hexenv = |k: &str, d: u32| -> u32 {
                 std::env::var(k)
                     .ok()
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
                     .unwrap_or(d)
             };
-            // Sampled so the rendered sky matches the reference's (104,107,134)
-            // in the letterboxed content band.
-            let sky2 = hexenv("NFS4_SKY_2", 0xFF24_2858);
-            let sky3 = hexenv("NFS4_SKY_3", 0xFF99_9BAC);
-            let sky4 = hexenv("NFS4_SKY_4", 0xFF97_99AA);
+            // Sky colours come from the track environment (TR.INI
+            // hrzSkyTopColor / sky_bottom / fogColor, imported to
+            // cache/env/<TRACK>.yaml), not from per-scene constants.
+            let env = self.env;
+            let pack = |c: [u8; 3], a: u8| -> u32 {
+                ((a as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32
+            };
+            let (top_c, bot_c, fog_c) = match env {
+                Some(e) => (e.sky_top, e.sky_bottom, e.fog_color),
+                None => ([160, 160, 200], [102, 117, 115], [150, 150, 200]),
+            };
+            let mix = |a: [u8; 3], b: [u8; 3], t: f32| -> [u8; 3] {
+                [
+                    (a[0] as f32 * (1.0 - t) + b[0] as f32 * t) as u8,
+                    (a[1] as f32 * (1.0 - t) + b[1] as f32 * t) as u8,
+                    (a[2] as f32 * (1.0 - t) + b[2] as f32 * t) as u8,
+                ]
+            };
+            let top = std::env::var("NFS4_SKY_TOP")
+                .ok()
+                .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                .unwrap_or_else(|| pack(top_c, 0xFF));
+            let sky2 = hexenv("NFS4_SKY_2", pack(mix(top_c, bot_c, 0.45), 0xFF));
+            let sky3 = hexenv("NFS4_SKY_3", pack(bot_c, 0xFF));
+            let sky4 = hexenv("NFS4_SKY_4", pack(fog_c, 0xFF));
             let top_end = std::env::var("NFS4_SKY_TOP_END")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())

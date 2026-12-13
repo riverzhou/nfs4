@@ -100,7 +100,8 @@ pub struct RenderConfig {
     /// the reference captures (content y 85..1450 of 1536).
     #[serde(default)]
     pub letterbox: Option<(f32, f32)>,
-    /// Override the sky's main band colour (0xRRGGBB) per scene/weather.
+    /// Override the sky's main band colour (0xRRGGBB); only used by the flat-band
+    /// fallback (NFS4_SKY_FLAT=1), the default sky comes from the track env.
     #[serde(default)]
     pub sky_band2: Option<u32>,
     /// Extra vertical offset (pixels at 480p) for menu labels.

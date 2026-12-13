@@ -2,7 +2,6 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
-  sky_band2: 0xFF3A3E70
   letterbox: [0.055, 0.056]
   hud_43: true
   road_uv: [12.0, 32.0]
