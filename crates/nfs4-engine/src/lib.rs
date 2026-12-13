@@ -298,7 +298,7 @@ pub struct Engine {
     player_name: String,
     rival_spacing: f32,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
-    ghost_vroad: Vec<glam::Vec3>,
+    ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     ghost_active: bool,
     ghost_t: f32,
     reverb_active: bool,
@@ -3176,7 +3176,7 @@ impl Engine {
     pub fn load_ghost(&mut self, data: &[u8]) -> Result<()> {
         let keys = nfs4_assets::savedata::parse_ghost(data)?;
         if let Some(sp) = &self.spline {
-            self.ghost_vroad = sp.pts.iter().map(|p| p.0).collect();
+            self.ghost_vroad = sp.pts.clone();
         }
         if self.ghost_vroad.is_empty() {
             anyhow::bail!("ghost: track not loaded");
@@ -3185,6 +3185,8 @@ impl Engine {
         self.ghost_keys = keys;
         self.ghost_active = true;
         self.ghost_t = 0.0;
+        self.race.countdown = 0.0;
+        self.race.go_timer = 0.0;
         Ok(())
     }
 
@@ -3202,34 +3204,26 @@ impl Engine {
         let k = (kf as usize).min(keys.len() - 1);
         let k2 = (k + 1).min(keys.len() - 1);
         let frac = (kf - k as f32).clamp(0.0, 1.0);
-        let a = keys[k];
-        let b = keys[k2];
-        let pa = self
-            .ghost_vroad
-            .get(a.slice as usize)
-            .copied()
-            .unwrap_or_default()
-            + glam::Vec3::from_array(a.offset);
-        let pb = self
-            .ghost_vroad
-            .get(b.slice as usize)
-            .copied()
-            .unwrap_or_default()
-            + glam::Vec3::from_array(b.offset);
-        // Node y is the road reference height; the ghost's own y offset is the
-        // car body centre, so let the car y_off place the wheels instead.
-        let mut pos = pa.lerp(pb, frac);
-        pos.y = self
-            .ghost_vroad
-            .get(k.min(self.ghost_vroad.len() - 1))
-            .map(|p| p.y)
-            .unwrap_or(pos.y);
-        let dir = (pb - pa).normalize_or_zero();
-        let (cam_yaw, car_yaw) = if dir.length_squared() > 0.01 {
-            (dir.x.atan2(-dir.z), dir.x.atan2(dir.z))
-        } else {
-            (self.camera.yaw, self.camera.yaw + std::f32::consts::PI)
+        // Offsets are in the node's local frame (right / up / forward), which
+        // matches the decompiled decoder and keeps the car inside the lane.
+        let place = |key: nfs4_assets::savedata::GhostKey| -> glam::Vec3 {
+            let (pos, right, fwd) = self
+                .ghost_vroad
+                .get(key.slice as usize)
+                .copied()
+                .unwrap_or((glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::Z));
+            pos + right * key.offset[0] + glam::Vec3::Y * key.offset[1] + fwd * key.offset[2]
         };
+        let pa = place(keys[k]);
+        let pb = place(keys[k2]);
+        let pos = pa.lerp(pb, frac);
+        let (_, _, fwd) = self
+            .ghost_vroad
+            .get(keys[k].slice as usize)
+            .copied()
+            .unwrap_or((glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::Z));
+        let cam_yaw = fwd.x.atan2(-fwd.z);
+        let car_yaw = fwd.x.atan2(fwd.z);
         Some((pos, cam_yaw, car_yaw))
     }
 
