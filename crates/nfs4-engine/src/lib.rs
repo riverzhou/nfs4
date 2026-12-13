@@ -2954,8 +2954,34 @@ impl Engine {
                         (ox + (p.x - mn.x) * sc, oy + (p.z - mn.y) * sc)
                     };
                     let draw_poly = std::env::var("NFS4_MAP_NOPOLY").is_err();
+                    let smooth = std::env::var("NFS4_MAP_SMOOTH")
+                        .ok()
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .unwrap_or(5)
+                        .max(1);
+                    let stride = std::env::var("NFS4_MAP_STRIDE")
+                        .ok()
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .unwrap_or(3)
+                        .max(1);
+                    let pts = &sp.pts;
+                    let n = pts.len();
+                    let smoothed: Vec<glam::Vec3> = if draw_poly {
+                        (0..n)
+                            .step_by(stride)
+                            .map(|i| {
+                                let mut acc = glam::Vec3::ZERO;
+                                for j in 0..smooth {
+                                    acc += pts[(i + j) % n].0;
+                                }
+                                acc / smooth as f32
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
                     let mut prev: Option<(f32, f32)> = None;
-                    for (p, _, _) in sp.pts.iter().filter(|_| draw_poly) {
+                    for p in smoothed.iter() {
                         let cur = project(*p);
                         if let Some((px, py)) = prev {
                             let _ = self.thrash.draw_line(
