@@ -2545,12 +2545,19 @@ impl Engine {
             if !visible {
                 continue;
             }
+            if *pos_name == "Map" {
+                continue;
+            }
             let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
                 continue;
             };
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
             // ~1.5x larger than the raw normalised rect on a 16:9 screen.
-            let mscale = if *pos_name == "Map" { 1.5 } else { 1.0 };
+            let mscale = if matches!(*pos_name, "Map" | "Laps" | "Times") {
+                1.5
+            } else {
+                1.0
+            };
             self.thrash.set_texture(Some(*tex));
             // The retail minimap sprite is drawn heading-up: rotate it around
             // its centre by the car's heading.
@@ -2608,10 +2615,10 @@ impl Engine {
                 )?;
             } else {
                 self.thrash.draw_quad(
-                    item.x * w,
-                    item.y * h,
-                    item.width * w,
-                    item.height * h,
+                    item.x * w * mscale,
+                    item.y * h * mscale,
+                    item.width * w * mscale,
+                    item.height * h * mscale,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
@@ -2624,6 +2631,60 @@ impl Engine {
         // the player (the HUD sprite only supplies the panel frame).
         if let Some(map) = hud.layout.get("Map").filter(|_| self.hud_map) {
             if map.width > 0.0 && map.height > 0.0 {
+                // Retail map panel is 1.5x the raw normalised rect (480x360 canvas).
+                // The LAP strip shares the panel's top: start the map body below it.
+                let lap_h = hud
+                    .layout
+                    .get("Laps")
+                    .map(|l| l.height * h * 1.5)
+                    .unwrap_or(0.0);
+                let (mp_x, mp_y) = (map.x * w, map.y * h + lap_h);
+                let (mp_w, mp_h) = (
+                    map.width * w * 1.5,
+                    (map.height * h * 1.5 - lap_h).max(10.0),
+                );
+                self.thrash.set_texture(None);
+                self.thrash.state.depth_test = false;
+                self.thrash
+                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1C_2038, [1.0; 4])?;
+                let grid = 0xFF39_3D6E;
+                let step = 11.0f32;
+                let mut gx = mp_x + step;
+                while gx < mp_x + mp_w {
+                    self.thrash
+                        .draw_quad(gx, mp_y, 1.0, mp_h, [0.0; 4], grid, [1.0; 4])?;
+                    gx += step;
+                }
+                let mut gy = mp_y + step;
+                while gy < mp_y + mp_h {
+                    self.thrash
+                        .draw_quad(mp_x, gy, mp_w, 1.0, [0.0; 4], grid, [1.0; 4])?;
+                    gy += step;
+                }
+                let frame = 0xFF86_D8D8u32;
+                self.thrash
+                    .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                self.thrash.draw_quad(
+                    mp_x,
+                    mp_y + mp_h - 2.0,
+                    mp_w,
+                    2.0,
+                    [0.0; 4],
+                    frame,
+                    [1.0; 4],
+                )?;
+                self.thrash
+                    .draw_quad(mp_x, mp_y, 2.0, mp_h, [0.0; 4], frame, [1.0; 4])?;
+                self.thrash.draw_quad(
+                    mp_x + mp_w - 2.0,
+                    mp_y,
+                    2.0,
+                    mp_h,
+                    [0.0; 4],
+                    frame,
+                    [1.0; 4],
+                )?;
+                self.thrash.state.depth_test = true;
                 if let Some(sp) = &self.spline {
                     let (mut mn, mut mx) =
                         (glam::Vec2::splat(f32::MAX), glam::Vec2::splat(f32::MIN));
@@ -2633,15 +2694,15 @@ impl Engine {
                     }
                     let size = (mx - mn).max(glam::Vec2::splat(1.0));
                     let pad = 4.0f32;
-                    let map_w = map.width * w - pad * 2.0;
-                    let map_h = map.height * h - pad * 2.0;
+                    let map_w = mp_w - pad * 2.0;
+                    let map_h = mp_h - pad * 2.0;
                     let sc = (map_w / size.x).min(map_h / size.y);
-                    let ox = map.x * w + pad + (map_w - size.x * sc) * 0.5;
-                    let oy = map.y * h + pad + (map_h - size.y * sc) * 0.5;
+                    let ox = mp_x + pad + (map_w - size.x * sc) * 0.5;
+                    let oy = mp_y + pad + (map_h - size.y * sc) * 0.5;
                     let project = |p: glam::Vec3| -> (f32, f32) {
                         (ox + (p.x - mn.x) * sc, oy + (p.z - mn.y) * sc)
                     };
-                    let draw_poly = std::env::var("NFS4_MAP_POLY").is_ok();
+                    let draw_poly = std::env::var("NFS4_MAP_NOPOLY").is_err();
                     let mut prev: Option<(f32, f32)> = None;
                     for (p, _, _) in sp.pts.iter().filter(|_| draw_poly) {
                         let cur = project(*p);
@@ -2690,23 +2751,12 @@ impl Engine {
         // the numeric region before drawing live text so it does not double.
         self.thrash.set_texture(None);
         self.thrash.state.depth_test = false;
-        if let Some(laps) = hud.layout.get("Laps") {
-            self.thrash.draw_quad(
-                (laps.x + laps.width * 0.46) * w,
-                (laps.y + laps.height * 0.04) * h,
-                laps.width * 0.53 * w,
-                laps.height * 0.92 * h,
-                [0.0; 4],
-                0xFF00_0000,
-                [1.0; 4],
-            )?;
-        }
         if let Some(times) = hud.layout.get("Times") {
             self.thrash.draw_quad(
-                (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.05) * h,
-                times.width * 0.94 * w,
-                times.height * 0.90 * h,
+                (times.x + times.width * 0.10) * w * 1.5,
+                (times.y + times.height * 0.42) * h * 1.5,
+                times.width * 0.94 * w * 1.5,
+                times.height * 0.56 * h * 1.5,
                 [0.0; 4],
                 0xFF10_1018,
                 [1.0; 4],
@@ -2748,36 +2798,20 @@ impl Engine {
         }
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
-        if let Some(laps) = hud.layout.get("Laps") {
-            texts.push((
-                format!("{}/{}", self.race.lap, self.race.laps),
-                (laps.x + laps.width * 0.52) * w,
-                (laps.y + laps.height * 0.96) * h,
-                (laps.height * h * 0.62 / 18.0).max(0.4),
-                0xFFFF_FFFF,
-            ));
-        }
         if let Some(times) = hud.layout.get("Times") {
-            let ts = (times.height * h * 0.26 / 18.0).max(0.4);
-            texts.push((
-                "TIME".into(),
-                (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.28) * h,
-                ts,
-                0xFF00_FFFF,
-            ));
+            let ts = (times.height * h * 0.26 * 1.5 / 18.0).max(0.4);
             texts.push((
                 format_time(self.race.time),
-                (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.62) * h,
+                (times.x + times.width * 0.12) * w * 1.5,
+                (times.y + times.height * 0.62) * h * 1.5,
                 ts,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
                 texts.push((
                     format_time(best),
-                    (times.x + times.width * 0.12) * w,
-                    (times.y + times.height * 0.92) * h,
+                    (times.x + times.width * 0.12) * w * 1.5,
+                    (times.y + times.height * 0.92) * h * 1.5,
                     ts * 1.05,
                     0xFFD0_D0D0,
                 ));
