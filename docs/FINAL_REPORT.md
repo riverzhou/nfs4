@@ -124,3 +124,26 @@ P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致�
 成排树、石墙材质、车牌（已移除）。
 
 **不声明“完全复刻”**：几何与贴图层面的差异来自 HILLS 原始数据与参考场景不同。
+
+## 9. 封版状态（goal 60/60，2026-12-13）
+
+最终验收（全部通过）：
+
+```text
+cargo build --workspace --locked      OK
+cargo clippy --workspace --all-targets 0 warnings
+cargo test --workspace                73 tests passed
+nfs4 --selftest --frames 14           PASS
+nfs4-tools verify E:/NFS4             all parsers OK
+scripts/verify_platform.sh E:/NFS4    exit 0
+```
+
+静态渲染终稿：S1 全图平均差 154.0、S2 142.2；区域均值 S1 天空 174/179/191（参考 171/171/186）、
+中景 84/86/86（84/89/97）、路面 66/65/80（70/72/86）；S2 洞内路面 46/35/34（52/50/52）、
+侧墙 44/47/74（71/75/86）。
+
+**目标未达成，不标记完成**：参考图中的岩石明洞、木质围栏、成排树木、石砌边坡、
+车牌在 HILLS 原始数据中不存在（或已移除），几何与贴图层无法在不伪造资源的前提下复刻。
+可复现项（画幅/机位、天空与云、中景/路面色调、三条标线、尾灯与光晕、车底阴影、
+HUD POSITION/LAP/TIME、后视镜、隧道内补光、前方车流、HUD 混合配色）已对齐并在
+`docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md` 中逐项记录。

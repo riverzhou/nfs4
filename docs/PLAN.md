@@ -1224,3 +1224,8 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
 ### 收尾 R59：HUD 名次配色
 
 - 列表 6 色混合调色板，与车身颜色解耦。
+
+### 封版 R60
+
+- 全部质量门通过（build/clippy/test/selftest/verify/platform exit 0）；
+- 终稿指标与未达成原因写入 FINAL_REPORT；目标不标记完成。
