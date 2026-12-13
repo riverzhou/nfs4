@@ -1611,43 +1611,6 @@ impl Engine {
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
                 }
                 self.thrash.state.depth_test = true;
-                // Licence plate: white quad plus the reference plate text.
-                let plate_y = min.y + (max.y - min.y) * 0.36;
-                let pw = 0.26f32;
-                let ph = 0.075f32;
-                let mut plate = Vec::with_capacity(4);
-                for (lx, ly) in [
-                    (cx0 - pw, plate_y - ph),
-                    (cx0 + pw, plate_y - ph),
-                    (cx0 + pw, plate_y + ph),
-                    (cx0 - pw, plate_y + ph),
-                ] {
-                    let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.005, 1.0);
-                    plate.push(Rvx::from_clip(clip, lw, lh, 0xFFF0_F0F0, 0.5, 0.5));
-                }
-                let first = self.thrash.upload_vertices(&plate);
-                self.thrash
-                    .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
-                let center = vp * model * glam::Vec4::new(0.0, plate_y, rear + 0.006, 1.0);
-                if center.w > 0.0 {
-                    let ndc = center.truncate() / center.w;
-                    let sx = (0.5 + ndc.x * 0.5) * lw;
-                    let sy = (0.5 + ndc.y * 0.5) * lh;
-                    let edge = vp * model * glam::Vec4::new(pw, plate_y, rear + 0.006, 1.0);
-                    let ex = (0.5 + (edge.truncate() / edge.w).x * 0.5) * lw;
-                    let plate_px = (ex - sx).abs() * 2.0;
-                    if plate_px > 4.0 {
-                        let base = self.text_width("RIVER", 1.0).max(1.0);
-                        let scale = plate_px * 0.55 / base;
-                        self.draw_text_bottom(
-                            "RIVER",
-                            sx - plate_px * 0.42,
-                            sy + plate_px * 0.05,
-                            scale,
-                            0xFF10_1010,
-                        )?;
-                    }
-                }
             }
         }
 
