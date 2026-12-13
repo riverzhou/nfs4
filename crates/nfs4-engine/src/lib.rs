@@ -1584,7 +1584,10 @@ impl Engine {
             if self.cull_distance > 0.0 && dist > self.cull_distance {
                 continue;
             }
-            if dist < 200.0 && self.is_backdrop(&batch.texture) {
+            if dist < 200.0
+                && self.is_backdrop(&batch.texture)
+                && std::env::var("NFS4_BACKDROP_NEAR").is_err()
+            {
                 continue;
             }
             if self.lod_far > 0.0 && !self.max_detail {
