@@ -2880,6 +2880,9 @@ impl Engine {
         if let Some((mx, my, mw, mh)) = measured {
             return (mx * w, my * h, mw * w, mh * h);
         }
+        // Retail's sub_4CE720 loads 1/640 and 1/480 scale constants (HUD authored
+        // on a 640x480 canvas), but our POS values are normalised differently:
+        // scaling x by the 4:3 canvas width matches the references best.
         let hw = h * 4.0 / 3.0;
         let rw = item.width * hw;
         let rh = item.height * h;
