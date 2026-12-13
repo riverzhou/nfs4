@@ -4071,6 +4071,7 @@ fn build_sky_image(
 /// Fallback asphalt ribbon generated from the VRoad path. Some FRD blocks (e.g.
 /// the HILLS forest section) only carry the bit-11 lane detail strip, so without
 /// this the road surface is missing and the sky colour shows through.
+#[allow(clippy::too_many_arguments)]
 fn add_road_surface(
     mesh: &mut Mesh,
     vroad: &[nfs4_assets::frd::VRoad],
