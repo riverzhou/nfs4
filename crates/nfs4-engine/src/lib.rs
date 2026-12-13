@@ -1593,7 +1593,13 @@ impl Engine {
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
             self.thrash.state.cull = true;
-            for batch in &car.mesh.batches {
+            let skip_batch = std::env::var("NFS4_SKIP_CAR_BATCH")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok());
+            for (bi, batch) in car.mesh.batches.iter().enumerate() {
+                if skip_batch == Some(bi) {
+                    continue;
+                }
                 let tex = self.textures.get(&batch.texture).copied();
                 self.thrash.set_texture(tex);
                 self.thrash
