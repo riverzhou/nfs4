@@ -1308,6 +1308,31 @@ impl Engine {
                     [1.0; 4],
                 )?;
             }
+            // Soft cloud streaks: a handful of blended quads give the overcast
+            // some structure without a cloud texture dependency.
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            for (x0, y0, w, h, col, a) in [
+                (0.02, 0.01, 0.34, 0.06, 0xFF90_94A8u32, 0x48),
+                (0.28, 0.035, 0.30, 0.045, 0xFFA8_ACBE, 0x38),
+                (0.55, 0.02, 0.26, 0.05, 0xFF84_889C, 0x40),
+                (0.72, 0.06, 0.26, 0.04, 0xFFB4_B8C8, 0x30),
+                (0.10, 0.10, 0.40, 0.035, 0xFFC8_CCDA, 0x28),
+                (0.45, 0.13, 0.36, 0.03, 0xFFBC_C0D0, 0x24),
+            ] {
+                let color = (a << 24) | (col & 0x00FF_FFFF);
+                self.thrash.draw_quad(
+                    lw * x0,
+                    lh * y0,
+                    lw * w,
+                    lh * h,
+                    [0.0; 4],
+                    color,
+                    [1.0; 4],
+                )?;
+            }
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
             self.thrash.state.depth_test = true;
         }
 
