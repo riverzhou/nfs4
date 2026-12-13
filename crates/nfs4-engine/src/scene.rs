@@ -121,9 +121,9 @@ impl Mesh {
                     let f = if dy > 1.6 {
                         0.55
                     } else if dy < -0.6 {
-                        1.55
+                        3.0
                     } else {
-                        1.85
+                        3.4
                     };
                     for c in shade.iter_mut() {
                         *c = (*c * f).min(1.7);
