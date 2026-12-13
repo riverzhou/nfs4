@@ -2363,10 +2363,10 @@ impl Engine {
         self.thrash.state.depth_test = false;
         if let Some(laps) = hud.layout.get("Laps") {
             self.thrash.draw_quad(
-                (laps.x + laps.width * 0.48) * w,
-                (laps.y + laps.height * 0.08) * h,
-                laps.width * 0.5 * w,
-                laps.height * 0.84 * h,
+                (laps.x + laps.width * 0.46) * w,
+                (laps.y + laps.height * 0.04) * h,
+                laps.width * 0.53 * w,
+                laps.height * 0.92 * h,
                 [0.0; 4],
                 0xFF00_0000,
                 [1.0; 4],
@@ -2374,10 +2374,10 @@ impl Engine {
         }
         if let Some(times) = hud.layout.get("Times") {
             self.thrash.draw_quad(
-                (times.x + times.width * 0.07) * w,
-                (times.y + times.height * 0.08) * h,
-                times.width * 0.86 * w,
-                times.height * 0.84 * h,
+                (times.x + times.width * 0.03) * w,
+                (times.y + times.height * 0.05) * h,
+                times.width * 0.94 * w,
+                times.height * 0.90 * h,
                 [0.0; 4],
                 0xFF10_1018,
                 [1.0; 4],
@@ -2420,19 +2420,6 @@ impl Engine {
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
         if let Some(laps) = hud.layout.get("Laps") {
-            let best = match self.race.best {
-                Some(t) => format_time(t),
-                None => "--:--.--".to_string(),
-            };
-            texts.push((
-                format!("BEST {best}"),
-                (laps.x + laps.width * 0.10) * w,
-                (laps.y + laps.height * 0.90) * h,
-                (laps.height * h * 0.20 / 18.0).max(0.3),
-                0xFFFF_FFFF,
-            ));
-        }
-        if let Some(laps) = hud.layout.get("Laps") {
             texts.push((
                 format!("{}/{}", self.race.lap, self.race.laps),
                 (laps.x + laps.width * 0.52) * w,
@@ -2457,16 +2444,16 @@ impl Engine {
                 ts,
                 0xFFFF_FFFF,
             ));
-            texts.push((
-                self.race
-                    .best
-                    .map(format_time)
-                    .unwrap_or_else(|| "-:--.--".into()),
-                (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.94) * h,
-                ts,
-                0xFFFF_FFFF,
-            ));
+            if let Some(best) = self.race.best {
+                texts.push((
+                    format_time(best),
+                    (times.x + times.width * 0.12) * w,
+                    (times.y + times.height * 0.92) * h,
+                    ts * 1.05,
+                    0xFFD0_D0D0,
+                ));
+            }
+
         }
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
@@ -2727,7 +2714,9 @@ impl Engine {
         self.spawn_car(data, car, position, yaw)?;
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
-            self.car_bounds = Some(Self::car_bbox(&car.mesh));
+            let bb = Self::car_bbox(&car.mesh);
+            log::info!("car bbox {:?} .. {:?}", bb.0, bb.1);
+            self.car_bounds = Some(bb);
         }
         if let Err(err) = self.start_engine_sound(data, car) {
             log::warn!("engine sound unavailable: {err}");
