@@ -671,7 +671,7 @@ impl Engine {
             .map(String::as_str)
             .unwrap_or("");
         if name.starts_with("SHD") || name.starts_with("SN") {
-            [0.44, 0.44, 0.42, 1.0]
+            [0.75, 0.75, 0.73, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.78, 1.0]
         } else if name.starts_with("RC") || name.starts_with("RN") {
@@ -1965,6 +1965,7 @@ impl Engine {
             })
             .collect();
 
+        let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
         self.spline = Some(Spline::from_vroad(&assets.vroad));
         if let Some(start) = assets.vroad.first() {
             self.track_start = Some((
@@ -2071,7 +2072,6 @@ impl Engine {
                     }
                 }
             }
-            let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
             let wel_index = assets
                 .texture_names
                 .iter()
