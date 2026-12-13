@@ -469,3 +469,6 @@ renderdoccmd thumb --out=<png> --format=png <capture.rdc>             # 导出�
 
 Z 结论：零售从不剔除背面；我们已把场景与车辆都改为双面绘制（S1 36.5 / S2 36.9 / HUD 45.2 不变，
 但消除了绕序不一致导致的缺面风险）。
+
+
+> 实机取证（内存 dump、RenderDoc 抓帧、窗口抓图）的完整记录见 `docs/LIVE_CAPTURE.md`。

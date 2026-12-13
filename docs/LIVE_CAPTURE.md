@@ -1,0 +1,153 @@
+# 实机取证记录（内存 / Vulkan 抓帧 / 窗口抓图）
+
+> 本文件记录 2026-12 这轮“实机对拍”的全部原始数据与结论，避免丢失。
+> 所有抓取物都在 `build/` 下（gitignore，**不提交游戏数据**）；
+> 只有对拍用的截图副本被收进 `docs/images/reference/`。
+
+## 1. 实机渲染路径
+
+`E:\NFS4\nfs4.ini`：
+
+```ini
+ThrashDriver=vulkan
+```
+
+- 驱动目录 `E:\NFS4\drivers\vulkan\`：
+  - `vulkana.dll`（32 位，用 **Vulkan 1.4** 实现 THRASH 的驱动）；
+  - `shader.vert.spv` / `shader.frag.spv`（驱动自带着色器，暴露
+    `FogColor`、`FogVisibility`、`alphaTestFunc/Reference`、`depthBias`、`screenSize`、`flags`）；
+  - `vulkan.ini`：`AnisotropicFiltering=16`、`AntiAliasing=8`、`Widescreen=1`、
+    `FixedCarLOD=1`、`FixedTrackLOD=1`、`UncappedFPS=1`、`WindowMode=3`。
+- 因为跑在 Vulkan 上，**RenderDoc 可以直接抓帧**。
+
+## 2. 抓帧流程（可复现）
+
+```bash
+# 1) 在游戏目录下用 RenderDoc 启动（会注入 Vulkan 层）
+build/tools/RenderDoc_1.47_64/renderdoccmd.exe capture \
+    -d "E:\NFS4" -c "D:/GitHub/nfs4/build/rdc/cap" "E:\NFS4\nfs4.exe"
+
+# 2) 进比赛后触发抓帧（默认 F12）
+python tools/research/sendkey.py <pid> f12
+
+# 3) 导出帧图（缩略图 = 抓帧当时画面）
+build/tools/RenderDoc_1.47_64/renderdoccmd.exe thumb \
+    --out=build/rdc/thumb.png --format=png build/rdc/race.rdc
+
+# 4) 导出完整调用流（XML，无需 GUI）
+build/tools/RenderDoc_1.47_64/renderdoccmd.exe convert \
+    -f build/rdc/race.rdc -o build/rdc/race.xml -c xml
+```
+
+产物（`build/rdc/`）：
+
+| 文件 | 说明 |
+|---|---|
+| `race.rdc` | 2,723,188 B 抓帧容器（内嵌 275,934 B JPEG 缩略图） |
+| `race.xml` | 2,074,625 B，1,875 个 chunk 的可读调用流 |
+| `thumb.png` | 2048×1152 帧图 |
+
+对拍基准（已收进仓库）：
+
+- `docs/images/reference/uk_chase.jpg` —— 用户实机截图（2730×1536，白色 Diablo）；
+- `docs/images/reference/uk_tunnel_live.png` —— RenderDoc 抓帧画面（隧道出口望向城堡）。
+
+## 3. 抓帧结论（`race.xml`）
+
+| 项 | 值 |
+|---|---|
+| Vulkan 版本 / App | 1.4.0（`ThrashVulkan`） |
+| chunk 总数 | 1,875 |
+| `vkCmdDraw` | **569**（无索引绘制） |
+| 顶点总量 | **16,956**（≈5.6k 三角形） |
+| 单批最大 | 1,206 顶点；最常见 6 顶点（285 次）、12 顶点（123 次） |
+| `vkCmdBindPipeline` | 53；`vkCreateGraphicsPipelines` 8 |
+| viewport/scissor 变更 | 5 / 5 |
+| render pass | 3（主画面 / 后视镜 / HUD） |
+| `vkCmdPushConstants` | 39（60 B，`screenSize`+`flags`+`alphaTestFunc`+`alphaTestReference`+`depthBiasRaw`） |
+| `vkCreateImage` | 79 |
+| 渲染目标 | **3840×2160**（游戏以 4K 渲染再缩到窗口） |
+
+纹理规格（`vkCreateImage`）：
+
+| 尺寸 | 格式 | mip |
+|---|---|---|
+| 1×1 / 8×8 / 16×16 / 32×32 / 64×64 | `R8G8B8A8_UNORM`(37) | 1 |
+| 128×128 | 同上 | 8 |
+| 256×256 | 同上 | 9 |
+| 3840×2160 | 44 / 126 | 1（颜色/深度附件） |
+
+管线状态（8 条，全部一致的关键项）：
+
+| 状态 | 值 | 含义 |
+|---|---|---|
+| `cullMode` | **0** | `VK_CULL_MODE_NONE` —— 零售**从不剔除背面** |
+| `topology` | 3 | `TRIANGLE_LIST` |
+| `frontFace` | 1 | `CLOCKWISE` |
+| `depthCompareOp` | 3 / 7 | `LESS_OR_EQUAL`（场景）/ `ALWAYS`（HUD 类） |
+| 混合因子 | src=6, dst=7 | 常规 alpha 混合 |
+
+> 我们已经据此把场景与车辆都改成双面绘制（提交 `699346a`）。
+
+## 4. 内存取证（`tools/research/memdump.py`）
+
+只读附加（`PROCESS_VM_READ`），按标记（FCE 魔数 `0x00101014`、TGA 头、`car.fce`/`RIVER`/`HILLS`）落盘。
+
+| dump | PID | 区域数 | 含标记 | 资产堆 |
+|---|---|---|---|---|
+| `build/memdump_game` | 9712 | 748 | 308 | `0x2a10000`，67,112,960 B |
+| `build/memdump_game2` | 9712 | 641 | 306 | 同上（内容一致） |
+| `build/memdump_race` | 8248 | 753 | 317 | `0x2a30000`，67,112,960 B |
+
+结论：
+
+- 资产堆里有 **16 个 FCE**，其中玩家车 `car.fce` 为 **1649 三角形 / 1244 顶点**，
+  与磁盘完全一致 —— **模型没有被简化**；
+- `car.fce` 的全部 1649 个三角形 `texture_page` 都是 **0**（只用 `car00.tga`），
+  `car-info` 列出的 100/200/300 只是 VIV 里存在的页；
+- 源文件 `polygonFlags` 是混合位域（46 种取值，1/4/5/9/16/17/2048/…），
+  其中低位 1/2 是**受损变体**，全画会互相重叠（车身“皱褶”的来源）。
+
+### 运行时结构（从 `memdump_race` 解出）
+
+运行时 FCE 结构（如 `0x32feb60`）：`a1[1]` = 运行时三角形数组基址（`0x3346a00`），
+每条 **132 字节**：
+
+```
++0   u32  链接指针
++4   u16  顶点数 = 3
++6   u16  纹理页
++7   u8   flags（例如 0x85 = 0x80 | 0x05；转换规则见下）
++8/12/16  u32 × 3  三个顶点指针（指向 32 字节运行时顶点）
++24  u32  0x10d1（纹理/材质索引）
++32..52   f32 × 6  UV（U0,U1,U2,V0,V1,V2）
++64..76   u32 × 3  每顶点 BGRA 颜色（已含光照）
+```
+
+运行时顶点是 **32 字节屏幕空间 RVX**（与 THRASH ABI 相同）：
+`x, y (像素), z, rhw, color, specular, u, v`。
+例：`pos=(1602.4,1304.2,0.714) rhw=0x3eb7065b color=0xff9b9dbe uv=(0.666,0.947)`。
+
+> 说明零售的车辆着色是**逐顶点烘焙颜色**（我们目前用光照近似）。
+
+### IDA 侧证据（`re/ida/out/pseudocode/fce/`）
+
+- `sub_4EF280`：FCE 装载，校验魔数 `0x101014`，按 `132*nTris + 4*nVerts` 分配；
+- `sub_4EEE40`：FCE → 运行时三角形转换：
+  - 顶点指针 = `runtimeVerts + 32*局部索引`（part 内局部索引 + `partFirstVertIndices`）；
+  - UV 映射 `(32,44) (36,48) (40,52)` —— 与我们解析一致；
+  - `polygonFlags` 低 4 位映射到运行时 4 个布尔位：`4→bit0, 8→bit1, 1→bit2, 2→bit3`。
+
+## 5. 窗口抓图（对照组）
+
+`tools/research/wincap.py <pid> out.png`（`PrintWindow` + `PW_RENDERFULLCONTENT`，
+失败自动回退 BitBlt）——用于快速取任意时刻的实机画面作对照。
+
+## 6. 待办（数据已备好，尚未完成）
+
+1. **RDC 容器解析**：头部已确认（`RDOC` + u32 + 版本 258 + u32 缩略图长度 + JPEG + 命名分节），
+   分节负载是“自定义块头 + zstd”，解析后可导出**每张绑定纹理的像素**与 push constants，
+   与我们的 FSH 解码/alpha 阈值逐位对照；
+2. 用抓帧的 569 个 draw 还原零售的批次构成（HUD / 车 / 场景各多少批），
+   与我们 `NFS4_RENDER_STATS` 的输出逐项对比；
+3. 修复“隧道=混凝土廊道”问题（零售在该处画的是岩土涵洞）。
