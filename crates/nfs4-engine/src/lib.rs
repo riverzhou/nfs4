@@ -1440,9 +1440,17 @@ impl Engine {
             // ring reliance) so every frame gets the same sky.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
+            let top = std::env::var("NFS4_SKY_TOP")
+                .ok()
+                .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                .unwrap_or(0xFF0C_0E1C);
+            let top_end = std::env::var("NFS4_SKY_TOP_END")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(0.08);
             for (y0, y1, col) in [
-                (0.0, 0.08, 0xFF82_8698u32),
-                (0.08, 0.45, 0xFFA3_A6DC),
+                (0.0, top_end, top),
+                (top_end, 0.45, 0xFFA3_A6DC),
                 (0.45, 0.70, 0xFF99_9BAC),
                 (0.68, 1.0, 0xFF97_99AA),
             ] {
@@ -2589,15 +2597,14 @@ impl Engine {
                 scale,
                 if row.player { 0xFFFF_FFFF } else { row.color },
             )?;
-            // Like the reference HUD at race start, rivals show dashes until
-            // real lap times exist; only the player's row is dashes by design.
+            // Retail list: each rival shows its gap to the leader as "+M:SS.ss"
+            // once the race is under way; before that the rows are dashed.
             let early = self.race.time < 5.0;
             let text = if row.player || early {
                 "------------------".to_string()
             } else {
                 let gap = (leader - row.progress).max(0.0) / 42.0;
-                let t = self.race.time + gap;
-                format!("- {}:{:05.2}", (t / 60.0) as u32, t % 60.0)
+                format!("+{}:{:05.2}", (gap / 60.0) as u32, gap % 60.0)
             };
             let tw = self.text_width(&text, scale);
             self.draw_text_bottom(
