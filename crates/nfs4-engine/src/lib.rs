@@ -1425,7 +1425,7 @@ impl Engine {
                 }
             }
             // vulkana-style depth bias for road-marking decals (state 24).
-            let bias = if batch.decal { 8.0 / 32768.0 } else { 0.0 };
+            let bias = if batch.decal { 12.0 / 32768.0 } else { 0.0 };
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::DEPTH_BIAS, bias);
             if batch.alpha_test {
@@ -3786,7 +3786,7 @@ fn add_road_markings(
                 b - right * half,
             ] {
                 mesh.vertices.push(SceneVertex {
-                    position: pos + glam::Vec3::Y * 0.08,
+                    position: pos + glam::Vec3::Y * 0.12,
                     normal: glam::Vec3::Y,
                     uv: [0.5, 0.5],
                     color,
@@ -3806,8 +3806,10 @@ fn add_road_markings(
         let r = glam::Vec3::from_array(vroad[i].right);
         let rn = (r0 + r).normalize_or_zero();
         let w = vroad[i].right_wall.max(2.0);
-        // Reference: no left edge line; one yellow solid on the right edge.
-        let yoff = -(w - 0.35).max(2.4);
+        // Reference: white solid on the left edge, yellow solid on the right.
+        let _ = w;
+        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, 0xFFFF_FFFF);
+        let yoff = -3.5f32;
         quad(mesh, a + r0 * yoff, b + r * yoff, rn, 0xFFFF_FF00);
         let dash = (arc[i] % 9.0) < 4.0;
         if dash {
