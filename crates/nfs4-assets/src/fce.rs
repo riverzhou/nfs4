@@ -29,6 +29,9 @@ pub struct FceTriangle {
     /// Absolute vertex indices (already offset by the part base).
     pub v: [u32; 3],
     pub uv: [[f32; 2]; 3],
+    /// Alternate UV layout (interleaved U,V per corner), kept for comparison
+    /// with the documented U0,U1,U2,V0,V1,V2 packing.
+    pub uv_interleaved: [[f32; 2]; 3],
     pub flags: u32,
 }
 
@@ -148,6 +151,11 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
             [f32_at(bytes, o + 36)?, f32_at(bytes, o + 48)?],
             [f32_at(bytes, o + 40)?, f32_at(bytes, o + 52)?],
         ];
+        let uv_interleaved = [
+            [f32_at(bytes, o + 32)?, f32_at(bytes, o + 36)?],
+            [f32_at(bytes, o + 40)?, f32_at(bytes, o + 44)?],
+            [f32_at(bytes, o + 48)?, f32_at(bytes, o + 52)?],
+        ];
         let v = [base + local[0], base + local[1], base + local[2]];
         if v.iter().any(|&i| i as usize >= vertices.len()) {
             return Err(AssetError::BadValue("FCE vertex index"));
@@ -156,6 +164,7 @@ pub fn parse(bytes: &[u8]) -> Result<Fce, AssetError> {
             texture_page,
             v,
             uv,
+            uv_interleaved,
             flags,
         });
     }

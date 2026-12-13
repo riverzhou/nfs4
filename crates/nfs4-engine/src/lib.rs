@@ -1817,8 +1817,8 @@ impl Engine {
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
-            // Car meshes ship mixed winding: culling drops whole panels (the body
-            // then reads as a flat box). Render them double-sided.
+            // Car meshes ship mixed winding and overlapping damage variants:
+            // culling drops whole panels, so draw the car double-sided.
             self.thrash.state.cull = false;
             let skip_batch = std::env::var("NFS4_SKIP_CAR_BATCH")
                 .ok()
@@ -1832,7 +1832,7 @@ impl Engine {
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
             }
-            self.thrash.state.cull = false;
+            self.thrash.state.cull = true;
             // Tail lights: three nested opaque quads per lamp (dark rim, red
             // body, bright core) so they read as glowing brake lights without
             // switching the blend state.
@@ -3321,8 +3321,32 @@ impl Engine {
         let page_filter = std::env::var("NFS4_CAR_PAGE")
             .ok()
             .and_then(|v| v.parse::<u32>().ok());
+        // FCE ships overlapping damage variants in the same triangle table;
+        // drawing them all produces seams. The pristine set is bit 0.
+        if std::env::var("NFS4_CAR_FLAG_DUMP").is_ok() {
+            let mut counts = std::collections::BTreeMap::new();
+            for t in &car.fce.triangles {
+                *counts.entry(t.flags).or_insert(0usize) += 1;
+            }
+            log::info!("car flags: {counts:?}");
+            let pages: std::collections::BTreeMap<u32, usize> =
+                car.fce
+                    .triangles
+                    .iter()
+                    .fold(Default::default(), |mut m, t| {
+                        *m.entry(t.texture_page).or_insert(0) += 1;
+                        m
+                    });
+            log::info!("car pages: {pages:?}");
+        }
+        let flag_filter = std::env::var("NFS4_CAR_FLAGS")
+            .ok()
+            .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok());
         for tri in &car.fce.triangles {
             if page_filter.is_some_and(|p| p != tri.texture_page) {
+                continue;
+            }
+            if flag_filter.is_some_and(|f| tri.flags & f == 0) {
                 continue;
             }
             let key = format!("car:{}", tri.texture_page);
@@ -3346,8 +3370,15 @@ impl Engine {
                 .get(vi0)
                 .map(|n| glam::Vec3::from_array(*n))
                 .filter(|n| n.length_squared() > 0.5);
+            // Orient the triangle so its winding agrees with the authored
+            // normal, then back-face culling stays correct and no interior
+            // panel shows through.
+            let oriented = match supplied {
+                Some(n) if normal.dot(n) < 0.0 => [tri.v[0], tri.v[2], tri.v[1]],
+                _ => tri.v,
+            };
             let base = mesh.vertices.len() as u32;
-            for (i, &vi) in tri.v.iter().enumerate() {
+            for (i, &vi) in oriented.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
                     position: glam::Vec3::from_array(car.fce.vertices[vi as usize]),
                     normal: if std::env::var("NFS4_FLAT_NORMALS").is_ok() {
@@ -3357,6 +3388,10 @@ impl Engine {
                     },
                     uv: if std::env::var("NFS4_CAR_FLIP_V").is_ok() {
                         [tri.uv[i][0], 1.0 - tri.uv[i][1]]
+                    } else if std::env::var("NFS4_CAR_UV_SWAP").is_ok() {
+                        [tri.uv[i][1], tri.uv[i][0]]
+                    } else if std::env::var("NFS4_CAR_UV_INTER").is_ok() {
+                        tri.uv_interleaved[i]
                     } else {
                         tri.uv[i]
                     },
