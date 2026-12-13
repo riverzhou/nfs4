@@ -86,9 +86,9 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
 | 实机取证 | ✅ | RenderDoc 抓帧（569 draw/16,956 顶点、全管线 `cull=NONE`、RGBA8+mip、4K 目标）+ 只读内存 dump（车模型与磁盘一致、132 B 运行时三角形布局）+ 窗口抓图；详见 `docs/LIVE_CAPTURE.md` |
-| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素：S1 39.1、S2 38.3、HUD 50.8；HUD 已按 4:3 画布重排、表盘程序化、动态车牌；参考地点无法在 HILLS 定位（证据见 FINAL_REPORT） |
+| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素（0–255 平均绝对差）：**S1 33.7、S2 26.2、HUD 29.3**（960 口径 33.8 / 26.3 / 29.4）；机位由全赛道扫描 + 构图硬约束选出（黄线方向、暗拱顶、镜内画面），HUD 字号按参考实测比例 0.0164×画面高统一；差异图见 `docs/images/triptych_*.png`，未完成项见 `docs/FINAL_REPORT.md` 第 9–11 节 |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
-| 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、75 tests、selftest、verify、`verify_platform.sh` 全绿 |
+| 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、76 tests、selftest、verify、`verify_platform.sh` 全绿 |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | B911 完整车身/车轮/涂装正确渲染（UV 修复，1,818 三角形）；损伤/LOD/多涂装/内饰细节待接 |
