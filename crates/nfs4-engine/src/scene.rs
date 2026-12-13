@@ -171,6 +171,8 @@ pub struct Lighting {
     pub sun_color: [f32; 3],
     /// Ambient floor in `[0, 1]`.
     pub ambient: f32,
+    /// Ambient tint (sky bounce); white = neutral.
+    pub ambient_color: [f32; 3],
     /// Ignore baked vertex shading (used inside tunnels so rock faces read
     /// uniformly instead of following the outdoor lightmap).
     pub flat: bool,
@@ -184,8 +186,9 @@ impl Lighting {
         let lambert = normal.normalize_or_zero().dot(self.sun).max(0.0);
         let factor = (self.ambient + (1.0 - self.ambient) * lambert).clamp(0.0, 1.0);
         let mut out = [0.0f32; 3];
-        for (o, c) in out.iter_mut().zip(self.sun_color.iter()) {
-            *o = factor * (1.0 + (c - 1.0) * 0.35);
+        for (i, o) in out.iter_mut().enumerate() {
+            let c = self.sun_color[i];
+            *o = factor * (1.0 + (c - 1.0) * 0.35) * self.ambient_color[i];
         }
         if self.tunnel {
             let n = normal.normalize_or_zero();
@@ -454,6 +457,7 @@ mod lighting_tests {
             sun: Vec3::Y,
             sun_color: [1.0; 3],
             ambient: 0.3,
+            ambient_color: [1.0; 3],
             flat: false,
             tunnel: false,
         };

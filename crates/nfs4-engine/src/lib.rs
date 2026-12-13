@@ -1745,6 +1745,20 @@ impl Engine {
                 // validated direction stays in use (data kept for later).
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
+                // Sky bounce: tint the ambient towards the authored sky bottom so
+                // shaded banks read cooler, as in the references.
+                ambient_color: {
+                    let t: f32 = std::env::var("NFS4_AMB_TINT")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0.3);
+                    let b = env.sky_bottom;
+                    [
+                        1.0 + (b[0] as f32 / 255.0 - 1.0) * t,
+                        1.0 + (b[1] as f32 / 255.0 - 1.0) * t,
+                        1.0 + (b[2] as f32 / 255.0 - 1.0) * t,
+                    ]
+                },
                 sun_color: {
                     let k: f32 = std::env::var("NFS4_SUN_K")
                         .ok()

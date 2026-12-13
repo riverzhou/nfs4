@@ -76,6 +76,10 @@ pub struct RenderConfig {
     /// Override the sun-glare setting from config.dat (None = use the save).
     #[serde(default)]
     pub lens_flare: Option<bool>,
+    /// Sky-bounce tint applied to the ambient term (0 = neutral, 1 = fully the
+    /// authored sky-bottom colour). 0.3 is the value validated against the refs.
+    #[serde(default)]
+    pub ambient_tint: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -244,6 +248,7 @@ impl Default for RenderConfig {
             live_mirror: true,
             widescreen: Some(true),
             lens_flare: None,
+            ambient_tint: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

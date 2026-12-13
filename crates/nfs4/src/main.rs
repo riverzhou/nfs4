@@ -229,6 +229,9 @@ fn main() -> Result<()> {
     if let Some(lf) = cfg.render.lens_flare {
         engine.set_lens_flare(lf);
     }
+    if let Some(t) = cfg.render.ambient_tint {
+        unsafe { std::env::set_var("NFS4_AMB_TINT", format!("{t}")) };
+    }
     if cfg.debug.static_cam.is_some() || cfg.debug.skip_countdown {
         engine.skip_countdown();
     }
