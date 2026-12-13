@@ -1,0 +1,18 @@
+# Native 4K reproduction of the uk_road pose (no upscaling).
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+render:
+  cull_distance: 600.0
+  live_mirror: true
+  fog_start: 40.0
+  fog_end: 450.0
+debug:
+  # The uk_road reference looks along the start straight towards the stone
+  # gateway, i.e. opposite to the VRoad sample direction; this pose reproduces
+  # that framing (gate ahead, railings both sides, grass banks).
+  hide_car: true
+  hide_opponents: true
+  race_time_s: 25.29
+  best_lap_s: 93.84
+  static_cam: [1.17, 1.29, 0.31, -2.216, -0.04, 62.0]

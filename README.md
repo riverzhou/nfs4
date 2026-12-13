@@ -349,6 +349,18 @@ nfs4-tools verify E:/NFS4                        1,279 files, all parsers OK
 re/ida/out                                       7 JSON exports, 6,369 functions, 80 Hex-Rays seeds
 ```
 
+### 原生 4K（不做缩放）
+
+渲染分辨率就是交换链分辨率：`--width 3840 --height 2160` 时整条链路（几何、MSAA、HUD 布局、
+后视镜、表盘）都按 4K 原生绘制，HUD 以画面比例定位，因此 1080p/1440p/4K 布局一致。
+
+```bash
+cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160     --frames 2 --screenshot build/4k.png
+```
+
+参考机位在 4K 下的实测：S1 **36.2**（1080p 为 36.5）、S2 36.7，说明分辨率越高越接近参考
+（MSAA 4× + 原生像素密度）。可用的 4K 配置：`configs/4k_road.yaml`、`configs/4k.yaml`。
+
 ### 静态渲染专项（HILLS = Celtic Ruins）
 
 固定机位：`configs/s1_road.yaml`（公路）、`configs/s2_tunnel.yaml`（拱桥）。

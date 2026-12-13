@@ -1,0 +1,18 @@
+# Native 4K (3840x2160) showcase: no upscaling, HUD scales as a fraction of the
+# frame so the layout matches the 1080p/1440p HUD exactly.
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+render:
+  hud_layout: HUD1
+  live_mirror: true
+  fog_start: 40.0
+  fog_end: 450.0
+  sun_scale: 0.4
+  max_detail: true
+  cull_distance: 600.0
+debug:
+  hide_opponents: true
+  skip_countdown: true
+  race_time_s: 25.29
+  best_lap_s: 93.84
