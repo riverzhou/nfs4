@@ -2577,10 +2577,11 @@ impl Engine {
                 [1.0; 4],
             )?;
             if major {
-                let txt = format!("{}", (vmin + (vmax - vmin) * t).round() as i32);
+                let v = vmin + (vmax - vmin) * t;
+                let txt = format!("{}", v.round() as i32);
                 let tw = self.text_width(&txt, label_scale);
-                let tx = cx + a.cos() * r * 0.62 - tw * 0.5;
-                let ty = cy + a.sin() * r * 0.62 + self.text_height(label_scale) * 0.5;
+                let tx = cx + a.cos() * r * 0.72 - tw * 0.5;
+                let ty = cy + a.sin() * r * 0.72 + self.text_height(label_scale) * 0.5;
                 self.draw_text_bottom(&txt, tx, ty, label_scale, 0xFFE8_E8E8)?;
             }
         }
