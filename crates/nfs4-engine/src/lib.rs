@@ -3632,9 +3632,12 @@ impl Engine {
         self.thrash
             .set_point_filter(std::env::var("NFS4_TEXT_POINT").is_ok());
         for (text, x, bottom, s, color) in texts {
-            // Faux-bold with a 1 px dark outline, like the retail HUD glyphs.
-            for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-                self.draw_text_bottom(&text, x + dx, bottom + dy, s, 0xE000_0000)?;
+            // Faux-bold with a 1 px dark outline, like the retail HUD glyphs
+            // (NFS4_NO_TEXT_OUTLINE=1 for A/B comparison).
+            if std::env::var("NFS4_NO_TEXT_OUTLINE").is_err() {
+                for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    self.draw_text_bottom(&text, x + dx, bottom + dy, s, 0xE000_0000)?;
+                }
             }
             self.draw_text_bottom(&text, x, bottom, s, color)?;
         }

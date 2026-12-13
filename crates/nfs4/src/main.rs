@@ -212,6 +212,8 @@ fn main() -> Result<()> {
     }
     engine.set_audio_rate(cfg.audio.sample_rate);
     engine.show_hud = hud;
+    // Applied again after SAVEDATA/config.dat is loaded (below), otherwise the
+    // player's saved settings would override the YAML for captures.
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
@@ -332,6 +334,9 @@ fn main() -> Result<()> {
         }
         None => log::info!("config.dat not loaded"),
     }
+    // The saved settings carry their own fog/HUD flags; YAML wins for captures so a
+    // reference config is reproducible regardless of the player's save.
+    engine.set_environment(cfg.render.fog, cfg.render.sky);
 
     if std::env::var("NFS4_PAUSE_TEST").is_ok() {
         if let Some(data) = &data {
