@@ -1546,14 +1546,55 @@ impl Engine {
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(0.08);
-            for (y0, y1, col) in [
-                (0.0, top_end, top),
+            let bands = [
+                (0.0f32, top_end, top),
                 (top_end, 0.45, sky2),
                 (0.45, 0.70, sky3),
-                (0.68, 1.0, sky4),
-            ] {
-                self.thrash
-                    .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
+                (0.70, 1.0, sky4),
+            ];
+            // The reference sky is one continuous vertical gradient, so each band is
+            // optionally subdivided and blended into the next (NFS4_SKY_STEPS, 1 = flat).
+            let steps: u32 = std::env::var("NFS4_SKY_STEPS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1u32)
+                .max(1);
+            let lerp = |a: u32, b: u32, t: f32| -> u32 {
+                let ch = |c: u32, sh: u32| ((c >> sh) & 0xFF) as f32;
+                let mix = |sh: u32| -> u32 {
+                    let v = ch(a, sh) * (1.0 - t) + ch(b, sh) * t;
+                    (v.clamp(0.0, 255.0) as u32) << sh
+                };
+                mix(24) | mix(16) | mix(8) | mix(0)
+            };
+            for (i, (y0, y1, col)) in bands.iter().enumerate() {
+                if steps == 1 {
+                    self.thrash.draw_quad(
+                        0.0,
+                        lh * y0,
+                        lw,
+                        lh * (y1 - y0),
+                        [0.0; 4],
+                        *col,
+                        [1.0; 4],
+                    )?;
+                    continue;
+                }
+                let next = bands.get(i + 1).map(|b| b.2).unwrap_or(*col);
+                for k in 0..steps {
+                    let t0 = k as f32 / steps as f32;
+                    let t1 = (k + 1) as f32 / steps as f32;
+                    let c = lerp(*col, next, t1);
+                    self.thrash.draw_quad(
+                        0.0,
+                        lh * (y0 + (y1 - y0) * t0),
+                        lw,
+                        lh * (y1 - y0) * (t1 - t0),
+                        [0.0; 4],
+                        c,
+                        [1.0; 4],
+                    )?;
+                }
             }
             if let Some(cloud) = self.cloud_texture {
                 self.thrash.set_texture(Some(cloud));
