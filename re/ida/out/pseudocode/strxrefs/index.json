@@ -1,0 +1,14 @@
+[
+ {
+  "target": "0x5928f2",
+  "func": "0x438790",
+  "name": "sub_438790",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\strxrefs\\f_00438790.c"
+ },
+ {
+  "target": "0x5928e4",
+  "func": "0x438790",
+  "name": "sub_438790",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\strxrefs\\f_00438790.c"
+ }
+]
