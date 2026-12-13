@@ -2575,6 +2575,12 @@ impl Engine {
             if *pos_name == "Map" {
                 continue;
             }
+            // Dial sprites are square artwork: draw them square (anchored at the
+            // right edge) instead of stretching them into the HUD rect.
+            let dial = matches!(
+                *pos_name,
+                "Speedometer" | "Tachometer" | "BigSpeedometer" | "BigTachometer"
+            );
             let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
                 continue;
             };
@@ -2629,7 +2635,19 @@ impl Engine {
                 )?;
                 continue;
             }
-            if angle.abs() > 1e-4 {
+            if dial {
+                let size = (item.height * h * mscale).max(40.0);
+                let dx = item.x * w * mscale + item.width * w * mscale - size;
+                self.thrash.draw_quad(
+                    dx,
+                    item.y * h * mscale,
+                    size,
+                    size,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+            } else if angle.abs() > 1e-4 {
                 self.thrash.draw_quad_rotated(
                     item.x * w,
                     item.y * h,
