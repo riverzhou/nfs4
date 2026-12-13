@@ -1044,3 +1044,32 @@ chunk 4 在 `lod_far` 以外跳过；其余细节层（6/7/9）始终绘制。
 | 已知待办 | 路面接缝（纹理边缘不无缝，需 mirrored 采样或专用 sampler）、chunk 6 细节层、每像素光照 |
 
 指标：S1 39.6 → **39.5**、S2 39.5、HUD 48.8。
+
+## FCE → 运行时三角形转换（IDA `sub_4EEE40`，0x4EEE40）
+
+反编译确认（4.50）：
+
+```c
+v3 = &runtimeVerts[8 * partFirstVert[i]] + base;      // 运行时顶点，stride 32 字节（THRASH Rvx）
+v2 = &srcTris[14 * partFirstTri[i]] + srcBase;        // 源三角形，stride 56 字节
+v6 = runtimeTris + 132 * partFirstTri[i];             // 运行时三角形，stride 132 字节
+for each tri:
+  *(u32*)(v6+8/12/16) = v3 + 32 * src_v[0..2];        // 三个顶点指针（part 内局部索引）
+  *(u16*)(v6+4) = 3;                                  // 顶点数
+  uv(0..5) = src(+32,+44, +36,+48, +40,+52);          // U0,U1,U2 然后 V0,V1,V2 —— 与现有解析一致
+  *(u16*)(v6+6) = *(u16*)v2;                          // 纹理页
+  runtime_flags = 0;
+  if (src_flags & 4) runtime_flags |= 1;
+  if (src_flags & 8) runtime_flags |= 2;
+  if (src_flags & 1) runtime_flags |= 4;
+  if (src_flags & 2) runtime_flags |= 8;
+```
+
+要点：
+
+- **UV 布局确认**：我们 `fce.rs` 的 `[U@32,U@36,U@40] × [V@44,V@48,V@52]` 正确；
+- **顶点索引**是 part 内局部索引（`partFirstVertIndices[part] + v[i]`），与现有实现一致；
+- **`polygonFlags` 的低 4 位是 4 个独立布尔位**（不是“损伤态编号”），按 4↔bit0、8↔bit1、1↔bit2、2↔bit3 映射到运行时标志；
+  高位（0x10/0x1000…）在此函数里**不参与转换**，属其它系统；
+- 因此“把全部三角形一起画”本身没错——近看出现裂缝/粉片的更可能原因是
+  **共面三角形 z-fighting / 双面绘制**，而不是重复几何。

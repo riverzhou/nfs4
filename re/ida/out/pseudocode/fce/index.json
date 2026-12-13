@@ -1,0 +1,14 @@
+[
+ {
+  "ea": "0x4eee40",
+  "name": "sub_4EEE40",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004eee40.c",
+  "lines": 49
+ },
+ {
+  "ea": "0x4ef080",
+  "name": "sub_4EF080",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004ef080.c",
+  "lines": 10
+ }
+]

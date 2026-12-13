@@ -1,0 +1,34 @@
+[
+ {
+  "hits": [
+   "0x4ef057",
+   "0x4ef299",
+   "0x4ef057",
+   "0x4ef299"
+  ]
+ },
+ {
+  "hit": "0x4ef057",
+  "func": "0x4ef040",
+  "name": "sub_4EF040",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004ef040.c"
+ },
+ {
+  "hit": "0x4ef299",
+  "func": "0x4ef280",
+  "name": "sub_4EF280",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004ef280.c"
+ },
+ {
+  "hit": "0x4ef057",
+  "func": "0x4ef040",
+  "name": "sub_4EF040",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004ef040.c"
+ },
+ {
+  "hit": "0x4ef299",
+  "func": "0x4ef280",
+  "name": "sub_4EF280",
+  "file": "D:\\GitHub\\nfs4\\re\\ida\\out\\pseudocode\\fce\\f_004ef280.c"
+ }
+]
