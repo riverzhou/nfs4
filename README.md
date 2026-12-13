@@ -85,9 +85,9 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道调试 | ✅ | `debug.start_s` 可把车/相机放到 VRoad 任意弧长位置，便于逐段核对（`NFS4_TRACK_CHUNKS` 可过滤 chunk） |
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
-| 参考图验收 | 🟡 部分 | 196/200：R1/R2/H1/T3 ✅；R3–R6/T1/T2/T4/H2/H4/H5 🟡；后视镜已实时重绘（无独立深度/无对手阴影）；详见 REFERENCE_ACCEPTANCE |
+| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素：S1 39.1、S2 38.3、HUD 50.8；HUD 已按 4:3 画布重排、表盘程序化、动态车牌；参考地点无法在 HILLS 定位（证据见 FINAL_REPORT） |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
-| 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`（0 warning）、61 tests、selftest、verify 全绿；CI 已加入 clippy |
+| 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、75 tests、selftest、verify、`verify_platform.sh` 全绿 |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | B911 完整车身/车轮/涂装正确渲染（UV 修复，1,818 三角形）；损伤/LOD/多涂装/内饰细节待接 |
@@ -355,15 +355,23 @@ re/ida/out                                       7 JSON exports, 6,369 functions
 
 | 区域（960×540 均值） | 参考 | 当前 |
 |---|---|---|
-| 天空 | 171/171/186 | 174/179/191 |
-| 中景 | 84/89/97 | 86/88/87 |
-| 路面 | 70/72/86 | 66/65/80 |
+| 天空 | 171/171/186 | 173/178/191 |
+| 中景 | 84/89/97 | 85/87/85 |
+| 路面 | 70/72/86 | 66/65/80（已改为 5 m×8 m 平铺，见 VISUAL_GAPS） |
 | 隧道内路面 | 52/50/52 | 46/35/34 |
 
-已对齐：画幅/机位、天空（色带 + 原版 CH 云纹理）、中景/路面色调、三条标线（左白/中虚/右黄）、
-尾灯自发光 + 光晕、车底阴影、HUD POSITION/LAP/TIME、后视镜比例与黑框、拱下补光。
-数据限制未复现：岩石明洞（HILLS 为混凝土拱桥）、木栏（仅白色 `FNC1`）、成排树、
-石墙材质、车牌（已移除）。
+| 机位 | 960×540 | 原生 2730×1536 |
+|---|---|---|
+| S1 `configs/s1_road.yaml` | 38.8 | 39.1 |
+| S2 `configs/s2_tunnel.yaml` | 38.0 | 38.3 |
+| HUD `configs/hud_start.yaml` | 50.4 | 50.8 |
+
+已对齐：画幅/机位、天空色带 + CLD 云纹理、中景/路面色调、两侧黄实线 + 中央白虚线、
+尾灯自发光 + 光晕、车底阴影、动态车牌（玩家名）、HUD 全面板 4:3 锚定布局、
+程序化双单位表盘、名次列表配色、后视镜位置比例、4× MSAA、全几何层 + 20 km 剔除。
+
+仍未复现（数据/定位限制，证据见 `docs/FINAL_REPORT.md`）：参考图所在的赛道地点
+（树列 + 白栅栏 + 石墙 + 城堡门楼）、两张参考朝向相反导致的单侧黄线取舍。
 
 本机为 Windows；macOS 26 + KosmicKrisp 与 Ubuntu 26.04 + lavapipe 的 CI 配置已就绪，
 但尚未在真实机器/CI 上跑过，状态矩阵中仍标为“待实机验证”。玩法层（物理、AI、菜单、
