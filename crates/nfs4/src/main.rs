@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if let Some(g) = cfg.render.hud_gamma {
+        unsafe { std::env::set_var("NFS4_HUD_GAMMA", format!("{g}")) };
+    }
     if let Some(k) = cfg.render.texture_contrast {
         unsafe { std::env::set_var("NFS4_TEX_CONTRAST", format!("{k}")) };
     }

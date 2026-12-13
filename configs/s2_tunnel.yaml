@@ -2,6 +2,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # uk_tunnel was captured with a darker in-game gamma
+  hud_gamma: 0.68
   # TR.INI region 0 centre density (90) mapped through the documented 1/20000
   # unit conversion: the reference tunnel sits in the dense-fog band, and this is
   # the authored density at its peak rather than a fitted constant.

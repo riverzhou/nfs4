@@ -3405,6 +3405,16 @@ impl Engine {
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
+        // HUD art is already display-ready: the scene gamma would brighten it away
+        // from the reference panels (A/B via NFS4_HUD_GAMMA).
+        let hud_gamma = std::env::var("NFS4_HUD_GAMMA")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            // HUD art is authored display-ready: the scene gamma (0.68) brightens
+            // the panels away from the references (A/B: engine 33.2 -> 22.7).
+            .unwrap_or(1.0);
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, hud_gamma.to_bits());
         // Retail upscales its tiny HUD sprites with point sampling.
         self.thrash.set_point_filter(true);
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
@@ -3913,6 +3923,8 @@ impl Engine {
             self.draw_text_bottom(&text, x, bottom, s, color)?;
         }
         self.thrash.state.depth_test = true;
+        self.thrash
+            .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
 
         self.thrash.set_point_filter(true);
         // Procedural dials (opt-in; still being calibrated against the retail art).

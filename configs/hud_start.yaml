@@ -2,6 +2,7 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  hud_gamma: 1.0
   # Displayed sky should equal the authored TR.INI colour (gamma pre-compensated).
   sky_precompensate: true
   letterbox: [0.055, 0.056]

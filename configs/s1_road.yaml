@@ -2,6 +2,7 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  hud_gamma: 1.0
   # The 0.68 output gamma flattens ground texture contrast; restore it for this
   # (sunlit, low-haze) shot so the grass reads like the reference.
   texture_contrast: 1.6

@@ -96,6 +96,11 @@ pub struct RenderConfig {
     /// the flattening of the output gamma. `None` = untouched.
     #[serde(default)]
     pub texture_contrast: Option<f32>,
+    /// Gamma used for the HUD panels (their art is authored display-ready). The
+    /// reference screenshots were captured with different in-game gamma settings,
+    /// so this is per config; default 1.0.
+    #[serde(default)]
+    pub hud_gamma: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -269,6 +274,7 @@ impl Default for RenderConfig {
             sky_mode: None,
             sky_precompensate: None,
             texture_contrast: None,
+            hud_gamma: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,
