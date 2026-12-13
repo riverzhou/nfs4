@@ -338,6 +338,7 @@ pub struct Engine {
     fog_mode: crate::scene::FogMode,
     fog_density: f32,
     fog_start: f32,
+    sun_scale: f32,
     fog_end: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
@@ -390,6 +391,7 @@ impl Engine {
             pending_rect: None,
             pending_rect_top: None,
             sky: None,
+            sun_scale: 1.0,
 
             hud: None,
             hud_layout: "HUD1".into(),
@@ -1594,7 +1596,10 @@ impl Engine {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
                 sun_color: {
-                    let k = 1.0;
+                    let k: f32 = std::env::var("NFS4_SUN_K")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(self.sun_scale);
                     [
                         env.sun_color[0] as f32 / 255.0 * k,
                         env.sun_color[1] as f32 / 255.0 * k,
@@ -1793,7 +1798,16 @@ impl Engine {
                             - (model * v.position.extend(1.0)).truncate())
                         .normalize_or_zero();
                         let half = (l.sun + view).normalize_or_zero();
-                        let spec = wn.normalize_or_zero().dot(half).max(0.0).powf(12.0) * 1.4;
+                        let strength = std::env::var("NFS4_CAR_SPEC")
+                            .ok()
+                            .and_then(|v| v.parse::<f32>().ok())
+                            .unwrap_or(1.4);
+                        let exponent = std::env::var("NFS4_CAR_SPEC_POW")
+                            .ok()
+                            .and_then(|v| v.parse::<f32>().ok())
+                            .unwrap_or(12.0);
+                        let spec =
+                            wn.normalize_or_zero().dot(half).max(0.0).powf(exponent) * strength;
                         let add = (spec * 255.0) as u32;
                         let ch = |sh: u32| ((base >> sh) & 0xFF).saturating_add(add).min(255);
                         (base & 0xFF00_0000) | (ch(16) << 16) | (ch(8) << 8) | ch(0)
@@ -3540,6 +3554,11 @@ impl Engine {
 
     /// Toggle the environment layers (YAML `render.sky` / `render.fog`).
     /// Fog falloff mode and exponential density (YAML `render.fog_mode`).
+    /// Multiply the track's sun intensity (overcast look for the references).
+    pub fn set_sun_scale(&mut self, scale: f32) {
+        self.sun_scale = scale.max(0.0);
+    }
+
     pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);

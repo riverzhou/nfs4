@@ -2,6 +2,7 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  sun_scale: 0.2
   live_mirror: true
   fog_start: 40.0
   fog_end: 450.0

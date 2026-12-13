@@ -78,6 +78,10 @@ pub struct RenderConfig {
     /// Draw every FRD geometry layer at every distance (highest visual standard,
     /// no LOD band culling).
     pub max_detail: bool,
+    /// Sun intensity multiplier (1.0 = the track's own value). Lower values make
+    /// the scene read like the overcast reference shots.
+    #[serde(default)]
+    pub sun_scale: Option<f32>,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -216,6 +220,7 @@ impl Default for RenderConfig {
             widescreen: Some(true),
             cull_distance: 20000.0,
             max_detail: true,
+            sun_scale: None,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,
