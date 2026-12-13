@@ -3941,6 +3941,16 @@ impl Engine {
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(0.24);
         if procedural_dials {
+            // Dial art is display-ready like the rest of the HUD; A/B via
+            // NFS4_DIAL_GAMMA (default: the HUD panel gamma).
+            let dg = std::env::var("NFS4_DIAL_GAMMA")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                // Dial art is display-ready too (A/B: dial region improves on all
+                // three references at 1.0).
+                .unwrap_or(1.0);
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::GAMMA, dg.to_bits());
             // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
             // tacho (901,394) r33.
             // Measured from the retail 16:9 frame (uk_chase): speedo centre
@@ -3953,6 +3963,9 @@ impl Engine {
             let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260 * dscale);
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
+            // Restore so the remaining HUD/2D passes keep their own gamma.
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
             // Gear indicator: a dark disc with the white gear digit (retail style).
             let (gx, gy, gr) = (tcx + tr * 1.35, tcy + tr * 0.85, tr * 0.62);
             self.thrash.set_texture(None);
