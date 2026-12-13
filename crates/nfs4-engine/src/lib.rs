@@ -1298,8 +1298,8 @@ impl Engine {
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
             for (y0, y1, col) in [
-                (0.0, 0.08, 0xFF8C_8EA0u32),
-                (0.08, 0.45, 0xFFA6_A8B6),
+                (0.0, 0.08, 0xFF98_9AAAu32),
+                (0.08, 0.45, 0xFFAE_B0BE),
                 (0.45, 0.70, 0xFFA3_A5B4),
                 (0.68, 1.0, 0xFFA1_A3B2),
             ] {
@@ -1311,9 +1311,9 @@ impl Engine {
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
             for (x0, y0, w, h, col, a) in [
-                (0.00, 0.005, 0.30, 0.045, 0xFF7A_8092u32, 0x40),
-                (0.22, 0.020, 0.26, 0.035, 0xFF84_8A9C, 0x38),
-                (0.42, 0.008, 0.24, 0.040, 0xFF8C_92A6, 0x32),
+                (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
+                (0.22, 0.020, 0.26, 0.035, 0xFF8E_94A6, 0x24),
+                (0.42, 0.008, 0.24, 0.040, 0xFF94_9AAE, 0x20),
                 (0.62, 0.028, 0.30, 0.038, 0xFF7E_8496, 0x3C),
                 (0.08, 0.060, 0.34, 0.030, 0xFF92_98AA, 0x2C),
                 (0.36, 0.072, 0.30, 0.026, 0xFF9A_A0B2, 0x26),
