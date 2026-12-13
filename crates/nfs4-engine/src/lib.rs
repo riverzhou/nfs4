@@ -2211,13 +2211,24 @@ impl Engine {
             color: u32,
             player: bool,
         }
+        // Reference list palette: red / white / yellow / blue / grey mix rather
+        // than one colour per car class.
+        const LIST_COLORS: [u32; 6] = [
+            0xFFFF_6060,
+            0xFFFF_FFFF,
+            0xFFFF_FF60,
+            0xFF80_80FF,
+            0xFFB8_B8B8,
+            0xFFFF_D060,
+        ];
         let mut rows: Vec<Row> = self
             .rivals
             .iter()
-            .map(|r| Row {
+            .enumerate()
+            .map(|(i, r)| Row {
                 name: r.name.clone(),
                 progress: r.laps as f32 * total + if r.finished { 0.0 } else { r.s },
-                color: r.tint,
+                color: LIST_COLORS[i % LIST_COLORS.len()],
                 player: false,
             })
             .collect();
