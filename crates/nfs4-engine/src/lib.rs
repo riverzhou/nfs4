@@ -3058,7 +3058,7 @@ impl Engine {
                 self.thrash
                     .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xF01A_2440, [1.0; 4])?;
                 let grid = 0xFF02_5004;
-                let step = 4.0f32;
+                let step = 8.0f32;
                 let mut gx = mp_x + step;
                 while gx < mp_x + mp_w {
                     self.thrash

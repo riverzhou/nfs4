@@ -1,0 +1,16 @@
+# HUD comparison at the RenderDoc capture's resolution (2048x1152, 16:9).
+# The scene differs (different track position); compare HUD regions only:
+#   map/LAP, TIME, engine, position list, dials.
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+render:
+  hud_layout: HUD1
+  live_mirror: true
+  sun_scale: 0.4
+  cull_distance: 600.0
+debug:
+  hide_opponents: true
+  skip_countdown: true
+  race_time_s: 36.82
+  best_lap_s: 93.84
