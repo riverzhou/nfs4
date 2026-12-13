@@ -1463,14 +1463,14 @@ impl Engine {
                 sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
                     .normalize_or_zero(),
                 sun_color: {
-                    let k = if self.inside_tunnel() { 0.15 } else { 1.0 };
+                    let k = 1.0;
                     [
                         env.sun_color[0] as f32 / 255.0 * k,
                         env.sun_color[1] as f32 / 255.0 * k,
                         env.sun_color[2] as f32 / 255.0 * k,
                     ]
                 },
-                ambient: if self.inside_tunnel() { 0.85 } else { 0.75 },
+                ambient: if self.inside_tunnel() { 1.0 } else { 0.75 },
                 flat: false,
                 tunnel: self.inside_tunnel(),
             })
@@ -2068,6 +2068,7 @@ impl Engine {
                     }
                 }
             }
+            let roof_points = tunnel_roof_points(&mesh, &assets.texture_names);
             let wel_index = assets
                 .texture_names
                 .iter()
@@ -2108,6 +2109,7 @@ impl Engine {
                 max_arc,
                 &covered,
                 "white",
+                &roof_points,
             );
             log::info!(
                 "road surface ribbon: +{} verts",
@@ -4077,6 +4079,7 @@ fn add_road_surface(
     max_arc: f32,
     covered: &[bool],
     texture: &str,
+    roof: &[glam::Vec3],
 ) {
     if vroad.len() < 2 {
         return;
@@ -4114,7 +4117,16 @@ fn add_road_surface(
         let b = glam::Vec3::from_array(vroad[i].ref_pt);
         let jitter = (seg.wrapping_mul(37) % 7) as i32 - 3;
         seg += 1;
-        let base = [0x4Ai32, 0x50, 0x58];
+        let under_roof = roof
+            .iter()
+            .any(|r| (r.x - a.x).abs() < 12.0 && (r.z - a.z).abs() < 12.0 && r.y > a.y + 2.0);
+        // Tunnel interiors are lit by the tunnel fill, so lift the asphalt
+        // there; outdoors keep the neutral grey.
+        let base = if under_roof {
+            [0x8Ei32, 0x96, 0xA2]
+        } else {
+            [0x56i32, 0x5E, 0x6A]
+        };
         let color = 0xFF00_0000
             | (((base[0] + jitter).clamp(0, 255) as u32) << 16)
             | (((base[1] + jitter).clamp(0, 255) as u32) << 8)
@@ -4410,20 +4422,40 @@ fn tunnel_light_positions(
 }
 
 fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
+    // HILLS' tunnels/overpasses are built from BRD/MU/OVR geometry, not a "TUB"
+    // texture, so detect roofs geometrically: downward-facing polygons that are
+    // not vegetation (tree canopies would otherwise count as tunnels).
     let mut out = Vec::new();
     for batch in &mesh.batches {
         let name = batch
             .texture
             .strip_prefix("tr:")
             .and_then(|n| n.parse::<usize>().ok())
-            .and_then(|i| names.get(i));
-        if !name.map(|n| n.starts_with("TUB")).unwrap_or(false) {
+            .and_then(|i| names.get(i))
+            .map(String::as_str)
+            .unwrap_or("");
+        let skip = [
+            "CAB", "CAC", "CAA", "TRE", "TRB", "TRF", "GRS", "LFT", "TUA", "white", "FNC", "STR",
+            "SHD", "ZR", "WEL",
+        ];
+        if skip.iter().any(|p| name.starts_with(p)) {
             continue;
         }
-        for &i in batch.indices.iter().step_by(4) {
-            if let Some(v) = mesh.vertices.get(i as usize) {
-                out.push(v.position);
+        let mut i = 0usize;
+        while i + 2 < batch.indices.len() {
+            let a = mesh.vertices.get(batch.indices[i] as usize);
+            let b = mesh.vertices.get(batch.indices[i + 1] as usize);
+            let c = mesh.vertices.get(batch.indices[i + 2] as usize);
+            if let (Some(a), Some(b), Some(c)) = (a, b, c) {
+                let n = (b.position - a.position).cross(c.position - a.position);
+                if n.length_squared() > 1e-6 {
+                    let ny = n.normalize().y;
+                    if ny < -0.35 {
+                        out.push((a.position + b.position + c.position) / 3.0);
+                    }
+                }
             }
+            i += 3;
         }
     }
     out
