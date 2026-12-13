@@ -2058,7 +2058,7 @@ impl Engine {
                                 for p in list {
                                     let d = (p[0] - vr.ref_pt[0]).powi(2)
                                         + (p[2] - vr.ref_pt[2]).powi(2);
-                                    if d < 36.0 {
+                                    if d < 81.0 {
                                         covered[i] = true;
                                         break 'outer;
                                     }
@@ -2068,7 +2068,12 @@ impl Engine {
                     }
                 }
             }
+            let wel_index = assets
+                .texture_names
+                .iter()
+                .position(|n| n == "WEL4" || n == "WEL2");
             let before = marks.vertices.len();
+            let _ = wel_index;
             add_road_surface(
                 &mut marks,
                 &assets.vroad,
@@ -2076,6 +2081,7 @@ impl Engine {
                 min_arc,
                 max_arc,
                 &covered,
+                "white",
             );
             log::info!(
                 "road surface ribbon: +{} verts",
@@ -4044,6 +4050,7 @@ fn add_road_surface(
     min_arc: f32,
     max_arc: f32,
     covered: &[bool],
+    texture: &str,
 ) {
     if vroad.len() < 2 {
         return;
@@ -4091,7 +4098,7 @@ fn add_road_surface(
                 position: p,
                 normal: glam::Vec3::Y,
                 uv,
-                color: 0xFF60_6672,
+                color: 0xFF4A_5058,
                 billboard: None,
             });
         }
@@ -4102,7 +4109,7 @@ fn add_road_surface(
         return;
     }
     mesh.batches.push(Batch {
-        texture: "white".into(),
+        texture: texture.to_string(),
         indices,
         decal: false,
         alpha_test: false,
