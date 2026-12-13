@@ -3229,24 +3229,46 @@ impl Engine {
                             let (cx, cy) = project(car.pos);
                             let bs = h / 540.0;
                             self.thrash.set_texture(None);
-                            self.thrash.draw_quad(
-                                cx - 5.5 * bs,
-                                cy - 5.5 * bs,
-                                11.0 * bs,
-                                11.0 * bs,
-                                [0.0; 4],
-                                0xFF3A_3E46,
-                                [1.0; 4],
-                            )?;
-                            self.thrash.draw_quad(
-                                cx - 4.0 * bs,
-                                cy - 4.0 * bs,
-                                8.0 * bs,
-                                8.0 * bs,
-                                [0.0; 4],
+                            // Filled discs (dark rim + lit core) via a triangle fan,
+                            // built inline so the `hud` borrow stays valid.
+                            let disc = |thr: &mut nfs4_gfx::thrash::ThrashDriver,
+                                        ccx: f32,
+                                        ccy: f32,
+                                        rr: f32,
+                                        col: u32| {
+                                let to_v = |x: f32, y: f32| {
+                                    let nx = (x / w) * 2.0 - 1.0;
+                                    let ny = (y / h) * 2.0 - 1.0;
+                                    nfs4_gfx::thrash::Rvx::from_clip(
+                                        glam::Vec4::new(nx, ny, 0.0, 1.0),
+                                        w,
+                                        h,
+                                        col,
+                                        0.5,
+                                        0.5,
+                                    )
+                                };
+                                let mut verts: Vec<nfs4_gfx::thrash::Rvx> = Vec::with_capacity(17);
+                                verts.push(to_v(ccx, ccy));
+                                for k in 0..16 {
+                                    let a = std::f32::consts::TAU * k as f32 / 16.0;
+                                    verts.push(to_v(ccx + a.cos() * rr, ccy + a.sin() * rr));
+                                }
+                                let mut idx = Vec::with_capacity(48);
+                                for k in 0..16u32 {
+                                    idx.extend_from_slice(&[0, 1 + k, 1 + (k + 1) % 16]);
+                                }
+                                let first = thr.upload_vertices(&verts);
+                                let _ = thr.draw_indices(first, &idx, [1.0; 4]);
+                            };
+                            disc(&mut self.thrash, cx, cy, 6.0 * bs, 0xFF2A_2E34);
+                            disc(
+                                &mut self.thrash,
+                                cx - 0.8 * bs,
+                                cy - 0.8 * bs,
+                                4.0 * bs,
                                 0xFFB8_BCD0,
-                                [1.0; 4],
-                            )?;
+                            );
                         }
                     }
                 }
