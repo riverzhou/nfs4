@@ -108,7 +108,7 @@ impl Mesh {
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting {
-                let base = if std::env::var("NFS4_IGNORE_SHADING").is_ok() {
+                let base = if std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
                     0xFFFF_FFFF
                 } else {
                     color
@@ -153,6 +153,9 @@ pub struct Lighting {
     pub sun_color: [f32; 3],
     /// Ambient floor in `[0, 1]`.
     pub ambient: f32,
+    /// Ignore baked vertex shading (used inside tunnels so rock faces read
+    /// uniformly instead of following the outdoor lightmap).
+    pub flat: bool,
 }
 
 impl Lighting {

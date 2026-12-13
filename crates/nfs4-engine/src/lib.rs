@@ -1389,6 +1389,7 @@ impl Engine {
                     ]
                 },
                 ambient: if self.inside_tunnel() { 0.85 } else { 0.75 },
+                flat: false,
             })
         } else {
             None
