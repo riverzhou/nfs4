@@ -20,8 +20,14 @@ impl Default for Camera {
             yaw: 0.0,
             pitch: -0.1,
             fov_y: 60f32.to_radians(),
-            near: 0.1,
-            far: 8000.0,
+            near: std::env::var("NFS4_NEAR")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.1),
+            far: std::env::var("NFS4_FAR")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(8000.0),
         }
     }
 }

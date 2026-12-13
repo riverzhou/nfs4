@@ -87,11 +87,12 @@ def main() -> int:
         print(__doc__)
         return 2
     name = sys.argv[1]
+    pid_arg = int(name) if name.isdigit() else 0
     out = "build/memdump"
     if "--out" in sys.argv:
         out = sys.argv[sys.argv.index("--out") + 1]
     scan = "--scan" in sys.argv
-    pid = find_pid(name)
+    pid = pid_arg if pid_arg else find_pid(name)
     h = k32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
     if not h:
         raise SystemExit(f"OpenProcess failed: {C.get_last_error()}")

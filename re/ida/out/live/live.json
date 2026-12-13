@@ -1,0 +1,11 @@
+{
+ "pid": 8248,
+ "attached": true,
+ "state": "0",
+ "probes": [
+  {
+   "ea": "0x400000",
+   "err": "in method 'read_dbg_memory', argument 2 of type 'void *'"
+  }
+ ]
+}

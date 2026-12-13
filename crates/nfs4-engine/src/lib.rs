@@ -3069,6 +3069,32 @@ impl Engine {
                         prev = Some(cur);
                     }
                     if draw_poly {
+                        // Opponents appear as coloured dots on the retail map.
+                        let spline = self.spline.clone();
+                        for r in &self.rivals {
+                            let Some(sp) = spline.as_ref() else { break };
+                            let (wp, _, _) = sp.sample(r.s);
+                            let (rx, ry) = project(wp);
+                            let col = r.tint;
+                            let _ = self.thrash.draw_quad(
+                                rx - 4.0,
+                                ry - 4.0,
+                                8.0,
+                                8.0,
+                                [0.0; 4],
+                                0xFF20_2020,
+                                [1.0; 4],
+                            );
+                            let _ = self.thrash.draw_quad(
+                                rx - 2.8,
+                                ry - 2.8,
+                                5.6,
+                                5.6,
+                                [0.0; 4],
+                                col,
+                                [1.0; 4],
+                            );
+                        }
                         if let Some(car) = &self.car {
                             // Reference marker: a shaded grey ball with a dark rim.
                             let (cx, cy) = project(car.pos);
@@ -3339,15 +3365,73 @@ impl Engine {
                     });
             log::info!("car pages: {pages:?}");
         }
+        let skip_parts: Vec<usize> = std::env::var("NFS4_CAR_SKIP_PARTS")
+            .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        let only_parts: Vec<usize> = std::env::var("NFS4_CAR_ONLY_PARTS")
+            .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        let part_filter = std::env::var("NFS4_CAR_PART")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok());
         let flag_filter = std::env::var("NFS4_CAR_FLAGS")
             .ok()
             .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok());
-        for tri in &car.fce.triangles {
+        for (tri_index, tri) in car.fce.triangles.iter().enumerate() {
+            if !only_parts.is_empty() {
+                let part = car.fce.parts.iter().position(|p| {
+                    let first = p.first_triangle as usize;
+                    tri_index >= first && tri_index < first + p.triangle_count as usize
+                });
+                if part.is_none_or(|pi| !only_parts.contains(&pi)) {
+                    continue;
+                }
+            }
+            if !skip_parts.is_empty() {
+                let part = car.fce.parts.iter().position(|p| {
+                    let first = p.first_triangle as usize;
+                    tri_index >= first && tri_index < first + p.triangle_count as usize
+                });
+                if let Some(pi) = part {
+                    if skip_parts.contains(&pi) {
+                        continue;
+                    }
+                }
+            }
+            if let Some(pf) = part_filter {
+                let part = car.fce.parts.iter().position(|p| {
+                    let first = p.first_triangle as usize;
+                    tri_index >= first && tri_index < first + p.triangle_count as usize
+                });
+                if part != Some(pf) {
+                    continue;
+                }
+            }
             if page_filter.is_some_and(|p| p != tri.texture_page) {
                 continue;
             }
-            if flag_filter.is_some_and(|f| tri.flags & f == 0) {
-                continue;
+            if let Some(f) = flag_filter {
+                if tri.flags & f == 0 {
+                    continue;
+                }
+            }
+            if flag_filter.is_none() && std::env::var("NFS4_CAR_ALL_TRIS").is_err() {
+                if tri.flags & 3 != 0 {
+                    continue;
+                }
+            }
+            if let Ok(mode) = std::env::var("NFS4_CAR_FLAGS_MODE") {
+                let keep = match mode.as_str() {
+                    "even" => tri.flags & 3 == 0,
+                    "odd" => tri.flags & 3 != 0,
+                    "low0" => tri.flags & 0x0F == 0,
+                    "b16" => tri.flags & 0x10 != 0,
+                    "nob16" => tri.flags & 0x10 == 0,
+                    _ => true,
+                };
+                if !keep {
+                    continue;
+                }
             }
             let key = format!("car:{}", tri.texture_page);
             if !self.textures.contains_key(&key) {
@@ -3384,7 +3468,21 @@ impl Engine {
                     normal: if std::env::var("NFS4_FLAT_NORMALS").is_ok() {
                         normal
                     } else {
-                        supplied.unwrap_or(normal)
+                        // Per-vertex normal from the mesh; using one normal for the
+                        // whole triangle made the body look like a mosaic.
+                        let flip = std::env::var("NFS4_NORMAL_MODE").unwrap_or_default();
+                        car.fce
+                            .normals
+                            .get(vi as usize)
+                            .map(|n| glam::Vec3::from_array(*n))
+                            .map(|n| match flip.as_str() {
+                                "neg" => -n,
+                                "flipy" => glam::Vec3::new(n.x, -n.y, n.z),
+                                "swapyz" => glam::Vec3::new(n.x, n.z, n.y),
+                                _ => n,
+                            })
+                            .filter(|n| n.length_squared() > 0.5)
+                            .unwrap_or(normal)
                     },
                     uv: if std::env::var("NFS4_CAR_FLIP_V").is_ok() {
                         [tri.uv[i][0], 1.0 - tri.uv[i][1]]
@@ -3512,7 +3610,9 @@ impl Engine {
             y_vel: 0.0,
             slip_ratio: 0.0,
         });
-        log::info!("spawned car {name}: {added} triangles, {verts} verts at {position:?}");
+        log::info!(
+            "spawned car {name}: {added} triangles, {verts} verts at {position:?} yaw {yaw:.3}"
+        );
         Ok(())
     }
 
