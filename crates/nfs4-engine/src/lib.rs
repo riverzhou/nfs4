@@ -2227,7 +2227,7 @@ impl Engine {
             for px in cloud.rgba.chunks(4) {
                 let a = px[3];
                 let lum = (px[0] as f32 + px[1] as f32 + px[2] as f32) / 765.0;
-                let g = (96.0 + 130.0 * lum).clamp(0.0, 255.0) as u8;
+                let g = (110.0 + 120.0 * lum).clamp(0.0, 255.0) as u8;
                 let a = (a as f32 * 0.40) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
