@@ -1535,9 +1535,9 @@ impl Engine {
                 for sx in [-1.0f32, 1.0] {
                     let cx = sx * half_w * 0.60;
                     for (w, h, color) in [
-                        (0.135, 0.05, 0x7F10_10u32),
-                        (0.105, 0.038, 0xE030_20),
-                        (0.060, 0.022, 0xFF80_60),
+                        (0.135, 0.05, 0x7F10_1010u32),
+                        (0.105, 0.038, 0xE030_2020),
+                        (0.060, 0.022, 0xFF80_6060),
                     ] {
                         let mut quad = Vec::with_capacity(4);
                         for (lx, ly) in [
