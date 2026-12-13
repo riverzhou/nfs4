@@ -252,6 +252,9 @@ fn main() -> Result<()> {
     if let Some(k) = cfg.render.sun_scale {
         engine.set_sun_scale(k);
     }
+    if let Some(dx) = cfg.render.hud_time_dx {
+        engine.set_hud_time_dx(dx);
+    }
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,
         "low" => 2,
@@ -387,6 +390,9 @@ fn main() -> Result<()> {
     engine.set_race_time(cfg.debug.race_time_s);
     if let Some(k) = cfg.render.sun_scale {
         engine.set_sun_scale(k);
+    }
+    if let Some(dx) = cfg.render.hud_time_dx {
+        engine.set_hud_time_dx(dx);
     }
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,

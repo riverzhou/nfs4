@@ -82,6 +82,9 @@ pub struct RenderConfig {
     /// the scene read like the overcast reference shots.
     #[serde(default)]
     pub sun_scale: Option<f32>,
+    /// Horizontal offset of the TIME panel as a fraction of the frame width.
+    #[serde(default)]
+    pub hud_time_dx: Option<f32>,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -221,6 +224,7 @@ impl Default for RenderConfig {
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,
+            hud_time_dx: None,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,

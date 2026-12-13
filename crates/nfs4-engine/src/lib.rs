@@ -339,6 +339,7 @@ pub struct Engine {
     fog_density: f32,
     fog_start: f32,
     sun_scale: f32,
+    hud_time_dx: f32,
     fog_end: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
@@ -392,6 +393,7 @@ impl Engine {
             pending_rect_top: None,
             sky: None,
             sun_scale: 1.0,
+            hud_time_dx: 0.0,
 
             hud: None,
             hud_layout: "HUD1".into(),
@@ -3228,7 +3230,17 @@ impl Engine {
         let _ = &mut needles;
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
-        let time_rect = hud.layout.get("Times").map(|r| Self::hud_rect(r, w, h));
+        let time_rect = hud
+            .layout
+            .get("Times")
+            .map(|r| Self::hud_rect(r, w, h))
+            .map(|(x, y, ww, hh)| {
+                let dx = std::env::var("NFS4_TIME_DX")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(self.hud_time_dx);
+                (x + dx * w, y, ww, hh)
+            });
         if let Some((tx, ty, tw, th)) = time_rect {
             // Own panel: the HUD sprite is a low-res baked sample.
             self.thrash.state.depth_test = false;
@@ -3821,6 +3833,11 @@ impl Engine {
     /// Toggle the environment layers (YAML `render.sky` / `render.fog`).
     /// Fog falloff mode and exponential density (YAML `render.fog_mode`).
     /// Multiply the track's sun intensity (overcast look for the references).
+    /// Shift the TIME panel horizontally (fraction of frame width).
+    pub fn set_hud_time_dx(&mut self, dx: f32) {
+        self.hud_time_dx = dx;
+    }
+
     pub fn set_sun_scale(&mut self, scale: f32) {
         self.sun_scale = scale.max(0.0);
     }
