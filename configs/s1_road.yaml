@@ -11,6 +11,8 @@ render:
   fog_start: 40.0
   fog_end: 450.0
 debug:
+  # VRoad node 960 (reverse), the best of the full-track camera scan against
+  # uk_road (tools/research/scan_all.py).
   # The uk_road reference looks along the start straight towards the stone
   # gateway, i.e. opposite to the VRoad sample direction; this pose reproduces
   # that framing (gate ahead, railings both sides, grass banks).
@@ -18,4 +20,4 @@ debug:
   hide_opponents: true
   race_time_s: 25.29
   best_lap_s: 93.84
-  static_cam: [1.17, 1.29, 0.31, -2.216, -0.04, 62.0]
+  static_cam: [-502.57, 10.21, 257.57, -2.8023, -0.02, 62.0]
