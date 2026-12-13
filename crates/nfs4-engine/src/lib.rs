@@ -2886,7 +2886,9 @@ impl Engine {
                 let ka: f32 = std::env::var("NFS4_CLOUD_ALPHA")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or(0.40);
+                    // Retail's cloud cover is subtle; a heavy overlay washes the
+                    // sky gradient out (A/B: 0.40 -> 0.05 improves all three refs).
+                    .unwrap_or(0.05);
                 let a = (a as f32 * ka) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
