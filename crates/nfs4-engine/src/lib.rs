@@ -2373,7 +2373,7 @@ impl Engine {
         }
         // Reference layout: bottom-left panel, blue POSITION label + white n/m
         // on the header line, then slowest..leader, player last with dashes.
-        let (x, y, row_h) = (w * 0.012, h * 0.60, h * 0.040);
+        let (x, y, row_h) = (w * 0.008, h * 0.745, h * 0.0245);
         let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
         let player_s = self
             .car
@@ -2441,11 +2441,35 @@ impl Engine {
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xB800_0000, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xC810_1830, [1.0; 4])?;
+        // cyan frame like the retail list
+        let frame = 0xFF60_D0D0u32;
+        self.thrash
+            .draw_quad(x, y, panel_w, 1.5, [0.0; 4], frame, [1.0; 4])?;
+        self.thrash.draw_quad(
+            x,
+            y + panel_h - 1.5,
+            panel_w,
+            1.5,
+            [0.0; 4],
+            frame,
+            [1.0; 4],
+        )?;
+        self.thrash
+            .draw_quad(x, y, 1.5, panel_h, [0.0; 4], frame, [1.0; 4])?;
+        self.thrash.draw_quad(
+            x + panel_w - 1.5,
+            y,
+            1.5,
+            panel_h,
+            [0.0; 4],
+            frame,
+            [1.0; 4],
+        )?;
         // header bar
         self.thrash
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
-        let scale = (h / 480.0) * 0.62;
+        let scale = (h / 480.0) * 0.42;
         self.draw_text_bottom(
             "POSITION",
             x + 8.0,
@@ -2471,8 +2495,11 @@ impl Engine {
                 scale,
                 if row.player { 0xFFFF_FFFF } else { row.color },
             )?;
-            let text = if row.player {
-                "----------".to_string()
+            // Like the reference HUD at race start, rivals show dashes until
+            // real lap times exist; only the player's row is dashes by design.
+            let early = self.race.time < 5.0;
+            let text = if row.player || early {
+                "------------------".to_string()
             } else {
                 let gap = (leader - row.progress).max(0.0) / 42.0;
                 let t = self.race.time + gap;
