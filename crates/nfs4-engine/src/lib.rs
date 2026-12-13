@@ -1370,10 +1370,7 @@ impl Engine {
                 self.thrash
                     .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
             }
-            if false {
-                let _ = self.cloud_texture;
-            }
-            if let Some(cloud) = None::<nfs4_gfx::thrash::Texture> {
+            if let Some(cloud) = self.cloud_texture {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
@@ -2212,14 +2209,20 @@ impl Engine {
             s.images
                 .iter()
                 .flatten()
-                .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
+                .find(|i| i.name.starts_with("CLD") && !i.rgba.is_empty())
+                .or_else(|| {
+                    s.images
+                        .iter()
+                        .flatten()
+                        .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
+                })
         }) {
             let mut rgba = Vec::with_capacity(cloud.rgba.len());
             for px in cloud.rgba.chunks(4) {
                 let a = px[3];
                 let lum = (px[0] as f32 + px[1] as f32 + px[2] as f32) / 765.0;
-                let g = (150.0 + 80.0 * lum).clamp(0.0, 255.0) as u8;
-                let a = (a as f32 * 0.85) as u8;
+                let g = (132.0 + 70.0 * lum).clamp(0.0, 255.0) as u8;
+                let a = (a as f32 * 0.40) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
             match self.thrash.alloc_texture(cloud.width, cloud.height, &rgba) {
