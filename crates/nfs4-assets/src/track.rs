@@ -400,7 +400,24 @@ fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
         .join(format!("{}.yaml", name.to_ascii_uppercase()));
     if let Ok(text) = std::fs::read_to_string(&path) {
         match serde_yaml::from_str::<TrackEnv>(&text) {
-            Ok(env) => {
+            Ok(mut env) => {
+                // Older caches predate the slice fog regions; refresh them once
+                // from TR.INI so the renderer sees the full environment.
+                if env.fog_regions.is_empty() {
+                    if let Ok(b) = game.read(&format!("{dir}/TR.INI")) {
+                        let fresh = parse_env(&String::from_utf8_lossy(&b));
+                        if !fresh.fog_regions.is_empty() {
+                            env.fog_regions = fresh.fog_regions;
+                            if let Ok(text) = serde_yaml::to_string(&env) {
+                                let _ = std::fs::write(&path, text);
+                            }
+                            log::info!(
+                                "track {name}: cached env refreshed with {} fog regions",
+                                env.fog_regions.len()
+                            );
+                        }
+                    }
+                }
                 log::info!("track {name}: environment from {}", path.display());
                 return env;
             }

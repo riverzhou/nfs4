@@ -1089,3 +1089,13 @@ fogNumRegions=4
 已解析为 `TrackEnv::fog_regions`（`nfs4-assets/src/track.rs`），并有单测
 `parses_tr_ini_fog_regions` 覆盖。**尚未接入渲染**：当前雾仍按相机距离线性衰减；
 接入时应按相机所在 slice 在 start/center/end 之间插值 `color/density`。
+
+#### slice 雾接入渲染（R186）
+
+- `Engine::slice_fog_at(pos)`：用相机位置找最近 VRoad 采样点（slice = 节点序号，
+  HILLS 的 `endSlice` 上限 1086 与 1087 个节点吻合），在 `start → center → end`
+  之间线性插值 `color` 与 `density`；
+- 雾颜色/密度优先取 slice 值，其次才回退到 `[fog] fogColor/fogDensity`；
+- `density` 同时决定能见距离 `end = clamp(2600 - density*20, 300, 4000)`；
+- 旧缓存 `cache/env/*.yaml` 无 `fog_regions`，加载时自动用 `TR.INI` 刷新一次并回写；
+- 日志 `NFS4_FOG_DEBUG=1` 可验证：S1 机位 slice 密度 **56.7**、颜色 (150,150,200)。

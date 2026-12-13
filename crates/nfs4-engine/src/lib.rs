@@ -300,6 +300,8 @@ pub struct Engine {
     rival_spacing: f32,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
+    /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
+    vroad_pts: Vec<glam::Vec3>,
     ghost_active: bool,
     ghost_t: f32,
     reverb_active: bool,
@@ -445,6 +447,7 @@ impl Engine {
             rival_spacing: 30.0,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
+            vroad_pts: Vec::new(),
             ghost_active: false,
             ghost_t: 0.0,
             reverb_active: false,
@@ -660,6 +663,52 @@ impl Engine {
 
     /// Per-material tint: the retail data bakes dirt shoulders (SHD*) that read
     /// far too bright next to grass; darken them toward the reference verge.
+    /// TR.INI slice fog for the camera position: find the nearest VRoad sample and
+    /// interpolate the `[fog region N]` start/centre/end colour and density.
+    fn slice_fog_at(&self, pos: glam::Vec3) -> Option<SliceFog> {
+        let env = self.env.as_ref()?;
+        if env.fog_regions.is_empty() || self.vroad_pts.is_empty() {
+            return None;
+        }
+        let mut best = 0usize;
+        let mut bd = f32::MAX;
+        for (i, p) in self.vroad_pts.iter().enumerate() {
+            let d = (*p - pos).length_squared();
+            if d < bd {
+                bd = d;
+                best = i;
+            }
+        }
+        let slice = best as f32;
+        for r in &env.fog_regions {
+            if slice < r.start_slice || slice > r.end_slice {
+                continue;
+            }
+            let (a, b, t) = if slice <= r.center_slice {
+                (
+                    (r.start_color, r.start_density),
+                    (r.center_color, r.center_density),
+                    (slice - r.start_slice) / (r.center_slice - r.start_slice).max(1e-3),
+                )
+            } else {
+                (
+                    (r.center_color, r.center_density),
+                    (r.end_color, r.end_density),
+                    (slice - r.center_slice) / (r.end_slice - r.center_slice).max(1e-3),
+                )
+            };
+            let t = t.clamp(0.0, 1.0);
+            let mut color = [0.0f32; 3];
+            for k in 0..3 {
+                let c = a.0[k] as f32 * (1.0 - t) + b.0[k] as f32 * t;
+                color[k] = c / 255.0;
+            }
+            let density = a.1 * (1.0 - t) + b.1 * t;
+            return Some(SliceFog { color, density });
+        }
+        None
+    }
+
     fn batch_tint(&self, key: &str) -> [f32; 4] {
         if std::env::var("NFS4_TEX_ID").is_ok() {
             let idx = key
@@ -1573,29 +1622,37 @@ impl Engine {
 
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();
         let src_id_dbg = std::env::var("NFS4_SRC_ID").is_ok();
+        let slice_fog = self.slice_fog_at(self.camera.position);
+        if std::env::var("NFS4_FOG_DEBUG").is_ok() {
+            log::info!("slice fog: {:?}", slice_fog.map(|f| (f.density, f.color)));
+        }
         let mut fog = if self.fog_enabled && !tex_id_dbg && !src_id_dbg {
             self.env.clone().map(|env| Fog {
                 camera: self.camera.position,
-                color: {
-                    let f = |k: &str, d: f32| -> f32 {
-                        std::env::var(k)
-                            .ok()
-                            .and_then(|v| v.parse().ok())
-                            .unwrap_or(d)
-                    };
-                    let base = [
-                        f("NFS4_FOG_R", 170.0),
-                        f("NFS4_FOG_G", 176.0),
-                        f("NFS4_FOG_B", 190.0),
-                    ];
-                    [
-                        (env.fog_color[0] as f32 * 0.45 + base[0] * 0.55) / 255.0,
-                        (env.fog_color[1] as f32 * 0.45 + base[1] * 0.55) / 255.0,
-                        (env.fog_color[2] as f32 * 0.45 + base[2] * 0.55) / 255.0,
-                    ]
+                color: match slice_fog {
+                    Some(sf) => sf.color,
+                    None => {
+                        let f = |k: &str, d: f32| -> f32 {
+                            std::env::var(k)
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(d)
+                        };
+                        let base = [
+                            f("NFS4_FOG_R", 170.0),
+                            f("NFS4_FOG_G", 176.0),
+                            f("NFS4_FOG_B", 190.0),
+                        ];
+                        [
+                            (env.fog_color[0] as f32 * 0.45 + base[0] * 0.55) / 255.0,
+                            (env.fog_color[1] as f32 * 0.45 + base[1] * 0.55) / 255.0,
+                            (env.fog_color[2] as f32 * 0.45 + base[2] * 0.55) / 255.0,
+                        ]
+                    }
                 },
-                // Retail fog comes from TR.INI: fogDensity is where the haze
-                // begins, the falloff is derived below.
+                // Retail fog is slice-ranged: `[fog region N]` in TR.INI gives a
+                // colour and density that interpolate between start/centre/end of
+                // the camera's VRoad slice range.
                 start: std::env::var("NFS4_FOG_START")
                     .ok()
                     .and_then(|v| v.parse().ok())
@@ -1603,7 +1660,10 @@ impl Engine {
                         if self.fog_start > 0.0 {
                             self.fog_start
                         } else {
-                            env.fog_density.max(0.0)
+                            slice_fog
+                                .map(|f| f.density)
+                                .unwrap_or(env.fog_density)
+                                .max(0.0)
                         }
                     }),
                 end: std::env::var("NFS4_FOG_END")
@@ -1613,7 +1673,9 @@ impl Engine {
                         if self.fog_end > 0.0 {
                             self.fog_end
                         } else {
-                            (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0)
+                            // Denser slice fog shortens visibility, as in TR.INI.
+                            let d = slice_fog.map(|f| f.density).unwrap_or(env.fog_density);
+                            (2600.0 - d * 20.0).clamp(300.0, 4000.0)
                         }
                     }),
                 mode: self.fog_mode,
@@ -2240,6 +2302,11 @@ impl Engine {
 
         let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
         self.spline = Some(Spline::from_vroad(&assets.vroad));
+        self.vroad_pts = assets
+            .vroad
+            .iter()
+            .map(|v| glam::Vec3::new(v.ref_pt[0], v.ref_pt[1], v.ref_pt[2]))
+            .collect();
         if let Some(start) = assets.vroad.first() {
             self.track_start = Some((
                 glam::Vec3::from_array(start.ref_pt),
@@ -5570,6 +5637,13 @@ fn tunnel_roof_points(
         }
     }
     out
+}
+
+/// Fog colour and density resolved from a TR.INI `[fog region N]`.
+#[derive(Clone, Copy)]
+struct SliceFog {
+    color: [f32; 3],
+    density: f32,
 }
 
 struct HudTextures {
