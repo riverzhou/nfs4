@@ -570,6 +570,24 @@ impl Engine {
             .unwrap_or(false)
     }
 
+    /// Per-material tint: the retail data bakes dirt shoulders (SHD*) that read
+    /// far too bright next to grass; darken them toward the reference verge.
+    fn batch_tint(&self, key: &str) -> [f32; 4] {
+        let name = key
+            .strip_prefix("tr:")
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|i| self.track_texture_names.get(i))
+            .map(String::as_str)
+            .unwrap_or("");
+        if name.starts_with("SHD") || name.starts_with("SN") {
+            [0.50, 0.57, 0.42, 1.0]
+        } else if name.starts_with("GRS") || name.starts_with("CLA") {
+            [0.78, 0.84, 0.74, 1.0]
+        } else {
+            [1.0; 4]
+        }
+    }
+
     fn apply_tunnel_reverb(&mut self) {
         let forced = std::env::var("NFS4_REVERB_TEST").is_ok();
         let inside = forced || self.inside_tunnel();
@@ -1236,8 +1254,9 @@ impl Engine {
             }
             let tex = self.textures.get(&batch.texture).copied();
             self.thrash.set_texture(tex);
+            let tint = self.batch_tint(&batch.texture);
             self.thrash
-                .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
+                .draw_indices(first_vertex, &batch.indices, tint)?;
             log::debug!(
                 "batch {} drawn ({} indices)",
                 batch.texture,

@@ -104,7 +104,12 @@ impl Mesh {
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting {
-                color = modulate_shade(color, l.shade(v.normal));
+                let base = if std::env::var("NFS4_IGNORE_SHADING").is_ok() {
+                    0xFFFF_FFFF
+                } else {
+                    color
+                };
+                color = modulate_shade(base, l.shade(v.normal));
             }
             if let Some(f) = fog {
                 let d = (world - f.camera).length();

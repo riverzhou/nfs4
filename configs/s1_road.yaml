@@ -4,4 +4,4 @@ car: LDIA
 render:
   live_mirror: true
 debug:
-  static_cam: [135.96, 5.71, -107.20, 0.617, -0.03, 62.0]
+  static_cam: [135.96, 5.66, -107.20, 0.617, -0.06, 58.0]

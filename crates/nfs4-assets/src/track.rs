@@ -337,6 +337,7 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         batches.sort_by_key(|b| (b.texture, b.center[0] as i32, b.center[2] as i32));
     }
     mesh.batches = batches;
+    smooth_terrain_normals(&mut mesh);
     log::info!(
         "track {name}: {} vertices, {} triangles, {} texture batches, {objects} props",
         mesh.vertices.len(),
@@ -628,6 +629,40 @@ fn face_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 
 /// Dominant-axis planar projection (the inverse of what the original engine
 /// effectively does; exact mapping still needs the D3D draw path).
+/// Average normals of up-facing terrain vertices that share a position so
+/// grass banks shade smoothly instead of showing per-polygon facets.
+fn smooth_terrain_normals(mesh: &mut TrackMesh) {
+    use std::collections::HashMap;
+    let mut sums: HashMap<(i32, i32, i32), [f32; 3]> = HashMap::new();
+    let key_of = |p: [f32; 3]| {
+        (
+            (p[0] * 8.0).round() as i32,
+            (p[1] * 8.0).round() as i32,
+            (p[2] * 8.0).round() as i32,
+        )
+    };
+    for v in &mesh.vertices {
+        if v.normal[1] < 0.55 {
+            continue;
+        }
+        let s = sums.entry(key_of(v.position)).or_insert([0.0; 3]);
+        for i in 0..3 {
+            s[i] += v.normal[i];
+        }
+    }
+    for v in &mut mesh.vertices {
+        if v.normal[1] < 0.55 {
+            continue;
+        }
+        if let Some(s) = sums.get(&key_of(v.position)) {
+            let len = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
+            if len > 0.001 {
+                v.normal = [s[0] / len, s[1] / len, s[2] / len];
+            }
+        }
+    }
+}
+
 fn planar_uv(p: [f32; 3], n: [f32; 3]) -> [f32; 2] {
     let s = 1.0 / UV_WORLD_SCALE;
     let mut nn = [n[0], n[1], n[2]];
