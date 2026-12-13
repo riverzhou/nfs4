@@ -229,6 +229,12 @@ fn main() -> Result<()> {
     engine.set_selftest_mode(selftest);
     engine.set_hide_car(cfg.debug.hide_car);
     engine.set_hide_opponents(cfg.debug.hide_opponents);
+    let player_name = if cfg.debug.player_name.is_empty() {
+        "RIVER".to_string()
+    } else {
+        cfg.debug.player_name.clone()
+    };
+    engine.set_player_name(&player_name);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);

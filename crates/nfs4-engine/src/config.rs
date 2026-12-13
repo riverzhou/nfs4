@@ -167,6 +167,8 @@ pub struct DebugConfig {
     pub hide_car: bool,
     /// Spawn opponents for the HUD but do not draw their cars.
     pub hide_opponents: bool,
+    /// Player name shown in the position list.
+    pub player_name: String,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.

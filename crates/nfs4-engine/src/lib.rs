@@ -292,6 +292,7 @@ pub struct Engine {
     probe_done: bool,
     hide_car: bool,
     hide_opponents: bool,
+    player_name: String,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -419,6 +420,7 @@ impl Engine {
             probe_done: false,
             hide_car: false,
             hide_opponents: false,
+            player_name: "RIVER".into(),
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -1921,9 +1923,9 @@ impl Engine {
         if !self.show_opponent_list {
             return Ok(());
         }
-        // POS ships OpponentList with zero size, so use the reference layout
-        // (bottom-left, nine rows) — INFERRED.
-        let (x, y, row_h) = (w * 0.01, h * 0.55, h * 0.045);
+        // Reference layout: bottom-left panel, blue POSITION label + white n/m
+        // on the header line, then slowest..leader, player last with dashes.
+        let (x, y, row_h) = (w * 0.012, h * 0.60, h * 0.040);
         let total = self.spline.as_ref().map(|sp| sp.total()).unwrap_or(1.0);
         let player_s = self
             .car
@@ -1934,58 +1936,99 @@ impl Engine {
                     .map(|sp| sp.arc[sp.nearest_index(c.pos)])
             })
             .unwrap_or(0.0);
-        let mut rows: Vec<(String, f32, u32, bool)> = vec![(
-            "PLAYER".to_string(),
-            (self.race.lap.saturating_sub(1)) as f32 * total + player_s,
-            self.race.lap,
-            true,
-        )];
-        for r in &self.rivals {
-            let s = if r.finished { 0.0 } else { r.s };
-            rows.push((r.name.clone(), r.laps as f32 * total + s, r.laps + 1, false));
+        let player_progress = (self.race.lap.saturating_sub(1)) as f32 * total + player_s;
+
+        struct Row {
+            name: String,
+            progress: f32,
+            color: u32,
+            player: bool,
         }
-        rows.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        self.race.position = rows
+        let mut rows: Vec<Row> = self
+            .rivals
             .iter()
-            .position(|r| r.3)
-            .map(|i| i as u32 + 1)
-            .unwrap_or(1);
-        self.race.racers = rows.len() as u32;
+            .map(|r| Row {
+                name: r.name.clone(),
+                progress: r.laps as f32 * total + if r.finished { 0.0 } else { r.s },
+                color: r.tint,
+                player: false,
+            })
+            .collect();
+        rows.sort_by(|a, b| {
+            a.progress
+                .partial_cmp(&b.progress)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        rows.push(Row {
+            name: self.player_name.clone(),
+            progress: player_progress,
+            color: 0xFFFF_FFFF,
+            player: true,
+        });
         let position_now = rows
             .iter()
-            .position(|r| r.3)
-            .map(|i| i as u32 + 1)
-            .unwrap_or(1);
-        let panel_w = w * 0.19;
-        let panel_h = row_h * (rows.len() as f32 + 2.4);
+            .filter(|r| !r.player && r.progress > player_progress)
+            .count() as u32
+            + 1;
+        self.race.position = position_now;
+        self.race.racers = rows.len() as u32;
+        let leader = rows
+            .iter()
+            .map(|r| r.progress)
+            .fold(0.0f32, f32::max)
+            .max(1.0);
+        let panel_w = w * 0.20;
+        let panel_h = row_h * (rows.len() as f32 + 2.2);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xB000_0000, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xB800_0000, [1.0; 4])?;
+        // header bar
+        self.thrash
+            .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
         let scale = (h / 480.0) * 0.62;
-        let leader = rows[0].1.max(1.0);
-        let header = format!("POSITION {position_now}/{}", rows.len());
         self.draw_text_bottom(
-            &header,
-            x + 6.0,
-            y + row_h * 1.15,
-            scale * 0.95,
-            0xFF00_FFFF,
+            "POSITION",
+            x + 8.0,
+            y + row_h * 1.12,
+            scale * 1.05,
+            0xFF40_80FF,
         )?;
-        for (i, (name, progress, lap, is_player)) in rows.iter().enumerate() {
-            let ty = y + row_h * (i as f32 + 2.1);
-            let color = if *is_player { 0xFFFF_D040 } else { 0xFFFF_FFFF };
-            let gap = (leader - progress).max(0.0) / 55.0;
-            let t = self.race.time + gap;
-            let text = format!(
-                "{} {}  {:02}:{:05.2}",
-                lap,
-                name,
-                (t / 60.0) as u32,
-                t % 60.0
-            );
-            self.draw_text(&text, x + 8.0, ty, scale, color)?;
+        let pos = format!("{position_now}/{}", rows.len());
+        let pw = self.text_width(&pos, scale * 1.35);
+        self.draw_text_bottom(
+            &pos,
+            x + panel_w - pw - 8.0,
+            y + row_h * 1.18,
+            scale * 1.35,
+            0xFFFF_FFFF,
+        )?;
+        for (i, row) in rows.iter().enumerate() {
+            let ty = y + row_h * (i as f32 + 2.35);
+            self.draw_text_bottom(
+                &row.name,
+                x + 8.0,
+                ty,
+                scale,
+                if row.player { 0xFFFF_FFFF } else { row.color },
+            )?;
+            let text = if row.player {
+                "----------".to_string()
+            } else {
+                let gap = (leader - row.progress).max(0.0) / 42.0;
+                let t = self.race.time + gap;
+                format!("- {}:{:05.2}", (t / 60.0) as u32, t % 60.0)
+            };
+            let tw = self.text_width(&text, scale);
+            self.draw_text_bottom(
+                &text,
+                x + panel_w - tw - 8.0,
+                ty,
+                scale,
+                if row.player { 0xFFFF_FFFF } else { 0xFFFF_3030 },
+            )?;
         }
+        self.thrash.state.depth_test = true;
         Ok(())
     }
 
@@ -2194,13 +2237,6 @@ impl Engine {
                 0xFFFF_FFFF,
             ));
         }
-        texts.push((
-            format!("{}/{}", self.race.position, self.race.racers),
-            0.012 * w,
-            0.985 * h,
-            scale * 0.45,
-            0xFFFF_FFFF,
-        ));
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
                 format!("{}", hud_speed.round() as i32),
@@ -2807,6 +2843,10 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_player_name(&mut self, name: &str) {
+        self.player_name = name.to_string();
     }
 
     pub fn set_hide_opponents(&mut self, on: bool) {
