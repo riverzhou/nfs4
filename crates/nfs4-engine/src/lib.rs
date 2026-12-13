@@ -2039,7 +2039,10 @@ impl Engine {
         // of the sky sprites.
 
         if let Some(cloud) = assets.sky.as_ref().and_then(|s| {
-            s.images.iter().flatten().find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
+            s.images
+                .iter()
+                .flatten()
+                .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
         }) {
             let mut rgba = Vec::with_capacity(cloud.rgba.len());
             for px in cloud.rgba.chunks(4) {
@@ -2501,7 +2504,6 @@ impl Engine {
                     0xFFD0_D0D0,
                 ));
             }
-
         }
         if let Some(speed) = hud.layout.get("BigSpeedometer") {
             texts.push((
@@ -2763,7 +2765,7 @@ impl Engine {
         if let Some(car) = self.car.as_mut() {
             car.s = self.start_s;
             let bb = Self::car_bbox(&car.mesh);
-            log::info!("car bbox {:?} .. {:?}", bb.0, bb.1);
+            log::debug!("car bbox {:?} .. {:?}", bb.0, bb.1);
             self.car_bounds = Some(bb);
         }
         if let Err(err) = self.start_engine_sound(data, car) {

@@ -106,3 +106,14 @@ bnk-stats DATA/AUDIO                6,998/6,998 变体；219,880,565 样本
 audio 700 帧（WASAPI）              max A/V drift 18.3 ms
 uk_car 均值                         79/78/88 vs 参考 77/81/90（Δ 2.3/2.7/1.1）
 ```
+
+## 2026-12-13 复验
+
+```text
+scripts/verify_platform.sh E:/NFS4   exit 0
+cargo fmt --check                    OK
+cargo clippy --workspace --all-targets  0 warnings
+cargo test --workspace               73 tests passed
+nfs4 --selftest --frames 14          PASS
+nfs4-tools verify E:/NFS4            all parsers OK
+```
