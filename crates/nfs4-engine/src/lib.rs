@@ -340,6 +340,7 @@ pub struct Engine {
     fog_start: f32,
     sun_scale: f32,
     hud_time_dx: f32,
+    hud_16x9: bool,
     fog_end: f32,
     gpu_fog: bool,
     lighting_enabled: bool,
@@ -394,6 +395,7 @@ impl Engine {
             sky: None,
             sun_scale: 1.0,
             hud_time_dx: 0.0,
+            hud_16x9: false,
 
             hud: None,
             hud_layout: "HUD1".into(),
@@ -2149,6 +2151,7 @@ impl Engine {
                     half_h: b.half_h,
                     corner: b.corner,
                 }),
+                unlit: false,
             })
             .collect();
         mesh.batches = assets
@@ -3624,6 +3627,7 @@ impl Engine {
                     },
                     color: 0xFFFF_FFFF,
                     billboard: None,
+                    unlit: false,
                 });
             }
             if let Some(batch) = mesh.batches.iter_mut().find(|b| b.texture == key) {
@@ -3844,6 +3848,11 @@ impl Engine {
     /// Fog falloff mode and exponential density (YAML `render.fog_mode`).
     /// Multiply the track's sun intensity (overcast look for the references).
     /// Shift the TIME panel horizontally (fraction of frame width).
+    /// Use the 16:9 capture-measured HUD rects.
+    pub fn set_hud_16x9(&mut self, on: bool) {
+        self.hud_16x9 = on;
+    }
+
     pub fn set_hud_time_dx(&mut self, dx: f32) {
         self.hud_time_dx = dx;
     }
@@ -5063,6 +5072,7 @@ fn add_road_surface(
                 uv,
                 color,
                 billboard: None,
+                unlit: false,
             });
         }
         let start = mesh.vertices.len() as u32 - 4;
@@ -5136,6 +5146,7 @@ fn add_road_markings(
                 uv: [0.5, 0.5],
                 color,
                 billboard: None,
+                unlit: false,
             });
         }
         let start = mesh.vertices.len() as u32 - 4;

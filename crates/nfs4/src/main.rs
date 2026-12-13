@@ -255,6 +255,9 @@ fn main() -> Result<()> {
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
     }
+    if cfg.render.hud_16x9 == Some(true) {
+        unsafe { std::env::set_var("NFS4_HUD_16X9", "1") };
+    }
     if let Some((u, v)) = cfg.render.road_uv {
         // The track mesh bakes its UVs at load time, so hand the scales over
         // through the environment before the track is built.
@@ -401,6 +404,9 @@ fn main() -> Result<()> {
     }
     if let Some(dx) = cfg.render.hud_time_dx {
         engine.set_hud_time_dx(dx);
+    }
+    if cfg.render.hud_16x9 == Some(true) {
+        unsafe { std::env::set_var("NFS4_HUD_16X9", "1") };
     }
     if let Some((u, v)) = cfg.render.road_uv {
         // The track mesh bakes its UVs at load time, so hand the scales over

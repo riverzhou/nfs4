@@ -16,6 +16,8 @@ pub struct SceneVertex {
     pub color: u32,
     /// Camera-facing foliage billboard (None for normal geometry).
     pub billboard: Option<Billboard>,
+    /// Skip scene lighting (painted road markings etc.).
+    pub unlit: bool,
 }
 
 /// Billboard quad description; `corner` is 0=BL, 1=BR, 2=TR, 3=TL.
@@ -107,7 +109,7 @@ impl Mesh {
             };
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
-            if let Some(l) = lighting {
+            if let Some(l) = lighting.filter(|_| !v.unlit) {
                 let base = if std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
                     0xFFFF_FFFF
                 } else {
@@ -284,6 +286,7 @@ pub fn demo_scene() -> Mesh {
                     uv: [(x0 + dx) / 8.0, (z0 + dz) / 8.0],
                     color: shade,
                     billboard: None,
+                    unlit: false,
                 });
             }
         }
@@ -333,6 +336,7 @@ pub fn demo_scene() -> Mesh {
                 uv: [0.0, 1.0],
                 color: colour,
                 billboard: None,
+                unlit: false,
             });
         }
         for c in corners {
@@ -342,6 +346,7 @@ pub fn demo_scene() -> Mesh {
                 uv: [0.0, 0.0],
                 color: colour,
                 billboard: None,
+                unlit: false,
             });
         }
         for i in 0..4u32 {

@@ -88,6 +88,10 @@ pub struct RenderConfig {
     /// Road surface UV tiling in metres (lateral, along the arc).
     #[serde(default)]
     pub road_uv: Option<(f32, f32)>,
+    /// Use the HUD rects measured from the 16:9 RenderDoc capture instead of the
+    /// stretched 4:3 references (engine panel/tickets are shorter there).
+    #[serde(default)]
+    pub hud_16x9: Option<bool>,
     /// Extra vertical offset (pixels at 480p) for menu labels.
     pub menu_text_bias: f32,
     /// Label alignment inside a button: top / center / bottom.
@@ -229,6 +233,7 @@ impl Default for RenderConfig {
             sun_scale: None,
             hud_time_dx: None,
             road_uv: None,
+            hud_16x9: None,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
             lod_near: 2000.0,
