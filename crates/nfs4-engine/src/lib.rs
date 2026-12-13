@@ -1592,12 +1592,14 @@ impl Engine {
                 car_rvx.push(Rvx::from_clip(clip, lw, lh, color, v.uv[0], v.uv[1]));
             }
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
+            self.thrash.state.cull = true;
             for batch in &car.mesh.batches {
                 let tex = self.textures.get(&batch.texture).copied();
                 self.thrash.set_texture(tex);
                 self.thrash
                     .draw_indices(first_vertex, &batch.indices, [1.0; 4])?;
             }
+            self.thrash.state.cull = false;
             // Tail lights: three nested opaque quads per lamp (dark rim, red
             // body, bright core) so they read as glowing brake lights without
             // switching the blend state.
@@ -1644,6 +1646,7 @@ impl Engine {
                         glow.push(Rvx::from_clip(clip, lw, lh, 0x34FF_3010, 0.5, 0.5));
                     }
                     let first = self.thrash.upload_vertices(&glow);
+                    self.thrash.state.depth_test = true;
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
                     self.thrash
