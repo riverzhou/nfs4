@@ -3578,13 +3578,16 @@ impl Engine {
                 .draw_quad(tx, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
             self.thrash
                 .draw_quad(tx + tw - 2.0, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
-            let ts = (th
+            // Retail HUD text measures 0.0164 * frame height in both the 2048x1152
+            // capture (19 px) and uk_hud at 2730x1536 (25 px); the glyph bitmap is
+            // 38 px tall at scale 1, so scale = 0.0164 * h / 38.
+            let ts = (h
+                * 0.000432
                 * std::env::var("NFS4_TIME_TS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(0.09)
-                / 18.0)
-                .max(0.4);
+                    .unwrap_or(1.0))
+            .max(0.2);
             texts.push((
                 "TIME".into(),
                 tx + tw * 0.14,

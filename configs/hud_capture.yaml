@@ -9,7 +9,7 @@ render:
   live_mirror: true
   sun_scale: 0.4
   cull_distance: 600.0
-  hud_time_dx: 0.024
+  hud_time_dx: 0.012
   hud_16x9: true
 debug:
   hide_opponents: true
