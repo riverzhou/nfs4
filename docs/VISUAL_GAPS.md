@@ -1238,3 +1238,17 @@
 - 结论：**HUD 精灵用点采样**（抓帧里 HUD 是块状像素），**菜单用双线性**（零售菜单平滑），
   两者在 THRASH 里是不同的过滤状态；
 - 指标：S1 36.1 / S2 36.2 / HUD 44.9（菜单不参与这三张参考的对比）。
+
+## R165：8× MSAA 复测（仍然 device lost）
+
+用户提出“性能强劲、按最好效果来”，于是重新测试 8× MSAA（此前因驱动崩溃被限制在 4×）：
+
+```
+NFS4_MSAA=8 nfs4 --config configs/s1_road.yaml ...
+→ MSAA samples: 8
+→ Error: The logical device has been lost.
+```
+
+**NVIDIA 驱动在 8× MSAA + D32 深度下依然 device lost**，与历史结论一致，已回退该开关。
+更高画质的抗锯齿要走 **SSAA（超采样：高分辨率渲染 + 线性下采样）**，需要给渲染器加
+离屏解析目标与 blit，计划下一轮实现。
