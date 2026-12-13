@@ -3566,7 +3566,9 @@ fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::M
                 let si = (v * cw + u) * 4;
                 let lum = (cl.rgba[si] as f32 + cl.rgba[si + 1] as f32 + cl.rgba[si + 2] as f32)
                     / (3.0 * 255.0);
-                let dark = (1.0 - lum) * 26.0;
+                // Only the darkest parts of the cloud sheet darken the sky;
+                // the rest stays the bright overcast colour.
+                let dark = ((0.30 - lum).max(0.0) / 0.30).powi(2) * 85.0;
                 for slot in c.iter_mut() {
                     *slot = (*slot - dark).clamp(0.0, 255.0);
                 }

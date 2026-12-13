@@ -774,6 +774,7 @@ fn face_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 fn smooth_terrain_normals(mesh: &mut TrackMesh) {
     use std::collections::HashMap;
     let mut sums: HashMap<(i32, i32, i32), [f32; 3]> = HashMap::new();
+
     let key_of = |p: [f32; 3]| {
         (
             (p[0] * 8.0).round() as i32,
@@ -794,7 +795,8 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
         if v.normal[1] < 0.55 {
             continue;
         }
-        if let Some(s) = sums.get(&key_of(v.position)) {
+        let key = key_of(v.position);
+        if let Some(s) = sums.get(&key) {
             let len = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
             if len > 0.001 {
                 v.normal = [s[0] / len, s[1] / len, s[2] / len];
