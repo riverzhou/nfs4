@@ -2981,6 +2981,10 @@ impl Engine {
             self.thrash.state.depth_test = true;
         }
         for (text, x, bottom, s, color) in texts {
+            // Faux-bold with a 1 px dark outline, like the retail HUD glyphs.
+            for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                self.draw_text_bottom(&text, x + dx, bottom + dy, s, 0xE000_0000)?;
+            }
             self.draw_text_bottom(&text, x, bottom, s, color)?;
         }
         self.thrash.state.depth_test = true;
