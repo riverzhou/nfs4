@@ -686,6 +686,9 @@ impl Engine {
             [t, t, t * 0.97, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.78, 1.0]
+        } else if name == "RN08" || name == "RN09" {
+            // Tunnel rock interior: lighter and slightly blue like the reference.
+            [1.95, 1.95, 2.05, 1.0]
         } else if name.starts_with("RC") || name.starts_with("RN") {
             [1.90, 1.86, 1.80, 1.0]
         } else if name.starts_with("CA0") || name.starts_with("CA1") {
