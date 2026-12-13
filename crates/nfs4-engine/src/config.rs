@@ -88,6 +88,10 @@ pub struct RenderConfig {
     /// reproduces `sub_4C9C30`'s 8-step two-colour gradient.
     #[serde(default)]
     pub sky_mode: Option<String>,
+    /// Pre-compensate the sky colours for the output gamma so the displayed sky
+    /// equals the authored TR.INI colour.
+    #[serde(default)]
+    pub sky_precompensate: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -259,6 +263,7 @@ impl Default for RenderConfig {
             ambient_tint: None,
             env_variant: None,
             sky_mode: None,
+            sky_precompensate: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

@@ -1558,6 +1558,10 @@ impl Engine {
         let aspect = lw / lh.max(1.0);
         let vp: Mat4 = self.camera.view_projection(aspect);
         if self.sky_enabled {
+            // The sky is a backdrop, not scene geometry: disable the scene fog for
+            // these quads, otherwise the far-distance vertices blend towards the
+            // fog colour and the gradient is washed out.
+            self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
             // Stable overcast sky: three opaque bands (no blend, no vertex
             // ring reliance) so every frame gets the same sky.
             self.thrash.state.depth_test = false;
@@ -1586,13 +1590,29 @@ impl Engine {
                     (a[2] as f32 * (1.0 - t) + b[2] as f32 * t) as u8,
                 ]
             };
+            // The scene pass applies the output gamma (state 46), so pre-compensate
+            // the sky colours: the displayed sky then equals the authored TR.INI
+            // value instead of being brightened by the gamma curve.
+            let precomp = std::env::var("NFS4_SKY_PRECOMP").is_ok();
+            let gk = if precomp && self.gamma > 0.01 {
+                1.0 / self.gamma
+            } else {
+                1.0
+            };
+            let pre = |c: u32| -> u32 {
+                let ch = |sh: u32| -> u32 {
+                    let v = ((c >> sh) & 0xFF) as f32 / 255.0;
+                    ((v.powf(gk) * 255.0).clamp(0.0, 255.0) as u32) << sh
+                };
+                (c & 0xFF00_0000) | ch(16) | ch(8) | ch(0)
+            };
             let top = std::env::var("NFS4_SKY_TOP")
                 .ok()
                 .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
-                .unwrap_or_else(|| pack(top_c, 0xFF));
-            let sky2 = hexenv("NFS4_SKY_2", pack(mix(top_c, bot_c, 0.45), 0xFF));
-            let sky3 = hexenv("NFS4_SKY_3", pack(bot_c, 0xFF));
-            let sky4 = hexenv("NFS4_SKY_4", pack(fog_c, 0xFF));
+                .unwrap_or_else(|| pre(pack(top_c, 0xFF)));
+            let sky2 = hexenv("NFS4_SKY_2", pre(pack(mix(top_c, bot_c, 0.45), 0xFF)));
+            let sky3 = hexenv("NFS4_SKY_3", pre(pack(bot_c, 0xFF)));
+            let sky4 = hexenv("NFS4_SKY_4", pre(pack(fog_c, 0xFF)));
             let top_end = std::env::var("NFS4_SKY_TOP_END")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
@@ -1703,6 +1723,7 @@ impl Engine {
             // some structure without a cloud texture dependency.
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
             for (x0, y0, w, h, col, a) in [
                 (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
                 (0.22, 0.020, 0.26, 0.035, 0xFF8E_94A6, 0x24),
@@ -1717,6 +1738,9 @@ impl Engine {
                 (0.14, 0.150, 0.50, 0.020, 0xFFCC_D0DC, 0x20),
                 (0.55, 0.160, 0.40, 0.018, 0xFFD6_DAE6, 0x1E),
             ] {
+                if !streaks_on {
+                    continue;
+                }
                 let color = (a << 24) | (col & 0x00FF_FFFF);
                 self.thrash.draw_quad(
                     lw * x0,
@@ -2002,6 +2026,9 @@ impl Engine {
                 }
             }
             if self.cull_distance > 0.0 && dist > self.cull_distance {
+                continue;
+            }
+            if std::env::var("NFS4_NO_BACKDROP").is_ok() && self.is_backdrop(&batch.texture) {
                 continue;
             }
             if dist < 200.0
