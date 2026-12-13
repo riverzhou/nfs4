@@ -2074,6 +2074,32 @@ impl Engine {
                 .position(|n| n == "WEL4" || n == "WEL2");
             let before = marks.vertices.len();
             let _ = wel_index;
+            {
+                let mut ranges = Vec::new();
+                let mut start: Option<usize> = None;
+                for (i, c) in covered.iter().enumerate() {
+                    if !*c && start.is_none() {
+                        start = Some(i);
+                    } else if *c {
+                        if let Some(s) = start.take() {
+                            if i - s >= 5 {
+                                ranges.push((s, i));
+                            }
+                        }
+                    }
+                }
+                if let Some(s) = start {
+                    ranges.push((s, covered.len()));
+                }
+                log::info!("uncovered road ranges: {ranges:?}");
+            }
+            let total = covered.len().saturating_sub(1).max(1);
+            let gaps = covered.iter().skip(1).filter(|c| !**c).count();
+            log::info!(
+                "road surface coverage: {:.1}% covered, {:.1}% filled by ribbon",
+                100.0 * (total - gaps) as f32 / total as f32,
+                100.0 * gaps as f32 / total as f32
+            );
             add_road_surface(
                 &mut marks,
                 &assets.vroad,
@@ -4079,12 +4105,20 @@ fn add_road_surface(
     }
     let mut indices: Vec<u32> = Vec::new();
     let half = 6.0f32;
+    let mut seg = 0u32;
     for i in 1..vroad.len() {
         if arc[i] < min_arc || arc[i] > max_arc || covered[i] || covered[i - 1] {
             continue;
         }
         let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
         let b = glam::Vec3::from_array(vroad[i].ref_pt);
+        let jitter = (seg.wrapping_mul(37) % 7) as i32 - 3;
+        seg += 1;
+        let base = [0x4Ai32, 0x50, 0x58];
+        let color = 0xFF00_0000
+            | (((base[0] + jitter).clamp(0, 255) as u32) << 16)
+            | (((base[1] + jitter).clamp(0, 255) as u32) << 8)
+            | ((base[2] + jitter).clamp(0, 255) as u32);
         let r0 = glam::Vec3::from_array(vroad[i - 1].right).normalize_or_zero();
         let r = glam::Vec3::from_array(vroad[i].right).normalize_or_zero();
         let v0 = arc[i - 1] / 2.5;
@@ -4098,7 +4132,7 @@ fn add_road_surface(
                 position: p,
                 normal: glam::Vec3::Y,
                 uv,
-                color: 0xFF4A_5058,
+                color,
                 billboard: None,
             });
         }
