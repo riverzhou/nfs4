@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if let Some(m) = &cfg.render.sky_mode {
+        unsafe { std::env::set_var("NFS4_SKY_MODE", m) };
+    }
     if let Some(v) = &cfg.render.env_variant {
         unsafe { std::env::set_var("NFS4_ENV_VARIANT", v) };
     }

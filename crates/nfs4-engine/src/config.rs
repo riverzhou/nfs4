@@ -84,6 +84,10 @@ pub struct RenderConfig {
     /// (night wet). The retail build ships `TR.INI` / `TRN.INI` / `TRNW.INI`.
     #[serde(default)]
     pub env_variant: Option<String>,
+    /// Sky composition: `bands` (default, hand-authored) or `retail`, which
+    /// reproduces `sub_4C9C30`'s 8-step two-colour gradient.
+    #[serde(default)]
+    pub sky_mode: Option<String>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -254,6 +258,7 @@ impl Default for RenderConfig {
             lens_flare: None,
             ambient_tint: None,
             env_variant: None,
+            sky_mode: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

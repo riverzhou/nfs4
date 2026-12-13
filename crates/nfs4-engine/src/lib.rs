@@ -1730,6 +1730,61 @@ impl Engine {
             }
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+            // Retail sky (`sub_4C9C30`): eight interpolated steps from
+            // hrzSkyTopColor to hrzEarthBotColor, written into a 16-entry table
+            // mirrored about the middle, so the visible sky is a two-colour
+            // gradient over nine stops. NFS4_SKY_MODE=retail selects it.
+            if std::env::var("NFS4_SKY_MODE")
+                .map(|v| v == "retail")
+                .unwrap_or(false)
+            {
+                let lerp = |a: u32, b: u32, t: f32| -> u32 {
+                    let ch = |c: u32, sh: u32| ((c >> sh) & 0xFF) as f32;
+                    let mix = |sh: u32| -> u32 {
+                        let v = ch(a, sh) * (1.0 - t) + ch(b, sh) * t;
+                        (v.clamp(0.0, 255.0) as u32) << sh
+                    };
+                    mix(24) | mix(16) | mix(8) | mix(0)
+                };
+                for k in 0..8u32 {
+                    let t = (k as f32 + 0.5) / 8.0;
+                    let c = lerp(top, sky4, t);
+                    self.thrash.draw_quad(
+                        0.0,
+                        lh * (k as f32 / 8.0),
+                        lw,
+                        lh / 8.0 + 1.0,
+                        [0.0; 4],
+                        c,
+                        [1.0; 4],
+                    )?;
+                }
+                // Clouds go back on top of the gradient.
+                if let Some(cloud) = self.cloud_texture {
+                    self.thrash.set_texture(Some(cloud));
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+                    for (uv, x0, y0, w, h) in [
+                        ([0.0, 0.0, 0.5, 0.5], 0.00, 0.00, 0.55, 0.26),
+                        ([0.5, 0.0, 1.0, 0.5], 0.45, 0.00, 0.55, 0.26),
+                        ([0.0, 0.5, 0.5, 1.0], 0.00, 0.22, 0.55, 0.18),
+                        ([0.5, 0.5, 1.0, 1.0], 0.45, 0.22, 0.55, 0.18),
+                    ] {
+                        self.thrash.draw_quad(
+                            lw * x0,
+                            lh * y0,
+                            lw * w,
+                            lh * h,
+                            uv,
+                            0xFFFF_FFFF,
+                            [1.0; 4],
+                        )?;
+                    }
+                    self.thrash
+                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                    self.thrash.set_texture(None);
+                }
+            }
             self.thrash.state.depth_test = true;
         }
 
