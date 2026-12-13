@@ -2605,10 +2605,26 @@ impl Engine {
                 } else {
                     0.0
                 };
-                let ax = cx + a.cos() * r * 0.70 - (w1 + w2) * 0.5;
-                let ay = cy + a.sin() * r * 0.70 + self.text_height(label_scale) * 0.5;
-                self.draw_text_bottom(&outer_txt, ax, ay, label_scale, 0xFFE8_E8E8)?;
+                let rad = std::env::var("NFS4_DIAL_RADIUS")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.74);
+                let ax = cx + a.cos() * r * rad - (w1 + w2) * 0.5;
+                let ay = cy + a.sin() * r * rad + self.text_height(label_scale) * 0.5;
+                for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    self.draw_text_bottom(&outer_txt, ax + ox, ay + oy, label_scale, 0xE000_0000)?;
+                }
+                self.draw_text_bottom(&outer_txt, ax, ay, label_scale, 0xFFF0_F0F0)?;
                 if inner >= 0 {
+                    for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                        self.draw_text_bottom(
+                            &inner_txt,
+                            ax + w1 + 2.0 + ox,
+                            ay + oy,
+                            s2,
+                            0xE000_0000,
+                        )?;
+                    }
                     self.draw_text_bottom(&inner_txt, ax + w1 + 2.0, ay, s2, 0xFFFF_9A40)?;
                 }
             }
@@ -3017,7 +3033,11 @@ impl Engine {
         } else {
             (self.demo_speed_kmh, 900.0 + self.demo_speed_kmh * 25.0)
         };
-        let dial_label = (h / 480.0) * 0.24;
+        let dial_label = (h / 480.0)
+            * std::env::var("NFS4_DIAL_LABEL")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(0.24);
         if procedural_dials {
             // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
             // tacho (901,394) r33.
