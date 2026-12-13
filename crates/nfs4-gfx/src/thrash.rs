@@ -619,6 +619,42 @@ impl ThrashDriver {
         self.draw_mesh(&verts, &indices, tint)
     }
 
+    /// Textured quad rotated by `angle` radians around its centre (screen
+    /// space). Used for the heading-up minimap.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_quad_rotated(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        uv: [f32; 4],
+        angle: f32,
+        color: u32,
+        tint: [f32; 4],
+    ) -> Result<()> {
+        let (cx, cy) = (x + w * 0.5, y + h * 0.5);
+        let (s, c) = angle.sin_cos();
+        let rot = |px: f32, py: f32| -> (f32, f32) {
+            (
+                cx + (px - cx) * c - (py - cy) * s,
+                cy + (px - cx) * s + (py - cy) * c,
+            )
+        };
+        let (x0, y0) = rot(x, y);
+        let (x1, y1) = rot(x + w, y);
+        let (x2, y2) = rot(x + w, y + h);
+        let (x3, y3) = rot(x, y + h);
+        let verts = [
+            Rvx::new(x0, y0, 0.0, 1.0, color, uv[0], uv[1]),
+            Rvx::new(x1, y1, 0.0, 1.0, color, uv[2], uv[1]),
+            Rvx::new(x2, y2, 0.0, 1.0, color, uv[2], uv[3]),
+            Rvx::new(x3, y3, 0.0, 1.0, color, uv[0], uv[3]),
+        ];
+        let indices = [0u32, 1, 2, 0, 2, 3];
+        self.draw_mesh(&verts, &indices, tint)
+    }
+
     pub fn stats(&self) -> (u32, u32) {
         (self.renderer.draw_calls, self.renderer.triangles)
     }

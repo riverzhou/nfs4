@@ -2537,15 +2537,43 @@ impl Engine {
                 continue;
             };
             self.thrash.set_texture(Some(*tex));
-            self.thrash.draw_quad(
-                item.x * w,
-                item.y * h,
-                item.width * w,
-                item.height * h,
-                [0.0, 0.0, 1.0, 1.0],
-                0xFFFF_FFFF,
-                [1.0; 4],
-            )?;
+            // The retail minimap sprite is drawn heading-up: rotate it around
+            // its centre by the car's heading.
+            // The baked map sprite is aligned with the start heading, so rotate
+            // it by the car's heading relative to the start direction.
+            let angle = if *pos_name == "Map" {
+                let heading = self.car.as_ref().map(|c| c.yaw).unwrap_or(self.camera.yaw);
+                let start_yaw = self.track_start.map(|(_, f)| f.x.atan2(f.z)).unwrap_or(0.0);
+                std::env::var("NFS4_MAP_ANGLE")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .map(|deg| deg.to_radians())
+                    .unwrap_or(heading - start_yaw)
+            } else {
+                0.0
+            };
+            if angle.abs() > 1e-4 {
+                self.thrash.draw_quad_rotated(
+                    item.x * w,
+                    item.y * h,
+                    item.width * w,
+                    item.height * h,
+                    [0.0, 0.0, 1.0, 1.0],
+                    angle,
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+            } else {
+                self.thrash.draw_quad(
+                    item.x * w,
+                    item.y * h,
+                    item.width * w,
+                    item.height * h,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+            }
         }
         let scale = h / 480.0;
 
@@ -2570,8 +2598,9 @@ impl Engine {
                     let project = |p: glam::Vec3| -> (f32, f32) {
                         (ox + (p.x - mn.x) * sc, oy + (p.z - mn.y) * sc)
                     };
+                    let draw_poly = std::env::var("NFS4_MAP_POLY").is_ok();
                     let mut prev: Option<(f32, f32)> = None;
-                    for (p, _, _) in &sp.pts {
+                    for (p, _, _) in sp.pts.iter().filter(|_| draw_poly) {
                         let cur = project(*p);
                         if let Some((px, py)) = prev {
                             let _ = self.thrash.draw_line(
@@ -2579,24 +2608,36 @@ impl Engine {
                                 py,
                                 cur.0,
                                 cur.1,
-                                1.5,
+                                2.2,
                                 0xFFFF_FFFF,
                                 [1.0; 4],
                             );
                         }
                         prev = Some(cur);
                     }
-                    if let Some(car) = &self.car {
-                        let (cx, cy) = project(car.pos);
-                        let _ = self.thrash.draw_quad(
-                            cx - 3.0,
-                            cy - 3.0,
-                            6.0,
-                            6.0,
-                            [0.0; 4],
-                            0xFFFF_D040,
-                            [1.0; 4],
-                        );
+                    if draw_poly {
+                        if let Some(car) = &self.car {
+                            // Reference marker: a shaded grey ball with a dark rim.
+                            let (cx, cy) = project(car.pos);
+                            let _ = self.thrash.draw_quad(
+                                cx - 5.5,
+                                cy - 5.5,
+                                11.0,
+                                11.0,
+                                [0.0; 4],
+                                0xFF3A_3E46,
+                                [1.0; 4],
+                            );
+                            let _ = self.thrash.draw_quad(
+                                cx - 4.0,
+                                cy - 4.0,
+                                8.0,
+                                8.0,
+                                [0.0; 4],
+                                0xFFB8_BCD0,
+                                [1.0; 4],
+                            );
+                        }
                     }
                 }
             }
