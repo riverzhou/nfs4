@@ -3802,9 +3802,11 @@ impl Engine {
             self.thrash.set_texture(None);
             // Retail panel is a vertical gradient, not a flat fill.
             for (i, (f0, f1, col)) in [
-                (0.0f32, 0.27f32, 0xFF06_0318u32),
-                (0.27, 0.78, 0xFF1A_183F),
-                (0.78, 1.0, 0xFF14_1233),
+                // Sampled from uk_hud's TIME panel at native resolution: dark header
+                // (16,4,33), body (39,39,68), lower band (28,29,49).
+                (0.0f32, 0.27f32, 0xFF10_0421u32),
+                (0.27, 0.78, 0xFF27_2744),
+                (0.78, 1.0, 0xFF1C_1D31),
             ]
             .iter()
             .enumerate()
