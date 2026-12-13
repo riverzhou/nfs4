@@ -161,7 +161,10 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         }
     });
 
-    let frd_bytes = game.read(&format!("{dir}/TR.FRD"))?;
+    // Retail ships TR.FRD (day) and TRN.FRD (night); allow an override for
+    // comparing the two geometry sets.
+    let frd_name = std::env::var("NFS4_TRACK_FRD").unwrap_or_else(|_| "TR.FRD".into());
+    let frd_bytes = game.read(&format!("{dir}/{frd_name}"))?;
     let track = frd::parse(&frd_bytes)?;
     log::info!(
         "track {name}: {} blocks, {} vroad samples, {} global objects",
