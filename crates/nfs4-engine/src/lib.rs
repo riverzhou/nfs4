@@ -812,6 +812,9 @@ impl Engine {
             .and_then(|h| h.layout.get("RearView"))
             .map(|i| (i.x, i.y, i.width, i.height))
             .unwrap_or((0.312, 0.006, 0.300, 0.138));
+        // Reference mirror is wider/taller (2.9:1); use a dedicated rect for the
+        // live view so it matches the reference framing.
+        let rect = (0.316, 0.006, 0.345, 0.205);
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
             return Ok(());
@@ -852,6 +855,21 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
+        // Dark bezel around the mirror, like the reference's thick frame.
+        let (lx, ly) = (mx - ox as f32, my - oy as f32);
+        let b = 12.0 * (lh / 480.0);
+        self.thrash.state.depth_test = false;
+        self.thrash.set_texture(None);
+        for (bx, by, bw, bh) in [
+            (lx - b, ly - b, mw + 2.0 * b, b),
+            (lx - b, ly + mh, mw + 2.0 * b, b),
+            (lx - b, ly, b, mh),
+            (lx + mw, ly, b, mh),
+        ] {
+            self.thrash
+                .draw_quad(bx, by, bw, bh, [0.0; 4], 0xE800_0000, [1.0; 4])?;
+        }
+        self.thrash.state.depth_test = true;
         Ok(())
     }
 
