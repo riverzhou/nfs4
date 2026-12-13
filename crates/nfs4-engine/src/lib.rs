@@ -652,10 +652,12 @@ impl Engine {
         if name.starts_with("SHD") || name.starts_with("SN") {
             [0.50, 0.57, 0.42, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
-            [0.78, 0.84, 0.74, 1.0]
+            [0.78, 0.84, 0.78, 1.0]
+        } else if name.starts_with("CA0") || name.starts_with("CA1") {
+            [0.95, 0.98, 1.12, 1.0]
         } else if name.starts_with("WEL") {
             // Near-field asphalt reads too dark against the baked blue shading.
-            [1.75, 1.75, 1.6, 1.0]
+            [1.75, 1.75, 1.85, 1.0]
         } else if name.starts_with("FNC") {
             // White picket texture tinted to weathered wood, matching the
             // reference fence on the HILLS bank.
