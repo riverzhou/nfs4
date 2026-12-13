@@ -173,6 +173,8 @@ pub struct DebugConfig {
     pub rival_spacing: f32,
     /// Skip the 3-2-1 countdown for static reference screenshots.
     pub skip_countdown: bool,
+    /// Chase camera style: `chase` (default), `near`, `far`, `bumper`, `hood`.
+    pub camera: String,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.

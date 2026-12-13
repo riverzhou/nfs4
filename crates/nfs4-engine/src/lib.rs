@@ -1278,7 +1278,16 @@ impl Engine {
                     car.speed = 0.0;
                 }
                 let fwd = glam::Vec3::new(cam_yaw.sin(), 0.0, -cam_yaw.cos());
-                self.camera.position = pos - fwd * 6.0 + glam::Vec3::Y * 1.9;
+                let (dist, height) = match self.camera_mode {
+                    1 => (0.4, 0.9),
+                    2 => (3.0, 1.0),
+                    3 => (11.0, 5.5),
+                    4 => (7.0, 2.1),
+                    5 => (9.0, 2.7),
+                    6 => (12.0, 3.5),
+                    _ => (6.0, 1.9),
+                };
+                self.camera.position = pos - fwd * dist + glam::Vec3::Y * height;
                 self.camera.yaw = cam_yaw;
                 self.camera.pitch = -0.05;
             }
@@ -3188,6 +3197,11 @@ impl Engine {
         self.race.countdown = 0.0;
         self.race.go_timer = 0.0;
         Ok(())
+    }
+
+    /// Camera preset index (0 chase, 1 bumper, 2 low, 3 heli, ...).
+    pub fn set_camera_mode(&mut self, mode: u32) {
+        self.camera_mode = mode;
     }
 
     pub fn set_ghost_playback(&mut self, on: bool) {

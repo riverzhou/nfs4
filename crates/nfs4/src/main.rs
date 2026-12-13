@@ -244,6 +244,14 @@ fn main() -> Result<()> {
         cfg.debug.player_name.clone()
     };
     engine.set_player_name(&player_name);
+    engine.set_camera_mode(match cfg.debug.camera.as_str() {
+        "bumper" => 1,
+        "low" => 2,
+        "heli" => 3,
+        "far" => 4,
+        _ => 0,
+    });
+    log::info!("camera preset: {:?}", cfg.debug.camera);
     engine.set_rival_spacing(if cfg.debug.rival_spacing > 0.0 {
         cfg.debug.rival_spacing
     } else {
@@ -362,6 +370,13 @@ fn main() -> Result<()> {
 
     // Static reference shots: apply the pose *after* spawning (spawn sets a
     // chase camera) and start the race immediately.
+    engine.set_camera_mode(match cfg.debug.camera.as_str() {
+        "bumper" => 1,
+        "low" => 2,
+        "heli" => 3,
+        "far" => 4,
+        _ => 0,
+    });
     if let Some(cam) = cfg.debug.static_cam {
         engine.skip_countdown();
         engine.set_camera_pose(
