@@ -679,9 +679,9 @@ impl Engine {
             // Near-field asphalt reads too dark against the baked blue shading.
             [1.75, 1.75, 1.85, 1.0]
         } else if name.starts_with("FNC") {
-            // White picket texture tinted to weathered wood, matching the
-            // reference fence on the HILLS bank.
-            [0.16, 0.16, 0.17, 1.0]
+            // White picket texture: the uk_road reference fence is white wood,
+            // so keep the original light tint instead of a dark iron look.
+            [0.92, 0.92, 0.88, 1.0]
         } else {
             [1.0; 4]
         }
