@@ -249,6 +249,12 @@ impl ThrashDriver {
         self.current_texture = texture;
     }
 
+    /// Nearest-neighbour sampling for HUD art (retail upscales tiny HUD sprites
+    /// with point sampling).
+    pub fn set_point_filter(&mut self, on: bool) {
+        self.renderer.set_point_filter(on);
+    }
+
     /// Enable/disable per-frame readback for `read_rect`.
     pub fn enable_readback(&mut self, enabled: bool) {
         self.renderer.set_readback(enabled);

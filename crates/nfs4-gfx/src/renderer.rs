@@ -167,6 +167,10 @@ pub struct Renderer {
     uniform_cursor: u64,
     uniform_stride: u64,
     default_sampler: vk::Sampler,
+    point_sampler: vk::Sampler,
+    /// Lazily created descriptor sets that bind `point_sampler`.
+    point_descriptors: std::collections::HashMap<u32, vk::DescriptorSet>,
+    use_point: bool,
     textures: Vec<Texture>,
     white_texture: TextureId,
     pub clear_color: [f32; 4],
@@ -532,6 +536,20 @@ impl Renderer {
             .min_lod(0.0)
             .max_lod(12.0);
         let default_sampler = device.create_sampler(&sampler_info, None)?;
+        // Nearest-neighbour sampler for HUD art: the retail HUD sprites are tiny
+        // (e.g. 61x38) and are upscaled with point sampling, giving the blocky
+        // look the reference screenshots show.
+        let point_sampler = device.create_sampler(
+            &vk::SamplerCreateInfo::default()
+                .mag_filter(vk::Filter::NEAREST)
+                .min_filter(vk::Filter::NEAREST)
+                .mipmap_mode(vk::SamplerMipmapMode::NEAREST)
+                .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                .max_lod(0.0),
+            None,
+        )?;
 
         let mut renderer = Self {
             depth_bias: 0.0,
@@ -591,6 +609,9 @@ impl Renderer {
             uniform_cursor: 0,
             uniform_stride,
             default_sampler,
+            point_sampler,
+            point_descriptors: std::collections::HashMap::new(),
+            use_point: false,
             textures: Vec::new(),
             white_texture: TextureId(u32::MAX),
             clear_color: [0.0, 0.0, 0.0, 1.0],
@@ -1362,12 +1383,17 @@ impl Renderer {
             );
             let dynamic_offset = self.uniform_cursor as u32;
             log::trace!("draw_range: descriptor offset {dynamic_offset}");
+            let descriptor = if self.use_point {
+                self.point_descriptor(texture)?
+            } else {
+                tex.descriptor
+            };
             self.device.cmd_bind_descriptor_sets(
                 cb,
                 vk::PipelineBindPoint::GRAPHICS,
                 self.pipeline_layout,
                 0,
-                &[tex.descriptor],
+                &[descriptor],
                 &[dynamic_offset],
             );
             if self.viewport_dirty {
@@ -1416,6 +1442,52 @@ impl Renderer {
             tint,
             ui,
         )
+    }
+
+    /// Select nearest-neighbour sampling for subsequent draws (HUD art).
+    pub fn set_point_filter(&mut self, on: bool) {
+        self.use_point = on;
+    }
+
+    /// Descriptor for `texture` using the point sampler (created on demand).
+    fn point_descriptor(&mut self, id: TextureId) -> Result<vk::DescriptorSet> {
+        if let Some(d) = self.point_descriptors.get(&id.0) {
+            return Ok(*d);
+        }
+        let tex = &self.textures[id.0 as usize];
+        let set_layouts = [self.descriptor_layout];
+        let set_info = vk::DescriptorSetAllocateInfo::default()
+            .descriptor_pool(self.descriptor_pool)
+            .set_layouts(&set_layouts);
+        let descriptor = unsafe { self.device.allocate_descriptor_sets(&set_info) }?[0];
+        let image_info = [vk::DescriptorImageInfo::default()
+            .image_view(tex.view)
+            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+        let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.point_sampler)];
+        let buffer_info = [vk::DescriptorBufferInfo::default()
+            .buffer(self.uniform_buffer.buffer)
+            .offset(0)
+            .range(UNIFORM_DATA_SIZE)];
+        let writes = [
+            vk::WriteDescriptorSet::default()
+                .dst_set(descriptor)
+                .dst_binding(0)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                .image_info(&image_info),
+            vk::WriteDescriptorSet::default()
+                .dst_set(descriptor)
+                .dst_binding(1)
+                .descriptor_type(vk::DescriptorType::SAMPLER)
+                .image_info(&sampler_info),
+            vk::WriteDescriptorSet::default()
+                .dst_set(descriptor)
+                .dst_binding(2)
+                .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                .buffer_info(&buffer_info),
+        ];
+        unsafe { self.device.update_descriptor_sets(&writes, &[]) };
+        self.point_descriptors.insert(id.0, descriptor);
+        Ok(descriptor)
     }
 
     pub fn end_frame(&mut self) -> Result<()> {

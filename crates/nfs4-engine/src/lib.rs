@@ -2536,7 +2536,11 @@ impl Engine {
             )?;
             // Narrow glyphs (i, t) have advances smaller than their painted
             // width in this font; max() avoids the ligature-looking overlap.
-            pen += (g.advance.max(g.width).max(1) as f32 + 1.0) * scale;
+            let extra = std::env::var("NFS4_TEXT_GAP")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(1.0);
+            pen += (g.advance.max(g.width).max(1) as f32 + extra) * scale;
         }
         Ok(())
     }
@@ -2884,6 +2888,8 @@ impl Engine {
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
+        // Retail upscales its tiny HUD sprites with point sampling.
+        self.thrash.set_point_filter(true);
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
             for it in &hud.layout.items {
                 log::info!(
@@ -3393,6 +3399,7 @@ impl Engine {
             )?;
         }
 
+        self.thrash.set_point_filter(false);
         Ok(())
     }
 
