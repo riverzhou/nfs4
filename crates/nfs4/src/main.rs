@@ -235,6 +235,11 @@ fn main() -> Result<()> {
         cfg.debug.player_name.clone()
     };
     engine.set_player_name(&player_name);
+    engine.set_rival_spacing(if cfg.debug.rival_spacing > 0.0 {
+        cfg.debug.rival_spacing
+    } else {
+        30.0
+    });
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);

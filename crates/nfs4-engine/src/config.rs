@@ -169,6 +169,8 @@ pub struct DebugConfig {
     pub hide_opponents: bool,
     /// Player name shown in the position list.
     pub player_name: String,
+    /// Rival start spacing along the spline (metres, default 30).
+    pub rival_spacing: f32,
     /// Extra steering for boundary/collision tests (autodrive).
     pub steer_bias: f32,
     /// Spawn offset across the road (metres) for boundary tests.

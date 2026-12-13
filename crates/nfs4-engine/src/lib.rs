@@ -296,6 +296,7 @@ pub struct Engine {
     hide_opponents: bool,
     car_bounds: Option<(glam::Vec3, glam::Vec3)>,
     player_name: String,
+    rival_spacing: f32,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -427,6 +428,7 @@ impl Engine {
             hide_opponents: false,
             car_bounds: None,
             player_name: "RIVER".into(),
+            rival_spacing: 30.0,
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -2643,7 +2645,7 @@ impl Engine {
                 mesh,
                 name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
                 laps: 0,
-                s: arc0 + 30.0 * (i as f32 + 1.0),
+                s: arc0 + self.rival_spacing * (i as f32 + 1.0),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
@@ -3124,6 +3126,10 @@ impl Engine {
 
     pub fn menu_settings(&self) -> (bool, bool, bool) {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
+    }
+
+    pub fn set_rival_spacing(&mut self, metres: f32) {
+        self.rival_spacing = metres.max(5.0);
     }
 
     pub fn set_player_name(&mut self, name: &str) {
