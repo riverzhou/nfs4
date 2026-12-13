@@ -49,3 +49,13 @@ cargo test --workspace                 # 73 tests
   以便加入镜像 pass；渲染器需暴露“mid-frame viewport 切换”；
 - 回放：先做 `SAVEDATA` 读取器（`nfs4-assets`），再对 `0x485640` 反编译补字段；
 - P5：在目标机安装 Rust/SDL3/Vulkan SDK 后跑 `scripts/verify_platform.sh`。
+
+## 静态渲染专项交接（2026-12-13）
+
+- 固定机位与指标：`configs/s1_road.yaml`、`configs/s2_tunnel.yaml`；
+  验收表 `docs/REFERENCE_ACCEPTANCE.md`，逐项差距 `docs/VISUAL_GAPS.md`；
+- 调试开关：`NFS4_TEX_ID`、`NFS4_SRC_ID`、`NFS4_SKIP_TEX`、`NFS4_ONLY_TEX`、
+  `NFS4_NO_MARKINGS`、`NFS4_PROBE=x,y`、`NFS4_SKIP_CAR_BATCH`、`NFS4_SKY_*`；
+- 主要可调参数：天空色带/云纹理 alpha、`batch_tint` 材质染色、隧道补光系数
+  （拱顶 0.55 / 侧墙 4.6 / 路面 3.6，位于 `scene.rs`）；
+- 数据限制项（岩石隧道/木栏/成排树/石墙/车牌）已在验收表中标注，不要用伪造资源规避。
