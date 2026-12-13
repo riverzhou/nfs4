@@ -2548,11 +2548,15 @@ impl Engine {
             let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
                 continue;
             };
+            // HUD.POS is authored on a 480x360 canvas; the retail map panel is
+            // ~1.5x larger than the raw normalised rect on a 16:9 screen.
+            let mscale = if *pos_name == "Map" { 1.5 } else { 1.0 };
             self.thrash.set_texture(Some(*tex));
             // The retail minimap sprite is drawn heading-up: rotate it around
             // its centre by the car's heading.
             // The baked map sprite is aligned with the start heading, so rotate
             // it by the car's heading relative to the start direction.
+            let _ = mscale;
             let angle = if *pos_name == "Map" {
                 let heading = self.car.as_ref().map(|c| c.yaw).unwrap_or(self.camera.yaw);
                 let start_yaw = self.track_start.map(|(_, f)| f.x.atan2(f.z)).unwrap_or(0.0);
@@ -2570,9 +2574,9 @@ impl Engine {
             if *pos_name == "Map" && angle.abs() > 1e-4 {
                 self.thrash.draw_quad_rotated(
                     item.x * w,
-                    item.y * h + item.height * h * 0.16,
-                    item.width * w,
-                    item.height * h * 0.84,
+                    item.y * h + item.height * h * mscale * 0.16,
+                    item.width * w * mscale,
+                    item.height * h * mscale * 0.84,
                     map_uv,
                     angle,
                     0xFFFF_FFFF,
@@ -2583,8 +2587,8 @@ impl Engine {
                 self.thrash.draw_quad(
                     item.x * w,
                     item.y * h,
-                    item.width * w,
-                    item.height * h,
+                    item.width * w * mscale,
+                    item.height * h * mscale,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
