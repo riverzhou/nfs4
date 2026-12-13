@@ -2699,6 +2699,10 @@ impl Engine {
                 )?;
                 continue;
             }
+            let procedural_dials = std::env::var("NFS4_DIALS_PROC").is_ok();
+            if dial && procedural_dials {
+                continue;
+            }
             if dial {
                 let size = (item.height * h * mscale).max(40.0);
                 let dx = item.x * w * mscale + item.width * w * mscale - size;
