@@ -126,7 +126,7 @@ impl Mesh {
                         4.6
                     };
                     for c in shade.iter_mut() {
-                        *c = (*c * f).min(1.7);
+                        *c = (*c * f).min(3.0);
                     }
                 }
                 color = modulate_shade(base, shade);
