@@ -2601,6 +2601,21 @@ impl Engine {
         Ok(())
     }
 
+    /// HUD.POS rectangles are authored on a 4:3 canvas: left panels keep
+    /// `x*720`, right panels are anchored to the right screen edge (which is
+    /// how the retail widescreen HUD is laid out).
+    fn hud_rect(item: &nfs4_assets::pos::PosItem, w: f32, h: f32) -> (f32, f32, f32, f32) {
+        let hw = h * 4.0 / 3.0;
+        let rw = item.width * hw;
+        let rh = item.height * h;
+        let rx = if item.x + item.width * 0.5 > 0.5 {
+            w - (1.0 - item.x) * hw
+        } else {
+            item.x * hw
+        };
+        (rx, item.y * h, rw, rh)
+    }
+
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
@@ -2640,7 +2655,7 @@ impl Engine {
             if !visible {
                 continue;
             }
-            if *pos_name == "Map" {
+            if *pos_name == "Map" || *pos_name == "Times" {
                 continue;
             }
             // Dial sprites are square artwork: draw them square (anchored at the
@@ -2654,11 +2669,8 @@ impl Engine {
             };
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
             // ~1.5x larger than the raw normalised rect on a 16:9 screen.
-            let mscale = if matches!(*pos_name, "Map" | "Laps" | "Times") {
-                1.5
-            } else {
-                1.0
-            };
+            let (item_x, item_y, item_w, item_h) = Self::hud_rect(item, w, h);
+            let mscale = 1.0;
             self.thrash.set_texture(Some(*tex));
             // The retail minimap sprite is drawn heading-up: rotate it around
             // its centre by the car's heading.
@@ -2681,10 +2693,10 @@ impl Engine {
             let map_uv = [0.0, 0.16, 1.0, 1.0];
             if *pos_name == "Map" && angle.abs() > 1e-4 {
                 self.thrash.draw_quad_rotated(
-                    item.x * w,
-                    item.y * h + item.height * h * mscale * 0.16,
-                    item.width * w * mscale,
-                    item.height * h * mscale * 0.84,
+                    item_x,
+                    item_y + item_h * 0.16,
+                    item_w,
+                    item_h * 0.84,
                     map_uv,
                     angle,
                     0xFFFF_FFFF,
@@ -2693,10 +2705,10 @@ impl Engine {
                 continue;
             } else if *pos_name == "Map" {
                 self.thrash.draw_quad(
-                    item.x * w,
-                    item.y * h,
-                    item.width * w * mscale,
-                    item.height * h * mscale,
+                    item_x,
+                    item_y,
+                    item_w,
+                    item_h,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
@@ -2708,11 +2720,11 @@ impl Engine {
                 continue;
             }
             if dial {
-                let size = (item.height * h * mscale).max(40.0);
-                let dx = item.x * w * mscale + item.width * w * mscale - size;
+                let size = item_h.max(40.0);
+                let dx = item_x + item_w - size;
                 self.thrash.draw_quad(
                     dx,
-                    item.y * h * mscale,
+                    item_y,
                     size,
                     size,
                     [0.0, 0.0, 1.0, 1.0],
@@ -2721,10 +2733,10 @@ impl Engine {
                 )?;
             } else if angle.abs() > 1e-4 {
                 self.thrash.draw_quad_rotated(
-                    item.x * w,
-                    item.y * h,
-                    item.width * w,
-                    item.height * h,
+                    item_x,
+                    item_y,
+                    item_w,
+                    item_h,
                     [0.0, 0.0, 1.0, 1.0],
                     angle,
                     0xFFFF_FFFF,
@@ -2732,10 +2744,10 @@ impl Engine {
                 )?;
             } else {
                 self.thrash.draw_quad(
-                    item.x * w * mscale,
-                    item.y * h * mscale,
-                    item.width * w * mscale,
-                    item.height * h * mscale,
+                    item_x,
+                    item_y,
+                    item_w,
+                    item_h,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
                     [1.0; 4],
@@ -2748,14 +2760,13 @@ impl Engine {
         // the player (the HUD sprite only supplies the panel frame).
         if let Some(map) = hud.layout.get("Map").filter(|_| self.hud_map) {
             if map.width > 0.0 && map.height > 0.0 {
-                // Retail map panel is 1.5x the raw normalised rect (480x360 canvas).
-                // The LAP strip shares the panel's top: start the map body below it.
+                // 4:3-canvas rect; the LAP strip shares the panel's top, so the
+                // map body starts below it.
                 let lap_h = hud.layout.get("Laps").map(|l| l.height * h).unwrap_or(0.0);
-                let (mp_x, mp_y) = (map.x * w, map.y * h + lap_h);
-                let (mp_w, mp_h) = (
-                    map.width * w * 1.5,
-                    (map.height * h * 1.5 - lap_h).max(10.0),
-                );
+                let (mx0, my0, mut mp_w, mut mp_h) = Self::hud_rect(map, w, h);
+                let (mp_x, mp_y) = (mx0, my0 + lap_h);
+                mp_h = (mp_h - lap_h).max(10.0);
+                mp_w = mp_w.max(10.0);
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
                 self.thrash
@@ -2896,39 +2907,69 @@ impl Engine {
         let _ = &mut needles;
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
-        if let Some(times) = hud.layout.get("Times") {
-            let ts = (times.height * h * 0.26 * 1.5 / 18.0).max(0.4);
+        let time_rect = hud.layout.get("Times").map(|r| Self::hud_rect(r, w, h));
+        if let Some((tx, ty, tw, th)) = time_rect {
+            // Own panel: the HUD sprite is a low-res baked sample.
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            self.thrash
+                .draw_quad(tx, ty, tw, th, [0.0; 4], 0xFF10_1830, [1.0; 4])?;
+            let frame = 0xFF7C_D8D8u32;
+            self.thrash
+                .draw_quad(tx, ty, tw, 2.0, [0.0; 4], frame, [1.0; 4])?;
+            self.thrash
+                .draw_quad(tx, ty + th - 2.0, tw, 2.0, [0.0; 4], frame, [1.0; 4])?;
+            self.thrash
+                .draw_quad(tx, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
+            self.thrash
+                .draw_quad(tx + tw - 2.0, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
+            let ts = (th * 0.17 / 18.0).max(0.4);
+            texts.push((
+                "TIME".into(),
+                tx + tw * 0.14,
+                ty + th * 0.26,
+                ts * 1.2,
+                0xFF30_A8FF,
+            ));
             texts.push((
                 format_time(self.race.time),
-                (times.x + times.width * 0.12) * w * 1.5,
-                (times.y + times.height * 0.62) * h * 1.5,
+                tx + tw * 0.12,
+                ty + th * 0.62,
                 ts,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
                 texts.push((
                     format_time(best),
-                    (times.x + times.width * 0.12) * w * 1.5,
-                    (times.y + times.height * 0.92) * h * 1.5,
+                    tx + tw * 0.12,
+                    ty + th * 0.92,
                     ts * 1.05,
                     0xFFD0_D0D0,
                 ));
             }
         }
-        if let Some(speed) = hud.layout.get("BigSpeedometer") {
+        let speed_rect = hud
+            .layout
+            .get("BigSpeedometer")
+            .map(|r| Self::hud_rect(r, w, h));
+        if let Some((sx, sy, sw, sh)) = speed_rect {
             texts.push((
                 format!("{}", hud_speed.round() as i32),
-                (speed.x + speed.width * 0.60) * w,
-                (speed.y + speed.height * 0.93) * h,
+                sx + sw * 0.60,
+                sy + sh * 0.93,
                 scale * 0.5,
                 0xFFFF_FFFF,
             ));
         }
-        if let Some(tach) = hud.layout.get("BigTachometer") {
+        let tach_rect = hud
+            .layout
+            .get("BigTachometer")
+            .map(|r| Self::hud_rect(r, w, h));
+        if let Some((tx, ty, tw, th)) = tach_rect {
             texts.push((
                 gear_label.clone(),
-                (tach.x + tach.width * 0.48) * w,
-                (tach.y + tach.height * 0.97) * h,
+                tx + tw * 0.48,
+                ty + th * 0.97,
                 scale * 0.6,
                 0xFFFF_FF00,
             ));
