@@ -3441,6 +3441,13 @@ impl Engine {
     }
 
     /// Seed the race best-lap display (seconds) for reference screenshots.
+    /// Seed the running lap clock so a still frame matches a reference timestamp.
+    pub fn set_race_time(&mut self, seconds: f32) {
+        if seconds > 0.0 {
+            self.race.time = seconds;
+        }
+    }
+
     pub fn set_best_lap(&mut self, seconds: f32) {
         if seconds > 0.0 {
             self.race.best = Some(seconds);

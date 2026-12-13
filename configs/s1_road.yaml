@@ -11,4 +11,6 @@ debug:
   # that framing (gate ahead, railings both sides, grass banks).
   hide_car: true
   hide_opponents: true
+  race_time_s: 25.29
+  best_lap_s: 93.84
   static_cam: [1.17, 1.29, 0.31, -2.216, -0.04, 62.0]
