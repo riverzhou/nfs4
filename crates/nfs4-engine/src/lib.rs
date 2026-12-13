@@ -1703,6 +1703,13 @@ impl Engine {
         };
         let aw = font_data.ffn.atlas_width as f32;
         let ah = font_data.ffn.atlas_height as f32;
+        // Baseline alignment: FFN glyph bitmaps are tight, so shift each glyph
+        // down by (ascent - height) to put every baseline on one line.
+        let ascent = font_data
+            .ffn
+            .glyph('A')
+            .map(|g| g.height as f32)
+            .unwrap_or(18.0);
         let mut pen = x;
         for ch in text.chars() {
             let Some(g) = font_data.ffn.glyph(ch) else {
@@ -1719,9 +1726,10 @@ impl Engine {
                 (g.y as f32 + g.height as f32) / ah,
             ];
             self.thrash.set_texture(Some(font_data.texture));
+            let glyph_y = y + (ascent - g.height as f32) * scale;
             self.thrash.draw_quad(
                 pen,
-                y,
+                glyph_y,
                 g.width as f32 * scale,
                 g.height as f32 * scale,
                 uv,

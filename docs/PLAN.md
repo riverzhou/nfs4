@@ -910,3 +910,13 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
   逆行/FINISH **全部改为底部锚点**；
 - **自测**：`--selftest` 进入纯 THRASH 模式（不画场景/HUD），锁窗写入走顶层 blit，
   writerect/lockwindow 回读稳定 PASS（含 4:3 letterbox）。
+
+### 202 轮：文字基线对齐（专项，根因修复）
+
+- 用户指出的现象：字母**顶端齐平、底部参差** → 这是“按字形盒顶部绘制”的典型症状；
+- 根因：FFN 字形位图是 tight（A=18、a=14、g=20 含降部），`draw_text` 把每个字形
+  画在同一个 `y`（顶部对齐），因此基线各不相同；
+- 修复：按 `ascent = 'A'.height` 计算，每个字形下移 `(ascent - height)`，
+  使**基线统一**：底部齐平、顶部自然参差、g/y 等降部伸到基线以下；
+- `draw_text_bottom()` 的 `bottom` 现在就是基线（`text_height = ascent*scale`）；
+- 影响全部文本（菜单/HUD/列表/倒计时/FINISH），截图已刷新；clippy 0、73 tests、selftest PASS。
