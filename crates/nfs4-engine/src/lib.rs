@@ -482,7 +482,7 @@ impl Engine {
             race: RaceState::default(),
             env: None,
             fog_enabled: true,
-            fog_mode: crate::scene::FogMode::Linear,
+            fog_mode: crate::scene::FogMode::Exp,
             fog_density: 0.006,
             fog_start: 300.0,
             fog_end: 0.0,
@@ -1625,7 +1625,11 @@ impl Engine {
         if std::env::var("NFS4_FOG_DEBUG").is_ok() {
             log::info!("slice fog: {:?}", slice_fog.map(|f| (f.density, f.color)));
         }
-        let mut fog = if self.fog_enabled && !tex_id_dbg && !src_id_dbg {
+        let mut fog = if self.fog_enabled
+            && !tex_id_dbg
+            && !src_id_dbg
+            && std::env::var("NFS4_NO_FOG").is_err()
+        {
             self.env.clone().map(|env| Fog {
                 camera: self.camera.position,
                 color: match slice_fog {
@@ -1678,21 +1682,56 @@ impl Engine {
                         }
                     }),
                 mode: self.fog_mode,
-                density: self.fog_density,
+                // TR.INI stores fog as a density (30/50/90); map it to the
+                // exponential coefficient with a single 1/20000 unit conversion
+                // unless the config states the coefficient explicitly.
+                density: if self.fog_density > 0.0 {
+                    self.fog_density
+                } else {
+                    let authored = slice_fog
+                        .map(|s| s.density)
+                        .unwrap_or(env.fog_density)
+                        .max(0.0);
+                    match self.fog_mode {
+                        crate::scene::FogMode::Exp | crate::scene::FogMode::Exp2 => {
+                            authored / 20_000.0
+                        }
+                        crate::scene::FogMode::Linear => self.fog_density,
+                    }
+                },
             })
         } else {
             None
         };
         self.rvx.clear();
+        if std::env::var("NFS4_FOG_DEBUG").is_ok() {
+            log::info!(
+                "fog: enabled={} gpu={} env={} val={:?}",
+                self.fog_enabled,
+                self.gpu_fog,
+                self.env.is_some(),
+                fog.as_ref().map(|f| (f.start, f.end, f.density))
+            );
+        }
         if self.gpu_fog {
             if let Some(f) = fog.take() {
+                // TR.INI fog is stored as a density (30/50/90 in HILLS), which maps
+                // to an exponential coefficient; 1/20000 converts the authored
+                // value into 1/m.
                 let mode = match f.mode {
                     crate::scene::FogMode::Linear => 1,
                     crate::scene::FogMode::Exp => 2,
                     crate::scene::FogMode::Exp2 => 3,
                 };
-                self.thrash
-                    .set_fog(mode, f.density, f.start, f.end, f.color);
+                let mode = std::env::var("NFS4_FOG_MODE")
+                    .ok()
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .unwrap_or(mode);
+                let density = std::env::var("NFS4_FOG_DENSITY")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(f.density);
+                self.thrash.set_fog(mode, density, f.start, f.end, f.color);
             } else {
                 self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
             }

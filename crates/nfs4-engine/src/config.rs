@@ -255,8 +255,10 @@ impl Default for RenderConfig {
             lod_far: 4000.0,
             menu_language: "ENG".into(),
             hud_layout: "HUD1".into(),
-            fog_mode: crate::scene::FogMode::Linear,
-            fog_density: 0.006,
+            // TR.INI stores fog as a density, which is an exponential coefficient;
+            // 0 keeps the track-derived value.
+            fog_mode: crate::scene::FogMode::Exp,
+            fog_density: 0.0,
             fog_start: 300.0,
             fog_end: 0.0,
             foliage_alpha_ref: 0.35,
