@@ -3097,7 +3097,11 @@ impl Engine {
         self.thrash
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
         // Same measured ratio as the TIME panel: retail HUD text is 0.0164 * h tall.
-        let scale = (h * 0.000432).max(0.2)
+        let list_k: f32 = std::env::var("NFS4_TEXT_K")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.0);
+        let scale = (h * 0.000329 * list_k).max(0.2)
             * std::env::var("NFS4_LIST_TS")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
@@ -3762,8 +3766,14 @@ impl Engine {
             // Retail HUD text measures 0.0164 * frame height in both the 2048x1152
             // capture (19 px) and uk_hud at 2730x1536 (25 px); the glyph bitmap is
             // 38 px tall at scale 1, so scale = 0.0164 * h / 38.
+            // sub_4CE720's 1/80 constant (flt_7CB080) is the retail HUD text scale;
+            // glyphs are 38 px at scale 1, so the factor is 1/(80*38) = 0.000329.
             let ts = (h
-                * 0.000432
+                * 0.000329
+                * std::env::var("NFS4_TEXT_K")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(1.0)
                 * std::env::var("NFS4_TIME_TS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
