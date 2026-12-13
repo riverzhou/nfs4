@@ -2552,7 +2552,7 @@ impl Engine {
         Ok(())
     }
 
-    fn draw_opponent_list(&mut self, _w: f32, h: f32) -> Result<()> {
+    fn draw_opponent_list(&mut self, w: f32, h: f32) -> Result<()> {
         if !self.show_opponent_list {
             return Ok(());
         }
@@ -2624,7 +2624,12 @@ impl Engine {
             .map(|r| r.progress)
             .fold(0.0f32, f32::max)
             .max(1.0);
-        let panel_w = hw * 0.215;
+        let _ = hw;
+        let panel_w = std::env::var("NFS4_LIST_W")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .map(|f| w * f)
+            .unwrap_or(w * 0.122);
         let panel_h = row_h * (rows.len() as f32 + 2.2);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
@@ -2685,7 +2690,9 @@ impl Engine {
             )?;
             // Retail list: each rival shows its gap to the leader as "+M:SS.ss"
             // once the race is under way; before that the rows are dashed.
-            let early = self.race.time < 5.0;
+            // The retail list shows dashes until real lap gaps exist; the
+            // "+M:SS.ss" form is kept behind NFS4_LIST_GAPS for experiments.
+            let early = self.race.time < 5.0 || std::env::var("NFS4_LIST_GAPS").is_err();
             let text = if row.player || early {
                 "------------------".to_string()
             } else {
