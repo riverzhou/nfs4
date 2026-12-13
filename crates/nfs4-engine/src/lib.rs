@@ -2912,7 +2912,13 @@ impl Engine {
                 .draw_quad(tx, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
             self.thrash
                 .draw_quad(tx + tw - 2.0, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
-            let ts = (th * 0.17 / 18.0).max(0.4);
+            let ts = (th
+                * std::env::var("NFS4_TIME_TS")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.10)
+                / 18.0)
+                .max(0.4);
             texts.push((
                 "TIME".into(),
                 tx + tw * 0.14,
@@ -2930,8 +2936,8 @@ impl Engine {
             if let Some(best) = self.race.best {
                 texts.push((
                     format_time(best),
-                    tx + tw * 0.12,
-                    ty + th * 0.92,
+                    tx + tw * 0.10,
+                    ty + th * 0.88,
                     ts * 1.05,
                     0xFFD0_D0D0,
                 ));
