@@ -2045,7 +2045,7 @@ impl Engine {
                 let keyed;
                 let pixels = if key_foliage && is_foliage_name(&img.name) {
                     let mut px = img.rgba.clone();
-                    for p in px.chunks_exact_mut(4) {
+                    for p in px.as_chunks_mut::<4>().0 {
                         if p[0] < 12 && p[1] < 12 && p[2] < 12 {
                             p[3] = 0;
                         }
