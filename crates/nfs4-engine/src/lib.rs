@@ -3554,12 +3554,9 @@ fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::M
             let az = sgm as f32 / segs as f32 * std::f32::consts::TAU;
             let (sa, ca) = az.sin_cos();
             let dir = glam::Vec3::new(ce * ca, se.max(-0.05), ce * sa);
-            let t = (se.max(0.0)).powf(0.55);
-            let mut c = [
-                200.0 + (70.0 - 200.0) * t,
-                205.0 + (76.0 - 205.0) * t,
-                226.0 + (94.0 - 226.0) * t,
-            ];
+            // Flat bright overcast with cloud patches from the CH sheet.
+            let t = (se.max(0.0)).powf(1.1);
+            let mut c = [214.0, 217.0, 232.0];
             if let Some(cl) = cloud {
                 let cw = cl.width.max(1) as usize;
                 let chh = cl.height.max(1) as usize;
@@ -3570,7 +3567,7 @@ fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::M
                 let si = (v * cw + u) * 4;
                 let lum = (cl.rgba[si] as f32 + cl.rgba[si + 1] as f32 + cl.rgba[si + 2] as f32)
                     / (3.0 * 255.0);
-                let dark = (1.0 - lum) * 55.0 * (1.0 - t * 0.6);
+                let dark = (1.0 - lum) * 26.0;
                 for slot in c.iter_mut() {
                     *slot = (*slot - dark).clamp(0.0, 255.0);
                 }
