@@ -244,6 +244,10 @@ fn main() -> Result<()> {
         cfg.debug.player_name.clone()
     };
     engine.set_player_name(&player_name);
+    if cfg.debug.flip_car {
+        engine.flip_car_heading();
+    }
+    engine.set_best_lap(cfg.debug.best_lap_s);
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,
         "low" => 2,
@@ -371,6 +375,10 @@ fn main() -> Result<()> {
 
     // Static reference shots: apply the pose *after* spawning (spawn sets a
     // chase camera) and start the race immediately.
+    if cfg.debug.flip_car {
+        engine.flip_car_heading();
+    }
+    engine.set_best_lap(cfg.debug.best_lap_s);
     engine.set_camera_mode(match cfg.debug.camera.as_str() {
         "bumper" => 1,
         "low" => 2,

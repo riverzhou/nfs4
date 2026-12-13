@@ -177,6 +177,10 @@ pub struct DebugConfig {
     pub rival_spacing: f32,
     /// Skip the 3-2-1 countdown for static reference screenshots.
     pub skip_countdown: bool,
+    /// Rotate the spawned car 180° (reference shots look back along the track).
+    pub flip_car: bool,
+    /// Demo best-lap time in seconds (reference HUD shows the recorded best lap).
+    pub best_lap_s: f32,
     /// Chase camera style: `chase` (default), `near`, `far`, `bumper`, `hood`.
     pub camera: String,
     /// Extra steering for boundary/collision tests (autodrive).
@@ -203,11 +207,11 @@ impl Default for RenderConfig {
             hud: true,
             live_mirror: true,
             widescreen: Some(true),
-            cull_distance: 2500.0,
+            cull_distance: 6000.0,
             menu_text_bias: 3.5,
             menu_text_align: "center".into(),
-            lod_near: 600.0,
-            lod_far: 1200.0,
+            lod_near: 2000.0,
+            lod_far: 4000.0,
             menu_language: "ENG".into(),
             hud_layout: "HUD1".into(),
             fog_mode: crate::scene::FogMode::Linear,

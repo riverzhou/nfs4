@@ -420,7 +420,7 @@ impl Engine {
             glow_texture: None,
             cloud_texture: None,
             sfx_scale: 1.0,
-            cull_distance: 2500.0,
+            cull_distance: 6000.0,
             live_mirror: true,
             logical_rect: (0, 0, 0.0, 0.0),
             wrong_way_timer: 0.0,
@@ -447,8 +447,8 @@ impl Engine {
             audio_master: 1.0,
             audio_speech_scale: 1.0,
             pending_slider: None,
-            lod_near: 600.0,
-            lod_far: 1200.0,
+            lod_near: 2000.0,
+            lod_far: 4000.0,
             camera_mode: 0,
             menu_data: None,
             quit_requested: false,
@@ -2931,6 +2931,20 @@ impl Engine {
             max = max.max(v.position);
         }
         (min, max)
+    }
+
+    /// Seed the race best-lap display (seconds) for reference screenshots.
+    pub fn set_best_lap(&mut self, seconds: f32) {
+        if seconds > 0.0 {
+            self.race.best = Some(seconds);
+        }
+    }
+
+    /// Point the freshly spawned car the opposite way along the spline.
+    pub fn flip_car_heading(&mut self) {
+        if let Some(car) = self.car.as_mut() {
+            car.yaw += std::f32::consts::PI;
+        }
     }
 
     pub fn spawn_car_at_start(&mut self, data: &GameData, car: &str) -> Result<()> {
