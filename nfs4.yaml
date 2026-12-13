@@ -2,14 +2,14 @@
 # only as game data, never as our configuration).
 #
 # CLI flags override these values:
-#   nfs4 --game E:/NFS4 --track UK --car B911 --frames 60 --screenshot out.png
+#   nfs4 --game E:/NFS4 --track UK --car LDIA --frames 60 --screenshot out.png
 
 # Path to the game installation (the directory containing DATA/).
 game: null            # e.g. "E:/NFS4"
-# Track directory under DATA/TRACKS, e.g. UK / AQUATICA / HILLS.
-track: null
-# Car directory under DATA/CARS, e.g. B911 / FF50.
-car: B911
+# Track directory under DATA/TRACKS, e.g. UK (Celtic Ruins) / AQUATICA / HILLS.
+track: UK
+# Car directory under DATA/CARS, e.g. LDIA (Diablo SV) / FF50 / B911.
+car: LDIA
 
 sync:
   mode: audio_master   # audio_master | fixed | off

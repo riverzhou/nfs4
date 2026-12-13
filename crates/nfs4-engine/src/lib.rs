@@ -287,6 +287,7 @@ pub struct Engine {
     wrong_way: bool,
     tunnel_reverb: f32,
     police_enabled: bool,
+    selftest_mode: bool,
     reverb_active: bool,
     menu_text_bias: f32,
     menu_text_align: u8,
@@ -402,13 +403,14 @@ impl Engine {
             lens_flare: true,
             glow_texture: None,
             sfx_scale: 1.0,
-            cull_distance: 1500.0,
+            cull_distance: 2500.0,
             live_mirror: true,
             logical_rect: (0, 0, 0.0, 0.0),
             wrong_way_timer: 0.0,
             wrong_way: false,
             tunnel_reverb: 0.35,
             police_enabled: false,
+            selftest_mode: false,
             reverb_active: false,
             menu_text_bias: 3.5,
             menu_text_align: 1,
@@ -418,7 +420,7 @@ impl Engine {
             audio_speech_scale: 1.0,
             pending_slider: None,
             lod_near: 600.0,
-            lod_far: 900.0,
+            lod_far: 1200.0,
             camera_mode: 0,
             menu_data: None,
             quit_requested: false,
@@ -1081,6 +1083,16 @@ impl Engine {
         if let Some((x, y, w, h, pixels)) = self.pending_rect.take() {
             self.thrash.write_rect(x, y, w, h, &pixels)?;
         }
+        if self.selftest_mode {
+            // THRASH primitive self-test: no world/HUD, only the queued blits so
+            // writerect/lockwindow results are not overdrawn by the scene.
+            if let Some((x, y, w, h, pixels)) = self.pending_rect_top.take() {
+                self.thrash.write_rect(x, y, w, h, &pixels)?;
+            }
+            self.thrash.end_frame()?;
+            self.frames_presented += 1;
+            return Ok(true);
+        }
 
         // NFS4 draws a 4:3 frame; the reference screenshots show it letterboxed
         // inside 16:9. Render the scene + HUD in a centred 4:3 logical viewport.
@@ -1335,7 +1347,13 @@ impl Engine {
             let text = "FINISH";
             let scale = (lh / 480.0) * 2.4;
             let tw = self.text_width(text, scale);
-            self.draw_text(text, (lw - tw) * 0.5, lh * 0.34, scale, 0xFFFF_D040)?;
+            self.draw_text_bottom(
+                text,
+                (lw - tw) * 0.5,
+                lh * 0.34 + self.text_height(scale),
+                scale,
+                0xFFFF_D040,
+            )?;
             let small = (lh / 480.0) * 0.9;
             let mut lines = vec![format!(
                 "POSITION {} / {}",
@@ -1350,10 +1368,10 @@ impl Engine {
             }
             for (i, line) in lines.iter().enumerate() {
                 let tw = self.text_width(line, small);
-                self.draw_text(
+                self.draw_text_bottom(
                     line,
                     (lw - tw) * 0.5,
-                    lh * 0.58 + i as f32 * lh * 0.07,
+                    lh * 0.58 + i as f32 * lh * 0.07 + self.text_height(small),
                     small,
                     0xFFFF_FFFF,
                 )?;
@@ -1760,7 +1778,7 @@ impl Engine {
         let scale = (h / 480.0) * 0.62;
         let leader = rows[0].1.max(1.0);
         for (i, (name, progress, lap, is_player)) in rows.iter().enumerate() {
-            let ty = y + row_h * (i as f32 + 0.9);
+            let ty = y + row_h * (i as f32 + 0.97);
             let color = if *is_player { 0xFFFF_D040 } else { 0xFFFF_FFFF };
             let gap = (leader - progress).max(0.0) / 55.0;
             let t = self.race.time + gap;
@@ -1949,7 +1967,7 @@ impl Engine {
             texts.push((
                 format!("{}/{}", self.race.lap, self.race.laps),
                 (laps.x + laps.width * 0.52) * w,
-                (laps.y + laps.height * 0.10) * h,
+                (laps.y + laps.height * 0.96) * h,
                 (laps.height * h * 0.62 / 18.0).max(0.4),
                 0xFFFF_FFFF,
             ));
@@ -1959,14 +1977,14 @@ impl Engine {
             texts.push((
                 "TIME".into(),
                 (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.10) * h,
+                (times.y + times.height * 0.28) * h,
                 ts,
                 0xFF00_FFFF,
             ));
             texts.push((
                 format_time(self.race.time),
                 (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.38) * h,
+                (times.y + times.height * 0.62) * h,
                 ts,
                 0xFFFF_FFFF,
             ));
@@ -1976,7 +1994,7 @@ impl Engine {
                     .map(format_time)
                     .unwrap_or_else(|| "-:--.--".into()),
                 (times.x + times.width * 0.12) * w,
-                (times.y + times.height * 0.66) * h,
+                (times.y + times.height * 0.94) * h,
                 ts,
                 0xFFFF_FFFF,
             ));
@@ -1984,7 +2002,7 @@ impl Engine {
         texts.push((
             format!("{}/{}", self.race.position, self.race.racers),
             0.012 * w,
-            0.945 * h,
+            0.985 * h,
             scale * 0.45,
             0xFFFF_FFFF,
         ));
@@ -1992,7 +2010,7 @@ impl Engine {
             texts.push((
                 format!("{}", hud_speed.round() as i32),
                 (speed.x + speed.width * 0.60) * w,
-                (speed.y + speed.height * 0.62) * h,
+                (speed.y + speed.height * 0.93) * h,
                 scale * 0.5,
                 0xFFFF_FFFF,
             ));
@@ -2001,7 +2019,7 @@ impl Engine {
             texts.push((
                 gear_label.clone(),
                 (tach.x + tach.width * 0.48) * w,
-                (tach.y + tach.height * 0.78) * h,
+                (tach.y + tach.height * 0.97) * h,
                 scale * 0.6,
                 0xFFFF_FF00,
             ));
@@ -2012,8 +2030,8 @@ impl Engine {
             self.draw_needle(cx, cy, len, angle, width, color)?;
             self.thrash.state.depth_test = true;
         }
-        for (text, x, y, s, color) in texts {
-            self.draw_text(&text, x, y, s, color)?;
+        for (text, x, bottom, s, color) in texts {
+            self.draw_text_bottom(&text, x, bottom, s, color)?;
         }
         self.thrash.state.depth_test = true;
         Ok(())
@@ -2595,6 +2613,10 @@ impl Engine {
         (self.fog_enabled, self.show_hud, self.show_opponent_list)
     }
 
+    pub fn set_selftest_mode(&mut self, on: bool) {
+        self.selftest_mode = on;
+    }
+
     pub fn set_live_mirror(&mut self, on: bool) {
         self.live_mirror = on;
     }
@@ -2924,6 +2946,19 @@ impl Engine {
             .sum()
     }
 
+    /// Draw text anchored at its **bottom** edge (y = bottom of the glyph box).
+    fn draw_text_bottom(
+        &mut self,
+        text: &str,
+        x: f32,
+        bottom: f32,
+        scale: f32,
+        color: u32,
+    ) -> Result<()> {
+        let y = bottom - self.text_height(scale);
+        self.draw_text(text, x, y, scale, color)
+    }
+
     /// Cap height used to vertically centre text inside a button capsule.
     fn text_height(&self, scale: f32) -> f32 {
         let Some(hud) = &self.hud else { return 0.0 };
@@ -2971,7 +3006,7 @@ impl Engine {
             if !page.title.is_empty() {
                 let tscale = (h / 480.0) * 1.0;
                 let tw = self.text_width(&page.title, tscale);
-                self.draw_text(&page.title, (w - tw) * 0.5, 18.0 * sy, tscale, 0xFFFF_D040)?;
+                self.draw_text_bottom(&page.title, (w - tw) * 0.5, 52.0 * sy, tscale, 0xFFFF_D040)?;
             }
 
             // Two-column layout: labels left, values right, one row per distinct
@@ -3040,7 +3075,9 @@ impl Engine {
                 // slightly down so labels sit on the capsule baseline.
                 // Bottom-align: glyph box bottom sits on the capsule bottom.
                 let text_y = self.menu_text_y(ly, sy, scale);
-                self.draw_text(&w.label, 62.0 * sx, text_y, scale, color)?;
+                let _ = text_y;
+                let text_bottom = ly + 15.0 * sy - 1.0 * sy;
+                self.draw_text_bottom(&w.label, 62.0 * sx, text_bottom, scale, color)?;
                 let value = w.options.get(w.choice).cloned().unwrap_or_else(|| {
                     if w.kind == "slider" {
                         format!("{}%", (w.percent * 100.0).round() as i32)
@@ -3073,7 +3110,7 @@ impl Engine {
                     )?;
                 }
                 if !value.is_empty() {
-                    self.draw_text(&value, 336.0 * sx, text_y, scale, color)?;
+                    self.draw_text_bottom(&value, 336.0 * sx, text_bottom, scale, color)?;
                 }
             }
             // Footer buttons sit on one line at the bottom of the page.
@@ -3114,8 +3151,8 @@ impl Engine {
                 }
                 let color = if selected { 0xFFFF_E060 } else { 0xFFFF_FFFF };
                 // Bottom-align: glyph box bottom sits on the capsule bottom.
-                let text_y = self.menu_text_y(ly, sy, scale);
-                self.draw_text(&w.label, (bx + 22.0) * sx, text_y, scale, color)?;
+                let text_bottom = ly + 15.0 * sy - 1.0 * sy;
+                self.draw_text_bottom(&w.label, (bx + 22.0) * sx, text_bottom, scale, color)?;
             }
             if let Some(index) = page.list_edit {
                 if let Some(w) = rows.get(index) {
@@ -3195,6 +3232,14 @@ impl Engine {
     /// Queue a raw pixel blit for the next frame (tests `THRASH_writerect`).
     /// Like `queue_write_rect`, but applied after the scene/HUD so tests can
     /// observe the pixels without the 3D pass covering them.
+    /// Upload a locked window buffer so it lands **after** the scene/HUD
+    /// (THRASH_unlockwindow semantics: the CPU copy wins over the frame).
+    pub fn unlock_window_top(&mut self, lock: nfs4_gfx::thrash::WindowLock) {
+        let w = lock.width;
+        let h = lock.height;
+        self.pending_rect_top = Some((0.0, 0.0, w, h, lock.pixels));
+    }
+
     pub fn queue_write_rect_top(&mut self, x: f32, y: f32, width: u32, height: u32, rgba: Vec<u8>) {
         self.pending_rect_top = Some((x, y, width, height, rgba));
     }

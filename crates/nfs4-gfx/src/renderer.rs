@@ -314,7 +314,7 @@ impl Renderer {
         let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(aniso);
         if aniso {
             ANISOTROPY_ENABLED.store(true, std::sync::atomic::Ordering::Relaxed);
-            log::info!("sampler anisotropy enabled (max 8)");
+            log::info!("sampler anisotropy enabled");
         }
         let device_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_infos)
@@ -482,7 +482,11 @@ impl Renderer {
             .address_mode_v(vk::SamplerAddressMode::REPEAT)
             .address_mode_w(vk::SamplerAddressMode::REPEAT)
             .anisotropy_enable(anisotropy)
-            .max_anisotropy(if anisotropy { 8.0 } else { 1.0 })
+            .max_anisotropy(if anisotropy {
+                limits.max_sampler_anisotropy.min(16.0)
+            } else {
+                1.0
+            })
             .min_lod(0.0)
             .max_lod(12.0);
         let default_sampler = device.create_sampler(&sampler_info, None)?;

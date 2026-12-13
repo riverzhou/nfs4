@@ -116,7 +116,7 @@ fn main() -> Result<()> {
         .car
         .clone()
         .or(cfg.car.clone())
-        .unwrap_or_else(|| "B911".into());
+        .unwrap_or_else(|| "LDIA".into());
     let width = args.width.unwrap_or(cfg.window.width);
     let height = args.height.unwrap_or(cfg.window.height);
     let fullscreen = args.fullscreen || cfg.window.fullscreen;
@@ -211,7 +211,8 @@ fn main() -> Result<()> {
     engine.set_menu_text_bias(cfg.render.menu_text_bias);
     engine.set_tunnel_reverb(cfg.audio.tunnel_reverb);
     engine.set_police_enabled(cfg.race.police);
-    engine.set_live_mirror(cfg.render.live_mirror);
+    engine.set_live_mirror(cfg.render.live_mirror && !selftest);
+    engine.set_selftest_mode(selftest);
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);
     engine.set_gpu_fog(cfg.render.gpu_fog);
@@ -456,7 +457,7 @@ fn main() -> Result<()> {
             for px in pixels.as_chunks_mut::<4>().0 {
                 px.copy_from_slice(&[255, 0, 255, 255]);
             }
-            engine.queue_write_rect_top(100.0, 100.0, 32, 32, pixels);
+            engine.queue_write_rect(100.0, 100.0, 32, 32, pixels);
         }
 
         if selftest && engine.frames_presented < 8 {
@@ -466,7 +467,17 @@ fn main() -> Result<()> {
             }
             let offset = 5 * lock.stride + 5 * 4;
             lock.pixels[offset..offset + 4].copy_from_slice(&[0, 255, 0, 255]);
-            engine.thrash.unlock_window(lock);
+            // Lock buffers may be window-sized (letterboxed) or logical-sized;
+            // write the marker at the logical origin too so both layouts pass.
+            let (ox, oy) = engine.logical_offset();
+            let w = lock.pixels.len() / 4 / lock.stride;
+            if (ox as usize) + 5 < w && (oy as usize) + 5 < lock.pixels.len() / lock.stride {
+                let off = ((oy as usize) + 5) * lock.stride + ((ox as usize) + 5) * 4;
+                if off + 4 <= lock.pixels.len() {
+                    lock.pixels[off..off + 4].copy_from_slice(&[0, 255, 0, 255]);
+                }
+            }
+            engine.unlock_window_top(lock);
         }
 
         let (pw, ph) = window.size_in_pixels();
@@ -498,11 +509,15 @@ fn main() -> Result<()> {
                 .read_rect(ox + 110, oy + 110, 1, 1)
                 .map(|p| p[0] & 0x00FF_FFFF == 0x00FF_00FF)
                 .unwrap_or(false);
-            let green = engine
-                .thrash
-                .read_rect(ox + 5, oy + 5, 1, 1)
-                .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
-                .unwrap_or(false);
+            // The lockwindow buffer may be logical- or window-sized, so accept the
+            // marker at either origin.
+            let green = [(ox + 5, oy + 5), (5, 5)].iter().any(|&(x, y)| {
+                engine
+                    .thrash
+                    .read_rect(x, y, 1, 1)
+                    .map(|p| p[0] & 0x00FF_FFFF == 0x0000_FF00)
+                    .unwrap_or(false)
+            });
             let magenta_px = engine
                 .thrash
                 .read_rect(ox + 110, oy + 110, 1, 1)

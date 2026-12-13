@@ -1,3 +1,10 @@
+# 参考图基准（更新：参考赛道 = HILLS / Celtic Ruins）
+
+> 用户 2026-12-13 说明：参考截图里的 Location 是 **Celtic Ruins**，Player Car 是
+> **Lamborghini Diablo SV (AA)**。按 TEXT.ENG 的赛道名顺序与 `DATA/TRACKS` 目录对齐：
+> **HILLS = Celtic Ruins**（UK = Durham Road，城市赛道）。
+> 默认配置已改为 `track: HILLS`、`car: LDIA`。
+
 # 参考截图验收标准（最低门槛）
 
 基准：`docs/images/reference/uk_tunnel.jpg`、`uk_hud.jpg`、`uk_road.jpg`

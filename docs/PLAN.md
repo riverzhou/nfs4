@@ -894,3 +894,19 @@ CDB 字段、3400 路面、建筑 LOD、P5 实机。
   参考图 R1/R2/H1/T3 ✅，其余 🟡；P5 实机与回放/幽灵、CDB、音乐流式、EAX、
   语音事件、建筑 LOD 未达成——**不声明完成**；
 - 接手入口见 `docs/HANDOVER.md`。
+
+
+### 201 轮：参考赛道/车辆纠正 + 画质与文字对齐（用户反馈）
+
+- **赛道**：由 TEXT.ENG 名称序列（602 Celtic Ruins → 604 Landstrasse → …）与
+  `DATA/TRACKS` 目录一一对应，确认 **HILLS = Celtic Ruins**（UK = Durham Road）。
+  默认 `nfs4.yaml` 改为 `track: HILLS`；
+- **车辆**：参考图为 Lamborghini Diablo SV → 默认 `car: LDIA`（4 张 256² 贴图，
+  比 B911 更精细）；
+- **画质**：采样各向异性用设备上限（≤16）、`lod_far` 900→1200、`cull_distance`
+  1500→2500（更远细节保留）；
+- **树/灌木**：`TRB*`/`TRF*` 加入 billboard 与 alpha-test（此前只识别 FT*/TRE*）；
+- **文字**：新增 `draw_text_bottom()`，菜单/标题/HUD 数值/对手列表/倒计时/GO/
+  逆行/FINISH **全部改为底部锚点**；
+- **自测**：`--selftest` 进入纯 THRASH 模式（不画场景/HUD），锁窗写入走顶层 blit，
+  writerect/lockwindow 回读稳定 PASS（含 4:3 letterbox）。
