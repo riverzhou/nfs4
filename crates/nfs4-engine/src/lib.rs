@@ -690,8 +690,14 @@ impl Engine {
         if name.starts_with("SHD") || name.starts_with("SN") {
             let t = envf("NFS4_SHD_TINT", 0.75);
             [t, t, t * 0.97, 1.0]
+        } else if name.starts_with("GRB") {
+            let r = envf("NFS4_GRB_R", 1.0);
+            let g = envf("NFS4_GRB_G", 1.0);
+            let b = envf("NFS4_GRB_B", 1.0);
+            [r, g, b, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
-            [0.78, 0.84, 0.78, 1.0]
+            let k = envf("NFS4_GRASS_TINT", 0.78);
+            [k, k * 1.077, k * 1.0, 1.0]
         } else if name == "RN08" || name == "RN09" {
             // Tunnel rock interior: lighter and slightly blue like the reference.
             let k = envf("NFS4_RN_TINT", 1.95);
