@@ -3256,9 +3256,9 @@ impl Engine {
             self.thrash.set_texture(None);
             // Retail panel is a vertical gradient, not a flat fill.
             for (i, (f0, f1, col)) in [
-                (0.0f32, 0.55f32, 0xFF11_1B3Au32),
-                (0.55, 0.85, 0xFF0E_1732),
-                (0.85, 1.0, 0xFF0B_1228),
+                (0.0f32, 0.27f32, 0xFF06_0318u32),
+                (0.27, 0.78, 0xFF1A_183F),
+                (0.78, 1.0, 0xFF14_1233),
             ]
             .iter()
             .enumerate()
@@ -3299,18 +3299,18 @@ impl Engine {
             ));
             texts.push((
                 format_time(self.race.time),
-                tx + tw * 0.12,
-                ty + th * 0.62,
-                ts,
+                tx + tw * 0.16,
+                ty + th * 0.56,
+                ts * 1.25,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
                 texts.push((
                     format_time(best),
-                    tx + tw * 0.10,
-                    ty + th * 0.88,
-                    ts * 1.05,
-                    0xFFD0_D0D0,
+                    tx + tw * 0.16,
+                    ty + th * 0.86,
+                    ts * 1.2,
+                    0xFFC8_C8C8,
                 ));
             }
         }
