@@ -8,10 +8,9 @@ render:
   sun_scale: 0.2
   live_mirror: true
 debug:
-  # VRoad node 510 (forward): best combined scene+mirror score among the scan's
-  # uk_hud candidates; rivals are laid out along this arc so cars sit ahead.
-  # (start_s/hide_car/rival_spacing follow below)
-  start_s: 2354.7
+  # VRoad node 504 (forward): best combined forward + mirror score from the
+  # mirror-weighted scan (tools/research/scan_mirror.py).
+  start_s: 2327.0
   hide_car: true
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
@@ -23,4 +22,4 @@ debug:
   flip_car: true
   best_lap_s: 93.84
   race_time_s: 25.29
-  static_cam: [-1544.82, 14.99, -493.61, -3.0466, -0.02, 62.0]
+  static_cam: [-1539.18, 15.09, -520.65, -2.8124, -0.02, 62.0]
