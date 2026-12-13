@@ -3822,26 +3822,30 @@ fn add_road_markings(
         arc[i] = arc[i - 1] + (b - a).length();
     }
     let mut indices: Vec<u32> = Vec::new();
-    let mut quad =
-        |mesh: &mut Mesh, a: glam::Vec3, b: glam::Vec3, right: glam::Vec3, color: u32, half: f32| {
-            for mut pos in [
-                a - right * half,
-                a + right * half,
-                b + right * half,
-                b - right * half,
-            ] {
-                pos.y = snap_y(pos);
-                mesh.vertices.push(SceneVertex {
-                    position: pos,
-                    normal: glam::Vec3::Y,
-                    uv: [0.5, 0.5],
-                    color,
-                    billboard: None,
-                });
-            }
-            let start = mesh.vertices.len() as u32 - 4;
-            indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
-        };
+    let mut quad = |mesh: &mut Mesh,
+                    a: glam::Vec3,
+                    b: glam::Vec3,
+                    right: glam::Vec3,
+                    color: u32,
+                    half: f32| {
+        for mut pos in [
+            a - right * half,
+            a + right * half,
+            b + right * half,
+            b - right * half,
+        ] {
+            pos.y = snap_y(pos);
+            mesh.vertices.push(SceneVertex {
+                position: pos,
+                normal: glam::Vec3::Y,
+                uv: [0.5, 0.5],
+                color,
+                billboard: None,
+            });
+        }
+        let start = mesh.vertices.len() as u32 - 4;
+        indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+    };
     for i in 1..vroad.len() {
         if arc[i] < min_arc || arc[i] > max_arc {
             continue;

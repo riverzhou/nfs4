@@ -417,6 +417,7 @@ mod lighting_tests {
             sun: Vec3::Y,
             sun_color: [1.0; 3],
             ambient: 0.3,
+            flat: false,
         };
         let up = l.shade(Vec3::Y)[0];
         let down = l.shade(Vec3::NEG_Y)[0];
