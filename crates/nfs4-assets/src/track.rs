@@ -791,6 +791,53 @@ fn smooth_terrain_normals(mesh: &mut TrackMesh) {
             *slot += *n;
         }
     }
+    // Soften baked shading within a position cluster, but only between
+    // vertices whose colours are already close (avoids mixing grass and dirt).
+    {
+        let mut groups: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::new();
+        for (i, v) in mesh.vertices.iter().enumerate() {
+            if v.normal[1] < 0.55 {
+                continue;
+            }
+            groups.entry(key_of(v.position)).or_default().push(i);
+        }
+        let channel = |c: u32, sh: u32| ((c >> sh) & 0xFF) as i32;
+        for idxs in groups.values() {
+            if idxs.len() < 2 {
+                continue;
+            }
+            let mut out = Vec::with_capacity(idxs.len());
+            for &i in idxs {
+                let c = mesh.vertices[i].color;
+                let (r, g, b) = (channel(c, 16), channel(c, 8), channel(c, 0));
+                let mut acc = [0i32; 3];
+                let mut n = 0i32;
+                for &j in idxs {
+                    let d = mesh.vertices[j].color;
+                    let (r2, g2, b2) = (channel(d, 16), channel(d, 8), channel(d, 0));
+                    if (r - r2).abs() <= 36 && (g - g2).abs() <= 36 && (b - b2).abs() <= 36 {
+                        acc[0] += r2;
+                        acc[1] += g2;
+                        acc[2] += b2;
+                        n += 1;
+                    }
+                }
+                let avg = if n > 0 {
+                    [
+                        (acc[0] / n) as u32,
+                        (acc[1] / n) as u32,
+                        (acc[2] / n) as u32,
+                    ]
+                } else {
+                    [r as u32, g as u32, b as u32]
+                };
+                out.push((i, 0xFF00_0000 | (avg[0] << 16) | (avg[1] << 8) | avg[2]));
+            }
+            for (i, c) in out {
+                mesh.vertices[i].color = c;
+            }
+        }
+    }
     for v in &mut mesh.vertices {
         if v.normal[1] < 0.55 {
             continue;
