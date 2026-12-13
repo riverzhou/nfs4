@@ -945,7 +945,15 @@ impl Engine {
             .and_then(|v| v.parse::<f32>().ok())
             .unwrap_or(55.0)
             .to_radians();
-        let vp = cam.view_projection(mw / mh.max(1.0));
+        // A mirror shows a horizontally flipped image; the rear camera alone does
+        // not produce that, so flip NDC x for the mirror pass.
+        let flip = std::env::var("NFS4_MIRROR_NOFLIP").is_err();
+        let vp = if flip {
+            glam::Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0))
+                * cam.view_projection(mw / mh.max(1.0))
+        } else {
+            cam.view_projection(mw / mh.max(1.0))
+        };
         self.rvx.clear();
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
