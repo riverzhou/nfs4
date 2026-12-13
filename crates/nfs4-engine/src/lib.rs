@@ -2548,7 +2548,11 @@ impl Engine {
         vmax: f32,
         value: f32,
         label_scale: f32,
+        dual_mph: bool,
     ) -> Result<()> {
+        if std::env::var("NFS4_DIAL_DEBUG").is_ok() {
+            log::info!("draw_dial at {cx:.0},{cy:.0} r={r:.0} v={value:.1}");
+        }
         let ring = 0xFFE8_E8E8u32;
         let seg = 48;
         let mut prev: Option<(f32, f32)> = None;
@@ -2581,11 +2585,32 @@ impl Engine {
             )?;
             if major {
                 let v = vmin + (vmax - vmin) * t;
-                let txt = format!("{}", v.round() as i32);
-                let tw = self.text_width(&txt, label_scale);
-                let tx = cx + a.cos() * r * 0.72 - tw * 0.5;
-                let ty = cy + a.sin() * r * 0.72 + self.text_height(label_scale) * 0.5;
-                self.draw_text_bottom(&txt, tx, ty, label_scale, 0xFFE8_E8E8)?;
+                let (outer, inner) = if dual_mph {
+                    ((v / 1.6).round() as i32, v.round() as i32)
+                } else {
+                    (v.round() as i32, -1)
+                };
+                // The retail speedo prints the two scales side by side
+                // ("50 80", "100 160", ...), not as concentric rings.
+                let outer_txt = format!("{outer}");
+                let inner_txt = if inner >= 0 {
+                    format!("{inner}")
+                } else {
+                    String::new()
+                };
+                let s2 = label_scale * 0.85;
+                let w1 = self.text_width(&outer_txt, label_scale);
+                let w2 = if inner >= 0 {
+                    self.text_width(&inner_txt, s2) + 2.0
+                } else {
+                    0.0
+                };
+                let ax = cx + a.cos() * r * 0.70 - (w1 + w2) * 0.5;
+                let ay = cy + a.sin() * r * 0.70 + self.text_height(label_scale) * 0.5;
+                self.draw_text_bottom(&outer_txt, ax, ay, label_scale, 0xFFE8_E8E8)?;
+                if inner >= 0 {
+                    self.draw_text_bottom(&inner_txt, ax + w1 + 2.0, ay, s2, 0xFFFF_9A40)?;
+                }
             }
         }
         let a = start + sweep * frac;
@@ -2721,7 +2746,7 @@ impl Engine {
                 )?;
                 continue;
             }
-            let procedural_dials = std::env::var("NFS4_DIALS_PROC").is_ok();
+            let procedural_dials = std::env::var("NFS4_DIALS_SPRITE").is_err();
             if dial && procedural_dials {
                 continue;
             }
@@ -2985,21 +3010,21 @@ impl Engine {
         self.thrash.state.depth_test = true;
 
         // Procedural dials (opt-in; still being calibrated against the retail art).
-        let procedural_dials = std::env::var("NFS4_DIALS_PROC").is_ok();
+        let procedural_dials = std::env::var("NFS4_DIALS_SPRITE").is_err();
         #[allow(unused_variables)]
         let (hud_speed, hud_rpm) = if let Some(car) = &self.car {
             (car.speed * 3.6, car.rpm)
         } else {
             (self.demo_speed_kmh, 900.0 + self.demo_speed_kmh * 25.0)
         };
-        let dial_label = (h / 480.0) * 0.32;
+        let dial_label = (h / 480.0) * 0.24;
         if procedural_dials {
             // Geometry measured from uk_hud (960x540): speedo (900,477) r55,
             // tacho (901,394) r33.
             let (scx, scy, sr) = (w * 0.9375, h * 0.8833, w * 0.0573);
             let (tcx, tcy, tr) = (w * 0.9385, h * 0.7296, w * 0.0344);
-            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed, dial_label)?;
-            self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label)?;
+            self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
+            self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
             let start = 135.0f32.to_radians();
             let sweep = 270.0f32.to_radians();
             // Red zone 7k..9k on the tacho.
