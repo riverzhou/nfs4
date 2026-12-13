@@ -3754,15 +3754,22 @@ impl Engine {
                     [1.0; 4],
                 )?;
             }
+            // sub_4D2960 insets HUD frames by screenW/640 horizontally and
+            // screenH/480 (or /80 for the heavy frame) vertically.
+            let bw: f32 = std::env::var("NFS4_HUD_BORDER_K")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(1.0)
+                * (w / 640.0).max(1.5);
             let frame = 0xFF7C_D8D8u32;
             self.thrash
-                .draw_quad(tx, ty, tw, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx, ty, tw, bw, [0.0; 4], frame, [1.0; 4])?;
             self.thrash
-                .draw_quad(tx, ty + th - 2.0, tw, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx, ty + th - bw, tw, bw, [0.0; 4], frame, [1.0; 4])?;
             self.thrash
-                .draw_quad(tx, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx, ty, bw, th, [0.0; 4], frame, [1.0; 4])?;
             self.thrash
-                .draw_quad(tx + tw - 2.0, ty, 2.0, th, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx + tw - bw, ty, bw, th, [0.0; 4], frame, [1.0; 4])?;
             // Retail HUD text measures 0.0164 * frame height in both the 2048x1152
             // capture (19 px) and uk_hud at 2730x1536 (25 px); the glyph bitmap is
             // 38 px tall at scale 1, so scale = 0.0164 * h / 38.
