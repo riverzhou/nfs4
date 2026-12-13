@@ -1363,7 +1363,7 @@ impl Engine {
             self.thrash.set_texture(None);
             for (y0, y1, col) in [
                 (0.0, 0.08, 0xFF82_8698u32),
-                (0.08, 0.45, 0xFF9C_9EAE),
+                (0.08, 0.45, 0xFFA3_A6DC),
                 (0.45, 0.70, 0xFF99_9BAC),
                 (0.68, 1.0, 0xFF97_99AA),
             ] {
@@ -1374,18 +1374,24 @@ impl Engine {
                 self.thrash.set_texture(Some(cloud));
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
-                for (ux, uy, x0, y0, w, h) in [
-                    (0.0, 0.0, 0.0, 0.0, 0.62, 0.30),
-                    (0.62, 0.0, 0.38, 0.0, 0.62, 0.30),
-                    (0.0, 0.5, 0.0, 0.22, 0.70, 0.24),
-                    (0.5, 0.55, 0.30, 0.26, 0.70, 0.22),
+                // Two bands of cloud cover, from the top of the frame down to
+                // just above the horizon, so the sky reads as overcast rather
+                // than as a few streaks.
+                // Sample one quadrant of the cloud sheet per quad so the UVs
+                // stay inside 0..1 (clamped samplers smeared edge texels before
+                // and the clouds read as a flat tint).
+                for (uv, x0, y0, w, h) in [
+                    ([0.0, 0.0, 0.5, 0.5], 0.00, 0.00, 0.55, 0.26),
+                    ([0.5, 0.0, 1.0, 0.5], 0.45, 0.00, 0.55, 0.26),
+                    ([0.0, 0.5, 0.5, 1.0], 0.00, 0.22, 0.55, 0.18),
+                    ([0.5, 0.5, 1.0, 1.0], 0.45, 0.22, 0.55, 0.18),
                 ] {
                     self.thrash.draw_quad(
                         lw * x0,
                         lh * y0,
                         lw * w,
                         lh * h,
-                        [ux, uy, ux + 1.0, uy + 1.0],
+                        uv,
                         0xFFFF_FFFF,
                         [1.0; 4],
                     )?;
@@ -2221,12 +2227,15 @@ impl Engine {
             for px in cloud.rgba.chunks(4) {
                 let a = px[3];
                 let lum = (px[0] as f32 + px[1] as f32 + px[2] as f32) / 765.0;
-                let g = (132.0 + 70.0 * lum).clamp(0.0, 255.0) as u8;
+                let g = (96.0 + 130.0 * lum).clamp(0.0, 255.0) as u8;
                 let a = (a as f32 * 0.40) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
             match self.thrash.alloc_texture(cloud.width, cloud.height, &rgba) {
-                Ok(tex) => self.cloud_texture = Some(tex),
+                Ok(tex) => {
+                    log::info!("cloud texture: {}x{}", cloud.width, cloud.height);
+                    self.cloud_texture = Some(tex)
+                }
                 Err(e) => log::warn!("cloud texture upload failed: {e}"),
             }
         }
