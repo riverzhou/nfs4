@@ -828,3 +828,15 @@ S2/HUD 变差是因为这两处的“天空”其实主要是**雾**（隧道口
 | S1 `uk_road` | 34.4 | **34.7** |
 | S2 `uk_tunnel` | 26.4 | **26.4** |
 | HUD `uk_hud` | 29.5 | **29.9** |
+
+## 扫描任务规范（操作约定）
+
+所有全赛道扫描（`scan_all.py` / `scan_side.py` / `scan_tunnel.py` / `scan_hud.py` /
+`scan_tree.py`）都用**后台任务**运行：
+
+```bash
+python tools/research/scan_x.py > build/scan_x.log 2>&1 &
+```
+
+脚本每 40–60 节点打印进度、最终把候选写入 `build/scan_*/best.json`；
+主线程继续做其它工作，**不阻塞等待**，之后再读取 `best.json` 做全图复核。
