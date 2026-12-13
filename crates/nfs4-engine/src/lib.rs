@@ -3084,8 +3084,8 @@ impl Engine {
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
                 self.thrash
-                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xF01A_2440, [1.0; 4])?;
-                let grid = 0xFF02_5004;
+                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1D_3537, [1.0; 4])?;
+                let grid = 0xFF00_5000;
                 // Retail grid cell is ~11 px at 960p; scale with the frame so the
                 // density stays constant across resolutions.
                 // Retail grid cell is ~11 px at 960p; scale with the frame so the
