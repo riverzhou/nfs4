@@ -650,7 +650,7 @@ impl Engine {
             .map(String::as_str)
             .unwrap_or("");
         if name.starts_with("SHD") || name.starts_with("SN") {
-            [0.50, 0.57, 0.42, 1.0]
+            [0.44, 0.44, 0.42, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.78, 1.0]
         } else if name.starts_with("RC") || name.starts_with("RN") {
@@ -1390,7 +1390,7 @@ impl Engine {
                 },
                 ambient: if self.inside_tunnel() { 0.85 } else { 0.75 },
                 flat: false,
-                tunnel: false,
+                tunnel: self.inside_tunnel(),
             })
         } else {
             None

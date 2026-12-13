@@ -113,7 +113,23 @@ impl Mesh {
                 } else {
                     color
                 };
-                color = modulate_shade(base, l.shade(v.normal));
+                let mut shade = l.shade(v.normal);
+                if l.tunnel {
+                    // Position-based fill: road under the camera gets some light
+                    // back, the soffit above goes dark, walls sit in between.
+                    let dy = v.position.y - camera.y;
+                    let f = if dy > 1.6 {
+                        0.55
+                    } else if dy < -0.6 {
+                        1.55
+                    } else {
+                        1.85
+                    };
+                    for c in shade.iter_mut() {
+                        *c = (*c * f).min(1.7);
+                    }
+                }
+                color = modulate_shade(base, shade);
             }
             if let Some(f) = fog {
                 let d = (world - f.camera).length();
