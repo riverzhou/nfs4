@@ -1146,9 +1146,9 @@ impl Engine {
             self.env.map(|env| Fog {
                 camera: self.camera.position,
                 color: [
-                    env.fog_color[0] as f32 / 255.0,
-                    env.fog_color[1] as f32 / 255.0,
-                    env.fog_color[2] as f32 / 255.0,
+                    (env.fog_color[0] as f32 * 0.45 + 170.0 * 0.55) / 255.0,
+                    (env.fog_color[1] as f32 * 0.45 + 176.0 * 0.55) / 255.0,
+                    (env.fog_color[2] as f32 * 0.45 + 190.0 * 0.55) / 255.0,
                 ],
                 start: 300.0,
                 end: (2600.0 - env.fog_density * 20.0).clamp(500.0, 4000.0),
@@ -1650,7 +1650,7 @@ impl Engine {
         // Bake gradient + sun + SKY.QFS cloud sprites into one full-screen
         // texture. CPU compositing sidesteps the unknown additive blend mode
         // of the sky sprites.
-        let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref());
+        let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);
         match self.thrash.alloc_texture(1280, 720, &sky_img) {
             Ok(tex) => self.sky = Some(tex),
             Err(e) => log::warn!("sky texture upload failed: {e}"),
@@ -3321,64 +3321,35 @@ fn build_sky_image(
     w: usize,
     h: usize,
     env: &nfs4_assets::track::TrackEnv,
-    sky: Option<&nfs4_assets::fsh::FshArchive>,
+    _sky: Option<&nfs4_assets::fsh::FshArchive>,
+    gamma: f32,
 ) -> Vec<u8> {
     let mut img = vec![255u8; w * h * 4];
+    // Reference overcast: a dark storm band over the top ~15% with a fairly
+    // sharp edge, then a bright blue-grey sky down to the hazy horizon.
+    let _ = env;
     for y in 0..h {
-        let t = y as f32 / (h - 1).max(1) as f32;
+        let v = y as f32 / (h - 1).max(1) as f32;
+        let t = ((v - 0.11) / 0.10).clamp(0.0, 1.0);
+        let t = t * t * (3.0 - 2.0 * t);
+        let haze = ((v - 0.55) / 0.45).clamp(0.0, 1.0) * 0.5;
         for x in 0..w {
+            let n = (x as f32 * 0.006 + 0.7).sin() * 3.0 + (x as f32 * 0.013 + 2.1).cos() * 2.0;
+            let lift = (v * 120.0).min(16.0);
+            let dark = [54.0 + lift, 57.0 + lift, 66.0 + lift];
+            let bright = [197.0 + n, 199.0 + n, 229.0 + n];
+            let horizon = [166.0, 168.0, 188.0];
+            let mut c = [0.0f32; 3];
+            for i in 0..3 {
+                let base = dark[i] + (bright[i] - dark[i]) * t;
+                c[i] = base + (horizon[i] - base) * haze;
+            }
             let i = (y * w + x) * 4;
-            for c in 0..3 {
-                let a = env.sky_top[c] as f32;
-                let b = env.sky_bottom[c] as f32;
-                img[i + c] = (a + (b - a) * t) as u8;
-            }
-        }
-    }
-    let sx = w as f32 * (0.5 + env.sun_angle.sin() * 0.4);
-    let sy = h as f32 * 0.12;
-    let r = 70.0f32;
-    for y in (sy - r) as i32..(sy + r) as i32 {
-        for x in (sx - r) as i32..(sx + r) as i32 {
-            if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
-                continue;
-            }
-            let d = (((x as f32 - sx).powi(2) + (y as f32 - sy).powi(2)).sqrt()) / r;
-            if d >= 1.0 {
-                continue;
-            }
-            let a = ((1.0 - d).powf(1.6) * 0.9).clamp(0.0, 1.0);
-            blend_px(&mut img, w, x as usize, y as usize, env.sun_color, a);
-        }
-    }
-    // SKY.QFS CH* sheets are the high cloud layer (128x128); tile them across
-    // the upper sky with a luminance alpha and a horizon fade.
-    if let Some(sky) = sky {
-        if let Some(cloud) = sky
-            .images
-            .iter()
-            .flatten()
-            .find(|i| i.name.starts_with("CH") && !i.rgba.is_empty())
-        {
-            let cw = cloud.width.max(1) as usize;
-            let ch = cloud.height.max(1) as usize;
-            let horizon = (h as f32 * 0.55) as usize;
-            let tile = 1100.0f32;
-            for y in 0..horizon {
-                let fade = (1.0 - y as f32 / horizon as f32).powf(0.5);
-                for x in 0..w {
-                    let tx = ((x as f32 / tile * cw as f32) as usize) % cw;
-                    let ty = ((y as f32 / tile * ch as f32) as usize) % ch;
-                    let si = (ty * cw + tx) * 4;
-                    let lum = (cloud.rgba[si] as f32
-                        + cloud.rgba[si + 1] as f32
-                        + cloud.rgba[si + 2] as f32)
-                        / (3.0 * 255.0);
-                    let a = (lum * 0.9 * fade).clamp(0.0, 0.75);
-                    if a > 0.01 {
-                        blend_px(&mut img, w, x, y, [248, 248, 252], a);
-                    }
-                }
+            for k in 0..3 {
+                // The shader applies gamma at draw time; pre-compensate so the
+                // displayed sky matches the authored colours.
+                let t = (c[k] / 255.0).clamp(0.0, 1.0).powf(1.0 / gamma.max(0.1));
+                img[i + k] = (t * 255.0).clamp(0.0, 255.0) as u8;
             }
         }
     }
@@ -3635,14 +3606,6 @@ fn tunnel_roof_points(mesh: &Mesh, names: &[String]) -> Vec<glam::Vec3> {
         }
     }
     out
-}
-
-fn blend_px(img: &mut [u8], w: usize, x: usize, y: usize, color: [u8; 3], alpha: f32) {
-    let i = (y * w + x) * 4;
-    for c in 0..3 {
-        let dst = img[i + c] as f32;
-        img[i + c] = (dst + (color[c] as f32 - dst) * alpha) as u8;
-    }
 }
 
 struct HudTextures {

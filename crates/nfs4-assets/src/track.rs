@@ -311,7 +311,12 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                 .unwrap_or(false);
             if keep_separate {
                 merged.insert(
-                    (b.texture * 4 + b.lod as u32, i32::MIN, b.center[0] as i32, b.center[2] as i32),
+                    (
+                        b.texture * 4 + b.lod as u32,
+                        i32::MIN,
+                        b.center[0] as i32,
+                        b.center[2] as i32,
+                    ),
                     b,
                 );
                 continue;
