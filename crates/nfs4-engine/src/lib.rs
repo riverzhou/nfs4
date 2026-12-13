@@ -1546,22 +1546,6 @@ impl Engine {
                     self.thrash.state.depth_test = false;
                     self.thrash
                         .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
-                    let mut glow = Vec::with_capacity(4);
-                    for (lx, ly) in [
-                        (cx - 0.19, y - 0.09),
-                        (cx + 0.19, y - 0.09),
-                        (cx + 0.19, y + 0.09),
-                        (cx - 0.19, y + 0.09),
-                    ] {
-                        let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.03, 1.0);
-                        glow.push(Rvx::from_clip(clip, lw, lh, 0x38FF_2010, 0.5, 0.5));
-                    }
-                    let first = self.thrash.upload_vertices(&glow);
-                    self.thrash.state.alpha_blend = true;
-                    self.thrash
-                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
-                    self.thrash.state.alpha_blend = false;
-                    self.thrash.state.depth_test = true;
                 }
             }
         }
