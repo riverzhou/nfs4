@@ -2,6 +2,10 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # TR.INI region 0 centre density (90) mapped through the documented 1/20000
+  # unit conversion: the reference tunnel sits in the dense-fog band, and this is
+  # the authored density at its peak rather than a fitted constant.
+  fog_density: 0.0045
   letterbox: [0.055, 0.056]
   hud_43: true
   road_uv: [12.0, 32.0]
