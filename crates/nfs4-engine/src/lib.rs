@@ -2037,9 +2037,25 @@ impl Engine {
         self.track_data = Some(data.clone());
         let assets = nfs4_assets::track::load(data, name)?;
         let mut textures = HashMap::new();
+        let key_foliage = std::env::var("NFS4_FOLIAGE_KEY").is_ok();
         for (i, image) in assets.fsh.images.iter().enumerate() {
             if let Some(img) = image {
-                match self.thrash.alloc_texture(img.width, img.height, &img.rgba) {
+                // Retail tree/foliage sheets carry a black background that the
+                // game colour-keys away; replicate that so cards cut out.
+                let keyed;
+                let pixels = if key_foliage && is_foliage_name(&img.name) {
+                    let mut px = img.rgba.clone();
+                    for p in px.chunks_exact_mut(4) {
+                        if p[0] < 12 && p[1] < 12 && p[2] < 12 {
+                            p[3] = 0;
+                        }
+                    }
+                    keyed = px;
+                    &keyed
+                } else {
+                    &img.rgba
+                };
+                match self.thrash.alloc_texture(img.width, img.height, pixels) {
                     Ok(tex) => {
                         textures.insert(format!("tr:{i}"), tex);
                     }
@@ -4594,6 +4610,15 @@ impl Engine {
     pub fn run_seconds(&self) -> f32 {
         self.start.elapsed().as_secs_f32()
     }
+}
+
+/// Tree/foliage texture families that ship with a colour-keyed background.
+fn is_foliage_name(name: &str) -> bool {
+    [
+        "FTS", "FTR", "FTY", "TRE", "TRB", "TRF", "CAC", "CAA", "CAB", "BRD", "TUA",
+    ]
+    .iter()
+    .any(|p| name.starts_with(p))
 }
 
 fn build_sky_image(
