@@ -226,6 +226,9 @@ fn main() -> Result<()> {
     if let Some(wide) = cfg.render.widescreen {
         engine.set_widescreen(wide);
     }
+    if let Some(lf) = cfg.render.lens_flare {
+        engine.set_lens_flare(lf);
+    }
     if cfg.debug.static_cam.is_some() || cfg.debug.skip_countdown {
         engine.skip_countdown();
     }
@@ -334,9 +337,15 @@ fn main() -> Result<()> {
         }
         None => log::info!("config.dat not loaded"),
     }
-    // The saved settings carry their own fog/HUD flags; YAML wins for captures so a
-    // reference config is reproducible regardless of the player's save.
+    // The saved settings carry their own fog/HUD/widescreen flags; YAML wins for
+    // captures so a reference config is reproducible regardless of the player's save.
     engine.set_environment(cfg.render.fog, cfg.render.sky);
+    if let Some(wide) = cfg.render.widescreen {
+        engine.set_widescreen(wide);
+    }
+    if let Some(lf) = cfg.render.lens_flare {
+        engine.set_lens_flare(lf);
+    }
 
     if std::env::var("NFS4_PAUSE_TEST").is_ok() {
         if let Some(data) = &data {

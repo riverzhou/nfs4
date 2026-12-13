@@ -1478,3 +1478,13 @@ S1 变差是因为 uk_road 参考是晴朗天气，而 TR.INI 该 slice（850–
 
 修复：在 `set_config_dat` 之后再应用一次 YAML 的 `render.fog/sky`，使截图配置可复现。
 修改后 `render.fog: false` 产生 7.05 的可见差异，三张参考指标不变（34.4 / 26.4 / 29.5）。
+
+### 配置可复现性：存档覆盖 YAML 的同类问题（R199）
+
+`set_config_dat` 还会覆盖 `widescreen` 与 `lens_flare`，而它们在 `main` 里被**更早**应用过，
+于是参考机位会随玩家存档变化。已在 `set_config_dat` 之后重新应用：
+
+- `render.widescreen`（默认 `true`）；
+- 新增 `render.lens_flare`（`None` = 用存档），并接到 `set_lens_flare`。
+
+验证：三张参考指标不变（34.4 / 26.4 / 29.5），但截图配置现在**与存档无关**。

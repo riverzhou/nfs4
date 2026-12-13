@@ -5208,6 +5208,11 @@ impl Engine {
         self.alpha_test = alpha_test;
     }
 
+    /// Enable/disable the sun glare overlay (config override).
+    pub fn set_lens_flare(&mut self, on: bool) {
+        self.lens_flare = on;
+    }
+
     pub fn set_environment(&mut self, fog: bool, sky: bool) {
         self.fog_enabled = fog;
         self.sky_enabled = sky;

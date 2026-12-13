@@ -73,6 +73,9 @@ pub struct RenderConfig {
     pub live_mirror: bool,
     /// Override the widescreen flag from config.dat (None = use the save).
     pub widescreen: Option<bool>,
+    /// Override the sun-glare setting from config.dat (None = use the save).
+    #[serde(default)]
+    pub lens_flare: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -240,6 +243,7 @@ impl Default for RenderConfig {
             hud: true,
             live_mirror: true,
             widescreen: Some(true),
+            lens_flare: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,
