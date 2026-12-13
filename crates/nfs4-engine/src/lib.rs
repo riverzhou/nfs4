@@ -653,6 +653,9 @@ impl Engine {
             [0.50, 0.57, 0.42, 1.0]
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             [0.78, 0.84, 0.74, 1.0]
+        } else if name.starts_with("WEL") {
+            // Near-field asphalt reads too dark against the baked blue shading.
+            [1.75, 1.75, 1.6, 1.0]
         } else if name.starts_with("FNC") {
             // White picket texture tinted to weathered wood, matching the
             // reference fence on the HILLS bank.
@@ -1298,15 +1301,8 @@ impl Engine {
                 (0.45, 0.70, 0xFFA3_A5B4),
                 (0.68, 1.0, 0xFFA1_A3B2),
             ] {
-                self.thrash.draw_quad(
-                    0.0,
-                    lh * y0,
-                    lw,
-                    lh * (y1 - y0),
-                    [0.0; 4],
-                    col,
-                    [1.0; 4],
-                )?;
+                self.thrash
+                    .draw_quad(0.0, lh * y0, lw, lh * (y1 - y0), [0.0; 4], col, [1.0; 4])?;
             }
             // Soft cloud streaks: a handful of blended quads give the overcast
             // some structure without a cloud texture dependency.
@@ -1888,7 +1884,27 @@ impl Engine {
             .and_then(|v| v.parse().ok())
             .unwrap_or(4000.0f32);
         if std::env::var("NFS4_NO_MARKINGS").is_err() {
-            add_road_markings(&mut marks, &assets.vroad, min_arc, max_arc);
+            let mut road_pts: Vec<[f32; 3]> = Vec::new();
+            for b in &mesh.batches {
+                let name = assets
+                    .texture_names
+                    .get(
+                        b.texture
+                            .strip_prefix("tr:")
+                            .and_then(|n| n.parse::<usize>().ok())
+                            .unwrap_or(usize::MAX),
+                    )
+                    .map(String::as_str)
+                    .unwrap_or("");
+                if name.starts_with("WEL") || name.starts_with("ZR") {
+                    for &i in b.indices.iter().step_by(3) {
+                        if let Some(v) = mesh.vertices.get(i as usize) {
+                            road_pts.push(v.position.to_array());
+                        }
+                    }
+                }
+            }
+            add_road_markings(&mut marks, &assets.vroad, &road_pts, min_arc, max_arc);
         }
         if !marks.vertices.is_empty() {
             let shift = mesh.vertices.len() as u32;
@@ -3763,12 +3779,31 @@ fn build_sky_image(
 fn add_road_markings(
     mesh: &mut Mesh,
     vroad: &[nfs4_assets::frd::VRoad],
+    road_pts: &[[f32; 3]],
     min_arc: f32,
     max_arc: f32,
 ) {
     if vroad.len() < 2 {
         return;
     }
+    // Snap a marking vertex to the nearest road-surface vertex height so the
+    // paint sits on the FRD road mesh instead of the VRoad reference plane.
+    let snap_y = |p: glam::Vec3| -> f32 {
+        let mut best = f32::MAX;
+        let mut y = p.y;
+        for q in road_pts {
+            let d = (q[0] - p.x).powi(2) + (q[2] - p.z).powi(2);
+            if d < best {
+                best = d;
+                y = q[1];
+            }
+        }
+        if best.sqrt() < 6.0 {
+            y + 0.06
+        } else {
+            p.y + 0.12
+        }
+    };
     let mut arc = vec![0.0f32; vroad.len()];
     for i in 1..vroad.len() {
         let a = glam::Vec3::from_array(vroad[i - 1].ref_pt);
@@ -3779,14 +3814,15 @@ fn add_road_markings(
     let mut quad =
         |mesh: &mut Mesh, a: glam::Vec3, b: glam::Vec3, right: glam::Vec3, color: u32| {
             let half = 0.07;
-            for pos in [
+            for mut pos in [
                 a - right * half,
                 a + right * half,
                 b + right * half,
                 b - right * half,
             ] {
+                pos.y = snap_y(pos);
                 mesh.vertices.push(SceneVertex {
-                    position: pos + glam::Vec3::Y * 0.12,
+                    position: pos,
                     normal: glam::Vec3::Y,
                     uv: [0.5, 0.5],
                     color,
