@@ -9,10 +9,12 @@ render:
   sun_scale: 0.4
   live_mirror: true
 debug:
+  # VRoad node 576 (forward): chosen with a tunnel-frame constraint (dark ceiling
+  # band over a bright exit) so the shot matches uk_tunnel's interior framing.
   # Rock tunnel mouth on HILLS (VRoad node 660, forward): found by a full-track
   # camera scan scored against uk_tunnel (see tools/research/scan_all.py).
   start_s: 1387.1
   hide_opponents: false
   rival_spacing: 12.0
   skip_countdown: true
-  static_cam: [-1523.67, 4.14, 131.90, -2.7097, -0.02, 62.0]
+  static_cam: [-1605.73, 5.82, -213.11, -2.7773, -0.02, 62.0]
