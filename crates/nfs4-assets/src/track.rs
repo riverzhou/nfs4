@@ -687,9 +687,16 @@ fn emit_polygon(
             ];
             color = Some(palette[(src_tag as usize) % palette.len()]);
         }
-        let uv = if billboard.is_none()
-            && is_foliage(tex_name)
-            && corners[2][1] - corners[0][1] > 2.0
+        let uv = if tex_name.starts_with("STR") {
+            // Signs/banners: the texture is one picture per quad, not a tiled
+            // material (tiling turned sign boards into patterned walls).
+            match n {
+                0 => [0.0, 1.0],
+                1 => [1.0, 1.0],
+                2 => [1.0, 0.0],
+                _ => [0.0, 0.0],
+            }
+        } else if billboard.is_none() && is_foliage(tex_name) && corners[2][1] - corners[0][1] > 2.0
         {
             foliage_strip_uv(&corners, *pos, cmin_y, cmax_y)
         } else if billboard.is_some() {
