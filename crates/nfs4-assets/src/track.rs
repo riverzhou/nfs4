@@ -744,13 +744,14 @@ fn emit_polygon(
                     best = i;
                 }
             }
-            let (rp, right, fwd, lw, rw) = road[best];
+            let (rp, right, fwd, _lw, _rw) = road[best];
             let dx = pos[0] - rp[0];
             let dz = pos[2] - rp[2];
             let lateral = dx * right[0] + dz * right[2];
-            let u = (lateral + lw) / (lw + rw);
             let along = dx * fwd[0] + dz * fwd[2];
-            [u, (arc[best] + along) / 12.0]
+            // Tile the 32 px asphalt instead of stretching it across the whole
+            // road: one repeat per 4 m laterally, per 6 m along the arc.
+            [lateral / 5.0, (arc[best] + along) / 8.0]
         } else {
             planar_uv(*pos, normal)
         };

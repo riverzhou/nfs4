@@ -685,7 +685,7 @@ impl Engine {
             [0.92, 1.02, 1.10, 1.0]
         } else if name.starts_with("WEL") {
             // Near-field asphalt reads too dark against the baked blue shading.
-            [1.75, 1.75, 1.85, 1.0]
+            [1.45, 1.45, 1.50, 1.0]
         } else if name.starts_with("FNC") {
             // White picket texture: the uk_road reference fence is white wood,
             // so keep the original light tint instead of a dark iron look.
