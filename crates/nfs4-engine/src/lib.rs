@@ -3571,8 +3571,8 @@ fn build_sky_dome(sky: Option<&nfs4_assets::fsh::FshArchive>) -> crate::scene::M
                 let lum = (cl.rgba[si] as f32 + cl.rgba[si + 1] as f32 + cl.rgba[si + 2] as f32)
                     / (3.0 * 255.0);
                 let dark = (1.0 - lum) * 55.0 * (1.0 - t * 0.6);
-                for k in 0..3 {
-                    c[k] = (c[k] - dark).clamp(0.0, 255.0);
+                for slot in c.iter_mut() {
+                    *slot = (*slot - dark).clamp(0.0, 255.0);
                 }
             }
             let color = 0xFF00_0000 | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32;
