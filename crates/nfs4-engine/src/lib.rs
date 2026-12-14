@@ -304,6 +304,8 @@ pub struct Engine {
     player_name: String,
     rival_spacing: f32,
     car_dist: f32,
+    /// Uniform scale applied to the player car's model (static reference shots).
+    car_scale: f32,
     car_dy: f32,
     clock_frozen: bool,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
@@ -456,6 +458,7 @@ impl Engine {
             player_name: "RIVER".into(),
             rival_spacing: 30.0,
             car_dist: 0.0,
+            car_scale: 1.0,
             car_dy: 0.0,
             clock_frozen: false,
             ghost_keys: Vec::new(),
@@ -2278,10 +2281,19 @@ impl Engine {
                 car.mesh.vertices.len(),
                 car.pos
             );
+            // The reference's car covers about 30 percent of the frame width at the
+            // uk_hud camera while ours covers 19, and pulling the camera closer
+            // stretches the whole scene with it. A uniform model scale changes the
+            // car alone (NFS4_CAR_SCALE / render.car_scale).
+            let car_scale: f32 = std::env::var("NFS4_CAR_SCALE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(self.car_scale);
             let model = glam::Mat4::from_translation(car.pos + glam::Vec3::Y * car.y_off)
                 * glam::Mat4::from_rotation_y(car.yaw)
                 * glam::Mat4::from_rotation_z(car.roll)
-                * glam::Mat4::from_rotation_x(car.pitch);
+                * glam::Mat4::from_rotation_x(car.pitch)
+                * glam::Mat4::from_scale(glam::Vec3::splat(car_scale));
             // Contact shadow: nested translucent quads (retail draws a soft blob
             // under each car, not a hard black patch).
             if std::env::var("NFS4_NO_SHADOW").is_err() {
@@ -5844,6 +5856,10 @@ impl Engine {
 
     pub fn set_car_dy(&mut self, dy: f32) {
         self.car_dy = dy;
+    }
+
+    pub fn set_car_scale(&mut self, scale: f32) {
+        self.car_scale = scale;
     }
 
     fn apply_car_dist(&mut self) {
