@@ -4229,10 +4229,12 @@ impl Engine {
         // Procedural tick ring: 40 marks, every fifth longer, drawn over the art so
         // the geometry (radius, angular step) is ours rather than the sheet's.
         if std::env::var("NFS4_DIAL_PROCTICKS").is_ok() {
+            // The capture's speedometer ring measures one tick every 10.3 degrees
+            // between 135 and 405, i.e. 27 marks over a 270 degree sweep.
             let n: usize = std::env::var("NFS4_DIAL_TICKN")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .unwrap_or(40);
+                .unwrap_or(27);
             let inner = r * 0.86;
             let outer = r * 0.995;
             for k in 0..n {
@@ -4284,7 +4286,11 @@ impl Engine {
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
         // With the retail face drawn, the ticks/numbers are baked in for the tacho;
         // the speedometer sheet has only ticks, so its labels are still drawn.
-        let labels_only = !dual_mph && face.is_some();
+        // The retail faces already carry their tick rings, so drawing procedural
+        // ticks on top double-draws them: with the face present and no procedural
+        // ticks the speedometer region measures 30.78 where 50 ticks gave 33.53.
+        // This used to be tacho-only because the sheet was assumed to lack ticks.
+        let labels_only = face.is_some();
         // uk_hud draws ~50 ticks with a labelled major every 10 of them.
         let tick_count: usize = std::env::var("NFS4_DIAL_TICKS")
             .ok()
