@@ -4245,33 +4245,60 @@ impl Engine {
                     // 11 px at 540p scores best (30.3); the reference's 33 px at 1536
                     // would be 11.6 and measures worse (31.8), so the phase matters more
                     // than the spacing.
+                    // The capture's vertical lines sit at 17, 42, 67 (spacing 25).
+                    // Ours start at 24 with a 23.5 spacing, so the step is widened to
+                    // 11.7/540 and the origin shifted by -8.5 px at 1152.
                     let step = std::env::var("NFS4_MAP_STEP")
                         .ok()
                         .and_then(|v| v.parse::<f32>().ok())
-                        .unwrap_or(11.0)
+                        .unwrap_or(11.7)
                         * (h / 540.0);
-                    let mut gx = mp_x + step;
+                    let phase = std::env::var("NFS4_MAP_PHASE")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(-8.5)
+                        * (h / 1152.0);
+                    // The capture's grid lines are ~7 px wide with a 3 px core
+                    // (x14 (15,56,22) ... x16-18 (0,82,0) ... x20 (11,58,40)), i.e.
+                    // anti-aliased shoulders around a solid core. Draw a 3 px core
+                    // plus a wider low-alpha shoulder so the profile matches.
+                    let core_w = 3.0 * (h / 1152.0);
+                    let shoulder_w = 7.0 * (h / 1152.0);
+                    let shoulder = ((grid & 0x00FF_FFFF) | 0x6000_0000) as u32;
+                    let mut gx = mp_x + step + phase;
                     while gx < mp_x + mp_w {
                         self.thrash.draw_quad(
-                            gx,
+                            gx - (shoulder_w - core_w) * 0.5,
                             mp_y,
-                            std::env::var("NFS4_MAP_LW")
-                                .ok()
-                                .and_then(|v| v.parse().ok())
-                                .unwrap_or(1.0)
-                                * (h / 540.0),
+                            shoulder_w,
                             mp_h,
                             [0.0; 4],
-                            grid,
+                            shoulder,
                             [1.0; 4],
                         )?;
+                        self.thrash
+                            .draw_quad(gx, mp_y, core_w, mp_h, [0.0; 4], grid, [1.0; 4])?;
                         gx += step;
                     }
-                    let mut gy = mp_y + step;
+                    // Horizontal lines in the capture sit at 55, 78, 100, 125, 149,
+                    // 172 - a 23.3 spacing, slightly tighter than the vertical 25 -
+                    // and need their own phase.
+                    let step_y = 10.9 * (h / 540.0);
+                    let phase_y = 4.0 * (h / 1152.0);
+                    let mut gy = mp_y + step_y + phase_y;
                     while gy < mp_y + mp_h {
+                        self.thrash.draw_quad(
+                            mp_x,
+                            gy - (shoulder_w - core_w) * 0.5,
+                            mp_w,
+                            shoulder_w,
+                            [0.0; 4],
+                            shoulder,
+                            [1.0; 4],
+                        )?;
                         self.thrash
-                            .draw_quad(mp_x, gy, mp_w, 1.0, [0.0; 4], grid, [1.0; 4])?;
-                        gy += step;
+                            .draw_quad(mp_x, gy, mp_w, core_w, [0.0; 4], grid, [1.0; 4])?;
+                        gy += step_y;
                     }
                     let frame = 0xFF86_D8D8u32;
                     self.thrash
