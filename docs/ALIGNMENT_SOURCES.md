@@ -189,3 +189,46 @@ python tools/research/dump_read.py build/rdc/nfs4.dmp 0x7C85F0:u32 0x7C85EC:hex3
 - 复刻阶段：每个面板几何 ≤2 px、颜色取自抓帧、内容结构与原版一致；
 - 超越阶段：在同构基础上提高字体清晰度（矢量/更高分辨率字形）、
   4K 原生渲染、以及原版没有的可选项（可关）。
+
+
+## 8. 实测记录：第一次"同机位 + 同时刻"的抓取（R488）
+
+工具 `tools/research/retail_snap.py`：
+
+```bash
+python tools/research/retail_snap.py launch     # 用 renderdoccmd 启动零售
+python tools/research/retail_snap.py snap NAME  # 发 F12 + 读进程内存
+```
+
+用户把车停到参考位置后执行 `snap`，一次拿到：
+
+| 产物 | 大小 | 内容 |
+|---|---|---|
+| `build/rdc/ready1.rdc` | 2.7 MB | 该帧的 Vulkan 抓帧（RenderDoc）|
+| `build/rdc/ready1.xml` | 2.0 MB | 1889 个 chunk：576 次 draw、576 次描述符绑定 |
+| `build/rdc/ready1.bin` | **178 MB** | nfs4.exe 的可读内存区间（170 段）|
+| `build/rdc/ready1.bin.ranges.json` | 9.7 KB | 区间表，供 `dump_read.py` 解析 |
+
+### 立刻验证成功的读数（`dump_read.py`）
+
+| 地址 | 值 | 含义 |
+|---|---|---|
+| `0x5BA2F0/F4/F8` | **100 / 100 / 100** | AmbientRGB —— 零售**完全不压暗**（我们的 0.75 是拟合补偿）|
+| `0x7C85EC` | `0x009696C8` | 雾色 = (150,150,200) ✓ 与 INI 一致 |
+| `0x7C85F0` | **30** | 雾密度 ✓ |
+| `0x7C85E8` | **0.75** | 雾地平线 ✓ |
+| `0x7C85F4` | **4** | 雾区段数 ✓ |
+
+### 从 exe 读出的 HUD 缩放常数（`sub_4CE720`）
+
+```
+flt_7CB088 = w × 0.0015625 = w/640     ← HUD x 比例
+flt_7CB08C = h × 0.00208333 = h/480    ← HUD y 比例
+flt_7CB080 = h × 0.0125     = h/80     ← 文字比例（我们已用）
+flt_7CB084 = w × 0.009375   = w/106.67
+flt_7CB07C = h × 0.0333333  = h/30
+```
+
+即零售的 HUD 是**640×480 画布**按 `w/640`（横）与 `h/480`（纵）双轴**独立**缩放，
+不是我们现在的"x 按 h×4/3"。这是"条高 45 vs 抓帧 38"这类偏差的可能来源，
+下一轮用它重算所有面板矩形。
