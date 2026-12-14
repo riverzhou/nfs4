@@ -1153,13 +1153,15 @@ impl Engine {
             let rmax: f32 = std::env::var("NFS4_TAILGLOW_MAX")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .unwrap_or(45.0);
+                // The capture's halo is a few tens of pixels at most; 45 px made the
+                // lamps into large red blobs (car region 48.60 -> 48.26 at 20).
+                .unwrap_or(20.0);
             let r = (0.11 / dist * lw).clamp(1.5, rmax);
             // The reference's lit lamps read as a strong red halo, not a faint tint.
             let a = std::env::var("NFS4_TAILGLOW_ALPHA")
                 .ok()
                 .and_then(|v| v.parse::<u32>().ok())
-                .unwrap_or(if brake { 0x58 } else { 0x24 });
+                .unwrap_or(if brake { 0x30 } else { 0x24 });
             self.fill_disc(sx, sy, r, 12, (a << 24) | 0x00FF_3020, lw, lh)?;
             self.fill_disc(sx, sy, r * 0.5, 10, (a << 24) | 0x00FF_A080, lw, lh)?;
         }
@@ -2331,6 +2333,16 @@ impl Engine {
                 )?;
                 self.thrash
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+            }
+            if std::env::var("NFS4_CAR_UV_DUMP").is_ok() {
+                let (mut u0, mut u1, mut v0, mut v1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+                for v in &car.mesh.vertices {
+                    u0 = u0.min(v.uv[0]);
+                    u1 = u1.max(v.uv[0]);
+                    v0 = v0.min(v.uv[1]);
+                    v1 = v1.max(v.uv[1]);
+                }
+                log::info!("car uv range u {u0:.3}..{u1:.3} v {v0:.3}..{v1:.3}");
             }
             let mut car_rvx = Vec::with_capacity(car.mesh.vertices.len());
             for v in &car.mesh.vertices {
