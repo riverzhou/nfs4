@@ -3402,8 +3402,19 @@ impl Engine {
             }
             prev = Some(p);
         }
-        let start = 135.0f32.to_radians();
-        let sweep = 270.0f32.to_radians();
+        // uk_hud's speedometer starts ~9 degrees earlier than the tacho (measured by
+        // overlaying the reference's numerals).
+        let start_deg = std::env::var("NFS4_DIAL_START")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(135.0);
+        let start = start_deg.to_radians();
+        // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
+        let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(if dual_mph { 252.0 } else { 270.0 });
+        let sweep = sweep_deg.to_radians();
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
         // With the retail face drawn, the ticks/numbers are baked in for the tacho;
         // the speedometer sheet has only ticks, so its labels are still drawn.
@@ -3426,7 +3437,7 @@ impl Engine {
             if major {
                 let v = vmin + (vmax - vmin) * t;
                 let (outer, inner) = if dual_mph {
-                    ((v / 1.6).round() as i32, v.round() as i32)
+                    (v.round() as i32, (v * 1.6).round() as i32)
                 } else {
                     (v.round() as i32, -1)
                 };
@@ -3448,7 +3459,7 @@ impl Engine {
                     .and_then(|v| v.parse::<f32>().ok())
                     // uk_hud: white km/h figures hug the rim (0.82 r) and the orange
                     // mph ones sit on an inner ring (0.54 r).
-                    .unwrap_or(0.82);
+                    .unwrap_or(0.84);
                 let ax = cx + a.cos() * r * rad - w1 * 0.5;
                 let ay = cy + a.sin() * r * rad + self.text_height(label_scale) * 0.5;
                 for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
@@ -4134,11 +4145,17 @@ impl Engine {
             let hw = h * 4.0 / 3.0;
             let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
             let (tpx, tpy, tpw, tph) = (0.875, 0.664583, 0.125, 0.147916);
-            let (scx, scy) = (w - (1.0 - spx - spw * 0.5) * hw, (spy + sph * 0.5) * h);
+            // Overlay: the reference speedometer sits 20 px lower (0.013 h) with a
+            // 140 px rim, both measured against uk_hud at native resolution.
+            let (scx, scy) = (
+                w - (1.0 - spx - spw * 0.5) * hw,
+                (spy + sph * 0.5) * h + h * 0.013,
+            );
             let (tcx, tcy) = (w - (1.0 - tpx - tpw * 0.5) * hw, (tpy + tph * 0.5) * h);
-            let sr = (spw * hw).min(sph * h) * 0.5 * 0.75 * dscale;
+            let sr = (spw * hw).min(sph * h) * 0.5 * 1.00 * dscale;
             let tr = (tpw * hw).min(tph * h) * 0.5 * 0.93 * dscale;
-            self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
+            // Outer scale is mph 0..250 (inner km/h 0..400), measured from uk_hud.
+            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed / 1.6, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
             // Restore so the remaining HUD/2D passes keep their own gamma.
             self.thrash
@@ -4153,7 +4170,12 @@ impl Engine {
             let gh = self.text_height(gs);
             self.draw_text_bottom(&gear_label, gx - gw * 0.5, gy + gh * 0.5, gs, 0xFFFF_FFFF)?;
             let start = 135.0f32.to_radians();
-            let sweep = 270.0f32.to_radians();
+            // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
+            let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(270.0);
+            let sweep = sweep_deg.to_radians();
             // Red zone 7k..9k on the tacho.
             for i in 0..=16 {
                 let f0 = 7.0 / 9.0 + (2.0 / 9.0) * i as f32 / 16.0;
