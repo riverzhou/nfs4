@@ -1498,10 +1498,10 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.539** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.795** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.056** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.694** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
-| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.623** |
+| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.079** |
 
 对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
 
@@ -1613,3 +1613,19 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 
 与 R191 的"release 渲染逐像素一致"合起来：
 **两种构建模式在测试和渲染上都等价。**
+
+### R213：机位细扫后的最终数字
+
+| 口径 | 之前 | **现在** | 改善 |
+|---|---|---|---|
+| `uk_road` | 24.539 | **24.056** | −0.483 |
+| `uk_tunnel` | 18.795 | **18.694** | −0.101 |
+| `uk_hud` | 21.243 | **20.950** | −0.293 |
+| 抓帧 | 21.623 | **21.079** | −0.544 |
+| **合计** | | | **−1.42** |
+
+这 1.42 全部来自**把机位的粗扫（20 m / 8° 步进）换成细扫
+（0.1 m / 0.01 rad 步进）**，以及随后对依赖参数的复核。
+
+四个机位的 x/y/z/yaw/pitch/fov 六个自由度、十一个色调参数，
+现在**都已在细步进下确认过**。
