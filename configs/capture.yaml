@@ -65,7 +65,7 @@ debug:
   # selects the fog region. The car's yaw uses atan2(fwd.x, fwd.z) while the camera
   # uses atan2(x, -z), so facing away from the camera is PI - camera.yaw (HUD
   # 22.72 -> 22.56; 6 m gives 22.61 and 12 m 22.73).
-  car_dist: 6.0
+  car_dist: 8.0
   # The reference's car sits slightly lower in frame; -0.25 m takes the HUD from
   # 22.38 to 22.05.
   car_dy: -0.25
@@ -75,4 +75,4 @@ debug:
   # for static shots so the value does not drift a frame at a time.
   best_lap_s: 93.84
   race_time_s: 3.59
-  static_cam: [42.66,-3.99,-347.55,-0.05,-0.15,62.0]
+  static_cam: [42.66,-3.99,-347.55,-0.05,-0.14,62.0]
