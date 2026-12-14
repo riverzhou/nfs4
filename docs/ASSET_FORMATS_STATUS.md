@@ -152,3 +152,25 @@ Full byte layouts: [`docs/ASSET_FORMATS.md`](ASSET_FORMATS.md).
 | codec 覆盖 | 0: 289、7: 1,285、9: 5,424 |
 
 说明 BNK/EA ADPCM/MicroTalk 三条解码路径对整份零售数据均可读。
+
+### 待查：部分赛道的贴图索引映射错误（第 381 轮发现）
+
+**现象**：`COUNTRY` 赛道渲染出巨大的橙色字母贴图（`build/country_grid.png`）。
+
+**证据链**：
+
+1. `NFS4_TEX_SUMMARY` 显示 COUNTRY 的路面用了贴图名 `0074`（27 787 三角形），
+   而 `track-obj` 导出的 `0074` 是 **16×16 的橙色字母图块**（`build/ctex3.png`）；
+2. COUNTRY 的 FSH 名称是**纯数字**（`0000 0001 0002 …`，且含重复如 `0011 0011`），
+   与 HILLS 的语义名（`WEL4`、`TRE1`…）不同；
+3. 名称与索引**不对应**：索引 116 的名字是 `0104`；
+4. `nfs4-tools fsh-png` 对 COUNTRY 的 `TR0.QFS` 报"路径不存在"（UK/HILLS 正常）。
+
+**推断**：FRD 的贴图字段在这类赛道上可能不是"FSH 目录序号"，或者 FSH 目录项
+需要按另一种顺序解释（名称表与偏移表可能不是同序成对）。**置信度：INFERRED**。
+
+**影响**：所有依赖贴图名的统计（如"哪些赛道有树"）对这类赛道不可信；
+参考图赛道识别必须先解决它。
+
+**下一步**：用 IDA 看 `nfs4.exe` 里 FRD 多边形 texture 字段到 FSH 索引的换算
+（4.50 版对应的绘制路径），或在原版游戏里用 RenderDoc 抓一帧 COUNTRY 核对实际采样到的图块。
