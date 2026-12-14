@@ -621,3 +621,26 @@ renderdoccmd thumb --out build/rdc/thumb1.png --format png build/rdc/ready1.rdc
 之前"uk_hud 更像 COASTAL（0.1358）"低于噪声地板，属于取样伪影（likely 混入了网格线）。
 
 **赛道判定以实际渲染误差为准（HILLS）。**
+
+
+## 20. 四个机位在**正确 spline** 上的弧长与横向偏移（R98 复核）
+
+用重新导出的 `build/spline_world.json`（1087 点，与 `build/splines/HILLS.json` 同一坐标系）：
+
+| 机位 | 弧长 | 横向偏移 |
+|---|---|---|
+| `s1_road` | **456.3 m** | 1.7 m |
+| `capture`（`capture.yaml`）| **488.6 m** | 7.3 m |
+| `hud_start` | **651.6 m** | 2.4 m |
+| `s2_tunnel` | **2653.8 m** | 2.0 m |
+
+### 验证 R21 的小地图反推
+
+R21 用抓帧小地图反推出"弧长 **498 m**"，实际复核为 **488.6 m**——
+**误差 9.4 m**，说明当时的方法方向正确（虽然用的是旧 spline 文件）。
+
+### 一个有用的巧合
+
+`capture` 在 488.6 m、`s1_road` 在 456.3 m——**两图只差 32 m**，
+所以它们看到的是**同一片景物**（城堡、树线），
+这也解释了为什么它们的残差结构相似（都是"缺树 + 地平线偏高"）。
