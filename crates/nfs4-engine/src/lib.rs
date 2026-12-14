@@ -5958,12 +5958,26 @@ fn add_road_surface(
     if indices.is_empty() {
         return;
     }
+    // The batch centre drives distance sorting and culling: leaving it at the origin
+    // sorted the markings behind everything else, so the road surface painted over
+    // them (invisible lane lines inside tunnels).
+    let mut center = glam::Vec3::ZERO;
+    let mut n = 0.0f32;
+    for i in indices.iter().step_by(97) {
+        if let Some(v) = mesh.vertices.get(*i as usize) {
+            center += v.position;
+            n += 1.0;
+        }
+    }
+    if n > 0.0 {
+        center /= n;
+    }
     mesh.batches.push(Batch {
         texture: texture.to_string(),
         indices,
         decal: false,
         alpha_test: false,
-        center: glam::Vec3::ZERO,
+        center,
         lod: 0,
         overlay: false,
     });
