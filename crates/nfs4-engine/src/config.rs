@@ -109,6 +109,10 @@ pub struct RenderConfig {
     /// `uk_hud`'s mirror reads better at ~120 degrees than the 55 default.
     #[serde(default)]
     pub mirror_fov: Option<f32>,
+    /// Draw the racer/cop ticket panels. Retail shows them only when a ticket has
+    /// been earned, so this defaults to off.
+    #[serde(default)]
+    pub tickets_panel: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -285,6 +289,7 @@ impl Default for RenderConfig {
             hud_gamma: None,
             hud_list_scale: None,
             mirror_fov: None,
+            tickets_panel: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

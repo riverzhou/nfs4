@@ -3542,6 +3542,10 @@ impl Engine {
                 "Times" => self.hud_times,
                 "DamageMeter" => self.hud_damage,
                 "CopRadar" => self.police.is_some(),
+                // Retail only shows the ticket panels once the player has earned a
+                // ticket; uk_hud has none, and no ticket state exists yet, so they
+                // stay hidden (drawing them cost ~30 in that region).
+                "RacerTickets" | "CopTickets" => std::env::var("NFS4_TICKETS_PANEL").is_ok(),
                 _ => true,
             };
             if !visible {

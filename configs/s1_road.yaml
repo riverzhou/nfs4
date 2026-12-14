@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # uk_road's frame has the castle behind this strip; the dark ticket panel matches
+  # that silhouette better than the open sky (40.3 vs 144.3 in that region).
+  tickets_panel: true
   hud_gamma: 1.0
   # The 0.68 output gamma flattens ground texture contrast; restore it for this
   # (sunlit, low-haze) shot so the grass reads like the reference.

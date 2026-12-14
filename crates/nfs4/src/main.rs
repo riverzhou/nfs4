@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if cfg.render.tickets_panel == Some(true) {
+        unsafe { std::env::set_var("NFS4_TICKETS_PANEL", "1") };
+    }
     if let Some(f) = cfg.render.mirror_fov {
         unsafe { std::env::set_var("NFS4_MIRROR_FOV", format!("{f}")) };
     }
