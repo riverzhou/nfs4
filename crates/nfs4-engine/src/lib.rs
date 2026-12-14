@@ -4506,7 +4506,7 @@ impl Engine {
             // Retail's HUD art is upscaled with point sampling, which keeps the
             // engine/damage labels crisp; bilinear smears them. Applies to every
             // sprite panel unless NFS4_SPRITE_SMOOTH is set.
-            if *pos_name != "DamageMeter" && std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
+            if std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
                 self.thrash.set_point_filter(true);
             }
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
@@ -4660,7 +4660,7 @@ impl Engine {
                 let mw_scale = std::env::var("NFS4_MAP_WSCALE")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(0.985);
+                    .unwrap_or(1.0);
                 mp_w = (mp_w * mw_scale).max(10.0);
                 // The retail capture's map interior is a mottled bitmap (pixels vary
                 // row to row: dark green (1,22,3), grey-blue (28,49,52), bright green
@@ -5583,7 +5583,7 @@ impl Engine {
         // collapses to ~1 px on the right and disappears on the top, where the
         // capture has a uniform 4 px cyan frame on all four sides (measured
         // x 1751..2043, y 0..182 at 2048x1152).
-        if std::env::var("NFS4_DAMAGE_XFRAME").is_ok() {
+        if std::env::var("NFS4_DAMAGE_NOFRAME").is_err() {
             if let Some((dx0, dy0, dw0, dh0)) = damage_rect {
                 let bw = (w / 512.0).max(2.0)
                     * std::env::var("NFS4_DAMAGE_BW")
@@ -5594,7 +5594,7 @@ impl Engine {
                     .ok()
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
                     .map(|c| 0xFF00_0000 | c)
-                    .unwrap_or(0xFF86_D8D8);
+                    .unwrap_or(0xFF28_A090);
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
                 self.draw_rounded_frame(dx0, dy0, dw0, dh0, bw, bw * 2.0, col)?;
