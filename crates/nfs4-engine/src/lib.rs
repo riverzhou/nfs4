@@ -4370,18 +4370,46 @@ impl Engine {
                     // 38 with the panel's cyan outline on top, and the label drawn at
                     // x 24..77 / y 8..44 (which overlaps the band's lower edge).
                     let strip_h = lap_h;
+                    let kk = h / 1152.0;
                     self.thrash.draw_quad(
                         mx0,
                         my0,
                         mp_w,
                         strip_h,
                         [0.0; 4],
-                        0xFF09_031F,
+                        // Row medians of the capture: (15,0,31) through the strip.
+                        0xFF0F_001F,
+                        [1.0; 4],
+                    )?;
+                    // ...with a darker (0,1,14) zone across its top 5-15 px.
+                    self.thrash.draw_quad(
+                        mx0,
+                        my0 + 5.0 * kk,
+                        mp_w,
+                        10.0 * kk,
+                        [0.0; 4],
+                        0xFF00_010E,
                         [1.0; 4],
                     )?;
                     let bw0 = (w / 640.0).max(3.0);
-                    self.thrash
-                        .draw_quad(mx0, my0, mp_w, bw0, [0.0; 4], frame, [1.0; 4])?;
+                    // The capture's top border is a five-pixel gradient
+                    // (60,139,143) -> (19,181,157) -> (0,52,59), not a flat 3 px line.
+                    for (dy, dh, c) in [
+                        (0.0f32, 1.0f32, 0xFF3C_8B8Fu32),
+                        (1.0, 2.0, 0xFF13_B59D),
+                        (3.0, 1.0, 0xFF00_7C6D),
+                        (4.0, 1.0, 0xFF00_343B),
+                    ] {
+                        self.thrash.draw_quad(
+                            mx0,
+                            my0 + dy * kk,
+                            mp_w,
+                            dh * kk,
+                            [0.0; 4],
+                            c,
+                            [1.0; 4],
+                        )?;
+                    }
                     self.thrash
                         .draw_quad(mx0, my0, bw0, strip_h, [0.0; 4], frame, [1.0; 4])?;
                     self.thrash.draw_quad(
