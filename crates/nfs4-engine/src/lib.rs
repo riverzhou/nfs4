@@ -1955,11 +1955,26 @@ impl Engine {
                             .ok()
                             .and_then(|v| v.parse::<f32>().ok())
                             .unwrap_or(1.0);
-                        [
-                            (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) / 255.0,
-                            (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) / 255.0,
-                            (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) / 255.0,
-                        ]
+                        {
+                            // NFS4_FOG_TINT="r,g,b": uk_tunnel's haze is bluer than the
+                            // INI colour (its opening band reads 71,74,97 against our
+                            // 65,67,73), and +25% blue takes the frame from 18.73 to 18.42.
+                            let t: [f32; 3] = std::env::var("NFS4_FOG_TINT")
+                                .ok()
+                                .and_then(|v| {
+                                    let q: Vec<f32> = v
+                                        .split(',')
+                                        .filter_map(|x| x.trim().parse().ok())
+                                        .collect();
+                                    (q.len() == 3).then(|| [q[0], q[1], q[2]])
+                                })
+                                .unwrap_or([1.0, 1.0, 1.0]);
+                            [
+                                (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) / 255.0 * t[0],
+                                (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) / 255.0 * t[1],
+                                (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) / 255.0 * t[2],
+                            ]
+                        }
                     }
                 },
                 // Retail fog is slice-ranged: `[fog region N]` in TR.INI gives a

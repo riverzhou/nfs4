@@ -134,6 +134,10 @@ pub struct RenderConfig {
     /// Minimap interior colour, `"RRGGBB"` or `"0xRRGGBB"`; default 1D3537.
     #[serde(default)]
     pub map_bg: Option<String>,
+    /// Fog colour scale, `"r,g,b"` (default 1,1,1). uk_tunnel's haze is bluer than
+    /// the INI colour.
+    #[serde(default)]
+    pub fog_tint: Option<String>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
@@ -324,6 +328,7 @@ impl Default for RenderConfig {
             trees: None,
             trees_at: None,
             map_bg: None,
+            fog_tint: None,
             cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,

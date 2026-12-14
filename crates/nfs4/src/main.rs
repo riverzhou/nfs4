@@ -234,6 +234,9 @@ fn main() -> Result<()> {
             unsafe { std::env::set_var("NFS4_TEX_GAIN", text) };
         }
     }
+    if let Some(t) = &cfg.render.fog_tint {
+        unsafe { std::env::set_var("NFS4_FOG_TINT", t) };
+    }
     if let Some(bg) = &cfg.render.map_bg {
         unsafe { std::env::set_var("NFS4_MAP_BG", bg) };
     }
