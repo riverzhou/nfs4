@@ -1,4 +1,11 @@
-# NFS4 "原版观感" 重建 — 最终报告（199/200 轮）
+# NFS4 "原版观感" 重建 — 最终报告
+
+> **当前状态（第 367 轮）**：三张参考图的逐像素验收为
+> `uk_road` **28.33**、`uk_tunnel` **18.78**、`uk_hud` **22.88**（原生 2730×1536，0–255 平均绝对差；
+> 项目起点 36.2 / 36.3 / 46.0）。可测项已全部对齐到数据允许的极限，剩余差距均归因于
+> **参考图里我们手上没有的内容**（树/木栏/城堡/混凝土明洞）与**HUD 精灵/字体分辨率**。
+> 详细取值与"数据 vs 拟合"依据见 `docs/REFERENCE_ACCEPTANCE.md` 的参数台账，
+> 否定结论清单见 `docs/VISUAL_GAPS.md`。
 
 > 目标：以 Rust + 裸 Vulkan（THRASH ABI）+ SDL3 重建 Need for Speed: High Stakes 4.50，
 > 复用玩家自有资源，覆盖 Windows 10/11、macOS 26（Kosmickrisp）、Ubuntu 26.04。
@@ -8,7 +15,7 @@
 
 ```bash
 cargo build --workspace --locked
-cargo test --workspace            # 73 tests
+cargo test --workspace            # 76 tests
 ./target/debug/nfs4.exe --selftest --frames 10
 ./target/debug/nfs4-tools.exe verify E:/NFS4          # 1,279 files
 ./target/debug/nfs4-tools.exe bnk-stats E:/NFS4/DATA/AUDIO  # 6,998/6,998
