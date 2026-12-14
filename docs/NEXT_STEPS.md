@@ -138,3 +138,43 @@ oppc/oppl 113×24/56×58             posi 56×11
 **四行文字压在 38 px 里**，与 R188 的物理结论一致。
 
 **没有更高分辨率的版本可用。**
+
+
+### R194：`TR.INI` 里有**云的完整参数**（做云时直接用）
+
+```ini
+[clouds]
+cloudType=1
+cloudBright=180        ← 云的亮度
+cloudNimbus=0.70       ← 暗部强度
+cloudVariance=90       ← 亮度变化范围
+cloudFog=1
+cloudUscale=1.0
+cloudVscale=1.0
+cloudYOffset=100.0
+cloudHeight=100.0
+windSpeed=50
+windDir=90
+```
+
+以及天空/雾的权威值（与我们已用的一致）：
+
+```ini
+hrzSkyTopColor=[160,160,200]
+hrzEarthTopColor=[102,117,115]
+hrzEarthBotColor=[102,117,115]
+fogColor=[150,150,200]
+fogDensity=30
+fogHorizon=0.75
+```
+
+**注意**：我们当前的云色公式是 `110 + 120*lum`（110–230），
+而零售是 `cloudBright=180` 配 `cloudVariance=90`，
+即大致 **180±90 的分布**——**范围更宽**。
+
+**做云时该用的顺序**：
+1. 先用这组参数修正云的**颜色分布**
+2. 再用天空分割确定**四边形布局**
+3. 最后调 alpha
+
+**现在的障碍仍是第 2 步**，不是颜色。
