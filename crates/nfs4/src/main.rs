@@ -392,6 +392,9 @@ fn main() -> Result<()> {
     engine.autodrive = cfg.debug.autodrive;
     engine.start_s = cfg.debug.start_s;
     unsafe { std::env::set_var("NFS4_SKY_CURVE", format!("{}", cfg.render.sky_curve)) };
+    if let Some(rows) = &cfg.debug.list_rows {
+        unsafe { std::env::set_var("NFS4_LIST_ROWS", rows.join(";")) };
+    }
     engine.set_car_dist(cfg.debug.car_dist);
     engine.set_car_dy(cfg.debug.car_dy);
     if let Some(t) = &cfg.render.car_tint {

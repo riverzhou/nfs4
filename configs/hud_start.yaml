@@ -32,6 +32,11 @@ debug:
   # VRoad node 140 (forward): the only scan candidate that shows the reference's
   # composition (castle on the left, road curving away, open sky); its combined
   # score ties the rock-cutting view (29.0 vs 28.8) at far better content match.
+  # The capture and uk_hud list the same eight racers in this order with these
+  # colours (sampled from the capture's rows); matching the content is what lets
+  # the row text be the capture's size instead of a third of it.
+  list_rows: ["Ace:4466DD", "Scream:D8DEE6", "Wild 1:E5BE0C", "Sleepy:E5BF0D",
+              "Bully:4188E0", "Gotcha:CFD6DF", "Bogey:FF4040", "River:FFFFFF"]
   start_s: 690.0
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing

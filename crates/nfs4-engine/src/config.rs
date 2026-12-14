@@ -294,6 +294,10 @@ pub struct DebugConfig {
     /// slightly lower in frame than ours on the road plane.
     #[serde(default)]
     pub car_dy: f32,
+    /// Fixed position-list content for static reference frames:
+    /// `["Ace:4466DD", "Scream:D8DEE6", ...]` (slowest first, player last).
+    #[serde(default)]
+    pub list_rows: Option<Vec<String>>,
     /// Static camera `[x, y, z, yaw, pitch, fov_deg]` for reference shots.
     pub static_cam: Option<[f32; 6]>,
     /// Spawn the car and rivals but do not draw the player car.

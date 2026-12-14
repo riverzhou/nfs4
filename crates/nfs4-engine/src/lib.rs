@@ -3580,6 +3580,27 @@ impl Engine {
             color: 0xFFFF_FFFF,
             player: true,
         });
+        // `debug.list_rows: ["Ace:4466DD", ...]` overrides the list for static
+        // reference frames: the capture's racers, order and colours are fixed and
+        // the metric/list alignment can only be compared when both sides agree.
+        if let Ok(spec) = std::env::var("NFS4_LIST_ROWS") {
+            let mut replace = Vec::new();
+            for (i, item) in spec.split(';').filter(|s| !s.trim().is_empty()).enumerate() {
+                let (name, hex) = item.split_once(':').unwrap_or((item, "FFFFFF"));
+                let color = u32::from_str_radix(hex.trim(), 16)
+                    .map(|c| 0xFF00_0000 | c)
+                    .unwrap_or(0xFFFF_FFFF);
+                replace.push(Row {
+                    name: name.trim().to_string(),
+                    progress: 1000.0 - i as f32,
+                    color,
+                    player: name.trim().eq_ignore_ascii_case(&self.player_name),
+                });
+            }
+            if !replace.is_empty() {
+                rows = replace;
+            }
+        }
         let position_now = rows
             .iter()
             .filter(|r| !r.player && r.progress > player_progress)
