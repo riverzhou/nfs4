@@ -3494,7 +3494,20 @@ impl Engine {
                     // metric prefers 0.30 because our backdrop is brighter than the
                     // reference's, but the sampled colour is the honest target.
                     .unwrap_or(0x9EFF_FFFF),
-                [1.0; 4],
+                {
+                    // The HUD98 face art is warmer than the reference's dials
+                    // (ours 47,43,50 against 43,37,53); this tint is measured, and
+                    // NFS4_DIAL_TINT overrides it for A/B.
+                    let t: [f32; 3] = std::env::var("NFS4_DIAL_TINT")
+                        .ok()
+                        .and_then(|v| {
+                            let q: Vec<f32> =
+                                v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                            (q.len() == 3).then(|| [q[0], q[1], q[2]])
+                        })
+                        .unwrap_or([0.85, 0.78, 1.10]);
+                    [t[0], t[1], t[2], 1.0]
+                },
             )?;
             self.thrash.set_texture(None);
             self.thrash.set_point_filter(true);
