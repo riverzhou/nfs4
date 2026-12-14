@@ -59,3 +59,45 @@ cargo test --workspace                 # 73 tests
 - 主要可调参数：天空色带/云纹理 alpha、`batch_tint` 材质染色、隧道补光系数
   （拱顶 0.55 / 侧墙 4.6 / 路面 3.6，位于 `scene.rs`）；
 - 数据限制项（岩石隧道/木栏/成排树/石墙/车牌）已在验收表中标注，不要用伪造资源规避。
+
+---
+
+## 静态渲染专项交接（R560 后，最新）
+
+### 现状数字
+
+| 参考 | 平均绝对差 | 验收命令 |
+|---|---|---|
+| `uk_road` | **26.485** | `bash scripts/check_reference_metrics.sh` |
+| `uk_tunnel` | **18.099** | 同上（容差 0.05）|
+| `uk_hud` | **21.091** | 同上 |
+
+### 本轮新增的可复用工具
+
+| 工具 | 用途 |
+|---|---|
+| `crates/nfs4-tools/src/bin/dump_scan.rs` | Rust 内存扫描（0.11 s）：`near-spline` / `camera-frame` / `view-matrix` / `cam-yaw` / `value` |
+| `NFS4_SPLINE_BOUNDS=1` | 导出 `build/spline_world.json`（**世界坐标**中心线，1 087 点）|
+| `tools/ida/find_camera.py` / `find_camera_callers.py` / `decompile_range.py` | IDA 相机/渲染区间分析 |
+| `tools/research/track_sweep.py` | 沿赛道扫机位（对参考评分）|
+
+### 三条方法学教训（都踩过）
+
+1. **验收分辨率调参**：低分辨率的最优值会在 2730×1536 失效
+   （`car_dist` 在 1365 下最优 16，验收分辨率下最优 8，差 0.55）。
+2. **YAML 覆盖环境变量**：`main.rs` 启动时把 16 个 YAML 项写入同名环境变量，
+   用环境变量扫这些参数会得到"无效"的假结论（清单见 `REFERENCE_ACCEPTANCE.md`）。
+3. **坐标系**：Python `frd.py` 的 VRoad `refpt` 是**区块局部坐标**，
+   与引擎世界坐标差一个 block centre；必须用 `spline_world.json`。
+
+### 下一步优先级
+
+1. **表盘**：测准零售刻线角分布（对 `uk_hud.jpg` 的高分表盘做霍夫变换），再程序化重画；
+2. **隧道壁**：换材质或加专用几何（配置层已确认到极限）；
+3. **石墙/树木分布**：按参考的屏幕位置反投到地形，逐棵摆放（随机撒树已验证为负结果）；
+4. **车身**：材质/比例对齐后再把 `car_dist` 调回视觉正确的值。
+
+### 已知未达标
+
+表盘刻线图案、隧道壁材质与长度、石墙、树木分布、车在隧道视图中的可见性。
+**目标未完成**，`goal-98120034` 保持 active。
