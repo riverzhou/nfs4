@@ -4024,7 +4024,12 @@ impl Engine {
             (
                 car.speed * 3.6,
                 car.rpm,
-                format!("{}", car.gear.saturating_sub(1)),
+                // Stationary shows neutral, matching the reference's "N" badge.
+                if car.speed.abs() < 0.5 {
+                    "N".to_string()
+                } else {
+                    format!("{}", car.gear.max(1).saturating_sub(1))
+                },
             )
         } else {
             (
