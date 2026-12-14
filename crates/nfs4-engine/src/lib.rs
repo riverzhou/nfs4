@@ -3124,7 +3124,8 @@ impl Engine {
         let stretched = std::env::var("NFS4_HUD_43").is_ok();
         let (x, y, row_h) = if stretched {
             // Cross-correlation against uk_hud puts the panel 10 px higher at 2730.
-            (hw * 0.010, h * 0.7205, h * 0.027)
+            // uk_hud's list panel is flush with the left edge (frame at x 0..3).
+            (0.0, h * 0.7205, h * 0.027)
         } else {
             (hw * 0.010, h * 0.857, h * 0.0156)
         };
@@ -3202,30 +3203,17 @@ impl Engine {
         self.thrash.set_texture(None);
         self.thrash
             .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA010_1828, [1.0; 4])?;
-        // cyan frame like the retail list
+        // cyan frame like the retail list; the reference measures 4-5 px at 2730.
         let frame = 0xFF60_D0D0u32;
+        let fw = (w / 640.0).max(3.0);
         self.thrash
-            .draw_quad(x, y, panel_w, 1.5, [0.0; 4], frame, [1.0; 4])?;
-        self.thrash.draw_quad(
-            x,
-            y + panel_h - 1.5,
-            panel_w,
-            1.5,
-            [0.0; 4],
-            frame,
-            [1.0; 4],
-        )?;
+            .draw_quad(x, y, panel_w, fw, [0.0; 4], frame, [1.0; 4])?;
         self.thrash
-            .draw_quad(x, y, 1.5, panel_h, [0.0; 4], frame, [1.0; 4])?;
-        self.thrash.draw_quad(
-            x + panel_w - 1.5,
-            y,
-            1.5,
-            panel_h,
-            [0.0; 4],
-            frame,
-            [1.0; 4],
-        )?;
+            .draw_quad(x, y + panel_h - fw, panel_w, fw, [0.0; 4], frame, [1.0; 4])?;
+        self.thrash
+            .draw_quad(x, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
+        self.thrash
+            .draw_quad(x + panel_w - fw, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
         // header bar
         self.thrash
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
