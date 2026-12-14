@@ -1190,3 +1190,23 @@ if let Some(t) = cfg.render.ambient_tint {
   只有这 5 张参考截图，属 AGENTS.md 允许的"原版真机截图基准"。
 - 后续若要扩展验收，`uk_chase` 可作为**第二个 HUD 机位**（车身更大），
   `uk_start` 可作为**对手车与起跑线**的专项参考。
+
+
+## R564：`hud_start` 机位与三张 HUD 参考的匹配度
+
+同一机位分别对三张参考打分：
+
+| 参考 | 误差 |
+|---|---|
+| **`uk_hud`** | **21.091** ← 该机位就是为它调的 |
+| `uk_start` | 32.440 |
+| `uk_chase` | 45.036 |
+
+即 `configs/hud_start.yaml` 与 `uk_hud.jpg` 严格对应；
+`uk_chase`/`uk_start` 是**另外两个机位**，需要各自的 `static_cam` 才能对比，
+不能拿来交叉验证同一个配置（否则会得出"我们的渲染偏差 45"的错误结论）。
+
+### 使用方法
+
+- 验收三张：`s1_road` ↔ `uk_road`、`s2_tunnel` ↔ `uk_tunnel`、`hud_start` ↔ `uk_hud`；
+- 若要把 `uk_chase`/`uk_start` 纳入验收，需先为它们各调一个机位配置。
