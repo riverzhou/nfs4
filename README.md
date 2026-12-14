@@ -6,6 +6,8 @@
 同一套 `_THRASH_*@N` ABI），输入用 **SDL3**。
 目标平台：Windows 10/11 x64、macOS 26+ Apple Silicon（KosmicKrisp）、Ubuntu 26.04+ x64。
 
+> **许可证：GNU GPL v3.0 或更新版本**（见 [LICENSE](LICENSE)）。
+
 > **本项目不附带任何 EA 游戏数据。** 需要你自己合法持有的 NFS4 安装目录（含 `DATA/`）。
 > 仓库里的 `re/ida/bin/nfs4.exe`、`eacsnd.dll` 等仅是本机分析用的临时副本，已被 `.gitignore` 排除。
 
@@ -392,7 +394,9 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 
 ## 法律与许可
 
-- 本项目代码：**MIT OR Apache-2.0**。
+- 本项目代码：**GNU General Public License v3.0 或更新版本（GPL-3.0-or-later）**，
+  全文见 [LICENSE](LICENSE)。分发本项目或其衍生作品时须遵守 GPLv3 的条款（提供对应源码、
+  保留版权与许可声明、同样以 GPLv3 授权衍生作品）。
 - 游戏资源、商标、`nfs4.exe`、`eacsnd.dll`、`vulkana.dll` 等归 EA 及其权利人所有；
   仓库**不包含**任何游戏数据，构建产物也不得分发游戏数据。
 - 参考项目各自许可不同（HighStakesRE 为 GPL-3.0，OpenNFS 等亦为 GPL 系），

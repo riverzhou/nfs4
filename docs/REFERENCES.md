@@ -14,7 +14,8 @@
 | `D:\GitHub\HighStakesRE` | NFS4 的 Godot 重制 + Blender 导入 | GPL-3.0 | 资产导出 schema（glTF extras）、赛道中心线/车道元数据设计 |
 | `D:\GitHub\InitialD` | PS3→PC 静态重编译工程 | 见仓库 | IDA 无头流水线、诊断/文档/补丁纪律 |
 
-> 许可提醒：GPL 项目只用于**阅读格式与算法**，未复制代码。我们的实现全部重写，
+> 许可提醒：本项目自身以 **GPL-3.0-or-later** 发布（见 `LICENSE`）；
+> 下列 GPL 项目只用于**阅读格式与算法**，未复制代码。我们的实现全部重写，
 > 且不链接这些项目的任何二进制或源码。
 
 ---
