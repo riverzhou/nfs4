@@ -404,3 +404,19 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 - 参考项目各自许可不同（HighStakesRE 为 GPL-3.0，OpenNFS 等亦为 GPL 系），
   本项目只借鉴其**公开的格式知识与算法思想**，未复制其代码；详见
   [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。
+
+
+## 静态渲染验收现状（R547）
+
+| 参考 | 平均绝对差（0–255）| 说明 |
+|---|---|---|
+| `uk_road` | 26.77 | 天空/路面/草地已对齐；**树木分布与石墙材质仍差** |
+| `uk_tunnel` | 18.10 | 隧道壁偏绿偏暗、隧道偏长；车在场景中不可见 |
+| `uk_hud` | 21.87 | 面板边框 0–2 px；表盘刻线、后视镜上沿仍未对齐 |
+
+未达标项与逐项证据见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`、
+`docs/HUD_ALIGNMENT.md`、`docs/ALIGNMENT_SOURCES.md`。
+
+可复用的对照工具：`crates/nfs4-tools/src/bin/dump_scan.rs`（Rust 内存扫描）、
+`tools/research/track_sweep.py`（赛道机位扫描）、
+`NFS4_SPLINE_BOUNDS=1`（导出世界坐标中心线）。
