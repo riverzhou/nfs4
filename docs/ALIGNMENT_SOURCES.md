@@ -262,3 +262,31 @@ flt_7CB07C = h × 0.0333333  = h/30
 
 **下一步**：从反编译的相机函数入手（而不是扫矩阵）——先定位
 `sub_` 里构造 view matrix 的函数，再读它写入的全局。
+
+
+## 10. 从内存找机位：扫描器与目前的难点（R531）
+
+新增 `tools/research/find_positions.py`：把 dump 里所有 float 三连当作世界坐标候选，
+用**赛道中心线**（`build/vroad.json`，从 FRD 的 839 个 VRoad refpt 导出）做约束——
+车和相机永远在路面附近。
+
+```bash
+python tools/research/find_positions.py build/rdc/ready1.bin     --vroad build/vroad.json --max-dist 3 --y-tol 4
+```
+
+结果与逐步收紧：
+
+| 约束 | 候选数 |
+|---|---|
+| 距中心线 < 6 m | 5 401 |
+| 距中心线 < 3 m 且高度接近路面 | 635 |
+| 再加"成对出现（车+相机 3–12 m）" | **145 141 对**（无意义）|
+
+**难点**：赛道在 XZ 平面上蜿蜒 2 km 余，内存里任意三连浮点都有不小概率落在中心线附近，
+纯几何筛选无法收敛。必须**先确定相机结构体的地址**。
+
+### 下一步
+
+从 `re/decompiled/` 里找**构造 view matrix 的函数**（写 4×4 矩阵并读取相机 yaw/pitch 的那个），
+拿到相机结构体基址后，用 `dump_read.py` 直接读 `pos/yaw/pitch/fov`，再据此设 `static_cam`。
+这比继续扩大几何扫描可靠得多。
