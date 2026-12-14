@@ -284,6 +284,9 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             );
         }
         for obj in &block.objects {
+            if std::env::var("NFS4_OBJ_STATS").is_ok() {
+                log::info!("object kind {} polys {}", obj.kind, obj.polygons.len());
+            }
             // Static props only for now; animated/special carry extra prefixes
             // and are still parsed so the block walk stays in sync.
             if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
