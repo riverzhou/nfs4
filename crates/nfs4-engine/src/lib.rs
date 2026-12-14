@@ -5352,11 +5352,15 @@ impl Engine {
                 let f0 = 7.0 / 9.0 + (2.0 / 9.0) * i as f32 / 16.0;
                 let a = start + sweep * f0;
                 let b = start + sweep * (f0 + 0.004);
+                // The red zone must follow the tacho's measured offset and scale,
+                // otherwise it floats outside the dial (it did: a detached arc on
+                // the frame's right edge).
+                let (acx, acy, ar) = (tcx + tdx, tcy + tdy, tr * ts);
                 self.thrash.draw_line(
-                    tcx + a.cos() * tr * 0.99,
-                    tcy + a.sin() * tr * 0.99,
-                    tcx + b.cos() * tr * 0.99,
-                    tcy + b.sin() * tr * 0.99,
+                    acx + a.cos() * ar * 0.99,
+                    acy + a.sin() * ar * 0.99,
+                    acx + b.cos() * ar * 0.99,
+                    acy + b.sin() * ar * 0.99,
                     2.6,
                     0xFFFF_3020,
                     [1.0; 4],
