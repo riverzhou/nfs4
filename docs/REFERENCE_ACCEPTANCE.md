@@ -928,3 +928,29 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 | 504 正向（旧） | 28.8 | 29.1 | 64.7 |
 
 指标与构图都更优（镜内略差 0.6，但画面正确）→ `configs/hud_start.yaml` 改回节点 140。
+
+## 第 314 轮：当前验收口径（唯一权威数字）
+
+| 参考 | 配置 | 960×540 | 原生 2730×1536 | 周期起点（R290） |
+|---|---|---|---|---|
+| `uk_road` | `configs/s1_road.yaml` | **30.8** | **31.2** | 33.1 |
+| `uk_tunnel` | `configs/s2_tunnel.yaml`（无 HUD） | **19.8** | **20.0** | 22.5 |
+| `uk_hud` | `configs/hud_start.yaml`（车在 12 m） | **25.4** | **25.7** | 26.8 |
+
+复现命令：
+
+```bash
+cargo run --release -- --config configs/s1_road.yaml --width 2730 --height 1536 --frames 2 --screenshot build/s1.png
+cargo run --release -- --config configs/s2_tunnel.yaml --width 2730 --height 1536 --frames 2 --screenshot build/s2.png
+cargo run --release -- --config configs/hud_start.yaml --width 2730 --height 1536 --frames 2 --screenshot build/hud.png
+```
+
+三张参考的关键差异（都已用对照图与二进制度量确认）：
+
+| 参考 | HUD | 玩家车 | 内容边界 |
+|---|---|---|---|
+| `uk_road` | 完整 | 无 | HILLS 无植被贴图 → 树无法复现 |
+| `uk_tunnel` | **无** | 有（+2 对手） | 参考是混凝土明洞，HILLS 是岩石隧道 |
+| `uk_hud` | 完整 | 有（12 m） | 参考有城堡近景与行道树 |
+
+`cargo build --release` 与 debug 渲染逐像素一致；质量门：clippy 0 warning、76 tests、selftest PASS。
