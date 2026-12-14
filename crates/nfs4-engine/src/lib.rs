@@ -4138,7 +4138,9 @@ impl Engine {
             * std::env::var("NFS4_DIAL_LABEL")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(0.24);
+                // uk_hud's numerals are 37 px tall; 0.34 gives that size and lands
+                // them on the reference's rings (0.24 was visibly too small).
+                .unwrap_or(0.34);
         if procedural_dials {
             // Dial art is display-ready like the rest of the HUD; A/B via
             // NFS4_DIAL_GAMMA (default: the HUD panel gamma).
@@ -4213,10 +4215,18 @@ impl Engine {
                     [1.0; 4],
                 )?;
             }
+            // uk_hud puts the readout low and left of centre: "0 kph" spans
+            // x 2500..2559, y 1466..1486 for a dial centred at (2563, 1401).
             let unit = dial_label * 0.9;
-            for (dy, txt) in [(0.40f32, "0 kph"), (0.60f32, "0 mph")] {
+            for (dx, dy, txt) in [(-0.13f32, 0.62f32, "0 kph"), (-0.13f32, 0.76f32, "0 mph")] {
                 let tw = self.text_width(txt, unit);
-                self.draw_text_bottom(txt, scx - tw * 0.5, scy + sr * dy, unit, 0xFFFF_FFFF)?;
+                self.draw_text_bottom(
+                    txt,
+                    scx + sr * dx - tw * 0.5,
+                    scy + sr * dy,
+                    unit,
+                    0xFFFF_FFFF,
+                )?;
             }
             let gear = gear_label.to_string();
             let gw = self.text_width(&gear, dial_label * 1.3);
