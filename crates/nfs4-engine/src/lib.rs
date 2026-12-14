@@ -3670,14 +3670,19 @@ impl Engine {
         // The capture list frame peaks at (35,199,192).
         let frame = 0xFF23_C7C0u32;
         let fw = (w / 640.0).max(3.0);
-        self.thrash
-            .draw_quad(x, y, panel_w, fw, [0.0; 4], frame, [1.0; 4])?;
-        self.thrash
-            .draw_quad(x, y + panel_h - fw, panel_w, fw, [0.0; 4], frame, [1.0; 4])?;
-        self.thrash
-            .draw_quad(x, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
-        self.thrash
-            .draw_quad(x + panel_w - fw, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
+        self.draw_rounded_frame(
+            x,
+            y,
+            panel_w,
+            panel_h,
+            fw,
+            std::env::var("NFS4_LIST_RADIUS")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(10.0)
+                * (h / 1152.0),
+            frame,
+        )?;
         // Same measured ratio as the TIME panel: retail HUD text is 0.0164 * h tall.
         let list_k: f32 = std::env::var("NFS4_TEXT_K")
             .ok()
@@ -3747,6 +3752,69 @@ impl Engine {
     }
 
     /// Screen-space filled disc (triangle fan) for HUD badges.
+    #[allow(clippy::too_many_arguments)]
+    /// Draw a rectangular frame with rounded corners.
+    ///
+    /// Retail HUD panels all share this outline: straight segments inset by the
+    /// radius, joined by an arc of small quads (the driver only draws quads).
+    fn draw_rounded_frame(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        bw: f32,
+        radius: f32,
+        color: u32,
+    ) -> Result<()> {
+        let r = radius.max(bw);
+        self.thrash
+            .draw_quad(x + r, y, w - 2.0 * r, bw, [0.0; 4], color, [1.0; 4])?;
+        self.thrash.draw_quad(
+            x + r,
+            y + h - bw,
+            w - 2.0 * r,
+            bw,
+            [0.0; 4],
+            color,
+            [1.0; 4],
+        )?;
+        self.thrash
+            .draw_quad(x, y + r, bw, h - 2.0 * r, [0.0; 4], color, [1.0; 4])?;
+        self.thrash.draw_quad(
+            x + w - bw,
+            y + r,
+            bw,
+            h - 2.0 * r,
+            [0.0; 4],
+            color,
+            [1.0; 4],
+        )?;
+        let steps = 8;
+        for (ccx, ccy, a0) in [
+            (x + r, y + r, std::f32::consts::PI),
+            (x + w - r, y + r, std::f32::consts::PI * 1.5),
+            (x + w - r, y + h - r, 0.0f32),
+            (x + r, y + h - r, std::f32::consts::PI * 0.5),
+        ] {
+            for i in 0..=steps {
+                let a = a0 + std::f32::consts::FRAC_PI_2 * i as f32 / steps as f32;
+                let px = ccx + a.cos() * r;
+                let py = ccy + a.sin() * r;
+                self.thrash.draw_quad(
+                    px - bw * 0.5,
+                    py - bw * 0.5,
+                    bw,
+                    bw,
+                    [0.0; 4],
+                    color,
+                    [1.0; 4],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn fill_disc(
         &mut self,
@@ -4472,6 +4540,8 @@ impl Engine {
                         [1.0; 4],
                     )?;
                     // The reference's map frame measures 4-5 px at 2730 wide (w/640).
+                    // Rounded corners need a &mut self helper, which the surrounding
+                    // `hud` borrow forbids; the straight frame stays for now.
                     let fw = (w / 640.0).max(3.0);
                     self.thrash
                         .draw_quad(mp_x, mp_y, fw, mp_h, [0.0; 4], frame, [1.0; 4])?;
@@ -4847,9 +4917,19 @@ impl Engine {
                     ts * 5.3,
                     0xFFD2_D9DC,
                 ));
+                // The slash and the total are drawn separately: our font's advance
+                // puts the 2 at x 194..205 where the capture has 185..199, so the
+                // glyph is placed by its measured x instead of as one string.
                 bold_texts.push((
-                    "/2".to_string(),
+                    "/".to_string(),
                     lx + 165.0 * k,
+                    ly + 34.0 * k + dy,
+                    ts * 4.3,
+                    0xFFB7_B6B6,
+                ));
+                bold_texts.push((
+                    "2".to_string(),
+                    lx + 183.0 * k,
                     ly + 34.0 * k + dy,
                     ts * 4.3,
                     0xFFB7_B6B6,
