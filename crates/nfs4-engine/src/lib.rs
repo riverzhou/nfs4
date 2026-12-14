@@ -4203,91 +4203,102 @@ impl Engine {
                 let (mp_x, mp_y) = (mx0, my0 + lap_h);
                 mp_h = (mp_h - lap_h).max(10.0);
                 mp_w = mp_w.max(10.0);
-                self.thrash.set_texture(None);
-                self.thrash.state.depth_test = false;
-                self.thrash.draw_quad(
-                    mp_x,
-                    mp_y,
-                    mp_w,
-                    mp_h,
-                    [0.0; 4],
-                    {
-                        // The reference map interior is green; uk_road's frame sits
-                        // over a bright sky so the greener fill helps there more
-                        // than on uk_hud (render.map_bg, "RRGGBB" or 0xRRGGBB).
-                        let v = std::env::var("NFS4_MAP_BG").unwrap_or_default();
-                        let v = v.trim_start_matches("0x").trim_start_matches('#');
-                        u32::from_str_radix(v, 16)
-                            .map(|c| 0xFF00_0000 | c)
-                            .unwrap_or(0xFF1D_3537)
-                    },
-                    [1.0; 4],
-                )?;
-                // Sampled from the retail capture: the grid lines read (34,134,77),
-                // far brighter and slightly cyan compared with the old (0,80,0).
-                let grid = std::env::var("NFS4_MAP_GRID")
-                    .ok()
-                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
-                    .map(|c| 0xFF00_0000 | c)
-                    .unwrap_or(0xFF00_5000);
-                // Retail grid cell is ~11.6 px at 540p; scale with the frame so the
-                // density stays constant across resolutions.
-                // 11 px at 540p scores best (30.3); the reference's 33 px at 1536
-                // would be 11.6 and measures worse (31.8), so the phase matters more
-                // than the spacing.
-                let step = std::env::var("NFS4_MAP_STEP")
-                    .ok()
-                    .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(11.0)
-                    * (h / 540.0);
-                let mut gx = mp_x + step;
-                while gx < mp_x + mp_w {
+                // The retail capture's map interior is a mottled bitmap (pixels vary
+                // row to row: dark green (1,22,3), grey-blue (28,49,52), bright green
+                // lines (1,77,5)) - it is the HUD sprite's own artwork, not a flat
+                // fill. Painting our fill + grid over it can never match, so
+                // NFS4_MAP_CUSTOM=0 keeps the retail sprite and overlays only the
+                // route and markers.
+                if std::env::var("NFS4_MAP_CUSTOM")
+                    .map(|v| v != "0")
+                    .unwrap_or(true)
+                {
+                    self.thrash.set_texture(None);
+                    self.thrash.state.depth_test = false;
                     self.thrash.draw_quad(
-                        gx,
+                        mp_x,
                         mp_y,
-                        std::env::var("NFS4_MAP_LW")
-                            .ok()
-                            .and_then(|v| v.parse().ok())
-                            .unwrap_or(1.0)
-                            * (h / 540.0),
+                        mp_w,
                         mp_h,
                         [0.0; 4],
-                        grid,
+                        {
+                            // The reference map interior is green; uk_road's frame sits
+                            // over a bright sky so the greener fill helps there more
+                            // than on uk_hud (render.map_bg, "RRGGBB" or 0xRRGGBB).
+                            let v = std::env::var("NFS4_MAP_BG").unwrap_or_default();
+                            let v = v.trim_start_matches("0x").trim_start_matches('#');
+                            u32::from_str_radix(v, 16)
+                                .map(|c| 0xFF00_0000 | c)
+                                .unwrap_or(0xFF1D_3537)
+                        },
                         [1.0; 4],
                     )?;
-                    gx += step;
-                }
-                let mut gy = mp_y + step;
-                while gy < mp_y + mp_h {
+                    // Sampled from the retail capture: the grid lines read (34,134,77),
+                    // far brighter and slightly cyan compared with the old (0,80,0).
+                    let grid = std::env::var("NFS4_MAP_GRID")
+                        .ok()
+                        .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                        .map(|c| 0xFF00_0000 | c)
+                        .unwrap_or(0xFF00_5000);
+                    // Retail grid cell is ~11.6 px at 540p; scale with the frame so the
+                    // density stays constant across resolutions.
+                    // 11 px at 540p scores best (30.3); the reference's 33 px at 1536
+                    // would be 11.6 and measures worse (31.8), so the phase matters more
+                    // than the spacing.
+                    let step = std::env::var("NFS4_MAP_STEP")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(11.0)
+                        * (h / 540.0);
+                    let mut gx = mp_x + step;
+                    while gx < mp_x + mp_w {
+                        self.thrash.draw_quad(
+                            gx,
+                            mp_y,
+                            std::env::var("NFS4_MAP_LW")
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(1.0)
+                                * (h / 540.0),
+                            mp_h,
+                            [0.0; 4],
+                            grid,
+                            [1.0; 4],
+                        )?;
+                        gx += step;
+                    }
+                    let mut gy = mp_y + step;
+                    while gy < mp_y + mp_h {
+                        self.thrash
+                            .draw_quad(mp_x, gy, mp_w, 1.0, [0.0; 4], grid, [1.0; 4])?;
+                        gy += step;
+                    }
+                    let frame = 0xFF86_D8D8u32;
                     self.thrash
-                        .draw_quad(mp_x, gy, mp_w, 1.0, [0.0; 4], grid, [1.0; 4])?;
-                    gy += step;
+                        .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                    self.thrash.draw_quad(
+                        mp_x,
+                        mp_y + mp_h - (w / 640.0).max(3.0),
+                        mp_w,
+                        (w / 640.0).max(3.0),
+                        [0.0; 4],
+                        frame,
+                        [1.0; 4],
+                    )?;
+                    // The reference's map frame measures 4-5 px at 2730 wide (w/640).
+                    let fw = (w / 640.0).max(3.0);
+                    self.thrash
+                        .draw_quad(mp_x, mp_y, fw, mp_h, [0.0; 4], frame, [1.0; 4])?;
+                    self.thrash.draw_quad(
+                        mp_x + mp_w - fw,
+                        mp_y,
+                        fw,
+                        mp_h,
+                        [0.0; 4],
+                        frame,
+                        [1.0; 4],
+                    )?;
                 }
-                let frame = 0xFF86_D8D8u32;
-                self.thrash
-                    .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
-                self.thrash.draw_quad(
-                    mp_x,
-                    mp_y + mp_h - (w / 640.0).max(3.0),
-                    mp_w,
-                    (w / 640.0).max(3.0),
-                    [0.0; 4],
-                    frame,
-                    [1.0; 4],
-                )?;
-                // The reference's map frame measures 4-5 px at 2730 wide (w/640).
-                let fw = (w / 640.0).max(3.0);
-                self.thrash
-                    .draw_quad(mp_x, mp_y, fw, mp_h, [0.0; 4], frame, [1.0; 4])?;
-                self.thrash.draw_quad(
-                    mp_x + mp_w - fw,
-                    mp_y,
-                    fw,
-                    mp_h,
-                    [0.0; 4],
-                    frame,
-                    [1.0; 4],
-                )?;
                 self.thrash.state.depth_test = true;
                 if let Some(sp) = &self.spline {
                     let (mut mn, mut mx) =

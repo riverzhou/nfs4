@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Sampled from the retail capture: the map interior's median is (27,52,50)
+  # - a grey-green, not pure green (the panel is a mottled bitmap upstream).
+  map_bg: "1B3432"
   # The reference's silver body reads about (80,84,123); the raw art under our
   # lighting gives (53,50,65). This is a material correction (HUD 22.56 -> 22.47).
   car_tint: "1.6,1.75,2.4"
