@@ -11,7 +11,7 @@ render:
   # `retail` reproduces sub_4C9C30's 8-step two-colour sky gradient; on this shot
   # it matches the reference sky better than the hand-authored bands.
   sky_mode: retail
-  letterbox: [0.055, 0.056]
+  letterbox: [0.056, 0.056]
   hud_43: true
   road_uv: [12.0, 32.0]
   cull_distance: 600.0

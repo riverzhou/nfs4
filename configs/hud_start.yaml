@@ -8,7 +8,7 @@ render:
   hud_gamma: 1.0
   # Displayed sky should equal the authored TR.INI colour (gamma pre-compensated).
   sky_precompensate: true
-  letterbox: [0.055, 0.056]
+  letterbox: [0.056, 0.056]
   hud_43: true
   road_uv: [5.0, 8.0]
   sun_scale: 0.2
