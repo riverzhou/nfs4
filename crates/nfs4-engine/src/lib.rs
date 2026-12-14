@@ -3739,14 +3739,27 @@ impl Engine {
                         mx = mx.max(glam::Vec2::new(p.x, p.z));
                     }
                     let size = (mx - mn).max(glam::Vec2::splat(1.0));
-                    let pad = 4.0f32;
+                    let pad = std::env::var("NFS4_MAP_PAD")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        // uk_hud keeps a wider margin around the route (pad 12-20
+                        // scores 30.3 against 30.6 at 4).
+                        .unwrap_or(16.0f32);
                     let map_w = mp_w - pad * 2.0;
                     let map_h = mp_h - pad * 2.0;
-                    let sc = (map_w / size.x).min(map_h / size.y);
-                    let ox = mp_x + pad + (map_w - size.x * sc) * 0.5;
-                    let oy = mp_y + pad + (map_h - size.y * sc) * 0.5;
+                    let uni = (map_w / size.x).min(map_h / size.y);
+                    let stretch = std::env::var("NFS4_MAP_STRETCH")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(0.0);
+                    let sx = uni + (map_w / size.x - uni) * stretch;
+                    let sy = uni + (map_h / size.y - uni) * stretch;
+                    let sc = uni;
+                    let ox = mp_x + pad + (map_w - size.x * sx) * 0.5;
+                    let oy = mp_y + pad + (map_h - size.y * sy) * 0.5;
+                    let _ = sc;
                     let project = |p: glam::Vec3| -> (f32, f32) {
-                        (ox + (p.x - mn.x) * sc, oy + (p.z - mn.y) * sc)
+                        (ox + (p.x - mn.x) * sx, oy + (p.z - mn.y) * sy)
                     };
                     let draw_poly = std::env::var("NFS4_MAP_NOPOLY").is_err();
                     let smooth = std::env::var("NFS4_MAP_SMOOTH")
