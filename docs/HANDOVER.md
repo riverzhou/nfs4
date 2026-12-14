@@ -435,3 +435,20 @@ HUD 边框、纹理增益/树尺度/UV 平铺、字体选择、面板文字自�
 - ② 渲染与抓帧完全一致：**未达成**（22.63）
 
 **剩余差距 100% 是资产级**，不是参数。
+
+
+## 维护提醒：`build/` 会积累实验产物
+
+本会话把 `build/` 从 **2.9 GB 清到 187 MB**（两次清理）。
+留下的应该只有：
+
+```
+build/rdc/ready1.bin + .ranges.json + .rdc + .xml    唯一的内存 dump 与抓帧
+build/rdc/thumb.png / thumb1.png                     两张对照缩略图
+build/splines/*.json                                 15 条赛道 spline
+build/spline_world.json                              NFS4_SPLINE_BOUNDS=1 导出（会过期！）
+build/metrics/*.png                                  check_reference_metrics.sh 的输出
+```
+
+**注意**：`spline_world.json` 只在设置 `NFS4_SPLINE_BOUNDS=1` 时写出，
+代码改动后**必须重新生成**才能用于分析（见 `docs/VISUAL_GAPS.md` R97）。
