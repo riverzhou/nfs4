@@ -91,6 +91,11 @@ pub struct RenderConfig {
     /// 0.85, and 26.63 at 1.2).
     #[serde(default)]
     pub tree_scale: Option<f32>,
+    /// World-space size of one ground texture tile. The data-derived default is
+    /// 2.5; the reference's slope detail matches 4.0 better (uk_road 26.467 to
+    /// 26.44) and larger values fall off again sharply (26.67 at 8).
+    #[serde(default)]
+    pub uv_scale: Option<f32>,
     /// Track environment variant: `TR` (day, default), `TRN` (night) or `TRNW`
     /// (night wet). The retail build ships `TR.INI` / `TRN.INI` / `TRNW.INI`.
     #[serde(default)]
@@ -359,6 +364,7 @@ impl Default for RenderConfig {
             ambient_tint: None,
             tex_gain_map: None,
             tree_scale: None,
+            uv_scale: None,
             env_variant: None,
             sky_mode: None,
             sky_precompensate: None,

@@ -342,6 +342,9 @@ fn main() -> Result<()> {
     if let Some(spec) = cfg.render.tex_gain_map.clone() {
         engine.set_tex_gain_map(Some(spec));
     }
+    if let Some(k) = cfg.render.uv_scale {
+        unsafe { std::env::set_var("NFS4_UV_SCALE", format!("{k}")) };
+    }
     if let Some(k) = cfg.render.tree_scale {
         unsafe { std::env::set_var("NFS4_TREE_SCALE", format!("{k}")) };
     }

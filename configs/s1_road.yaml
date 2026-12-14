@@ -5,6 +5,9 @@ render:
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
   # 26.77 -> 26.64, upper band 40.79 -> 39.63).
+  # Ground texture tiling: 2.5 is the data-derived default, 4.0 matches the
+  # reference's slope detail (uk_road 26.467 -> 26.44).
+  uv_scale: 4.0
   tree_scale: 0.85
   tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
   # The reference's sky climbs away from the horizon faster than a linear ramp;
