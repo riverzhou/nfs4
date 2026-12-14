@@ -72,8 +72,11 @@ fn format_time(t: f32) -> String {
     format!("{m}:{s:05.2}")
 }
 
+// Spawn order is from the back of the field to the front, and the HUD lists
+// leader-first, so this array is stored reversed to reproduce the reference's
+// standings order (Ace, Wild 1, Bogey, Sleepy, Bully, Scream, Gotcha, River).
 const RIVAL_NAMES: [&str; 8] = [
-    "Bogey", "Ace", "Wild 1", "Sleepy", "Bully", "Scream", "Gotcha", "River",
+    "Gotcha", "Scream", "Bully", "Sleepy", "Bogey", "Wild 1", "Ace", "Ace",
 ];
 
 /// One widget from a `.MNU` page, laid out in the original 640x480 space.
