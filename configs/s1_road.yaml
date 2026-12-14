@@ -12,6 +12,9 @@ render:
   # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art; with the
   # fog re-fit the optimum moved from 1.20 to 1.32 (28.44 against 28.70 at 1.20).
   road_gain: 1.32
+  # Grass mid-tone contrast: the 0.68 output gamma flattens it, and the reference's
+  # turf is punchier (1.15 measures 28.33 against 28.44 untouched).
+  texture_contrast: 1.15
   # uk_road's frame has the castle behind this strip; the dark ticket panel matches
   # that silhouette better than the open sky (40.3 vs 144.3 in that region).
   tickets_panel: true
