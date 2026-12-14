@@ -103,7 +103,7 @@ SUBSYSTEMS = {
     "engine_panel": ((1740, 0, 2048, 200), ("edges", "bands", "rows")),
     "tachometer": ((1820, 780, 2020, 1000), ("bands",)),
     "speedometer": ((1820, 980, 2020, 1152), ("bands",)),
-    "mirror": ((700, 0, 1260, 205), ("edges", "bands")),
+    "mirror": ((718, 8, 1226, 168), ("bands",)),
 }
 
 

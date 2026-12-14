@@ -1101,9 +1101,17 @@ impl Engine {
                     })
                     .unwrap_or(d)
             };
-            let mirror_top = parse3("NFS4_MIRROR_TOP", [128, 131, 104]);
-            let mirror_bot = parse3("NFS4_MIRROR_BOT", [60, 62, 75]);
+            let mirror_top = parse3("NFS4_MIRROR_TOP", [66, 70, 56]);
+            let mirror_bot = parse3("NFS4_MIRROR_BOT", [36, 38, 52]);
             let bands = 6u32;
+            // Only the sky above the horizon needs filling: extending the gradient
+            // over the whole mirror also washed out the road below it (our bottom
+            // rows read 105 where the capture has 33).
+            let fill_h = mh
+                * std::env::var("NFS4_MIRROR_FILLH")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(1.0);
             for i in 0..bands {
                 let f0 = i as f32 / bands as f32;
                 let f1 = (i + 1) as f32 / bands as f32;
@@ -1118,9 +1126,9 @@ impl Engine {
                 };
                 self.thrash.draw_quad(
                     0.0,
-                    mh * f0,
+                    fill_h * f0,
                     mw,
-                    mh * (f1 - f0),
+                    fill_h * (f1 - f0),
                     [0.0; 4],
                     lerp(mirror_top, mirror_bot),
                     [1.0; 4],
