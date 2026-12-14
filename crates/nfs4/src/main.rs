@@ -392,6 +392,7 @@ fn main() -> Result<()> {
     engine.autodrive = cfg.debug.autodrive;
     engine.start_s = cfg.debug.start_s;
     engine.set_car_dist(cfg.debug.car_dist);
+    engine.set_car_dy(cfg.debug.car_dy);
     if let Some(t) = &cfg.render.car_tint {
         unsafe { std::env::set_var("NFS4_CAR_TINT", t) };
     }

@@ -304,6 +304,7 @@ pub struct Engine {
     player_name: String,
     rival_spacing: f32,
     car_dist: f32,
+    car_dy: f32,
     clock_frozen: bool,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
@@ -455,6 +456,7 @@ impl Engine {
             player_name: "RIVER".into(),
             rival_spacing: 30.0,
             car_dist: 0.0,
+            car_dy: 0.0,
             clock_frozen: false,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
@@ -5562,6 +5564,10 @@ impl Engine {
         self.car_dist = dist;
     }
 
+    pub fn set_car_dy(&mut self, dy: f32) {
+        self.car_dy = dy;
+    }
+
     fn apply_car_dist(&mut self) {
         let d = self.car_dist;
         if d <= 0.0 {
@@ -5576,7 +5582,7 @@ impl Engine {
             // Snap to the road surface: the nearest centreline point gives y.
             pos.y = sp.nearest(pos).y + 0.05;
         }
-        car.pos = pos;
+        car.pos = pos + glam::Vec3::Y * self.car_dy;
         // The car's yaw uses `atan2(forward.x, forward.z)` (see spawn_car_at_start)
         // while the camera uses `atan2(x, -z)`, so facing the camera's forward
         // direction is `PI - camera.yaw`, not `camera.yaw`.
