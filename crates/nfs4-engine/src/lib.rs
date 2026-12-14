@@ -5719,6 +5719,39 @@ impl Engine {
                 }
             }
         }
+        // Custom damage panel: the capture measures a (2,12,24) fill, four 6 px bars
+        // at y 39/79/119/159 spanning x 1767..2027 in (1,0,91), and cream labels
+        // above each bar. Drawing it ourselves gives crisp text instead of the
+        // 4.8x-stretched sprite's smear (NFS4_DAMAGE_CUSTOM=1).
+        if std::env::var("NFS4_DAMAGE_CUSTOM").is_ok() {
+            if let Some((dx, dy, dw, dh)) = damage_rect {
+                let k = h / 1152.0;
+                self.thrash.set_texture(None);
+                self.thrash.state.depth_test = false;
+                self.thrash
+                    .draw_quad(dx, dy, dw, dh, [0.0; 4], 0xFF02_0C18, [1.0; 4])?;
+                for i in 0..4 {
+                    let by = dy + (39.0 + 40.0 * i as f32) * k;
+                    self.thrash.draw_quad(
+                        dx + 17.0 * k,
+                        by,
+                        260.0 * k,
+                        6.0 * k,
+                        [0.0; 4],
+                        0xFF01_005B,
+                        [1.0; 4],
+                    )?;
+                }
+                let ts = h * 0.000329 * 2.45;
+                for (i, label) in ["Engine", "Steering", "Body", "Suspension"]
+                    .iter()
+                    .enumerate()
+                {
+                    let ty = dy + (19.0 + 39.5 * i as f32) * k + ts;
+                    self.draw_text_bottom(label, dx + 18.0 * k, ty, ts, 0xFFE8_E4D8)?;
+                }
+            }
+        }
         if std::env::var("NFS4_DAMAGE_NOFRAME").is_err() {
             if let Some((dx0, dy0, dw0, dh0)) = damage_rect {
                 let bw = (w / 512.0).max(2.0)
