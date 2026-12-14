@@ -6381,7 +6381,9 @@ fn add_road_markings(
         quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, right_color, 0.11);
         let yoff = -3.5f32;
         quad(mesh, a + r0 * yoff, b + r * yoff, rn, left_color, 0.11);
-        let dash = (arc[i] % 9.0) < 4.0;
+        // 3 m painted / 6 m gap: uk_road's centre dashes are shorter than the
+        // 4 m we used before (28.87 -> 27.87 on the frame).
+        let dash = (arc[i] % 9.0) < 3.0;
         if dash {
             let limit = w - 1.2;
             for off in [0.0f32] {
