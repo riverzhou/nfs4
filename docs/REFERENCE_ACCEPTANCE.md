@@ -929,32 +929,43 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 
 指标与构图都更优（镜内略差 0.6，但画面正确）→ `configs/hud_start.yaml` 改回节点 140。
 
-## 第 341 轮：当前验收口径（唯一权威数字）
+## 参数台账（每个机位的最终取值与依据）
 
-| 参考 | 配置 | 960×540 | 原生 2730×1536 |
-|---|---|---|---|
-| `uk_road` | `configs/s1_road.yaml` | **29.1** | **29.06** |
-| `uk_tunnel` | `configs/s2_tunnel.yaml`（无 HUD） | **18.6** | **18.76** |
-| `uk_hud` | `configs/hud_start.yaml` | **23.1** | **22.96** |
+### `configs/s1_road.yaml`（uk_road，28.33 原生 / 28.41 @960）
 
-复现命令（测量一律用**显式分辨率**，默认窗口尺寸会得到不同数值）：
+| 参数 | 值 | 依据 |
+|---|---|---|
+| 机位 | HILLS node 100 反向，离中心线 1.5 m，视高 1.2 m | 全赛道扫描 + 坐标下降 |
+| 俯角 / FOV | −0.02 / 52° | 网格扫描（62° → 52° 改善 0.42） |
+| `road_gain` | 1.32 | 拟合（参考沥青比素材亮 ~12 级）|
+| `fog_density` | 0.0006 | **拟合**（INI 推导值偏浓，已注明）|
+| `ambient_tint` | 0.45 | 拟合（天空渐变修正后重扫）|
+| `texture_contrast` | 1.15 | 拟合（GR 前缀，还原草地中间调）|
+| `sky_mode` / `NFS4_SKY_SPAN` | retail / 0.35 | 反编译 `sub_4C9C30` + 扫描 |
+| `cloud_alpha` | 0.0 | 我们的云卡片是硬边矩形，关闭更干净 |
+| `tickets_panel` | true | 拟合（顶替参考里的城堡轮廓）|
 
-```bash
-cargo run --release -- --config configs/s1_road.yaml --width 2730 --height 1536 --frames 2 --screenshot build/s1.png
-cargo run --release -- --config configs/s2_tunnel.yaml --width 2730 --height 1536 --frames 2 --screenshot build/s2.png
-cargo run --release -- --config configs/hud_start.yaml --width 2730 --height 1536 --frames 2 --screenshot build/hud.png
-```
+### `configs/s2_tunnel.yaml`（uk_tunnel，18.76 原生 / 18.64 @960）
 
-质量门：`cargo fmt --all`、`cargo clippy --workspace --all-targets`（0 warning）、
-`cargo test --workspace`（76 tests）、`nfs4 --selftest --frames 14`、`scripts/verify_platform.sh E:/NFS4`。
+| 参数 | 值 | 依据 |
+|---|---|---|
+| 机位 | HILLS node 576 正向，离中心线 0，视高 2.1 m | 全赛道隧道段扫描（576 最优）|
+| 俯角 / FOV | −0.12 / 62° | 网格扫描 |
+| `hud` | **false** | 参考画面里没有 HUD（−2.24）|
+| 车距 | 6 m | 参考有玩家车（−0.12）|
+| `fog_density` | 0.0055 | 拟合（去掉 HUD 后重扫）|
+| `markings` | false | 该段标线在对侧，画出来是错的 |
 
-机位参数（全部经坐标下降/网格扫描确定，见 `docs/VISUAL_GAPS.md`）：
+### `configs/hud_start.yaml`（uk_hud，22.92 原生 / 23.05 @960）
 
-| 参考 | 机位 | 俯角 | 高度 | FOV | 横向 |
-|---|---|---|---|---|---|
-| `uk_road` | HILLS node 100 反向 | −0.02 | 1.2 m | 52° | −1.5 m |
-| `uk_tunnel` | HILLS node 576 正向 | −0.12 | 2.1 m | 62° | 0 |
-| `uk_hud` | HILLS node 140 正向 | −0.09 | 1.6 m | 62° | −2.5 m |
+| 参数 | 值 | 依据 |
+|---|---|---|
+| 机位 | HILLS node 140 正向，离中心线 2.5 m（左侧车道）| 扫描 + "UK 靠左行驶" |
+| 俯角 / 高度 | −0.09 / 1.6 m | 坐标下降 |
+| 车距 | 5 m | 参考车近且车牌可读 |
+| `hud_gamma` / `hud_43` | 1.0 / true | 扫描 |
+| `mirror_fov` | 120 | 参考是凸面镜 |
+| `fog_density` | 默认（INI） | 该段 slice 密度与 S1 相反，实测默认最优 |
 
-已知数据边界：HILLS 无 TRE/TRB/TRF/BRD 多边形（只有贴图），故三张参考里的树无法复现；
-`uk_tunnel` 的混凝土明洞与 `uk_hud` 的城堡近景同理。
+**标注说明**：`拟合` 表示取值为对照参考调出、而非直接由数据推导；
+`反编译`/`INI` 表示有二进制或配置依据。所有拟合值都经过"改动后重扫其余参数"的互校。
