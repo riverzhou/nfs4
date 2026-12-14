@@ -123,3 +123,18 @@ HUD 精灵本身只有 **61×38**（"Engine/Steering/Body/Suspension" 四行文�
 - `s1` 的 fog/tint/gain/contrast/sky 参数（已到耦合链条末端）
 - 三个配置的 gamma（各自最优）
 - 镜子/表盘的参数（全部扫过）
+
+
+### R193：`FEART/HUD.QFS` 的 24 张精灵就是我们现在用的这些
+
+```
+aspd/atac 41×38   bspd/btac 50×44   damb/dami/damt 61×38
+dkph/dmph 41×38   laps 44×11        mpfs/mpss 44×62/48
+oppc/oppl 113×24/56×58             posi 56×11
+```
+
+`damb/dami/damt`（61×38）就是那块写着
+"Engine/Steering/Body/Suspension" 的四行面板——
+**四行文字压在 38 px 里**，与 R188 的物理结论一致。
+
+**没有更高分辨率的版本可用。**
