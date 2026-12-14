@@ -5698,11 +5698,16 @@ impl Engine {
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(d)
             };
-            let tdx = envf("NFS4_DIAL_TDX", -24.0);
-            let tdy = envf("NFS4_DIAL_TDY", 12.0);
+            // These offsets were measured in pixels at the 1536-tall acceptance
+            // frame; applying them unscaled elsewhere drew the dials overlapping at
+            // 4:3 (1024x768). Scale them with the frame height, which leaves the
+            // acceptance resolution untouched.
+            let kd = h / 1536.0;
+            let tdx = envf("NFS4_DIAL_TDX", -24.0) * kd;
+            let tdy = envf("NFS4_DIAL_TDY", 12.0) * kd;
             let ts = envf("NFS4_DIAL_TS", 0.85);
-            let sdx = envf("NFS4_DIAL_SDX", 0.0);
-            let sdy = envf("NFS4_DIAL_SDY", -14.0);
+            let sdx = envf("NFS4_DIAL_SDX", 0.0) * kd;
+            let sdy = envf("NFS4_DIAL_SDY", -14.0) * kd;
             let ss = envf("NFS4_DIAL_SS", 1.0);
             self.draw_dial(
                 tcx + tdx,
