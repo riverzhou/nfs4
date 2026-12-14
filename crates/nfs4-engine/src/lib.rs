@@ -3486,8 +3486,11 @@ impl Engine {
             .unwrap_or(1.0);
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, hud_gamma.to_bits());
-        // Retail upscales its tiny HUD sprites with point sampling.
-        self.thrash.set_point_filter(true);
+        // The retail sprites are 40-60 px and upscaled ~6x; the reference shows the
+        // smooth bilinear result rather than nearest-neighbour blocks (tickets
+        // region 33.9 -> 27.7 with bilinear).
+        self.thrash
+            .set_point_filter(std::env::var("NFS4_HUD_POINT").is_ok());
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
             for it in &hud.layout.items {
                 log::info!(
