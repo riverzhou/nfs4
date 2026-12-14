@@ -1,4 +1,18 @@
-# 交接（195/200 轮）
+# 交接
+
+> **当前数字（以本文件最后一节为准，R112 交付前状态）**
+>
+> | 口径 | 数值 |
+> |---|---|
+> | `uk_road` | **25.950** |
+> | `uk_tunnel` | **18.877** |
+> | `uk_hud` | **21.351** |
+> | 抓帧 `thumb1` | **22.63** |
+> | 测试 | **76** |
+>
+> 本文件是**按时间累积**的交接记录，中间各节的数字是**当时**的，
+> 最新结论见文末「第 100 轮总结」与「第 112 轮 交付前最终状态」。
+
 
 权威状态：README 状态矩阵、`FINAL_REPORT.md`、`REFERENCE_ACCEPTANCE.md`、`PLAN.md`。
 本文件只写“现在能跑什么、证据在哪、下一步做什么”。
@@ -7,7 +21,7 @@
 
 ```bash
 cargo build --workspace --locked
-cargo test --workspace                 # 73 tests
+cargo test --workspace                 # 76 tests
 ./target/debug/nfs4.exe --selftest --frames 10
 ./target/debug/nfs4.exe --track UK --frames 30 --screenshot out.png
 ./target/debug/nfs4.exe --drive --track UK           # 驾驶（3-2-1-GO 后计时）
