@@ -1491,3 +1491,63 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 ```
 
 **无遗留不一致。目标未达成，保持 active。**
+
+---
+
+## R164：最终验收状态（第 164 轮）
+
+| 口径 | 文件 | 配置 | 数值 |
+|---|---|---|---|
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.584** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.815** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
+| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.623** |
+
+对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
+
+### 机器检查
+
+```
+cargo build --workspace     0 errors
+cargo fmt --all -- --check  ok
+cargo clippy --workspace    0 warnings
+cargo test --workspace      76 passed
+渲染确定性                  两次渲染逐像素相同
+工作区                      干净
+提交的游戏数据              0
+```
+
+### 本会话（R90–R164）的主要改动
+
+**修掉的 bug（12 个）**
+1. 颜色 6 位值缺 alpha（整类天空参数失效）
+2. 5 个 HUD 面板无边框
+3. 名次列表底边框被裁
+4. 速度表刻线画两遍
+5. 速度表缺数字
+6. YAML 未知字段静默忽略
+7. 表盘像素偏移不随分辨率缩放
+8. 转速表与速度表共用角度参数
+9. 抓帧 `race_time` 写错
+10. 标线几何
+11. 精灵/文字点采样
+12. **`texture_contrast` 被 `tex_gain_map` 遮蔽**（配置项静默失效）
+
+**逐配置校准（R138–R151）**
+- `hud_start` 补草地增益、`capture` 补增益/雾色/gamma/雾密度、`s2` 补 `uv_scale`
+- 发现 **gamma 是配置专属的**（抓帧 0.72，其余 0.68）
+
+**树木（R152–R163）**
+- `s1_road` 加 5 棵手工树，植被率 2.9% → **6.2%**，`uk_road` −1.34
+- 确认 `trees_at` **只对该机位有效**
+
+### 未达成的部分（明确记录）
+
+| 目标 | 状态 |
+|---|---|
+| ① HUD 每个子系统 100% 一致 | ❌ 14.94 – 42.97 |
+| ② 渲染与抓帧完全一致 | ❌ 21.623 |
+| ③ 先静态后动态 | ✅ 全程未改驾驶逻辑 |
+
+**剩余差距全部归因到资产层**（缺树、地形形状、位图字形、贴图角分布），
+证据见 `docs/VISUAL_GAPS.md` 与 `docs/HUD_ALIGNMENT.md`。
