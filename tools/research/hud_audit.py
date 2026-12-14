@@ -145,6 +145,18 @@ def main() -> int:
     ap.add_argument("--json", default="")
     args = ap.parse_args()
     w, h = (int(v) for v in args.size.lower().split("x"))
+    # The reference must be the one the configuration under test is tuned to:
+    # hud_start belongs to uk_hud and capture to thumb1.png, and their panels
+    # differ in translucency, so comparing the wrong pair reports a large error
+    # that says nothing about the render (see docs/HUD_ALIGNMENT.md R62).
+    name = Path(args.reference).name.lower()
+    if name.startswith('thumb'):
+        print('note: thumb*.png pairs with configs/capture.yaml; hud_start is')
+        print('      tuned to uk_hud.jpg, and comparing it against a thumb')
+        print('      reports the panel translucency difference instead.')
+    elif name.startswith('uk_'):
+        print('note: uk_*.jpg pairs with s1_road, s2_tunnel or hud_start;')
+        print('      the dump-capture comparison uses build/rdc/thumb1.png.')
     ref = load(Path(args.reference), (w, h))
     ours = load(Path(args.ours), (w, h))
 
