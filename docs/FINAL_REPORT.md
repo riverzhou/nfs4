@@ -965,3 +965,28 @@ run1 vs run3 max diff 0
 - 用均匀提亮/透明度去补"参考里有、我们没有"的内容（5 次验证均为负收益）；
 - 给同一 `NFS4_TEX_GAIN` 设两个材质族（会互相覆盖，已改为 `NFS4_TEX_GAIN_MAP`）；
 - 看到"改了没反应"就下结论——先确认补丁真的落在了目标位置（本项目发生过 3 次）。
+
+## 第 474 轮：收尾核验（本轮为最终验证，不引入改动）
+
+```
+cargo fmt --check                    ✓
+cargo clippy --workspace --all-targets   0 warning
+cargo test --workspace               76 passed / 0 failed
+nfs4 --selftest --frames 14          PASS
+scripts/verify_platform.sh E:/NFS4   exit 0
+scripts/check_reference_metrics.sh   27.156 / 18.310 / 22.046  全部 ok
+三联图                               docs/images/triptych_{s1,s2,hud}.png 已刷新
+```
+
+最终数字（原生 2730×1536，0–255 平均绝对差）：
+
+| 参考 | 现在 | 起点 R170 | 变化 |
+|---|---|---|---|
+| `uk_road` | **27.156** | 36.2 | −9.0 |
+| `uk_tunnel` | **18.310** | 36.3 | −18.0 |
+| `uk_hud` | **22.046** | 46.0 | −24.0 |
+| **均值** | **22.50** | **39.5** | **−17.0** |
+
+**结论：未达"完全复刻"，目标不标记完成。**
+四项剩余差距（天空云带零像素、隧道洞顶缺失、墙面系统性偏暗、HUD 车构图）
+均已把可排除的原因逐条排除，并写清了继续推进所需的证据。
