@@ -5701,6 +5701,24 @@ impl Engine {
                 self.draw_rounded_frame(tx, ty, tw, th, bw, bw * 2.0, col)?;
             }
         }
+        // The damage panel's sprite is 61x38 stretched ~4.8x, so its baked labels
+        // smear; the capture's are crisp bitmap text. Redraw them with our FFN font
+        // at the measured lines (y 19/59/98/138, x 1768 at 2048x1152).
+        if std::env::var("NFS4_DAMAGE_TEXT").is_ok() {
+            if let Some((dx, dy, _, _)) = damage_rect {
+                let k = h / 1152.0;
+                let scale = self.text_height(1.0);
+                let _ = scale;
+                let ts = h * 0.000329 * 2.45;
+                for (i, label) in ["Engine", "Steering", "Body", "Suspension"]
+                    .iter()
+                    .enumerate()
+                {
+                    let by = dy + (19.0 + 39.5 * i as f32) * k + ts;
+                    self.draw_text_bottom(label, dx + 18.0 * k, by, ts, 0xFFE8_E4D8)?;
+                }
+            }
+        }
         if std::env::var("NFS4_DAMAGE_NOFRAME").is_err() {
             if let Some((dx0, dy0, dw0, dh0)) = damage_rect {
                 let bw = (w / 512.0).max(2.0)
