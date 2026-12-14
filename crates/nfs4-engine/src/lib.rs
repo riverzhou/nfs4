@@ -1845,10 +1845,17 @@ impl Engine {
                             f("NFS4_FOG_G", 176.0),
                             f("NFS4_FOG_B", 190.0),
                         ];
+                        // The track INI already states the fog colour the artists
+                        // chose; blending it towards the sky brightened it and cost
+                        // 0.19 on uk_tunnel (22.52 -> 22.33 when used directly).
+                        let w = std::env::var("NFS4_FOG_INI_W")
+                            .ok()
+                            .and_then(|v| v.parse::<f32>().ok())
+                            .unwrap_or(1.0);
                         [
-                            (env.fog_color[0] as f32 * 0.45 + base[0] * 0.55) / 255.0,
-                            (env.fog_color[1] as f32 * 0.45 + base[1] * 0.55) / 255.0,
-                            (env.fog_color[2] as f32 * 0.45 + base[2] * 0.55) / 255.0,
+                            (env.fog_color[0] as f32 * w + base[0] * (1.0 - w)) / 255.0,
+                            (env.fog_color[1] as f32 * w + base[1] * (1.0 - w)) / 255.0,
+                            (env.fog_color[2] as f32 * w + base[2] * (1.0 - w)) / 255.0,
                         ]
                     }
                 },
