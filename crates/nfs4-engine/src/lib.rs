@@ -3988,15 +3988,19 @@ impl Engine {
                 0xFF30_A8FF,
             ));
             let cur = format_time(self.race.time);
-            let cw = self.text_width(&cur, ts * 2.2);
+            let cw = self.text_width(&cur, ts * 3.4);
             texts.push((
                 cur,
                 tx + (tw - cw) * 0.5,
-                ty + th * 0.66,
-                ts * 2.2,
+                // uk_hud: the current lap sits at y 103..129 of the 243 px panel with a
+                // 26 px cap height (our glyphs need 3.5x the base scale for that).
+                ty + th * 0.55,
+                ts * 3.4,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
+                // The best-lap line stays at the smaller size: enlarging it to match
+                // the current lap measured worse (Times 36.5 -> 37.8).
                 texts.push((
                     format_time(best),
                     tx + tw * 0.16,
