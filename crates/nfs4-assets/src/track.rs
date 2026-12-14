@@ -632,6 +632,22 @@ fn emit_polygon(
     // green/black rectangles over the road, so keep them off until the original
     // ground-decal pass is recovered.
     if overlay {
+        if std::env::var("NFS4_LANE_STATS").is_ok() {
+            // All HILLS lane polygons carry texture = 0x800 (the lane flag alone)
+            // with texflags/anim zero, i.e. no texture index at all: the layer is
+            // geometry-only, not the missing foliage.
+            let name = texture_names
+                .get((poly.texture / 8) as usize)
+                .map(String::as_str)
+                .unwrap_or("?");
+            log::info!(
+                "lane poly tex {} ({}) texflags {} anim {}",
+                poly.texture / 8,
+                name,
+                poly.texflags,
+                poly.animflags
+            );
+        }
         return;
     }
     let idx = poly.v;

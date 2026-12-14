@@ -2895,6 +2895,27 @@ impl Engine {
                 );
             }
         }
+        if std::env::var("NFS4_OVERLAY_STATS").is_ok() {
+            let mut ov: std::collections::HashMap<String, (usize, usize)> =
+                std::collections::HashMap::new();
+            for b in mesh.batches.iter().filter(|b| b.overlay) {
+                let name = b
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| assets.texture_names.get(i))
+                    .cloned()
+                    .unwrap_or_else(|| format!("?{}", b.texture));
+                let e = ov.entry(name).or_insert((0, 0));
+                e.0 += 1;
+                e.1 += b.indices.len() / 3;
+            }
+            let mut v: Vec<_> = ov.into_iter().collect();
+            v.sort_by_key(|(_, (_, t))| std::cmp::Reverse(*t));
+            for (name, (n, t)) in v.iter().take(10) {
+                log::info!("overlay {name}: {n} batches {t} tris");
+            }
+        }
         if let Ok(prefix) = std::env::var("NFS4_DUMP_BATCHES") {
             for b in &mesh.batches {
                 let name = b
