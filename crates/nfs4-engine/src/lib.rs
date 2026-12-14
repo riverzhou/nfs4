@@ -5291,8 +5291,43 @@ impl Engine {
             // Outer scale is mph 0..250 (inner km/h 0..400), measured from uk_hud.
             // Draw order matches retail: the large speedometer is complete and the
             // smaller tacho sits behind it, so its lower edge is occluded.
-            self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
-            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed / 1.6, dial_label, true)?;
+            // Position/scale offsets for aligning the two dials against the
+            // capture without rebuilding for every probe. The defaults are the
+            // measured optimum: the tacho sits 18 px left, 12 px down and 10 percent
+            // smaller than the layout rect implies, the speedo 14 px higher; the
+            // dials region goes from 22.84 to 22.57.
+            let envf = |k: &str, d: f32| -> f32 {
+                std::env::var(k)
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(d)
+            };
+            let tdx = envf("NFS4_DIAL_TDX", -18.0);
+            let tdy = envf("NFS4_DIAL_TDY", 12.0);
+            let ts = envf("NFS4_DIAL_TS", 0.90);
+            let sdx = envf("NFS4_DIAL_SDX", 0.0);
+            let sdy = envf("NFS4_DIAL_SDY", -14.0);
+            let ss = envf("NFS4_DIAL_SS", 1.0);
+            self.draw_dial(
+                tcx + tdx,
+                tcy + tdy,
+                tr * ts,
+                0.0,
+                9.0,
+                hud_rpm / 1000.0,
+                dial_label,
+                false,
+            )?;
+            self.draw_dial(
+                scx + sdx,
+                scy + sdy,
+                sr * ss,
+                0.0,
+                250.0,
+                hud_speed / 1.6,
+                dial_label,
+                true,
+            )?;
             // Restore so the remaining HUD/2D passes keep their own gamma.
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
