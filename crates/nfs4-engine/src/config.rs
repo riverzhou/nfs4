@@ -138,6 +138,10 @@ pub struct RenderConfig {
     /// the INI colour.
     #[serde(default)]
     pub fog_tint: Option<String>,
+    /// Rock (CA*) brightness, a scalar or "r,g,b". uk_tunnel's ceiling reads about
+    /// 14 levels darker than the reference; 1.25 improves both the band and the frame.
+    #[serde(default)]
+    pub rock_gain: Option<serde_yaml::Value>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
@@ -329,6 +333,7 @@ impl Default for RenderConfig {
             trees_at: None,
             map_bg: None,
             fog_tint: None,
+            rock_gain: None,
             cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,

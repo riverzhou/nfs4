@@ -234,6 +234,19 @@ fn main() -> Result<()> {
             unsafe { std::env::set_var("NFS4_TEX_GAIN", text) };
         }
     }
+    if let Some(g) = &cfg.render.rock_gain {
+        let text = match g {
+            serde_yaml::Value::Number(n) => n.to_string(),
+            serde_yaml::Value::String(s) => s.clone(),
+            _ => String::new(),
+        };
+        if !text.is_empty() {
+            unsafe {
+                std::env::set_var("NFS4_TEX_GAIN", text);
+                std::env::set_var("NFS4_TEX_GAIN_PREFIXES", "CA");
+            }
+        }
+    }
     if let Some(t) = &cfg.render.fog_tint {
         unsafe { std::env::set_var("NFS4_FOG_TINT", t) };
     }

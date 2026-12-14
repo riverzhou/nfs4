@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The tunnel ceiling reads about 14 levels darker than the reference; 1.25 lifts
+  # it and trims the frame slightly (18.340 -> 18.325).
+  rock_gain: 1.25
   # The reference's haze is bluer than the INI colour: its opening band reads
   # 71,74,97 against our 65,67,73. Tint and density interact, so both were swept
   # together: 1.0,1.0,1.6 with 0.0042 takes the frame from 18.73 to 18.34.
