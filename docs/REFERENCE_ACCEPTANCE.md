@@ -1086,3 +1086,29 @@ if let Some(t) = cfg.render.ambient_tint {
 | 0.60 | 26.862 |
 
 **结论**：参数有效且已是最优；此前的"隐患"是我自己的测量方法错误。
+
+
+## 调参陷阱清单（R559）：**哪些环境变量会被 YAML 覆盖**
+
+`main.rs` 会把 YAML 的值写入同名环境变量，因此**用环境变量扫这些参数是无效的**：
+
+| 被覆盖的环境变量 | 对应 YAML |
+|---|---|
+| `NFS4_AMB_TINT` | `render.ambient_tint` |
+| `NFS4_CLOUD_ALPHA` | `render.cloud_alpha` |
+| `NFS4_NO_MARKINGS` | `render.markings` |
+| `NFS4_TEX_GAIN` / `_PREFIXES` | `render.tex_gain*` |
+| `NFS4_FOG_TINT` | `render.fog_tint` |
+| `NFS4_MAP_BG` | `render.map_bg` |
+| `NFS4_TREES` / `NFS4_TREES_AT` | `render.trees*` |
+| `NFS4_LIST_TS` | `render.list_ts` |
+| `NFS4_MIRROR_FOV` | `render.mirror_fov` |
+| `NFS4_HUD_GAMMA` | `render.hud_gamma` |
+| `NFS4_TEX_CONTRAST` | `render.tex_contrast` |
+| `NFS4_SKY_MODE` / `NFS4_ENV_VARIANT` | `render.sky*` / `render.env` |
+
+**不受影响**（可直接用环境变量扫）：`NFS4_DIAL_*`、`NFS4_TIME_WSCALE`、
+`NFS4_MIRROR_TOP/BOT/NOFILL`、`NFS4_MAP_PAD/STRETCH`、`NFS4_SUN_K`。
+
+> 结论：调参前先看 `main.rs` 的 `set_var` 列表，否则会得到"参数无效"的假结论
+> （R557 的 `ambient_tint` 就是这么误判的）。
