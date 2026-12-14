@@ -390,11 +390,23 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
                             .unwrap_or("?")
                     })
                     .collect();
+                let real: Vec<&str> = obj
+                    .polygons
+                    .iter()
+                    .map(|p| {
+                        texture_names
+                            .get(p.texture_index() as usize)
+                            .map(String::as_str)
+                            .unwrap_or("?")
+                    })
+                    .collect();
                 log::info!(
-                    "KIND1 pos {:?} polys {} tex {:?}",
+                    "KIND1 pos {:?} polys {} tex/8 {:?} real {:?} lane {}",
                     obj.position,
                     obj.polygons.len(),
-                    &tex[..tex.len().min(8)]
+                    &tex[..tex.len().min(4)],
+                    &real[..real.len().min(4)],
+                    obj.polygons.first().map(|p| p.is_lane()).unwrap_or(false)
                 );
             }
             // Kind 1 carries the distant horizon sheets (HZ09): enabling it adds
