@@ -4443,6 +4443,8 @@ impl Engine {
         let Some(hud) = &self.hud else { return Ok(()) };
         // Captured now because `hud` is borrowed for the whole function while the
         // damage frame is drawn at the very end, after the sprite pass.
+        let time_rect_early: Option<(f32, f32, f32, f32)> =
+            hud.layout.get("Times").map(|r| Self::hud_rect(r, w, h));
         let damage_rect: Option<(f32, f32, f32, f32)> = hud
             .layout
             .get("DamageMeter")
@@ -5156,6 +5158,12 @@ impl Engine {
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
             // Retail panel is a vertical gradient, not a flat fill.
+            // The capture's opaque body starts at 0.32 of the panel height (58 px
+            // at 182), ours at 0.36; NFS4_TIME_BODY for A/B.
+            let body: f32 = std::env::var("NFS4_TIME_BODY")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.36);
             for (i, (f0, f1, col)) in [
                 // Sampled directly from the retail Vulkan capture (build/rdc/thumb.png,
                 // 2048x1152): the header band reads (2,0,13) and the whole body a flat,
@@ -5166,8 +5174,8 @@ impl Engine {
                 // y 40-60 and the opaque (24,22,59) body from y ~70.
                 (0.0f32, 0.10f32, 0xFF02_000Du32),
                 (0.10, 0.20, 0xFF0F_001Fu32),
-                (0.20, 0.36, 0xFF06_0318u32),
-                (0.36, 1.0, 0xFF18_163Bu32),
+                (0.20, body, 0xFF06_0318u32),
+                (body, 1.0, 0xFF18_163Bu32),
             ]
             .iter()
             .enumerate()
@@ -5607,6 +5615,19 @@ impl Engine {
         // collapses to ~1 px on the right and disappears on the top, where the
         // capture has a uniform 4 px cyan frame on all four sides (measured
         // x 1751..2043, y 0..182 at 2048x1152).
+        if std::env::var("NFS4_TIME_NOFRAME").is_err() {
+            if let Some((tx, ty, tw, th)) = time_rect_early {
+                let col = std::env::var("NFS4_TIME_FRAME")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .map(|c| 0xFF00_0000 | c)
+                    .unwrap_or(0xFF0A_807C);
+                let bw = (w / 512.0).max(2.0);
+                self.thrash.set_texture(None);
+                self.thrash.state.depth_test = false;
+                self.draw_rounded_frame(tx, ty, tw, th, bw, bw * 2.0, col)?;
+            }
+        }
         if std::env::var("NFS4_DAMAGE_NOFRAME").is_err() {
             if let Some((dx0, dy0, dw0, dh0)) = damage_rect {
                 let bw = (w / 512.0).max(2.0)
