@@ -1845,41 +1845,6 @@ impl Engine {
                     .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
             }
             self.thrash.set_texture(None);
-            // Soft cloud streaks: a handful of blended quads give the overcast
-            // some structure without a cloud texture dependency.
-            self.thrash
-                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
-            let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
-            for (x0, y0, w, h, col, a) in [
-                (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
-                (0.22, 0.020, 0.26, 0.035, 0xFF8E_94A6, 0x24),
-                (0.42, 0.008, 0.24, 0.040, 0xFF94_9AAE, 0x20),
-                (0.62, 0.028, 0.30, 0.038, 0xFF7E_8496, 0x3C),
-                (0.08, 0.060, 0.34, 0.030, 0xFF92_98AA, 0x2C),
-                (0.36, 0.072, 0.30, 0.026, 0xFF9A_A0B2, 0x26),
-                (0.60, 0.085, 0.34, 0.028, 0xFF8A_90A4, 0x2E),
-                (0.05, 0.110, 0.42, 0.024, 0xFFD2_D6E2, 0x28),
-                (0.40, 0.125, 0.38, 0.022, 0xFFC8_CCDA, 0x24),
-                (0.72, 0.115, 0.26, 0.026, 0xFFDE_E2EC, 0x26),
-                (0.14, 0.150, 0.50, 0.020, 0xFFCC_D0DC, 0x20),
-                (0.55, 0.160, 0.40, 0.018, 0xFFD6_DAE6, 0x1E),
-            ] {
-                if !streaks_on {
-                    continue;
-                }
-                let color = (a << 24) | (col & 0x00FF_FFFF);
-                self.thrash.draw_quad(
-                    lw * x0,
-                    lh * y0,
-                    lw * w,
-                    lh * h,
-                    [0.0; 4],
-                    color,
-                    [1.0; 4],
-                )?;
-            }
-            self.thrash
-                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
             // Retail sky (`sub_4C9C30`): eight interpolated steps from
             // hrzSkyTopColor to hrzEarthBotColor, written into a 16-entry table
             // mirrored about the middle, so the visible sky is a two-colour
@@ -1949,6 +1914,41 @@ impl Engine {
                     self.thrash.set_texture(None);
                 }
             }
+            // Soft cloud streaks: a handful of blended quads give the overcast
+            // some structure without a cloud texture dependency.
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
+            for (x0, y0, w, h, col, a) in [
+                (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
+                (0.22, 0.020, 0.26, 0.035, 0xFF8E_94A6, 0x24),
+                (0.42, 0.008, 0.24, 0.040, 0xFF94_9AAE, 0x20),
+                (0.62, 0.028, 0.30, 0.038, 0xFF7E_8496, 0x3C),
+                (0.08, 0.060, 0.34, 0.030, 0xFF92_98AA, 0x2C),
+                (0.36, 0.072, 0.30, 0.026, 0xFF9A_A0B2, 0x26),
+                (0.60, 0.085, 0.34, 0.028, 0xFF8A_90A4, 0x2E),
+                (0.05, 0.110, 0.42, 0.024, 0xFFD2_D6E2, 0x28),
+                (0.40, 0.125, 0.38, 0.022, 0xFFC8_CCDA, 0x24),
+                (0.72, 0.115, 0.26, 0.026, 0xFFDE_E2EC, 0x26),
+                (0.14, 0.150, 0.50, 0.020, 0xFFCC_D0DC, 0x20),
+                (0.55, 0.160, 0.40, 0.018, 0xFFD6_DAE6, 0x1E),
+            ] {
+                if !streaks_on {
+                    continue;
+                }
+                let color = (a << 24) | (col & 0x00FF_FFFF);
+                self.thrash.draw_quad(
+                    lw * x0,
+                    lh * y0,
+                    lw * w,
+                    lh * h,
+                    [0.0; 4],
+                    color,
+                    [1.0; 4],
+                )?;
+            }
+            self.thrash
+                .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
             self.thrash.state.depth_test = true;
         }
 
