@@ -3554,7 +3554,12 @@ impl Engine {
                 }
                 continue;
             }
-            if *pos_name == "Map" || *pos_name == "Times" {
+            // The dials are drawn by draw_dial (retail faces from HUD98.QFS), so the
+            // tiny HUD.QFS dial sprites must not be layered underneath them.
+            if matches!(
+                *pos_name,
+                "Map" | "Times" | "Speedometer" | "Tachometer" | "BigSpeedometer" | "BigTachometer"
+            ) {
                 continue;
             }
             // Dial sprites are square artwork: draw them square (anchored at the
