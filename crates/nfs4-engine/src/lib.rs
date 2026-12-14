@@ -3888,7 +3888,23 @@ impl Engine {
             // 51.24 against this panel versus 29.71 for the original 62%-alpha
             // near-black, so the capture's panel is more transparent than its row
             // median suggests.
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA00E_0E12, [1.0; 4])?;
+            .draw_quad(
+                x,
+                y,
+                panel_w,
+                panel_h,
+                [0.0; 4],
+                (std::env::var("NFS4_LIST_ALPHA")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    // 0x80 measures best against the capture (22.26 against 22.64
+                    // at the previous 0xA0); both dumps show this panel is glass,
+                    // its fill differing between two different scenes.
+                    .unwrap_or(0x80)
+                    << 24)
+                    | 0x000E_0E12,
+                [1.0; 4],
+            )?;
         // The header bar is drawn before the frame: drawing it afterwards covered
         // the panel's top border, which is why ours appeared to start 34 px low.
         // header bar
