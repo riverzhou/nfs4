@@ -1471,3 +1471,23 @@ release 与 debug 渲染逐像素一致
 | ① HUD 每子系统 100% 一致 | ❌ | 14.70 – 43.04 |
 | ② 渲染与抓帧完全一致 | ❌ | 22.63 |
 | ③ 先静态后动态 | ✅ | 全程未改驾驶逻辑 |
+
+
+## R115：文档一致性确认（交付前最后一检）
+
+四个来源的数字**完全一致**：
+
+| 来源 | `uk_road` 数值 |
+|---|---|
+| `README.md` | 25.950 |
+| `docs/HANDOVER.md` | 25.950 |
+| `docs/REFERENCE_ACCEPTANCE.md` | 25.950 |
+| `scripts/check_reference_metrics.sh` | 25.95（判定用）|
+
+```
+build 0 errors | fmt ok | clippy 0 | 76 tests
+uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
+工作区干净
+```
+
+**无遗留不一致。目标未达成，保持 active。**
