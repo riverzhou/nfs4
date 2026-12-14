@@ -195,8 +195,11 @@ pub struct RenderConfig {
     /// Road surface UV tiling in metres (lateral, along the arc).
     #[serde(default)]
     pub road_uv: Option<(f32, f32)>,
-    /// Use the HUD rects measured from the 16:9 RenderDoc capture instead of the
-    /// stretched 4:3 references (engine panel/tickets are shorter there).
+    /// Was meant to use the HUD rects measured from the 16:9 RenderDoc capture
+    /// instead of the stretched 4:3 references, but the flag is stored and never
+    /// read, so setting it changes nothing. The HUD always lays out on a 4:3 canvas
+    /// scaled by height, which already reproduces the references to within two
+    /// pixels. Kept so existing configuration files still parse.
     #[serde(default)]
     pub hud_16x9: Option<bool>,
     /// Match the stretched 4:3 HUD framing of the uk_* references (list/rows are

@@ -15,7 +15,7 @@ render:
   sun_scale: 0.4
   cull_distance: 600.0
   hud_time_dx: 0.012
-  hud_16x9: true
+  # hud_16x9 is inert (stored but never read); removed to avoid implying it matters.
 debug:
   hide_opponents: true
   skip_countdown: true
