@@ -16,7 +16,7 @@ render:
   tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
   # The reference's sky climbs away from the horizon faster than a linear ramp;
   # a 2.0 exponent trims the sky band from 31.14 to 31.13 and the frame to 27.156.
-  sky_curve: 2.0
+  sky_curve: 2.5
   # HILLS ships TRE1/TRE2/TRF1/TRF2 tree art but no tree geometry, so the reference's
   # treeline can only be generated. It reads much closer to the reference, but it costs
   # 0.24 on the per-pixel metric (28.19 -> 28.43) because the placement is invented:
