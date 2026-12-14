@@ -11,6 +11,8 @@ render:
   # `retail` reproduces sub_4C9C30's 8-step two-colour sky gradient; on this shot
   # it matches the reference sky better than the hand-authored bands.
   sky_mode: retail
+  # Sky bounce: 0.45 measured best here (30.69 against 30.84 at the 0.30 default).
+  ambient_tint: 0.45
   letterbox: [0.056, 0.056]
   hud_43: true
   road_uv: [12.0, 32.0]
