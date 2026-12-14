@@ -4631,6 +4631,9 @@ impl Engine {
         let _ = &mut needles;
 
         let mut texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
+        // Text drawn with a bold spread: the retail HUD's large labels are heavier
+        // than our FFN glyphs (the capture's `1` is 26 px wide against our 14).
+        let mut bold_texts: Vec<(String, f32, f32, f32, u32)> = Vec::new();
         let time_rect = hud
             .layout
             .get("Times")
@@ -4729,14 +4732,14 @@ impl Engine {
                     .and_then(|v| v.parse::<f32>().ok())
                     .unwrap_or(-12.0)
                     * k;
-                texts.push((
+                bold_texts.push((
                     "LAP".to_string(),
                     lx + 21.0 * k,
                     ly + 44.0 * k + dy,
                     ts * 3.13,
                     0xFF09_43B4,
                 ));
-                texts.push((
+                bold_texts.push((
                     "1/2".to_string(),
                     lx + 131.0 * k,
                     ly + 43.0 * k + dy,
@@ -4822,6 +4825,24 @@ impl Engine {
                 }
             }
             self.draw_text_bottom(&text, x, bottom, s, color)?;
+        }
+        for (text, x, bottom, s, color) in bold_texts {
+            // Keep the same dark outline the queued texts get, otherwise the LAP
+            // labels lose a pixel of contrast against the strip.
+            if std::env::var("NFS4_NO_TEXT_OUTLINE").is_err() {
+                for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    self.draw_text_bottom(&text, x + dx, bottom + dy, s, 0xE000_0000)?;
+                }
+            }
+            // Bold spread is off by default: the capture's wide "1" is a different
+            // typeface, not a thickened version of ours (bold 1.0 merges our glyphs
+            // and costs 5 points), so it is kept as an experiment only.
+            let bold = std::env::var("NFS4_TEXT_BOLD")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(0.0)
+                * (s / 1.0).clamp(0.6, 1.0);
+            self.draw_text_bottom_bold(&text, x, bottom, s, color, bold)?;
         }
         self.thrash.state.depth_test = true;
         self.thrash
@@ -6189,8 +6210,39 @@ impl Engine {
         scale: f32,
         color: u32,
     ) -> Result<()> {
+        self.draw_text_bottom_bold(text, x, bottom, scale, color, 0.0)
+    }
+
+    /// Draw text with an optional bold spread.
+    ///
+    /// The retail HUD's large labels ("LAP", the "1/2" fraction) are noticeably
+    /// heavier than our FFN glyphs: the capture's `1` is 26 px wide where ours is
+    /// 14. `bold` is the extra horizontal/vertical reach in pixels; the glyph is
+    /// stamped at the centre plus a ring of offsets, which thickens the strokes
+    /// without changing the letterforms' positions.
+    fn draw_text_bottom_bold(
+        &mut self,
+        text: &str,
+        x: f32,
+        bottom: f32,
+        scale: f32,
+        color: u32,
+        bold: f32,
+    ) -> Result<()> {
         let y = bottom - self.text_height(scale);
-        self.draw_text(text, x, y, scale, color)
+        if bold <= 0.0 {
+            return self.draw_text(text, x, y, scale, color);
+        }
+        let r = bold.round().max(1.0);
+        let mut offsets = vec![(0.0f32, 0.0f32)];
+        for i in 0..8 {
+            let a = std::f32::consts::TAU * i as f32 / 8.0;
+            offsets.push((a.cos() * r, a.sin() * r));
+        }
+        for (dx, dy) in offsets {
+            self.draw_text(text, x + dx, y + dy, scale, color)?;
+        }
+        Ok(())
     }
 
     /// Cap height used to vertically centre text inside a button capsule.
