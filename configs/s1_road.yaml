@@ -19,6 +19,8 @@ render:
   cull_distance: 600.0
   live_mirror: true
 debug:
+  # Shifted 1.5 m off the centreline: the reference view sits in a lane, not on the
+  # centre (30.13 against 30.76).
   # VRoad node 100 (reverse): chosen with the yellow-line side as a hard
   # constraint, so the frame reproduces uk_road's composition (yellow edge line
   # on the right, dashed white centre line, road curving right).
@@ -31,4 +33,4 @@ debug:
   hide_opponents: true
   race_time_s: 25.29
   best_lap_s: 93.84
-  static_cam: [70.74, -4.08, -337.56, 2.0309, -0.02, 62.0]
+  static_cam: [71.41, -4.08, -336.22, 2.0309, -0.02, 62.0]
