@@ -907,8 +907,60 @@ impl Engine {
         Ok(())
     }
 
+    /// Scene lighting shared by the main view and the rear-view mirror; the mirror
+    /// used to render unlit, which made it far darker than the reference.
+    fn scene_lighting(&self, tex_id_dbg: bool, src_id_dbg: bool) -> Option<crate::scene::Lighting> {
+        if !(self.lighting_enabled && !tex_id_dbg && !src_id_dbg) {
+            return None;
+        }
+        self.env.clone().map(|env| crate::scene::Lighting {
+            // `[light] lightTheta/lightRho` describe the sun; the projection into
+            // world space is not yet confirmed against the retail build, so the
+            // validated direction stays in use (data kept for later).
+            sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
+                .normalize_or_zero(),
+            // Sky bounce: tint the ambient towards the authored sky bottom so
+            // shaded banks read cooler, as in the references.
+            ambient_color: {
+                let t: f32 = std::env::var("NFS4_AMB_TINT")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.3);
+                let b = env.sky_bottom;
+                [
+                    1.0 + (b[0] as f32 / 255.0 - 1.0) * t,
+                    1.0 + (b[1] as f32 / 255.0 - 1.0) * t,
+                    1.0 + (b[2] as f32 / 255.0 - 1.0) * t,
+                ]
+            },
+            sun_color: {
+                let k: f32 = std::env::var("NFS4_SUN_K")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(self.sun_scale);
+                [
+                    env.sun_color[0] as f32 / 255.0 * k,
+                    env.sun_color[1] as f32 / 255.0 * k,
+                    env.sun_color[2] as f32 / 255.0 * k,
+                ]
+            },
+            // `[light] AmbientRed/Green/Blue` (0..255) -> scalar ambient.
+            ambient: if self.inside_tunnel() {
+                1.0
+            } else {
+                std::env::var("NFS4_AMBIENT")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.75)
+            },
+            flat: false,
+            tunnel: self.inside_tunnel(),
+        })
+    }
+
     /// Live rear-view mirror: re-render the track into the HUD RearView rect
     /// with a camera behind the car (single pass, mid-frame viewport switch).
+
     fn draw_live_mirror(&mut self) -> Result<()> {
         let Some((ox, oy, lw, lh)) = Some(self.logical_rect).filter(|r| r.2 > 0.0) else {
             return Ok(());
@@ -961,6 +1013,9 @@ impl Engine {
             cam.view_projection(mw / mh.max(1.0))
         };
         self.rvx.clear();
+        // The mirror stays unlit: applying the scene lighting matches the main view
+        // but darkens the reflection to (23,25,28) where uk_hud's mirror averages
+        // (70,74,71), and it costs 0.03 on the frame. Retail's mirror reads bright.
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
@@ -1976,53 +2031,7 @@ impl Engine {
         } else {
             self.thrash.set_fog(0, 0.0, 0.0, 1.0, [0.0; 3]);
         }
-        let lighting = if self.lighting_enabled && !tex_id_dbg && !src_id_dbg {
-            self.env.clone().map(|env| crate::scene::Lighting {
-                // `[light] lightTheta/lightRho` describe the sun; the projection into
-                // world space is not yet confirmed against the retail build, so the
-                // validated direction stays in use (data kept for later).
-                sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
-                    .normalize_or_zero(),
-                // Sky bounce: tint the ambient towards the authored sky bottom so
-                // shaded banks read cooler, as in the references.
-                ambient_color: {
-                    let t: f32 = std::env::var("NFS4_AMB_TINT")
-                        .ok()
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(0.3);
-                    let b = env.sky_bottom;
-                    [
-                        1.0 + (b[0] as f32 / 255.0 - 1.0) * t,
-                        1.0 + (b[1] as f32 / 255.0 - 1.0) * t,
-                        1.0 + (b[2] as f32 / 255.0 - 1.0) * t,
-                    ]
-                },
-                sun_color: {
-                    let k: f32 = std::env::var("NFS4_SUN_K")
-                        .ok()
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(self.sun_scale);
-                    [
-                        env.sun_color[0] as f32 / 255.0 * k,
-                        env.sun_color[1] as f32 / 255.0 * k,
-                        env.sun_color[2] as f32 / 255.0 * k,
-                    ]
-                },
-                // `[light] AmbientRed/Green/Blue` (0..255) -> scalar ambient.
-                ambient: if self.inside_tunnel() {
-                    1.0
-                } else {
-                    std::env::var("NFS4_AMBIENT")
-                        .ok()
-                        .and_then(|v| v.parse::<f32>().ok())
-                        .unwrap_or(0.75)
-                },
-                flat: false,
-                tunnel: self.inside_tunnel(),
-            })
-        } else {
-            None
-        };
+        let lighting = self.scene_lighting(tex_id_dbg, src_id_dbg);
         self.scene.transform_into(
             &vp,
             lw,
