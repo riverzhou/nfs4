@@ -6,6 +6,10 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The reference's hillside grass is brighter than ours; lifting the family
+  # gains 0.082 on uk_hud (21.351 -> 21.269 at the acceptance resolution), with
+  # 1.2 and 1.3 plateauing and 1.35 turning back up.
+  tex_gain_map: "GR=1.25,1.25,1.25"
   # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
   gamma: 0.68
   # Sampled from the retail capture: the map interior's median is (27,52,50)
