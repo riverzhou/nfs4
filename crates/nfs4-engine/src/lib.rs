@@ -1059,6 +1059,24 @@ impl Engine {
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
+        // Backdrop for the mirror: its empty upper area otherwise shows whatever is
+        // underneath (the letterbox bar), because the main view's sky is screen-space
+        // geometry the mirror camera never sees. Quads here use the mirror's logical
+        // rect, so (0,0,mw,mh) fills exactly the mirror.
+        // Off by default: the capture's mirror top is treeline and sky detail, so a
+        // flat fill measures worse (top rows 86.8 against 81.0 unfilled). Kept behind
+        // NFS4_MIRROR_SKYFILL for experiments.
+        if std::env::var("NFS4_MIRROR_SKYFILL").is_ok() {
+            let sky = std::env::var("NFS4_MIRROR_SKYC")
+                .ok()
+                .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                .map(|c| 0xFF00_0000 | c)
+                .unwrap_or(0xFFA0_A8B0);
+            self.thrash.state.depth_test = false;
+            self.thrash.set_texture(None);
+            self.thrash
+                .draw_quad(0.0, 0.0, mw, mh, [0.0; 4], sky, [1.0; 4])?;
+        }
         // Give the mirror its own depth range inside the shared depth buffer.
         self.thrash.state.depth_test = false;
         self.thrash
@@ -2531,6 +2549,38 @@ impl Engine {
                 )?;
             }
         }
+        // The reference captures are letterboxed (content y 85..1450 of 1536);
+        // The bars sit over the scene but under the HUD, so the mirror and panels draw
+        // over them exactly as retail does (the capture's mirror is not clipped).
+        if let Ok(spec) = std::env::var("NFS4_LETTERBOX") {
+            let parts: Vec<f32> = spec
+                .split(',')
+                .filter_map(|v| v.trim().parse().ok())
+                .collect();
+            if parts.len() == 2 {
+                self.thrash.state.depth_test = false;
+                self.thrash.set_texture(None);
+                self.thrash.draw_quad(
+                    0.0,
+                    0.0,
+                    lw,
+                    lh * parts[0],
+                    [0.0; 4],
+                    0xFF00_0000,
+                    [1.0; 4],
+                )?;
+                self.thrash.draw_quad(
+                    0.0,
+                    lh * (1.0 - parts[1]),
+                    lw,
+                    lh * parts[1],
+                    [0.0; 4],
+                    0xFF00_0000,
+                    [1.0; 4],
+                )?;
+            }
+        }
+
         if self.live_mirror && !self.menu_active() && self.show_hud {
             self.draw_live_mirror()?;
         }
@@ -2563,37 +2613,6 @@ impl Engine {
             if !text.is_empty() {
                 let tw = self.text_width(&text, scale);
                 self.draw_text(&text, (lw - tw) * 0.5, lh * 0.32, scale, 0xFFFF_D040)?;
-            }
-        }
-
-        // The reference captures are letterboxed (content y 85..1450 of 1536);
-        // bars are drawn over the scene and under the HUD.
-        if let Ok(spec) = std::env::var("NFS4_LETTERBOX") {
-            let parts: Vec<f32> = spec
-                .split(',')
-                .filter_map(|v| v.trim().parse().ok())
-                .collect();
-            if parts.len() == 2 {
-                self.thrash.state.depth_test = false;
-                self.thrash.set_texture(None);
-                self.thrash.draw_quad(
-                    0.0,
-                    0.0,
-                    lw,
-                    lh * parts[0],
-                    [0.0; 4],
-                    0xFF00_0000,
-                    [1.0; 4],
-                )?;
-                self.thrash.draw_quad(
-                    0.0,
-                    lh * (1.0 - parts[1]),
-                    lw,
-                    lh * parts[1],
-                    [0.0; 4],
-                    0xFF00_0000,
-                    [1.0; 4],
-                )?;
             }
         }
 
