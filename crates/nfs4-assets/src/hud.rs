@@ -47,3 +47,45 @@ impl Hud {
             .find(|i| i.name.eq_ignore_ascii_case(name))
     }
 }
+
+/// Dial art from `DATA/GAMEART/HUD98.QFS`: each entry is a 128x64 sheet holding two
+/// faces (white and cyan). Names are `<max_speed>{L,H,B}`: `L` = speedometer ticks,
+/// `H` = tachometer with the 0..9 numbers, `B` = backing disc.
+pub fn load_dial_art(
+    game: &GameData,
+) -> Result<std::collections::HashMap<String, fsh::FshImage>, AssetError> {
+    let raw = game.read("DATA/GAMEART/HUD98.QFS")?;
+    let bytes = if is_qfs(&raw) {
+        decompress_qfs(&raw)?
+    } else {
+        raw
+    };
+    let parsed = fsh::parse(&bytes)?;
+    let mut out = std::collections::HashMap::new();
+    for img in parsed.images.iter().flatten() {
+        let name = img.name.to_ascii_uppercase();
+        if name.len() < 2 {
+            continue;
+        }
+        // The dial sheets carry an opaque backdrop colour; key it out so only the
+        // dial art is drawn over the scene.
+        let mut keyed = img.clone();
+        if keyed.rgba.len() >= 4 {
+            let bg = [
+                keyed.rgba[0] as i32,
+                keyed.rgba[1] as i32,
+                keyed.rgba[2] as i32,
+            ];
+            for px in keyed.rgba.chunks_mut(4) {
+                let d = (px[0] as i32 - bg[0]).abs()
+                    + (px[1] as i32 - bg[1]).abs()
+                    + (px[2] as i32 - bg[2]).abs();
+                if d <= 12 {
+                    px[3] = 0;
+                }
+            }
+        }
+        out.insert(name, keyed);
+    }
+    Ok(out)
+}

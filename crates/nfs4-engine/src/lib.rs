@@ -251,6 +251,8 @@ pub struct Engine {
     sky: Option<Texture>,
 
     hud: Option<HudTextures>,
+    /// Retail dial faces from HUD98.QFS (`400L` speedometer ticks, `400H` tacho).
+    dial_art: std::collections::HashMap<String, Texture>,
     hud_layout: String,
     logical_offset: (u32, u32),
     /// Placeholder until P2 physics drives the HUD (km/h).
@@ -400,6 +402,7 @@ impl Engine {
             hud_16x9: false,
 
             hud: None,
+            dial_art: std::collections::HashMap::new(),
             hud_layout: "HUD1".into(),
             logical_offset: (0, 0),
             demo_speed_kmh: 0.0,
@@ -2857,6 +2860,18 @@ impl Engine {
                 log::info!("tex summary {name}: {tris} tris");
             }
         }
+        self.dial_art.clear();
+        if let Ok(art) = nfs4_assets::hud::load_dial_art(data) {
+            for (name, img) in art {
+                if img.width == 0 || img.height == 0 {
+                    continue;
+                }
+                if let Ok(tex) = self.thrash.alloc_texture(img.width, img.height, &img.rgba) {
+                    self.dial_art.insert(name, tex);
+                }
+            }
+            log::info!("dial art: {} sheets from HUD98.QFS", self.dial_art.len());
+        }
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env.clone());
@@ -3284,10 +3299,52 @@ impl Engine {
         if std::env::var("NFS4_DIAL_DEBUG").is_ok() {
             log::info!("draw_dial at {cx:.0},{cy:.0} r={r:.0} v={value:.1}");
         }
+        // Retail dial faces come from HUD98.QFS (`<max>L` for the speedo ticks and
+        // `<max>H` for the tacho with its 0..9 numbers); the left half of each sheet
+        // is the white variant, the right half the cyan one.
+        let need_kmh = self
+            .car
+            .as_ref()
+            .and_then(|c| c.spec.as_ref())
+            .map(|s| s.max_velocity * 3.6)
+            .unwrap_or(400.0);
+        // The sheets are authored per speed class (400, 450 … 900); pick the first
+        // class that covers the car's top speed.
+        let max_kmh = [400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900]
+            .into_iter()
+            .find(|v| (*v as f32) >= need_kmh)
+            .unwrap_or(900);
+        let face_key = format!("{max_kmh}{}", if dual_mph { "L" } else { "H" });
+        // The retail faces match the artwork but not yet the exact placement, so
+        // they are opt-in until the geometry is calibrated (NFS4_DIAL_ART=1).
+        let face = if std::env::var("NFS4_DIAL_ART").is_ok() {
+            self.dial_art.get(&face_key).copied()
+        } else {
+            None
+        };
+        if std::env::var("NFS4_DIAL_DEBUG").is_ok() {
+            log::info!("dial face {face_key} -> {}", face.is_some());
+        }
+        if let Some(tex) = face {
+            let d = r * 2.06;
+            self.thrash.set_point_filter(false);
+            self.thrash.set_texture(Some(tex));
+            self.thrash.draw_quad(
+                cx - d * 0.5,
+                cy - d * 0.5,
+                d,
+                d,
+                [0.0, 0.0, 0.5, 1.0],
+                0xFFFF_FFFF,
+                [1.0; 4],
+            )?;
+            self.thrash.set_texture(None);
+            self.thrash.set_point_filter(true);
+        }
         let ring = 0xFFE8_E8E8u32;
         let seg = 48;
         let mut prev: Option<(f32, f32)> = None;
-        for i in 0..=seg {
+        for i in 0..=(if face.is_some() { 0 } else { seg }) {
             let a = std::f32::consts::PI * 2.0 * i as f32 / seg as f32;
             let p = (cx + a.cos() * r, cy + a.sin() * r);
             if let Some(q) = prev {
@@ -3299,7 +3356,10 @@ impl Engine {
         let start = 135.0f32.to_radians();
         let sweep = 270.0f32.to_radians();
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
-        for i in 0..=25 {
+        // With the retail face drawn, the ticks/numbers are baked in for the tacho;
+        // the speedometer sheet has only ticks, so its labels are still drawn.
+        let labels_only = !dual_mph && face.is_some();
+        for i in 0..=(if labels_only { 0 } else { 25 }) {
             let t = i as f32 / 25.0;
             let major = i % 5 == 0;
             let a = start + sweep * t;
@@ -3968,6 +4028,8 @@ impl Engine {
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(1.0);
+            // Geometry measured from uk_hud (960x540): speedo centre (901,477) r55,
+            // tacho centre (901,394) r33.
             let (scx, scy, sr) = (w * 0.9302, h * 0.9056, w * 0.0521 * dscale);
             let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260 * dscale);
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
