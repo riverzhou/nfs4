@@ -3818,13 +3818,25 @@ impl Engine {
             // The capture's POSITION header is blue (8,72,199), not white.
             0xFF08_48C7,
         )?;
+        // The capture's 8/8 is 35 px tall and reaches down to y 881, i.e. much
+        // larger and higher than the POSITION label beside it.
+        let k8 = std::env::var("NFS4_POS_K")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(1.35);
+        let dy8 = std::env::var("NFS4_POS_DY")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            // Measured optimum: the fraction sits a touch higher than the first
+            // estimate (list panel 23.74 -> 23.62).
+            .unwrap_or(1.02);
         let pos = format!("{position_now}/{}", rows.len());
-        let pw = self.text_width(&pos, scale * 1.35);
+        let pw = self.text_width(&pos, scale * k8);
         self.draw_text_bottom(
             &pos,
             x + panel_w - pw - 8.0,
-            y + row_h * 1.18,
-            scale * 1.35,
+            y + row_h * dy8,
+            scale * k8,
             0xFFFF_FFFF,
         )?;
         for (i, row) in rows.iter().enumerate() {
