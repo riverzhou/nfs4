@@ -78,6 +78,11 @@ pub fn load_dial_art(
                 let cy = 29.5f32;
                 for y in 0..h {
                     for x in 0..w {
+                        // Each cell only keys its own half, otherwise the second pass
+                        // wipes the first cell's disc (this bug hid the whole face).
+                        if (x < 64) != (half == 0) {
+                            continue;
+                        }
                         let dx = (x as f32 + 0.5) - cx;
                         let dy = (y as f32 + 0.5) - cy;
                         if (dx * dx + dy * dy).sqrt() > 29.5 {
@@ -87,6 +92,16 @@ pub fn load_dial_art(
                     }
                 }
             }
+        }
+        if name == "400L" || name == "400H" {
+            let opaque = keyed.rgba.chunks(4).filter(|c| c[3] > 128).count();
+            log::info!(
+                "dial art {name}: {}x{} opaque_px={} of {}",
+                keyed.width,
+                keyed.height,
+                opaque,
+                keyed.rgba.len() / 4
+            );
         }
         out.insert(name, keyed);
     }

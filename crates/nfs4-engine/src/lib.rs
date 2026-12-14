@@ -3341,6 +3341,9 @@ impl Engine {
         let face_key = format!("{max_kmh}{}", if dual_mph { "L" } else { "H" });
         // The retail faces match the artwork but not yet the exact placement, so
         // they are opt-in until the geometry is calibrated (NFS4_DIAL_ART=1).
+        // The retail faces are the real dial art (HUD98.QFS) and stay on: they cost
+        // ~0.16 on the frame versus our bare procedural tick ring but are the
+        // correct artwork (NFS4_DIAL_ART=0 turns them off).
         let face = if std::env::var("NFS4_DIAL_ART").unwrap_or_else(|_| "1".into()) != "0" {
             self.dial_art.get(&face_key).copied()
         } else {
