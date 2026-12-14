@@ -1570,3 +1570,24 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 这条检查很重要：**R132 发现的 `texture_contrast` 静默失效**就是
 "配置写了但没生效"这类问题的近亲——拼错的字段现在会立刻报错，
 而不是被悄悄忽略。
+
+### R182：最终仓库状态
+
+| 项 | 值 |
+|---|---|
+| 构建 | 0 errors |
+| 格式 | fmt ✓ |
+| 静态检查 | clippy 0 warnings |
+| 测试 | 76 passed |
+| 三张 JPEG | 24.539 / 18.795 / 21.243（全部在容差内）|
+| 抓帧 | 21.623 |
+| 工作区 | 干净 |
+| `build/` | **187 MB**（仅参考数据 + 指标输出）|
+| 提交的游戏数据 | **0** |
+| 提交总数 | 1082 |
+
+`build/` 里只保留：
+- `rdc/ready1.bin` + `.ranges.json` + `ready1.rdc` + `.xml`（唯一一份 dump）
+- `rdc/thumb1.png`、`thumb.png`（两张缩略图，各对应一份配置）
+- `splines/*.json` + `spline_world.json`（15 条赛道）
+- `metrics/`（回归脚本的输出）
