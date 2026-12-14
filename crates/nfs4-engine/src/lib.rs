@@ -1050,7 +1050,13 @@ impl Engine {
             let sy = (0.5 + ndc.y * 0.5) * lh;
             let dist = clip.w.max(0.5);
             // Subtle: the lamp is ~0.18 m across, so the glow stays near it.
-            let r = (0.11 / dist * lw).clamp(1.5, 16.0);
+            // The retail glow is a soft halo several tens of pixels across when the
+            // car is close; clamping to 16 px made it invisible at native sizes.
+            let rmax: f32 = std::env::var("NFS4_TAILGLOW_MAX")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(45.0);
+            let r = (0.11 / dist * lw).clamp(1.5, rmax);
             let a = if brake { 0x58 } else { 0x24 };
             self.fill_disc(sx, sy, r, 12, (a << 24) | 0x00FF_3020, lw, lh)?;
             self.fill_disc(sx, sy, r * 0.5, 10, (a << 24) | 0x00FF_A080, lw, lh)?;
@@ -2465,16 +2471,20 @@ impl Engine {
 
         if self.menu_active() {
             self.draw_menu(lw, lh)?;
-        } else if self.show_hud {
+        } else {
+            // The plate and tail-light glow belong to the car, not the HUD, so they
+            // are drawn even when the HUD is off (uk_tunnel has no HUD but its car
+            // still shows lit lamps and the plate).
             if !self.hide_car {
-                // The plate belongs to the player's car; hide it with the mesh.
                 self.draw_plate(&vp, lw, lh)?;
                 if std::env::var("NFS4_NO_TAILGLOW").is_err() {
                     self.draw_tail_lights(&vp, lw, lh)?;
                 }
             }
-            self.draw_hud(lw, lh)?;
-            self.draw_opponent_list(lw, lh)?;
+            if self.show_hud {
+                self.draw_hud(lw, lh)?;
+                self.draw_opponent_list(lw, lh)?;
+            }
         }
 
         if let Some((x, y, w, h, pixels)) = self.pending_rect_top.take() {
