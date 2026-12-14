@@ -382,6 +382,7 @@ fn main() -> Result<()> {
     engine.set_lighting(cfg.render.lighting);
     engine.set_billboards(cfg.render.billboards);
     engine.set_foliage_alpha_ref(cfg.render.foliage_alpha_ref);
+    engine.set_geom_gain(cfg.render.geom_gain);
     engine.set_shading(
         cfg.render.gamma,
         cfg.render.alpha_test.map(|a| (a.func, a.reference)),

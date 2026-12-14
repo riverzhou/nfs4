@@ -354,6 +354,7 @@ pub struct Engine {
     billboards_enabled: bool,
     foliage_alpha_ref: f32,
     gamma: f32,
+    geom_gain: f32,
     alpha_test: Option<(u32, f32)>,
     audio: Option<std::sync::Arc<std::sync::Mutex<nfs4_audio::device::AudioState>>>,
     engine_voices: Vec<u64>,
@@ -497,6 +498,7 @@ impl Engine {
             billboards_enabled: true,
             foliage_alpha_ref: 0.35,
             gamma: 1.0,
+            geom_gain: 1.0,
             alpha_test: None,
             audio: None,
             engine_voices: Vec::new(),
@@ -3232,6 +3234,22 @@ impl Engine {
                         no_cull: true,
                     });
                 }
+            }
+        }
+        // Geometry-path lift (`render.geom_gain`): with the retail-correct gamma
+        // and ambient the opaque surfaces come out about 1.6x darker than the
+        // reference while the sky matches, so the lift belongs on the track
+        // vertices rather than on a global gamma. Off by default; see
+        // docs/VISUAL_GAPS.md R429 for the measurements.
+        let k_geom = self.geom_gain;
+        if (k_geom - 1.0).abs() > f32::EPSILON {
+            let k = k_geom;
+            for vert in mesh.vertices.iter_mut() {
+                let ch = |sh: u32| -> u32 {
+                    let c = ((vert.color >> sh) & 0xFF) as f32 * k;
+                    (c.clamp(0.0, 255.0) as u32) << sh
+                };
+                vert.color = (vert.color & 0xFF00_0000) | ch(16) | ch(8) | ch(0);
             }
         }
         self.scene = mesh;
@@ -6119,6 +6137,10 @@ impl Engine {
 
     pub fn set_gpu_fog(&mut self, on: bool) {
         self.gpu_fog = on;
+    }
+
+    pub fn set_geom_gain(&mut self, k: f32) {
+        self.geom_gain = k;
     }
 
     pub fn set_shading(&mut self, gamma: f32, alpha_test: Option<(u32, f32)>) {
