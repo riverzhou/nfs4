@@ -1371,3 +1371,36 @@ expected one of `sky`, `fog`, `hud`, ... `alpha_test` at line 5 column 3
 
 **这条对后续工作很重要**：以后任何"改了配置没效果"的情况，
 第一件事应该是看是否报了 unknown field。
+
+
+## 最终验收图与数字（第 74 轮）
+
+![验收 A/B](images/acceptance_final.png)
+
+| 口径 | 数值 | 参考 |
+|---|---|---|
+| `uk_road` | **25.964** | `docs/images/reference/uk_road.jpg` |
+| `uk_tunnel` | **18.877** | `uk_tunnel.jpg` |
+| `uk_hud` | **21.370** | `uk_hud.jpg` |
+| 抓帧同帧 | **22.66** | `build/rdc/thumb1.png`（`ready1.rdc` 缩略图）|
+
+回归守门：`bash scripts/check_reference_metrics.sh`（容差 0.005，三张全绿）。
+
+### HUD 子系统（各自对正确的参考）
+
+| 子系统 | mad | 参考 |
+|---|---|---|
+| engine_panel | **14.70** | `uk_hud` |
+| lap_strip | **21.13** | `uk_hud` |
+| minimap | 24.48 | `uk_hud` |
+| time_panel | 25.74 | `uk_hud` |
+| list_panel | 25.95 | `uk_hud` |
+| tachometer | 27.08 | `uk_hud` |
+| speedometer | 32.86 | `uk_hud` |
+| mirror | 43.04 | `uk_hud` |
+
+### 未达成声明
+
+三个目标里，③（先静态后动态）**做到了**——全程未改驾驶逻辑。
+①②（HUD 100%、渲染完全一致）**未达成**，剩余差距的结构性原因见
+`docs/VISUAL_GAPS.md` 与 `docs/HANDOVER.md`。
