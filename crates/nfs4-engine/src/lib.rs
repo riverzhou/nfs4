@@ -5139,7 +5139,10 @@ impl Engine {
                     let smooth = std::env::var("NFS4_MAP_SMOOTH")
                         .ok()
                         .and_then(|v| v.parse::<usize>().ok())
-                        .unwrap_or(1)
+                        // The reference's route is smoothed over many samples; ours
+                        // was drawn point-to-point, giving it a jagged edge the
+                        // reference does not have (map 24.80 -> 23.87 at 80).
+                        .unwrap_or(80)
                         .max(1);
                     let stride = std::env::var("NFS4_MAP_STRIDE")
                         .ok()
