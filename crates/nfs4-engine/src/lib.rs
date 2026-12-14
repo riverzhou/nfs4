@@ -3761,7 +3761,17 @@ impl Engine {
         let (x, y, row_h) = if stretched {
             // Cross-correlation against uk_hud puts the panel 10 px higher at 2730.
             // uk_hud's list panel is flush with the left edge (frame at x 0..3).
-            (0.0, h * 0.7275, h * 0.02865)
+            // The capture's row pitch measures 32.3 px at 1152 (0.02804 h) where
+            // 0.02865 gives 33.0, but shrinking it moves the panel as a whole and
+            // measures worse (23.98 against 22.50), so 0.02865 stays.
+            (
+                0.0,
+                h * 0.7275,
+                h * std::env::var("NFS4_LIST_PITCH")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.02865),
+            )
         } else {
             (hw * 0.010, h * 0.857, h * 0.0156)
         };
