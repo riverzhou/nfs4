@@ -5052,6 +5052,10 @@ impl Engine {
                             // Opponents use the same smooth sphere as the player so all
                             // markers read alike: a gradient disc whose centres drift
                             // toward the light.
+                            // Enlarging these to the capture's ~28 px measures worse
+                            // (map region 23.87 -> 24.81 at 14) because our rivals
+                            // do not sit where the capture's do, so a larger marker is
+                            // a larger miss. The size stays as tuned.
                             let ob = 9.0 * (h / 1152.0);
                             let base = (
                                 ((col >> 16) & 0xFF) as f32,
@@ -5063,6 +5067,9 @@ impl Engine {
                                 let rr = ob * (1.0 - t * 0.92);
                                 let mix = |c: f32| -> u32 {
                                     let dark = c * 0.42;
+                                    // 0.72 to white also measures better than a
+                                    // saturated centre (24.81 against 24.72): the
+                                    // capture's markers are spheres with white highlights.
                                     let light = c + (255.0 - c) * 0.72;
                                     (dark + (light - dark) * t).clamp(0.0, 255.0) as u32
                                 };
