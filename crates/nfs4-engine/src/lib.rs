@@ -791,6 +791,14 @@ impl Engine {
         } else if name.starts_with("GRS") || name.starts_with("CLA") {
             let k = envf("NFS4_GRASS_TINT", 0.78);
             [k, k * 1.077, k * 1.0, 1.0]
+        } else if name.starts_with("GRC") {
+            // Tunnel-wall stone: the sheet is a dark olive (68,83,31) where the
+            // reference's cut-and-cover reads as light grey concrete (159,167,180).
+            // Per-channel tint pulls it toward neutral grey (NFS4_GRC_R/G/B).
+            let r = envf("NFS4_GRC_R", 1.0);
+            let g = envf("NFS4_GRC_G", 1.0);
+            let b = envf("NFS4_GRC_B", 1.0);
+            [r, g, b, 1.0]
         } else if name == "RN08" || name == "RN09" {
             // Tunnel rock interior: lighter and slightly blue like the reference.
             let k = envf("NFS4_RN_TINT", 1.95);
