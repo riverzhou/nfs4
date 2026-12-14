@@ -2933,6 +2933,24 @@ impl Engine {
                 unlit: v.unlit,
             })
             .collect();
+        if std::env::var("NFS4_BILLBOARD_NEAR").is_ok() {
+            let cam = self.camera.position;
+            let fwd = glam::Vec3::new(self.camera.yaw.sin(), 0.0, self.camera.yaw.cos());
+            let (mut within, mut ahead, mut near) = (0, 0, f32::MAX);
+            for v in mesh.vertices.iter().filter(|v| v.billboard.is_some()) {
+                let d = (v.position - cam).length();
+                if d < 300.0 {
+                    within += 1;
+                    if (v.position - cam).normalize_or_zero().dot(fwd) > 0.3 {
+                        ahead += 1;
+                    }
+                    if d < near {
+                        near = d;
+                    }
+                }
+            }
+            log::info!("billboards: {within} within 300 m, {ahead} in front, nearest {near:.1} m");
+        }
         if std::env::var("NFS4_BILLBOARD_COUNT").is_ok() {
             let n = mesh
                 .vertices
