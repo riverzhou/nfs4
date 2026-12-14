@@ -1591,3 +1591,14 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 - `rdc/thumb1.png`、`thumb.png`（两张缩略图，各对应一份配置）
 - `splines/*.json` + `spline_world.json`（15 条赛道）
 - `metrics/`（回归脚本的输出）
+
+
+### R191：release 与 debug **逐像素一致**
+
+| 项 | 结果 |
+|---|---|
+| `cargo build --release` | 0 errors |
+| release vs debug 最大像素差 | **0** |
+| release 的 `uk_road` | **24.5387**（与 debug 完全相同）|
+
+即优化等级**不影响任何渲染结果**——所有指标都是在 release 下同样成立的。
