@@ -1090,6 +1090,10 @@ impl Engine {
             * (lh / 1536.0).max(0.6);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
+        // Conflicting evidence: the 4K capture prefers a dark bezel (mirror region
+        // 56.3 -> 49.3), while uk_hud prefers the light one (22.079 vs 22.200) because
+        // our reflection still differs from retail's. Keep the light bezel until the
+        // mirror content is fixed, then revisit; NFS4_MIRROR_FRAME_DARK opts in.
         let frame = std::env::var("NFS4_MIRROR_FRAME_DARK").is_ok();
         let col = if frame {
             0xFF20_2024u32
