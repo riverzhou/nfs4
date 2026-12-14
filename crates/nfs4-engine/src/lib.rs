@@ -7765,20 +7765,32 @@ fn add_road_markings(
         } else {
             0xFFFF_FFFF
         };
+        // The reference's yellow line sits 2.0 m off the centreline and measures
+        // 28 px wide at 2048, which is a 0.04 m half-width; the old 3.5 m / 0.11 m
+        // pair put ours 1.3 m too far out and 2.7x too thick.
         let right_off: f32 = std::env::var("NFS4_MARK_RIGHT")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(3.5);
+            .unwrap_or(2.0);
+        // The reference's yellow line measures ~50 px wide at 2048 where ours
+        // reached 76, so the paint half-width is a knob (NFS4_MARK_W).
+        let half: f32 = std::env::var("NFS4_MARK_W")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.04);
         quad(
             mesh,
             a + r0 * right_off,
             b + r * right_off,
             rn,
             right_color,
-            0.11,
+            half,
         );
-        let yoff = -3.5f32;
-        quad(mesh, a + r0 * yoff, b + r * yoff, rn, left_color, 0.11);
+        let yoff: f32 = std::env::var("NFS4_MARK_LEFT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(-3.5);
+        quad(mesh, a + r0 * yoff, b + r * yoff, rn, left_color, half);
         // 3 m painted / 6 m gap: uk_road's centre dashes are shorter than the
         // 4 m we used before (28.87 -> 27.87 on the frame).
         let dash = (arc[i] % 9.0) < 3.0;
