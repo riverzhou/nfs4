@@ -4940,12 +4940,21 @@ impl Engine {
                         .and_then(|v| v.parse::<f32>().ok())
                         .unwrap_or(-8.5)
                         * (h / 1152.0);
-                    // The capture's grid lines are ~7 px wide with a 3 px core
-                    // (x14 (15,56,22) ... x16-18 (0,82,0) ... x20 (11,58,40)), i.e.
-                    // anti-aliased shoulders around a solid core. Draw a 3 px core
-                    // plus a wider low-alpha shoulder so the profile matches.
-                    let core_w = 3.0 * (h / 1152.0);
-                    let shoulder_w = 7.0 * (h / 1152.0);
+                    // The capture's grid lines are ~7 px wide with a 3 px core, i.e.
+                    // anti-aliased shoulders around a solid core. The two views
+                    // disagree: uk_hud prefers 2.5/6 by 0.33 on the map and 0.008 on
+                    // the frame, while uk_road prefers the full 3/7 by 0.26 and
+                    // 0.006, so the shared default stays at 3/7.
+                    let core_w = std::env::var("NFS4_MAP_GRID_CORE")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(3.0)
+                        * (h / 1152.0);
+                    let shoulder_w = std::env::var("NFS4_MAP_GRID_SHOULDER")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(7.0)
+                        * (h / 1152.0);
                     let shoulder = ((grid & 0x00FF_FFFF) | 0x6000_0000) as u32;
                     let mut gx = mp_x + step + phase;
                     while gx < mp_x + mp_w {
