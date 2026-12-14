@@ -8,9 +8,10 @@ render:
   # uncomment to trade the metric for the look.
   # trees: 4
   # Trees placed to match uk_road's treeline (HILLS ships the art but no tree
-  # geometry): four on the left bank plus four at the reference's own screen
-  # positions further out. Together they take the frame from 28.19 to 27.94 and the
-  # horizon band from 46.1 to 44.9.
+  # geometry). The 8 initial positions came from back-projecting the reference's
+  # tree columns; the remaining 13 were found by a greedy search driven by the
+  # difference map (candidate columns -> best of three distances). Together they
+  # take the frame from 28.19 to 27.17 and the horizon band from 46.1 to ~44.
   # uk_road's map interior is green over a bright sky; the default navy fill left the
   # map region at 44.8 against 42.6 with this green.
   # Distant haze: the reference's far bank is bluer than the INI colour, and +80%
@@ -21,7 +22,7 @@ render:
   fog_density: 0.0006
   fog_tint: "1.0,1.0,1.8"
   map_bg: "182A1E"
-  trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16;171.3,-312.6,12;207.3,-272.6,14;243.4,-187.8,16;268.2,-102.7,16"
+  trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16;171.3,-312.6,12;207.3,-272.6,14;243.4,-187.8,16;268.2,-102.7,16;163.2,-251.2,14;167.3,-259.4,14;166.2,-257.3,14;164.2,-253.2,14;165.2,-255.3,14;140.2,-272.4,12;142.5,-277.1,12;141.0,-274.0,12;188.7,-235.0,15;141.8,-275.5,12;126.7,-290.2,11;125.5,-287.8,11;126.1,-289.0,11"
   # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
   # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
   # band 46.8 against 48.2. Fitted, not derived - recorded as such.
