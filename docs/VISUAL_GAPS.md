@@ -3970,3 +3970,37 @@ if (v3 != 100) { if (v3 <= 100) v11 = v3*v11/100; else v11 += (255-v11)*(v3-100)
 
 **建议后续**：找到零售 gamma 的实际来源（可能是驱动层默认或显示器校准值），
 再把 ambient/gamma 两个补偿量一起换成真实值。
+
+## R426：找不到零售 gamma 的**离线**来源，但找到了**在线**取证方法
+
+已确认的边界：
+
+| 途径 | 结果 |
+|---|---|
+| `nfs4.ini` | 只有 `ThrashDriver=vulkan` |
+| `TR.INI` | `[light]/[fog]/[sun]/[strip]` 均无 gamma |
+| 反编译派发表 | `sub_54DF20` 把状态 `0x2E` 映射到内部 id 21248，**不含数值** |
+| `vulkana.dll` 字符串表 | 只有状态**名字** `GAMMA_CORRECTION`（状态 46），无数值 |
+| 零售抓帧 `race.rdc` / `race.xml` | 不含 gamma（着色器状态未记录该值）|
+
+**但字符串表里有关键设施**：
+
+```
+[DIAG][STATE %u #%u/%u] %s = %u (0x%X)
+[DIAG]   ← 日志通道名，vulkan.ini 里可开
+```
+
+即 **vulkana 自带的诊断日志会打印每一次状态设置，包括状态 46 的值**。
+
+### 下一步（需要能跑零售真机时执行，5 分钟）
+
+1. 在零售目录的 `vulkan.ini` 里开启 `[DIAG]`；
+2. 启动游戏进入赛道（Celtic Ruins）；
+3. 在 `thrash_vulkan.log` 里搜 `STATE 46`：
+
+```
+grep "STATE 46" thrash_vulkan.log | head
+```
+
+拿到的那个数字就是**零售 gamma 的真实值**，比现在拟合的 0.68 有依据。
+拿到后应同时复核 `ambient`（`AmbientRGB` 已是 100，但我们的 0.75 是等效补偿）。
