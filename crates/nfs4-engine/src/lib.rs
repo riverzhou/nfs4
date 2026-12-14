@@ -3684,18 +3684,23 @@ impl Engine {
             // "+M:SS.ss" form is kept behind NFS4_LIST_GAPS for experiments.
             let early = self.race.time < 5.0 || std::env::var("NFS4_LIST_GAPS").is_err();
             let text = if row.player || early {
-                "------------------".to_string()
+                // The capture's dashes are twelve 2-4 px marks spanning x 145..226
+                // at 2048 (81 px total) - far shorter than our eighteen.
+                "------------".to_string()
             } else {
                 let gap = (leader - row.progress).max(0.0) / 42.0;
                 format!("+{}:{:05.2}", (gap / 60.0) as u32, gap % 60.0)
             };
-            let tw = self.text_width(&text, scale);
+            let dash_scale = scale * 0.48;
+            let tw = self.text_width(&text, dash_scale);
             self.draw_text_bottom(
                 &text,
-                x + panel_w - tw - 8.0,
+                x + panel_w - tw - w * 0.0195,
                 ty,
-                scale,
-                if row.player { 0xFFFF_FFFF } else { 0xFFFF_3030 },
+                dash_scale,
+                // The capture's dashes read (202,12,11), a far darker red than
+                // the old (255,48,48).
+                if row.player { 0xFFFF_FFFF } else { 0xFFCA_0C0B },
             )?;
         }
         self.thrash.state.depth_test = true;
