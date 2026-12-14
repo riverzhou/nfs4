@@ -3083,7 +3083,8 @@ impl Engine {
         // Native 16:9 capture: 266x161 at (0,988) of 2048x1152.
         let stretched = std::env::var("NFS4_HUD_43").is_ok();
         let (x, y, row_h) = if stretched {
-            (hw * 0.010, h * 0.727, h * 0.027)
+            // Cross-correlation against uk_hud puts the panel 10 px higher at 2730.
+            (hw * 0.010, h * 0.7205, h * 0.027)
         } else {
             (hw * 0.010, h * 0.857, h * 0.0156)
         };
