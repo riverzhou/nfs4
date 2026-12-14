@@ -1498,10 +1498,10 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.056** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **23.986** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.694** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
-| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.079** |
+| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.072** |
 
 对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
 
@@ -1618,10 +1618,10 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 
 | 口径 | 之前 | **现在** | 改善 |
 |---|---|---|---|
-| `uk_road` | 24.539 | **24.056** | −0.483 |
+| `uk_road` | 24.539 | **23.986** | −0.483 |
 | `uk_tunnel` | 18.795 | **18.694** | −0.101 |
-| `uk_hud` | 21.243 | **20.950** | −0.293 |
-| 抓帧 | 21.623 | **21.079** | −0.544 |
+| `uk_hud` | 21.243 | **20.854** | −0.293 |
+| 抓帧 | 21.623 | **21.072** | −0.544 |
 | **合计** | | | **−1.42** |
 
 这 1.42 全部来自**把机位的粗扫（20 m / 8° 步进）换成细扫
