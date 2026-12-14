@@ -3972,7 +3972,7 @@ impl Engine {
                     cy,
                     r * 0.98,
                     20,
-                    ((plate.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x001D_1F34,
+                    ((plate.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x001D_1F44,
                     self.logical_rect.2,
                     self.logical_rect.3,
                 )?;
@@ -4021,7 +4021,7 @@ impl Engine {
                     // 0.24 against 27.41 at full), which means our tick positions are
                     // offset from retail's: bright ticks amplify that, so the art stays
                     // faint until the angular alignment is solved.
-                    .unwrap_or(0x3DFF_FFFF),
+                    .unwrap_or(0x8CFF_FFFF),
                 {
                     // The HUD98 face art is warmer than the reference's dials
                     // (ours 47,43,50 against 43,37,53); this tint is measured, and
@@ -5206,7 +5206,7 @@ impl Engine {
                 .and_then(|v| v.parse::<f32>().ok())
                 // uk_hud's numerals are 37 px tall; 0.34 gives that size and lands
                 // them on the reference's rings (0.24 was visibly too small).
-                .unwrap_or(0.34);
+                .unwrap_or(0.22);
         if procedural_dials {
             // Dial art is display-ready like the rest of the HUD; A/B via
             // NFS4_DIAL_GAMMA (default: the HUD panel gamma).

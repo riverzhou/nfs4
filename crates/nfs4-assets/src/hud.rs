@@ -85,8 +85,18 @@ pub fn load_dial_art(
                         }
                         let dx = (x as f32 + 0.5) - cx;
                         let dy = (y as f32 + 0.5) - cy;
+                        let i = ((y * w + x) * 4) as usize;
                         if (dx * dx + dy * dy).sqrt() > 29.5 {
-                            let i = ((y * w + x) * 4) as usize;
+                            keyed.rgba[i + 3] = 0;
+                            continue;
+                        }
+                        // Key the dark face away too: only the bright ticks, numerals
+                        // and red zone survive, so the face colour comes from our own
+                        // plate instead of being double-darkened by the art.
+                        let lum = 0.299 * keyed.rgba[i] as f32
+                            + 0.587 * keyed.rgba[i + 1] as f32
+                            + 0.114 * keyed.rgba[i + 2] as f32;
+                        if lum < 60.0 {
                             keyed.rgba[i + 3] = 0;
                         }
                     }
