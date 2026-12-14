@@ -19,6 +19,8 @@ render:
   cull_distance: 600.0
   live_mirror: true
 debug:
+  # 52 degrees vertical (62 was the default): the reference is a tighter lens, and the
+  # sweep gives 29.06 at 52 against 29.48 at 62.
   # Eye height 1.2 m above the road (coordinate descent: 30.44 against 31.01 at 1.6 m).
   # Shifted 1.5 m off the centreline: the reference view sits in a lane, not on the
   # centre (30.13 against 30.76).
@@ -34,4 +36,4 @@ debug:
   hide_opponents: true
   race_time_s: 25.29
   best_lap_s: 93.84
-  static_cam: [71.41, -4.48, -336.22, 2.0309, -0.02, 62.0]
+  static_cam: [71.41, -4.48, -336.22, 2.0309, -0.02, 52]
