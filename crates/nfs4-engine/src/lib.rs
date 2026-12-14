@@ -3407,7 +3407,8 @@ impl Engine {
         let start_deg = std::env::var("NFS4_DIAL_START")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            .unwrap_or(135.0);
+            // Blob centroids of uk_hud's numerals fit a 130 degree start.
+            .unwrap_or(if dual_mph { 130.0 } else { 135.0 });
         let start = start_deg.to_radians();
         // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
         let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
