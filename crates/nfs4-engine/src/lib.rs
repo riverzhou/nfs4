@@ -5431,11 +5431,24 @@ impl Engine {
                     .and_then(|v| v.parse::<f32>().ok())
                     .unwrap_or(-12.0)
                     * k;
+                let ldx: f32 = std::env::var("NFS4_LAP_LABEL_DX")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.0)
+                    * k;
+                let ldy: f32 = std::env::var("NFS4_LAP_LABEL_DY")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.0)
+                    * k;
                 bold_texts.push((
                     "LAP".to_string(),
-                    lx + 21.0 * k,
-                    ly + 44.0 * k + dy,
-                    ts * 3.13,
+                    lx + 21.0 * k + ldx,
+                    ly + 44.0 * k + dy + ldy,
+                    ts * std::env::var("NFS4_LAP_TS")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(3.13),
                     0xFF09_43B4,
                 ));
                 // The capture enlarges the current lap: "1" is 36 px tall (x 134..159)
