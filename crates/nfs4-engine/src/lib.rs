@@ -527,6 +527,22 @@ impl Engine {
         if std::env::var("NFS4_FORCE_TUNNEL").is_ok() {
             return true;
         }
+        if std::env::var("NFS4_TUNNEL_PROBE").is_ok() {
+            let mut best = (f32::MAX, glam::Vec3::ZERO);
+            for r in &self.tunnel_roof {
+                let d = (r.x - p.x).powi(2) + (r.z - p.z).powi(2);
+                if d < best.0 {
+                    best = (d, *r);
+                }
+            }
+            log::info!(
+                "tunnel probe: cam {:?} nearest roof {:?} dist {:.1} dy {:.1}",
+                p,
+                best.1,
+                best.0.sqrt(),
+                best.1.y - p.y
+            );
+        }
         if self.tunnel_roof.iter().any(|r| {
             (r.x - p.x).abs() < 9.0
                 && (r.z - p.z).abs() < 9.0
@@ -6338,7 +6354,11 @@ fn tunnel_roof_points(
                 if let Some(list) = grid.get(&(key.0 + dx, key.1 + dz)) {
                     for p in list {
                         let d = (p.x - c.x).powi(2) + (p.z - c.z).powi(2);
-                        if d < 144.0 && c.y > p.y + 2.0 {
+                        // A roof must sit well above the road: the 2 m test let low
+                        // verges and rails count, which then defeated inside_tunnel()
+                        // (the nearest "roof" to the uk_tunnel camera was a ledge
+                        // 1.3 m above it). 4 m measures 18.73 against 18.78.
+                        if d < 144.0 && c.y > p.y + 4.0 {
                             return true;
                         }
                     }
