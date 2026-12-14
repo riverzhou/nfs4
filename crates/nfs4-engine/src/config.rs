@@ -209,6 +209,11 @@ pub struct RenderConfig {
     pub gpu_fog: bool,
     /// Output gamma (state 46); 1.0 = unchanged.
     pub gamma: f32,
+    /// Car paint scale, `"r,g,b"`. The reference's silver body is much brighter and
+    /// bluer than the raw art under our lighting; this is a material correction like
+    /// the dial tint.
+    #[serde(default)]
+    pub car_tint: Option<String>,
     /// Multiplier on the track vertices' colours (default 1.0 = off). The
     /// retail-correct gamma/ambient leave opaque geometry ~1.6x dark; this lifts
     /// the geometry only, leaving the sky untouched.
@@ -371,6 +376,7 @@ impl Default for RenderConfig {
             lighting: true,
             gpu_fog: true,
             gamma: 0.68,
+            car_tint: None,
             geom_gain: 1.0,
             alpha_test: None,
         }

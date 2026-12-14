@@ -2316,7 +2316,26 @@ impl Engine {
                         for c in &mut shade {
                             *c *= ground;
                         }
-                        let base = crate::scene::modulate_shade(v.color, shade);
+                        let base = {
+                            let c = crate::scene::modulate_shade(v.color, shade);
+                            // NFS4_CAR_TINT="r,g,b": the reference's silver paint is
+                            // brighter and much bluer than the raw art under our sky.
+                            let t: [f32; 3] = std::env::var("NFS4_CAR_TINT")
+                                .ok()
+                                .and_then(|v| {
+                                    let q: Vec<f32> = v
+                                        .split(',')
+                                        .filter_map(|x| x.trim().parse().ok())
+                                        .collect();
+                                    (q.len() == 3).then(|| [q[0], q[1], q[2]])
+                                })
+                                .unwrap_or([1.0, 1.0, 1.0]);
+                            let ch = |sh: u32, k: f32| -> u32 {
+                                let x = ((c >> sh) & 0xFF) as f32 * k;
+                                (x.clamp(0.0, 255.0) as u32) << sh
+                            };
+                            (c & 0xFF00_0000) | ch(16, t[0]) | ch(8, t[1]) | ch(0, t[2])
+                        };
                         let view = (self.camera.position
                             - (model * v.position.extend(1.0)).truncate())
                         .normalize_or_zero();
