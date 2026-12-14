@@ -960,7 +960,6 @@ impl Engine {
 
     /// Live rear-view mirror: re-render the track into the HUD RearView rect
     /// with a camera behind the car (single pass, mid-frame viewport switch).
-
     fn draw_live_mirror(&mut self) -> Result<()> {
         let Some((ox, oy, lw, lh)) = Some(self.logical_rect).filter(|r| r.2 > 0.0) else {
             return Ok(());
