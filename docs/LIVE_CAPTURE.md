@@ -222,3 +222,31 @@ build/tools/RenderDoc_1.47_64/renderdoccmd.exe convert \
 - 要么该处的**城堡/山体几何我们没画出来**（被 600 m 裁剪或本就缺失）。
 
 这也是 S2 出口区域（差 58.8）一直上不去的根因：参考里的“出口城堡”在我们场景里没有。
+
+## 3. 抓帧分析（第 385 轮）
+
+`build/rdc/race.rdc` + `race.xml`（2 MB，已导出 XML）在本轮被重新读取。
+
+**缩略图确认**：`thumb.png` 就是参考所用的同一位置——短隧道出口、左侧城堡群、两侧树木、
+左侧木栏、黄线在左白线在右、HUD 完整（LAP 1/2、TIME 0:36.82、1:53.84、POSITION 8/8）。
+即：**参考 = Celtic Ruins = HILLS** 再次得到独立确认。
+
+**抓帧统计**（新增 `tools/research/rdc_draws.py`）：
+
+| 项 | 值 |
+|---|---|
+| Draw call | **569** |
+| `vkCmdBindDescriptorSets` | 569（每次 draw 前绑定自己的 set）|
+| 创建的 image | **79**：64×64 ×42、32×32 ×21、128×128 ×6、256×256 ×3、16×16 ×2、8×8 ×1、1×1 ×1，外加 3 个 3840×2160 帧缓冲 |
+| `vkCmdPushConstants` | 39（60 字节，含变换）|
+
+**结论**：零售是**逐张贴图**（不是图集），且在内存里只驻留约 72 张——与我们的模型一致。
+
+**卡点**：XML 导出**不含 `vkUpdateDescriptorSets`**（0 个），也没有内联 buffer 数据，
+因此"descriptor set → 贴图"的映射无法从现有导出里恢复，也就没法直接指认"画树的那次 draw 用了哪张贴图"。
+
+**下一步（二选一）**：
+1. 用 RenderDoc GUI 打开 `race.rdc`，在 Mesh Viewer 里数一下隧道出口那片树对应哪个 draw，
+   记下它的纹理名/尺寸；
+2. 重新导出一次，带上 buffer 数据（`renderdoccmd convert -f race.rdc -o race.xml -c xml` 的更多选项），
+   我把 push constant 里的 view-projection 解出来，直接对拍机位。
