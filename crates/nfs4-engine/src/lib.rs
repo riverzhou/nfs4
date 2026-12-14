@@ -7699,7 +7699,18 @@ fn add_road_markings(
         } else {
             0xFFFF_FFFF
         };
-        quad(mesh, a + r0 * 3.5, b + r * 3.5, rn, right_color, 0.11);
+        let right_off: f32 = std::env::var("NFS4_MARK_RIGHT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3.5);
+        quad(
+            mesh,
+            a + r0 * right_off,
+            b + r * right_off,
+            rn,
+            right_color,
+            0.11,
+        );
         let yoff = -3.5f32;
         quad(mesh, a + r0 * yoff, b + r * yoff, rn, left_color, 0.11);
         // 3 m painted / 6 m gap: uk_road's centre dashes are shorter than the
