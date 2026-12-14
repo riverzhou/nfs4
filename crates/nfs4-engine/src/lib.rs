@@ -5069,6 +5069,27 @@ impl Engine {
         let only_parts: Vec<usize> = std::env::var("NFS4_CAR_ONLY_PARTS")
             .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
             .unwrap_or_default();
+        if std::env::var("NFS4_CAR_PARTS_DUMP").is_ok() {
+            for (pi, part) in car.fce.parts.iter().enumerate() {
+                let first = part.first_triangle as usize;
+                let count = part.triangle_count as usize;
+                let mut mn = glam::Vec3::splat(f32::MAX);
+                let mut mx = glam::Vec3::splat(f32::MIN);
+                let mut flags = std::collections::BTreeMap::new();
+                for t in car.fce.triangles.iter().skip(first).take(count) {
+                    *flags.entry(t.flags & 3).or_insert(0usize) += 1;
+                    for vi in t.v {
+                        let p = glam::Vec3::from_array(car.fce.vertices[vi as usize]);
+                        mn = mn.min(p);
+                        mx = mx.max(p);
+                    }
+                }
+                log::info!(
+                    "car part {pi:2}: {count:4} tris  bbox x {:.2}..{:.2} y {:.2}..{:.2} z {:.2}..{:.2}  flags&3 {flags:?}",
+                    mn.x, mx.x, mn.y, mx.y, mn.z, mx.z
+                );
+            }
+        }
         let part_filter = std::env::var("NFS4_CAR_PART")
             .ok()
             .and_then(|v| v.parse::<usize>().ok());
