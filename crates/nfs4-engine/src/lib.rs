@@ -3842,11 +3842,11 @@ impl Engine {
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
                     .map(|a| ((a.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x00FF_FFFF)
-                    // Alpha solved from the reference: its disc reads (46,37,54) over a
-                    // scene of (90,95,110) with a (14,1,27) plate, i.e. ~0.62. The
-                    // metric prefers 0.30 because our backdrop is brighter than the
-                    // reference's, but the sampled colour is the honest target.
-                    .unwrap_or(0x9EFF_FFFF),
+                    // A sweep against the capture puts the best face alpha near 0.24
+                    // (dials 23.21 at 0.22-0.26, 24.02 at the previous 0.62, 25.50
+                    // with no face at all); our backdrop is brighter than retail's,
+                    // so the sampled 0.62 over-blends the plate.
+                    .unwrap_or(0x3DFF_FFFF),
                 {
                     // The HUD98 face art is warmer than the reference's dials
                     // (ours 47,43,50 against 43,37,53); this tint is measured, and
