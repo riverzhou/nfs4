@@ -35,8 +35,9 @@ debug:
   # The capture and uk_hud list the same eight racers in this order with these
   # colours (sampled from the capture's rows); matching the content is what lets
   # the row text be the capture's size instead of a third of it.
-  list_rows: ["Ace:4466DD", "Scream:D8DEE6", "Wild 1:E5BE0C", "Sleepy:E5BF0D",
-              "Bully:4188E0", "Gotcha:CFD6DF", "Bogey:FF4040", "River:FFFFFF"]
+  # Colours sampled row by row from the capture (mean of each row's glyph pixels).
+  list_rows: ["Ace:D1DBDD", "Scream:EBC30C", "Wild 1:EDC60D", "Sleepy:428AE5",
+              "Bully:3C3C4A", "Gotcha:CFD6DF", "Bogey:EA0E06", "River:D2D9DC"]
   start_s: 690.0
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
