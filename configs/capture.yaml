@@ -17,7 +17,7 @@ render:
   # Same gap as hud_start: this configuration never carried a grass gain, and the
   # capture's hillside is much brighter than ours. GR 1.8 is best at this gamma
   # with 2.0 and 2.3 turning back up.
-  tex_gain_map: "GR=1.8,1.8,1.8"
+  tex_gain_map: "GR=1.45,1.45,1.45"
   # Scene gamma. The other three configurations are best at 0.68, but the
   # capture is brighter than all of them: 0.72 takes it from 22.206 to 21.926 at
   # 2048, with 0.74 close and 0.76 already worse. Gamma is configuration-specific.
