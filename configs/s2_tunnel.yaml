@@ -64,4 +64,4 @@ debug:
   hide_opponents: false
   rival_spacing: 12.0
   skip_countdown: true
-  static_cam: [-1605.73, 6.32, -214.11, -2.8573, -0.140, 62.0]
+  static_cam: [-1605.73, 6.32, -214.11, -2.8800, -0.140, 62.0]
