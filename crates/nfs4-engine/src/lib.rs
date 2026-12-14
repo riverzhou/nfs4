@@ -1691,6 +1691,12 @@ impl Engine {
         let ox = ((w as f32 - lw) * 0.5) as u32;
         let oy = ((h as f32 - lh) * 0.5) as u32;
         self.logical_offset = (ox, oy);
+        if std::env::var("NFS4_LOG_CANVAS").is_ok() {
+            log::info!(
+                "canvas frame {w}x{h} logical {lw}x{lh} offset ({ox},{oy}) wide {}",
+                self.widescreen
+            );
+        }
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
         self.logical_rect = (ox, oy, lw, lh);
         let aspect = lw / lh.max(1.0);
