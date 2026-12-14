@@ -2536,6 +2536,24 @@ impl Engine {
                     }
                     keyed = px;
                     &keyed
+                } else if std::env::var("NFS4_TEX_GAIN").is_ok()
+                    && std::env::var("NFS4_TEX_GAIN_PREFIXES")
+                        .unwrap_or_else(|_| "WEL".to_string())
+                        .split(',')
+                        .any(|p| img.name.starts_with(p.trim()))
+                {
+                    let k: f32 = std::env::var("NFS4_TEX_GAIN")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(1.15);
+                    let mut px = img.rgba.clone();
+                    for chunk in px.chunks_mut(4) {
+                        for c in chunk.iter_mut().take(3) {
+                            *c = ((*c as f32) * k).clamp(0.0, 255.0) as u8;
+                        }
+                    }
+                    keyed = px;
+                    &keyed
                 } else if std::env::var("NFS4_TEX_CONTRAST").is_ok()
                     && contrast_prefixes
                         .iter()

@@ -2,6 +2,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art.
+  road_gain: 1.2
   # uk_road's frame has the castle behind this strip; the dark ticket panel matches
   # that silhouette better than the open sky (40.3 vs 144.3 in that region).
   tickets_panel: true

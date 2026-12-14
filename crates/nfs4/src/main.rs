@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if let Some(g) = cfg.render.road_gain {
+        unsafe { std::env::set_var("NFS4_TEX_GAIN", format!("{g}")) };
+    }
     if cfg.render.tickets_panel == Some(true) {
         unsafe { std::env::set_var("NFS4_TICKETS_PANEL", "1") };
     }

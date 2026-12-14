@@ -113,6 +113,11 @@ pub struct RenderConfig {
     /// been earned, so this defaults to off.
     #[serde(default)]
     pub tickets_panel: Option<bool>,
+    /// Brightness gain applied to the road (WEL*) textures at upload. The
+    /// reference's asphalt is about 12 levels brighter than ours in uk_road, but
+    /// the tunnel and HUD shots prefer the raw art.
+    #[serde(default)]
+    pub road_gain: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -290,6 +295,7 @@ impl Default for RenderConfig {
             hud_list_scale: None,
             mirror_fov: None,
             tickets_panel: None,
+            road_gain: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,
