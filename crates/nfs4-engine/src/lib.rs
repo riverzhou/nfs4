@@ -7800,7 +7800,16 @@ fn add_road_markings(
                 if off.abs() > limit {
                     continue;
                 }
-                quad(mesh, a + r0 * off, b + r * off, rn, 0xFFFF_FFFF, 0.09);
+                // The reference's centre dash measures 16 px wide at row 700 where
+                // ours reached 26, so its half-width follows the same knob.
+                quad(
+                    mesh,
+                    a + r0 * off,
+                    b + r * off,
+                    rn,
+                    0xFFFF_FFFF,
+                    half * 1.35,
+                );
             }
         }
     }
