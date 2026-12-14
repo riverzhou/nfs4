@@ -1,3 +1,8 @@
+# DEPRECATED - use configs/capture.yaml instead.
+# This file predates capture.yaml and its clock (0:36.82) belongs to the older
+# thumb.png; the tuned same-frame comparison against build/rdc/thumb1.png now
+# lives in capture.yaml, which the acceptance script does not read either but
+# which is the pose this session calibrated. Kept only because older notes cite it.
 # HUD comparison at the RenderDoc capture's resolution (2048x1152, 16:9).
 # The scene differs (different track position); compare HUD regions only:
 #   map/LAP, TIME, engine, position list, dials.
