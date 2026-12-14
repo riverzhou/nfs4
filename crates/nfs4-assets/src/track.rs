@@ -537,7 +537,12 @@ fn flush_batches(
             .unwrap_or("");
         let decal = (name.starts_with("ZR") && !name.eq_ignore_ascii_case("ZR01"))
             || name.starts_with("HZ");
-        let alpha_test = is_foliage(name) || name.starts_with("STR");
+        // Cut-out props (lamp posts, fences, signs, flags) carry a binary alpha
+        // channel; without the test they render as opaque black slabs.
+        let alpha_test = is_foliage(name)
+            || ["STR", "LMP", "FNC", "SGN", "FLG", "PLT", "BAN"]
+                .iter()
+                .any(|p| name.starts_with(p));
         if indices.is_empty() {
             continue;
         }
