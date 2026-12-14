@@ -981,3 +981,22 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
    数量为 **0**；448 个跟踪文件中最大的是 `docs/images` 下的验收图（≤2.2 MB）。
 3. **渲染确定性**：同一配置连跑三次像素差 0.000（R337 验证），
    因此上述指标可逐位复现。
+
+## 回归检查（`scripts/check_reference_metrics.sh`）
+
+三个配置的验收指标已固化为脚本，任何改动导致漂移都会被拦下：
+
+```bash
+scripts/check_reference_metrics.sh        # 默认容差 0.05
+scripts/check_reference_metrics.sh 0.2    # 放宽
+```
+
+当前输出：
+
+```
+s1_road    expected 27.17  got 27.169 ok
+s2_tunnel  expected 18.31  got 18.310 ok
+hud_start  expected 22.47  got 22.470 ok
+```
+
+改动验收相关代码后应先跑它，再看是否需要同步更新本文件的数字。
