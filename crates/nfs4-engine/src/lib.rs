@@ -4688,16 +4688,30 @@ impl Engine {
                             let (wp, _, _) = sp.sample(r.s);
                             let (rx, ry) = project(wp);
                             let col = r.tint;
-                            // The capture shows ~30 px shaded balls, not 5 px dots.
+                            // Opponents use the same smooth sphere as the player so all
+                            // markers read alike: a gradient disc whose centres drift
+                            // toward the light.
                             let ob = 9.0 * (h / 1152.0);
-                            for (rr, cc) in [
-                                (ob, 0xFF1A_1C20u32),
-                                (ob * 0.82, col),
-                                (ob * 0.45, 0xFFF0_EEF0),
-                            ] {
+                            let base = (
+                                ((col >> 16) & 0xFF) as f32,
+                                ((col >> 8) & 0xFF) as f32,
+                                (col & 0xFF) as f32,
+                            );
+                            for i in 0..10 {
+                                let t = i as f32 / 9.0;
+                                let rr = ob * (1.0 - t * 0.92);
+                                let mix = |c: f32| -> u32 {
+                                    let dark = c * 0.42;
+                                    let light = c + (255.0 - c) * 0.72;
+                                    (dark + (light - dark) * t).clamp(0.0, 255.0) as u32
+                                };
+                                let cc = 0xFF00_0000
+                                    | (mix(base.0) << 16)
+                                    | (mix(base.1) << 8)
+                                    | mix(base.2);
                                 let _ = self.thrash.draw_quad(
-                                    rx - rr,
-                                    ry - rr,
+                                    rx - ob * 0.30 * t - rr,
+                                    ry - ob * 0.34 * t - rr,
                                     rr * 2.0,
                                     rr * 2.0,
                                     [0.0; 4],
@@ -4758,9 +4772,9 @@ impl Engine {
                                     (a + (b - a) * k).clamp(0.0, 255.0) as u32
                                 };
                                 let col = 0xFF00_0000
-                                    | (shade(58.0, 208.0) << 16)
-                                    | (shade(60.0, 210.0) << 8)
-                                    | shade(66.0, 216.0);
+                                    | (shade(58.0, 160.0) << 16)
+                                    | (shade(60.0, 162.0) << 8)
+                                    | shade(66.0, 168.0);
                                 disc(
                                     &mut self.thrash,
                                     cx - r_ball * 0.34 * k,
@@ -5534,7 +5548,9 @@ impl Engine {
                 mesh,
                 name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
                 laps: 0,
-                s: arc0 + self.rival_spacing * (i as f32 + 1.0),
+                // The capture's opponents sit behind the player on the minimap, so
+                // they are placed back along the arc rather than ahead of it.
+                s: arc0 - self.rival_spacing * (i as f32 + 1.0),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
