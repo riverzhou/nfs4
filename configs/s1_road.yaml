@@ -4,6 +4,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The mirror's field of view is per view: this one measures best at 80 degrees
+  # (mirror 39.18 -> 38.26, frame 23.9545 -> 23.9166), where hud_start wants 170.
+  mirror_fov: 80.0
   # HUD sprites are soft-edged; dropping their faint pixels measures better on
   # this view (uk_road wants 0.35, uk_hud wants it off).
   hud_alpha_test: 0.35
