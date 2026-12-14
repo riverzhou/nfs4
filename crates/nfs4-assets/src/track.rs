@@ -893,6 +893,12 @@ fn emit_polygon(
     let card_w =
         ((corners[0][0] - corners[2][0]).powi(2) + (corners[0][2] - corners[2][2]).powi(2)).sqrt();
     let card_h = (corners[2][1] - corners[0][1]).abs();
+    if std::env::var("NFS4_FOLIAGE_STATS").is_ok() && is_foliage(tex_name) {
+        log::info!(
+            "foliage card {tex_name} quad {quad} w {card_w:.1} h {card_h:.1} billboard {}",
+            quad && card_w <= 14.0 && card_h <= 18.0
+        );
+    }
     let billboard = if quad && is_foliage(tex_name) && card_w <= 14.0 && card_h <= 18.0 {
         let n = 4usize;
         let center = corners[..n].iter().fold([0.0f32; 3], |mut a, p| {
