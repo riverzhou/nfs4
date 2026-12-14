@@ -52,8 +52,9 @@ debug:
   # colours (sampled from the capture's rows); matching the content is what lets
   # the row text be the capture's size instead of a third of it.
   # Colours sampled row by row from the capture (mean of each row's glyph pixels).
-  list_rows: ["Ace:D1DBDD", "Scream:EBC30C", "Wild 1:EDC60D", "Sleepy:428AE5",
-              "Bully:3C3C4A", "Gotcha:CFD6DF", "Bogey:EA0E06", "River:D2D9DC"]
+  # Order and colours read off uk_hud row by row: leader first, player last.
+  list_rows: ["Ace:D1DBDD", "Wild 1:EDC60D", "Bogey:EA0E06", "Sleepy:428AE5",
+              "Bully:3C3C4A", "Scream:EBC30C", "Gotcha:CFD6DF", "River:D2D9DC"]
   start_s: 690.0
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing

@@ -4029,8 +4029,21 @@ impl Engine {
             scale * k8,
             0xFFFF_FFFF,
         )?;
+        if std::env::var("NFS4_LIST_DEBUG").is_ok() {
+            log::info!(
+                "list rows={} row_h={row_h:.1} y={y:.1} panel_h={panel_h:.1} bottom={:.1}",
+                rows.len(),
+                y + panel_h
+            );
+        }
         for (i, row) in rows.iter().enumerate() {
-            let ty = y + row_h * (i as f32 + 1.93);
+            // The first row sits 1.93 row heights below the panel top; uk_hud's rows
+            // measure about a third of a row higher than that (892 vs 896 here).
+            let row0: f32 = std::env::var("NFS4_LIST_ROW0")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.84);
+            let ty = y + row_h * (i as f32 + row0);
             self.draw_text_bottom(
                 &row.name,
                 x + 12.0,

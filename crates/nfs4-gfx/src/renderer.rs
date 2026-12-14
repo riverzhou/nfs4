@@ -33,7 +33,10 @@ const MSAA_SAMPLES: vk::SampleCountFlags = vk::SampleCountFlags::TYPE_4;
 
 static ANISOTROPY_ENABLED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
-const MAX_DRAWS_PER_FRAME: u64 = 4096;
+// The HUD alone issues a draw per label, tick and glyph run, and the scene over a
+// thousand batches; 4096 was exhausted and later draws - the bottom half of the
+// position list among them - were silently dropped every frame.
+const MAX_DRAWS_PER_FRAME: u32 = 16384;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TextureId(pub u32);
@@ -437,17 +440,17 @@ impl Renderer {
         let pool_sizes = [
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::SAMPLED_IMAGE)
-                .descriptor_count(4096),
+                .descriptor_count(MAX_DRAWS_PER_FRAME),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::SAMPLER)
-                .descriptor_count(4096),
+                .descriptor_count(MAX_DRAWS_PER_FRAME),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
-                .descriptor_count(4096),
+                .descriptor_count(MAX_DRAWS_PER_FRAME),
         ];
         let pool_info = vk::DescriptorPoolCreateInfo::default()
             .pool_sizes(&pool_sizes)
-            .max_sets(4096)
+            .max_sets(MAX_DRAWS_PER_FRAME)
             .flags(vk::DescriptorPoolCreateFlags::FREE_DESCRIPTOR_SET);
         let descriptor_pool = device.create_descriptor_pool(&pool_info, None)?;
 
@@ -488,7 +491,7 @@ impl Renderer {
             &instance,
             &device,
             physical,
-            uniform_stride * MAX_DRAWS_PER_FRAME,
+            uniform_stride * MAX_DRAWS_PER_FRAME as u64,
             vk::BufferUsageFlags::UNIFORM_BUFFER,
             &mem_props,
         )?;
