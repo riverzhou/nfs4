@@ -1,0 +1,42 @@
+{
+  "source": "ready1.bin",
+  "dump_bytes": 178159616,
+  "ranges": 170,
+  "values": {
+    "ambient_red": 100,
+    "ambient_green": 100,
+    "ambient_blue": 100,
+    "fog_color_argb": "0x009696C8",
+    "fog_density": 30,
+    "fog_horizon": 0.75,
+    "fog_regions": 4,
+    "screen_width": 3840,
+    "screen_height": 2160,
+    "hud_scale_x": 4.5,
+    "hud_scale_y": 4.5,
+    "hud_text_scale": 27.0,
+    "hud_scale_106": 27.0,
+    "hud_scale_30": 72.0,
+    "light_theta": 0.77,
+    "light_rho": 0.15
+  },
+  "missing": [],
+  "notes": {
+    "ambient_red": "sub_432230 ambient multiply; HILLS INI says 100",
+    "ambient_green": "sub_432230",
+    "ambient_blue": "sub_432230",
+    "fog_color_argb": "sub_4C70A0 [fog] fogColor",
+    "fog_density": "sub_4C70A0 [fog] fogDensity (0..100)",
+    "fog_horizon": "sub_4C70A0 [fog] fogHorizon (0..1)",
+    "fog_regions": "sub_4C70A0 [fog] fogNumRegions",
+    "screen_width": "sub_4CE720 HUD scaling input (w)",
+    "screen_height": "sub_4CE720 HUD scaling input (h)",
+    "hud_scale_x": "sub_4CE720 = w * 0.0015625 (w/640)",
+    "hud_scale_y": "sub_4CE720 = h * 0.00208333 (h/480)",
+    "hud_text_scale": "sub_4CE720 = h * 0.0125 (h/80)",
+    "hud_scale_106": "sub_4CE720 = w * 0.009375",
+    "hud_scale_30": "sub_4CE720 = h * 0.0333333 (h/30)",
+    "light_theta": "sub_4C70A0 [light] lightTheta",
+    "light_rho": "sub_4C70A0 [light] lightRho"
+  }
+}
