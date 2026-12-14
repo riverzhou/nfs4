@@ -5563,7 +5563,10 @@ impl Engine {
                     "1".to_string(),
                     lx + 131.0 * k,
                     ly + 52.0 * k + dy,
-                    ts * 5.3,
+                    ts * std::env::var("NFS4_LAP_ONE_TS")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(4.8),
                     0xFFD2_D9DC,
                 ));
                 // The slash and the total are drawn separately: our font's advance
