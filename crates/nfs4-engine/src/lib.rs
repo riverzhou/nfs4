@@ -4368,7 +4368,16 @@ impl Engine {
             // Blob centroids of uk_hud's numerals fit a 130 degree start; with the
             // capture's own ring sizing in place the speedometer prefers 120
             // (31.94 -> 31.57).
-            .unwrap_or(if dual_mph { 120.0 } else { 135.0 });
+            .unwrap_or(if dual_mph {
+                120.0
+            } else {
+                std::env::var("NFS4_DIAL_TSTART")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    // The tacho's numerals fit the same 110 degree start the
+                    // speedometer prefers; its region goes 24.826 -> 24.672.
+                    .unwrap_or(110.0)
+            });
         let start = start_deg.to_radians();
         // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
         let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
@@ -4377,7 +4386,14 @@ impl Engine {
             // 264 beats 252 on every reference that shows the speedometer (uk_road
             // 25.964 -> 25.953, uk_hud 21.370 -> 21.355) and matches the capture's
             // wider numeral spread.
-            .unwrap_or(if dual_mph { 264.0 } else { 270.0 });
+            .unwrap_or(if dual_mph {
+                264.0
+            } else {
+                std::env::var("NFS4_DIAL_TSWEEP")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(300.0)
+            });
         let sweep = sweep_deg.to_radians();
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
         // With the retail face drawn, the ticks/numbers are baked in for the tacho;
