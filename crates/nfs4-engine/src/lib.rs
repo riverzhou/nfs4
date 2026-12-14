@@ -4920,7 +4920,14 @@ impl Engine {
                     .unwrap_or(self.hud_time_dx);
                 // The retail capture's TIME panel is 175 px tall at 1152, ours 185;
                 // scaling the height by 0.946 aligns the bottom border.
-                (x + dx * w, y, ww, hh * 0.997)
+                // Border audit against the capture: left edge matches exactly, the
+                // right edge sat 2 px wide, so the width is trimmed by the same
+                // proportion (NFS4_TIME_WSCALE for A/B).
+                let wscale = std::env::var("NFS4_TIME_WSCALE")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.99);
+                (x + dx * w, y, ww * wscale, hh * 0.997)
             });
         if let Some((tx, ty, tw, th)) = time_rect {
             // Own panel: the HUD sprite is a low-res baked sample.

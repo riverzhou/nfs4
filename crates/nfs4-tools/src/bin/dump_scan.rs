@@ -268,6 +268,131 @@ fn main() {
             }
             eprintln!("{shown} frames");
         }
+        "view-matrix" => {
+            // 4x4 view matrices: orthonormal 3x3 with the translation near the road.
+            let spline = PathBuf::from(&argv[2]);
+            let mut max_dist = 20.0f32;
+            let mut i = 3;
+            while i + 1 < argv.len() {
+                match argv[i].as_str() {
+                    "--max-dist" => max_dist = argv[i + 1].parse().unwrap(),
+                    other => panic!("unknown flag {other}"),
+                }
+                i += 2;
+            }
+            let points = parse_spline(&spline);
+            let grid = Grid::new(&points, 16.0);
+            let mut shown = 0usize;
+            for r in &regions {
+                let v = floats_of(&blob, r);
+                for i in 0..v.len().saturating_sub(15) {
+                    let m = &v[i..i + 16];
+                    if !m.iter().all(|f| f.is_finite()) {
+                        continue;
+                    }
+                    // accept both row-major and column-major layouts
+                    for major in [0usize, 1usize] {
+                        let at = |row: usize, col: usize| {
+                            if major == 0 {
+                                m[row * 4 + col]
+                            } else {
+                                m[col * 4 + row]
+                            }
+                        };
+                        let t = [at(0, 3), at(1, 3), at(2, 3)];
+                        if grid.nearest(t[0], t[2], max_dist).is_none() {
+                            continue;
+                        }
+                        let col = |c: usize| [at(0, c), at(1, c), at(2, c)];
+                        let (c0, c1, c2) = (col(0), col(1), col(2));
+                        let norm = |q: [f32; 3]| (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]).sqrt();
+                        let dot =
+                            |p: [f32; 3], q: [f32; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+                        let unit = |q: [f32; 3]| (0.95..1.05).contains(&norm(q));
+                        if unit(c0)
+                            && unit(c1)
+                            && unit(c2)
+                            && dot(c0, c1).abs() < 0.06
+                            && dot(c0, c2).abs() < 0.06
+                            && dot(c1, c2).abs() < 0.06
+                        {
+                            println!(
+                                "0x{:08X} {} t=({:9.2},{:8.2},{:9.2}) c0=({:+.3},{:+.3},{:+.3})",
+                                r.start + (i as u64) * 4,
+                                if major == 0 { "row" } else { "col" },
+                                t[0],
+                                t[1],
+                                t[2],
+                                c0[0],
+                                c0[1],
+                                c0[2]
+                            );
+                            shown += 1;
+                            break;
+                        }
+                    }
+                    if shown > 80 {
+                        return;
+                    }
+                }
+            }
+            eprintln!("{shown} view matrices");
+        }
+        "cam-yaw" => {
+            // Position on the road followed within a few floats by a yaw in
+            // [-pi,pi], a pitch in [-1.6,1.6] and a field of view in degrees.
+            let spline = PathBuf::from(&argv[2]);
+            let mut max_dist = 6.0f32;
+            let mut window = 8usize;
+            let mut i = 3;
+            while i + 1 < argv.len() {
+                match argv[i].as_str() {
+                    "--max-dist" => max_dist = argv[i + 1].parse().unwrap(),
+                    "--window" => window = argv[i + 1].parse().unwrap(),
+                    other => panic!("unknown flag {other}"),
+                }
+                i += 2;
+            }
+            let points = parse_spline(&spline);
+            let grid = Grid::new(&points, 8.0);
+            let mut shown = 0usize;
+            for r in &regions {
+                let v = floats_of(&blob, r);
+                for i in 0..v.len().saturating_sub(window + 3) {
+                    let (x, y, z) = (v[i], v[i + 1], v[i + 2]);
+                    if !(x.is_finite() && y.is_finite() && z.is_finite()) {
+                        continue;
+                    }
+                    if x.abs() < 30.0 && z.abs() < 30.0 {
+                        continue;
+                    }
+                    if grid.nearest(x, z, max_dist).is_none() {
+                        continue;
+                    }
+                    let look = &v[i + 3..i + 3 + window];
+                    let yawish = look.iter().any(|f| f.is_finite() && f.abs() <= 3.15);
+                    let pitchish = look.iter().any(|f| f.is_finite() && f.abs() <= 1.6);
+                    let fovish = look
+                        .iter()
+                        .any(|f| f.is_finite() && (30.0..110.0).contains(f));
+                    if yawish && pitchish && fovish {
+                        print!(
+                            "0x{:08X} pos ({x:9.2},{y:8.2},{z:9.2}) next:",
+                            r.start + (i as u64) * 4
+                        );
+                        for f in look {
+                            print!(" {f:.3}");
+                        }
+                        println!();
+                        shown += 1;
+                        if shown > 40 {
+                            return;
+                        }
+                    }
+                }
+            }
+            eprintln!("{shown} candidates");
+        }
         other => panic!("unknown subcommand {other}"),
     }
 }
