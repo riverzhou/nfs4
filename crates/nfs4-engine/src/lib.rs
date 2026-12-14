@@ -3139,7 +3139,7 @@ impl Engine {
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         self.thrash
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xE010_1828, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA010_1828, [1.0; 4])?;
         // cyan frame like the retail list
         let frame = 0xFF60_D0D0u32;
         self.thrash
@@ -3172,17 +3172,19 @@ impl Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1.0);
+        // uk_hud's list rows are ~1.5x the capture-derived text size (cap height
+        // ~26 px at 2730 against 19 px at 2048).
         let scale = (h * 0.000329 * list_k).max(0.2)
             * std::env::var("NFS4_LIST_TS")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(1.0);
+                .unwrap_or(1.5);
         self.draw_text_bottom(
             "POSITION",
             x + 8.0,
             y + row_h * 1.12,
-            scale * 1.05,
-            0xFF40_80FF,
+            scale * 1.15,
+            0xFFFF_FFFF,
         )?;
         let pos = format!("{position_now}/{}", rows.len());
         let pw = self.text_width(&pos, scale * 1.35);

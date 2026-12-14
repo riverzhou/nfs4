@@ -101,6 +101,10 @@ pub struct RenderConfig {
     /// so this is per config; default 1.0.
     #[serde(default)]
     pub hud_gamma: Option<f32>,
+    /// Extra scale for the position-list text (the uk_* references' rows are
+    /// larger than the capture-derived size).
+    #[serde(default)]
+    pub hud_list_scale: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -275,6 +279,7 @@ impl Default for RenderConfig {
             sky_precompensate: None,
             texture_contrast: None,
             hud_gamma: None,
+            hud_list_scale: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,
