@@ -3823,19 +3823,21 @@ impl Engine {
                     .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
                 self.thrash.draw_quad(
                     mp_x,
-                    mp_y + mp_h - 2.0,
+                    mp_y + mp_h - (w / 640.0).max(3.0),
                     mp_w,
-                    2.0,
+                    (w / 640.0).max(3.0),
                     [0.0; 4],
                     frame,
                     [1.0; 4],
                 )?;
+                // The reference's map frame measures 4-5 px at 2730 wide (w/640).
+                let fw = (w / 640.0).max(3.0);
                 self.thrash
-                    .draw_quad(mp_x, mp_y, 2.0, mp_h, [0.0; 4], frame, [1.0; 4])?;
+                    .draw_quad(mp_x, mp_y, fw, mp_h, [0.0; 4], frame, [1.0; 4])?;
                 self.thrash.draw_quad(
-                    mp_x + mp_w - 2.0,
+                    mp_x + mp_w - fw,
                     mp_y,
-                    2.0,
+                    fw,
                     mp_h,
                     [0.0; 4],
                     frame,
