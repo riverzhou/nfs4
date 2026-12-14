@@ -3397,6 +3397,15 @@ impl Engine {
                             .fold((f32::MAX, 0.0f32), |a, b| if b.0 < a.0 { b } else { a })
                             .1
                     });
+                if std::env::var("NFS4_TREES_DEBUG").is_ok() {
+                    let grid =
+                        terrain_y.get(&((tx / 4.0).floor() as i32, (tz / 4.0).floor() as i32));
+                    log::info!(
+                        "tree at ({tx:.1},{tz:.1}) h{h} ground {ground:.2} grid {}",
+                        grid.map(|v| format!("{v:.2}"))
+                            .unwrap_or_else(|| "miss".into())
+                    );
+                }
                 let p = glam::Vec3::new(tx, ground, tz);
                 let entry = by_tex.entry(tex_name).or_default();
                 let base = entry.0.len() as u32;
