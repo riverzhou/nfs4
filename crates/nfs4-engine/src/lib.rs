@@ -4797,7 +4797,14 @@ impl Engine {
                             .draw_quad(mp_x, gy, mp_w, core_w, [0.0; 4], grid, [1.0; 4])?;
                         gy += step_y;
                     }
-                    let frame = 0xFF86_D8D8u32;
+                    // The sprite's baked outline reads (134,216,216) where the
+                    // capture measures (61,177,164) on the LAP strip and similar on
+                    // the map frame.
+                    let frame = std::env::var("NFS4_MAP_FRAME")
+                        .ok()
+                        .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                        .map(|c| 0xFF00_0000 | c)
+                        .unwrap_or(0xFF3D_B1A4);
                     // LAP strip: the capture has the header band (9,3,31) from y 0 to
                     // 38 with the panel's cyan outline on top, and the label drawn at
                     // x 24..77 / y 8..44 (which overlaps the band's lower edge).
