@@ -253,12 +253,21 @@ impl Lighting {
         }
         if self.tunnel {
             let n = normal.normalize_or_zero();
+            // Measured against uk_tunnel: the reference's roof reads (120,120,122)
+            // where ours reached (62,73,85), and its walls (35,36,66) against our
+            // (52,60,81), so the soffit needs lifting and the walls lowering.
+            let env = |k: &str, d: f32| -> f32 {
+                std::env::var(k)
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(d)
+            };
             let prof = if n.y < -0.3 {
-                0.75 // soffit / ceiling underside
+                env("NFS4_TUN_SOFFIT", 0.75)
             } else if n.y.abs() < 0.4 {
-                2.2 // side walls
+                env("NFS4_TUN_WALL", 2.2)
             } else {
-                2.4 // road / ground
+                env("NFS4_TUN_FLOOR", 2.4)
             };
             for o in out.iter_mut() {
                 *o = (*o * prof).min(3.0);
