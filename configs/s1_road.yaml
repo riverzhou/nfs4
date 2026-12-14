@@ -2,6 +2,10 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
+  # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
+  # band 46.8 against 48.2. Fitted, not derived - recorded as such.
+  fog_density: 0.0006
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
   cloud_alpha: 0.0
