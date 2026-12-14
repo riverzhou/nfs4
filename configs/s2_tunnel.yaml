@@ -18,11 +18,13 @@ render:
   sun_scale: 0.4
   live_mirror: true
 debug:
+  # uk_tunnel frames the player car (white, "RIVER") with two rivals further up the
+  # road; 6 m ahead reproduces that composition (20.07 -> 19.95).
   # VRoad node 576 (forward): chosen with a tunnel-frame constraint (dark ceiling
   # band over a bright exit) so the shot matches uk_tunnel's interior framing.
   # Rock tunnel mouth on HILLS (VRoad node 660, forward): found by a full-track
   # camera scan scored against uk_tunnel (see tools/research/scan_all.py).
-  start_s: 1387.1
+  start_s: 2665.2
   hide_opponents: false
   rival_spacing: 12.0
   skip_countdown: true
