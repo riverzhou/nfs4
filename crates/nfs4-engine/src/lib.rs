@@ -1155,7 +1155,8 @@ impl Engine {
             pw,
             ph,
             [0.0; 4],
-            0xFF10_1010,
+            // uk_hud's plate is a light backplate with dark lettering.
+            0xFFE2_E2E6,
             [1.0; 4],
         )?;
         let name = if self.player_name.is_empty() {
@@ -1171,7 +1172,7 @@ impl Engine {
         }
         let tw = self.text_width(name, scale);
         let th = self.text_height(scale);
-        self.draw_text_bottom(name, sx - tw * 0.5, sy + th * 0.35, scale, 0xFFE8_E8E8)?;
+        self.draw_text_bottom(name, sx - tw * 0.5, sy + th * 0.35, scale, 0xFF14_1418)?;
         self.thrash.state.depth_test = true;
         Ok(())
     }
@@ -2331,28 +2332,6 @@ impl Engine {
                         self.thrash
                             .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
                     }
-                }
-                // Soft glow behind each lamp; the HUD re-enables blending itself.
-                for sx in [-1.0f32, 1.0] {
-                    let cx = cx0 + sx * half_w * 0.60;
-                    let mut glow = Vec::with_capacity(4);
-                    for (lx, ly) in [
-                        (cx - 0.34, y - 0.18),
-                        (cx + 0.34, y - 0.18),
-                        (cx + 0.34, y + 0.18),
-                        (cx - 0.34, y + 0.18),
-                    ] {
-                        let clip = vp * model * glam::Vec4::new(lx, ly, rear + 0.05, 1.0);
-                        glow.push(Rvx::from_clip(clip, lw, lh, 0x34FF_3010, 0.5, 0.5));
-                    }
-                    let first = self.thrash.upload_vertices(&glow);
-                    self.thrash.state.depth_test = true;
-                    self.thrash
-                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
-                    self.thrash
-                        .draw_indices(first, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
-                    self.thrash
-                        .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
                 }
                 self.thrash.state.depth_test = true;
             }
