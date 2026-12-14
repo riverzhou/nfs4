@@ -657,3 +657,22 @@ HILLS 的 TRE*/TRB*/TRF*/BRD* 多边形数量为 **0**（贴图存在但没有�
 
 仓库卫生：`.git` 379 MB → **57 MB**（重写历史，移除构建产物与旧截图版本），
 工作区 14 GB → 8.5 GB。
+
+### 第 354 轮：最终验收快照
+
+| 参考 | 960×540 | 原生 2730×1536 | 差异图 |
+|---|---|---|---|
+| `uk_road` | **29.0** | **28.93** | `docs/images/triptych_s1.png` |
+| `uk_tunnel` | **18.6** | **18.76** | `docs/images/triptych_s2.png` |
+| `uk_hud` | **23.1** | **22.92** | `docs/images/triptych_hud.png` |
+
+本轮复核 S1 的 `tickets_panel` 开关（重定位后是否仍需要）：
+
+| 设置 | 原生 |
+|---|---|
+| **true（保持）** | **28.93** |
+| false | 29.74 |
+
+（参考画面顶部有城堡轮廓，深色票据面板是更接近的填充。）
+
+质量门：`clippy 0 warning`、`76 tests`、`selftest PASS`、`verify_platform.sh exit 0`。
