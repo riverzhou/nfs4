@@ -299,8 +299,23 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             );
         }
         for obj in &block.objects {
-            if std::env::var("NFS4_OBJ_STATS").is_ok() {
-                log::info!("object kind {} polys {}", obj.kind, obj.polygons.len());
+            if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
+                let tex: Vec<&str> = obj
+                    .polygons
+                    .iter()
+                    .map(|p| {
+                        texture_names
+                            .get((p.texture / 8) as usize)
+                            .map(String::as_str)
+                            .unwrap_or("?")
+                    })
+                    .collect();
+                log::info!(
+                    "KIND1 pos {:?} polys {} tex {:?}",
+                    obj.position,
+                    obj.polygons.len(),
+                    &tex[..tex.len().min(6)]
+                );
             }
             // Static props only for now; animated/special carry extra prefixes
             // and are still parsed so the block walk stays in sync.
@@ -361,7 +376,34 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         // A single merged batch would average to the origin and then be culled
         // as "far away", which is why roadside trees/bushes never appeared.
         for obj in &track.global_objects {
-            if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
+            if std::env::var("NFS4_OBJ_KINDS").is_ok() && obj.kind == 1 {
+                let tex: Vec<&str> = obj
+                    .polygons
+                    .iter()
+                    .map(|p| {
+                        texture_names
+                            .get((p.texture / 8) as usize)
+                            .map(String::as_str)
+                            .unwrap_or("?")
+                    })
+                    .collect();
+                log::info!(
+                    "KIND1 pos {:?} polys {} tex {:?}",
+                    obj.position,
+                    obj.polygons.len(),
+                    &tex[..tex.len().min(8)]
+                );
+            }
+            // Kind 1 carries the distant horizon sheets (HZ09): enabling it adds
+            // the far mountain the references show, but its shading does not match
+            // yet and it costs 0.30 on uk_road, so it stays off
+            // (NFS4_HORIZON_OBJ=1 to experiment).
+            if (obj.kind == 1 && std::env::var("NFS4_HORIZON_OBJ").is_ok())
+                || obj.kind == 2
+                || obj.kind == 3
+                || obj.kind == 4
+                || obj.kind == 6
+            {
                 objects += 1;
                 let mut obj_buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
                 for poly in &obj.polygons {
