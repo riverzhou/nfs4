@@ -1,0 +1,177 @@
+string at 0x005969AE
+  xref from sub_48C330 @ 0x0048C330
+string at 0x005969AE
+  xref from sub_48C330 @ 0x0048C330
+string at 0x005969AE
+  xref from sub_48C330 @ 0x0048C330
+string at 0x00596DF5
+
+----- sub_48C330 @ 0x0048C330 -----
+int __usercall sub_48C330@<eax>(int a1@<eax>)
+{
+  BOOL v1; // eax
+  int v2; // eax
+  int v3; // eax
+  char *v4; // edx
+  int result; // eax
+  int *v7; // [esp+4h] [ebp-4h]
+  int *v8; // [esp+4h] [ebp-4h]
+  int *v9; // [esp+4h] [ebp-4h]
+  int *v10; // [esp+4h] [ebp-4h]
+  int *v11; // [esp+4h] [ebp-4h]
+  int *v12; // [esp+4h] [ebp-4h]
+  int *v13; // [esp+4h] [ebp-4h]
+  int *v14; // [esp+4h] [ebp-4h]
+  int *v15; // [esp+4h] [ebp-4h]
+  int *v16; // [esp+4h] [ebp-4h]
+  int *v17; // [esp+4h] [ebp-4h]
+
+  v7 = sub_47EE80(a1, a2: (int)aFullscrimage);
+  if ( v7 != nullptr )
+    *((_BYTE *)v7 + 8) &= ~0x80u;
+  v8 = sub_47EE80(a1, a2: (int)aSplitscrimage);
+  if ( v8 != nullptr )
+    *((_BYTE *)v8 + 8) |= 0x80u;
+  v9 = sub_47EE80(a1, a2: (int)aPlayer1selecte);
+  if ( v9 != nullptr )
+    *((_BYTE *)v9 + 8) |= 0x80u;
+  v10 = sub_47EE80(a1, a2: (int)aPlayer2selecte);
+  if ( v10 != nullptr )
+    *((_BYTE *)v10 + 8) |= 0x80u;
+  v11 = sub_47EE80(a1, a2: (int)aPlayer1dim);
+  if ( v11 != nullptr )
+    *((_BYTE *)v11 + 8) |= 0x80u;
+  v12 = sub_47EE80(a1, a2: (int)aPlayer2dim);
+  if ( v12 != nullptr )
+    *((_BYTE *)v12 + 8) |= 0x80u;
+  v1 = dword_728B1C == 2 || dword_728B1C == 4;
+  dword_728C24[0] = v1;
+  dword_728C28 = dword_728B1C == 1;
+  dword_728C2C = dword_728B1C == 3;
+  dword_728C30 = dword_728B1C == 5;
+  v2 = dword_728B20;
+  if ( dword_728B20 != 1 )
+    v2 = 0;
+  dword_728C44 = v2;
+  dword_728C40 = dword_728B20 == 2;
+  dword_728C48 = dword_728B20 == 3;
+  dword_728C5C = dword_728B38 == 1;
+  dword_728C54 = dword_728B38 == 2;
+  dword_728C58 = dword_728B38 == 3;
+  if ( dword_728CC8 != 0 )
+  {
+    dword_728C74 = dword_728B34 != 0;
+    dword_728C6C = 0;
+  }
+  else
+  {
+    dword_728C6C = dword_728B34 != 0;
+    dword_728C74 = 0;
+  }
+  v13 = sub_47EE80(a1, a2: (int)aTimeimage);
+  if ( v13 != nullptr && dword_728B14 == 1 )
+    *((_WORD *)v13 + 6) = 321;
+  dword_728C84 = dword_728B28 == 0;
+  v14 = sub_47EE80(a1, a2: (int)aLapsimage);
+  if ( v14 != nullptr && dword_728B14 == 1 )
+  {
+    *((_WORD *)v14 + 6) = 276;
+    *((_WORD *)v14 + 7) = 138;
+  }
+  if ( dword_728CC8 != 0 )
+  {
+    dword_728C9C = 0;
+    dword_728C7C = 0;
+    dword_728CA0 = dword_728B30 == 1;
+  }
+  else
+  {
+    dword_728CA0 = 0;
+    dword_728C7C = dword_728B2C == 0;
+    dword_728C9C = dword_728B2C == 1;
+  }
+  dword_728C90 = dword_728B28 == 1;
+  v15 = sub_47EE80(a1, a2: (int)aMpfsimage);
+  if ( v15 != nullptr && dword_728B14 == 1 )
+  {
+    *((_WORD *)v15 + 6) = 276;
+    *((_WORD *)v15 + 7) = 138;
+  }
+  dword_728C8C = dword_728B24;
+  dword_728CAC = dword_7C4BF4 == 3 && dword_728CC8 == 0;
+  if ( dword_728C8C == 0 )
+  {
+    v16 = sub_47EE80(a1, a2: (int)aRadrimage);
+    if ( v16 != nullptr )
+      *((_WORD *)v16 + 7) = 140;
+  }
+  if ( dword_7C4BF4 == 3 )
+  {
+    if ( dword_728CC8 != 0 )
+    {
+      dword_728CB8 = 1;
+      dword_728CB4 = 0;
+      v3 = a1;
+      v4 = aTikcimage;
+    }
+    else
+    {
+      dword_728CB8 = 0;
+      dword_728CB4 = 1;
+      v3 = a1;
+      v4 = aTikrimage;
+    }
+    v17 = sub_47EE80(a1: v3, a2: (int)v4);
+    if ( v17 != nullptr && dword_728B38 == 0 )
+      *((_WORD *)v17 + 7) = 138;
+  }
+  else
+  {
+    dword_728CB4 = 0;
+    dword_728CB8 = 0;
+  }
+  result = dword_728B18;
+  if ( dword_728B18 == 0 )
+  {
+    dword_728C30 = 0;
+    dword_728C28 = 0;
+    dword_728C2C = 0;
+    dword_728C44 = 0;
+    dword_728C40 = 0;
+    dword_728C48 = 0;
+    dword_728C5C = 0;
+    dword_728C54 = 0;
+    dword_728C58 = 0;
+    dword_728C6C = 0;
+    dword_728C74 = 0;
+    dword_728C7C = 0;
+    dword_728C84 = 0;
+    dword_728C90 = 0;
+    dword_728C9C = 0;
+    dword_728CA0 = 0;
+    dword_728CAC = 0;
+    dword_728CB4 = 0;
+    dword_728CB8 = 0;
+    dword_728C24[0] = 0;
+  }
+  dword_728C38 = 0;
+  dword_728C3C = 0;
+  dword_728C4C = 0;
+  dword_728C50 = 0;
+  dword_728C68 = 0;
+  dword_728C60 = 0;
+  dword_728C64 = 0;
+  dword_728C70 = 0;
+  dword_728C78 = 0;
+  dword_728C80 = 0;
+  dword_728C88 = 0;
+  dword_728C94 = 0;
+  dword_728C98 = 0;
+  dword_728CA4 = 0;
+  dword_728CA8 = 0;
+  dword_728CB0 = 0;
+  dword_728CBC = 0;
+  dword_728CC0 = 0;
+  dword_728C34 = 0;
+  return result;
+}

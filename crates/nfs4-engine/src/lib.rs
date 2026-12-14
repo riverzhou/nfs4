@@ -2859,6 +2859,30 @@ impl Engine {
 
         let roof_points = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
         self.spline = Some(Spline::from_vroad(&assets.vroad));
+        if std::env::var("NFS4_SPLINE_BOUNDS").is_ok() {
+            let sp = self.spline.as_ref().unwrap();
+            let (mut mn, mut mx) = (glam::Vec3::splat(f32::MAX), glam::Vec3::splat(f32::MIN));
+            for (p, _, _) in &sp.pts {
+                mn = mn.min(*p);
+                mx = mx.max(*p);
+            }
+            log::info!(
+                "spline bounds min {:?} max {:?} total {:.1}",
+                mn,
+                mx,
+                sp.total()
+            );
+            let mut text = String::from("[");
+            for (i, (p, _, _)) in sp.pts.iter().enumerate() {
+                if i > 0 {
+                    text.push(',');
+                }
+                text.push_str(&format!("[{:.3},{:.3},{:.3}]", p.x, p.y, p.z));
+            }
+            text.push(']');
+            let _ = std::fs::write("build/spline_world.json", text);
+            log::info!("wrote build/spline_world.json ({} points)", sp.pts.len());
+        }
         self.vroad_pts = assets
             .vroad
             .iter()
@@ -3033,6 +3057,12 @@ impl Engine {
         }
         self.track_texture_names = assets.texture_names.clone();
         self.tunnel_roof = tunnel_roof_points(&mesh, &assets.texture_names, &assets.vroad);
+        if std::env::var("NFS4_TUNNEL_ROOFS").is_ok() {
+            log::info!("tunnel roofs: {} points", self.tunnel_roof.len());
+            for p in self.tunnel_roof.iter().take(12) {
+                log::info!("  roof at {:?}", p);
+            }
+        }
         self.tunnel_lights = tunnel_light_positions(&assets.vroad, &self.tunnel_roof);
         log::info!("tunnel lights: {}", self.tunnel_lights.len());
         {
