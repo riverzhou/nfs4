@@ -101,3 +101,68 @@ cargo test --workspace                 # 73 tests
 
 表盘刻线图案、隧道壁材质与长度、石墙、树木分布、车在隧道视图中的可见性。
 **目标未完成**，`goal-98120034` 保持 active。
+
+
+---
+
+## 交接：HUD/抓帧专项（R22 后）
+
+### 当前数字
+
+| 口径 | 数值 | 命令 |
+|---|---|---|
+| JPEG 验收 S1/S2/HUD | 26.179 / 18.099 / 21.112 | `bash scripts/check_reference_metrics.sh` |
+| 抓帧一致（`capture.yaml`）| **24.02** | 见下 |
+| HUD 子系统 | 16.07 – 32.53（见 `REFERENCE_ACCEPTANCE.md`）| `python tools/research/hud_audit.py` |
+
+抓帧一致性的复现命令：
+
+```bash
+./target/debug/nfs4.exe --config configs/capture.yaml     --width 2048 --height 1152 --frames 2 --screenshot build/cap.png
+python -c "from PIL import Image; import numpy as np;   a=np.asarray(Image.open('build/rdc/thumb1.png').convert('RGB'),dtype=float);   b=np.asarray(Image.open('build/cap.png').convert('RGB'),dtype=float);   print(np.abs(a-b).mean())"
+```
+
+### 本专项新增的配置项（全部 YAML）
+
+| 选项 | 作用 |
+|---|---|
+| `render.map_bg_alpha` | 地图填充透明度（抓帧用 0，JPEG 用 255）|
+| `render.sky_2` / `sky_top` | 天空色带（**自动补 alpha**）|
+| `render.tree_scale` | 植被尺寸（0.85）|
+| `render.uv_scale` | 地面平铺（4.0）|
+| `render.tex_gain_map` | 按材质族调色（GR/TRE/TRB）|
+
+### 三条必须知道的坑
+
+1. **颜色环境变量少了 alpha 就是隐形**：`NFS4_SKY_*` 过去全是无效的，
+   因为 `"A2A6CC"` 解析成 `0x00A2A6CC`（alpha=0）。现在 `hexenv` 与 `SKY_TOP`
+   都会自动补 `0xFF`。**新增任何颜色开关都必须这样做**。
+2. **YAML 覆盖同名环境变量**：`main.rs` 会把 16 个 YAML 项写入环境变量，
+   用环境变量扫这些参数会得到"无效"的假结论。
+3. **判定必须用验收分辨率**：`car_dist` 在 1365 宽下最优 16，在 2730 下最优 8。
+
+### 已证明无效的方向（别再重复）
+
+| 方向 | 证据 |
+|---|---|
+| 程序化表盘刻线 | 越画越差（贴图角分布不同）|
+| 表盘 UV 取青色半面 | 指标更好但视觉错误（指标陷阱）|
+| 均匀路面提亮 / Blinn-Phong 镜面 | 都更差，抓帧的高光是**环境反射** |
+| 随机撒树 | 26.79 → 33.71 |
+| 单图拟合天空 | 三张参考剖面互相矛盾 |
+| 内存里找视图矩阵 | NFS4 **CPU 变换，没有视图矩阵** |
+
+### 下一步优先级
+
+1. **抓帧机位**：所有自动方法收敛到 ±37 m，景物对不上。
+   可能的硬约束：从 dump 里读**玩家车的世界坐标**（`camera-frame` 目前找到的是
+   赛道对象/AI 路点，朝向指向上方）。若能定位到玩家坐标，机位就唯一确定了。
+2. **路面环境反射**：需要一张天空 cube/2D 反射贴图，替代解析高光。
+3. **表盘**：测准零售刻线的角分布（对高分表盘做霍夫变换），再程序化重画。
+4. **植被/城堡**：等机位确定后再谈。
+
+### 仓库状态
+
+- `build/rdc/`：只保留 `ready1.bin` + `ready1.rdc` + 两张缩略图（179 MB）
+- 其余旧的 dump/抓帧已删除
+- `docs/ALIGNMENT_SOURCES.md`、`VISUAL_GAPS.md`、`HUD_ALIGNMENT.md` 记录了全部证据
