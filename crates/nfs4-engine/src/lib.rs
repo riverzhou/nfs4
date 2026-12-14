@@ -2652,6 +2652,34 @@ impl Engine {
                     }
                     keyed = px;
                     &keyed
+                } else if let Some(kg) = std::env::var("NFS4_TEX_GAIN_MAP").ok().and_then(|spec| {
+                    // "PREFIX=r,g,b;PREFIX2=1.2" - one slot per material family,
+                    // so several families can be corrected at once (the single
+                    // NFS4_TEX_GAIN slot can only serve one).
+                    spec.split(';').find_map(|item| {
+                        let (prefix, value) = item.split_once('=')?;
+                        if !img.name.starts_with(prefix.trim()) {
+                            return None;
+                        }
+                        let p: Vec<f32> = value
+                            .split(',')
+                            .filter_map(|x| x.trim().parse().ok())
+                            .collect();
+                        match p.len() {
+                            1 => Some([p[0], p[0], p[0]]),
+                            3 => Some([p[0], p[1], p[2]]),
+                            _ => None,
+                        }
+                    })
+                }) {
+                    let mut px = img.rgba.clone();
+                    for chunk in px.chunks_mut(4) {
+                        for (i, c) in chunk.iter_mut().take(3).enumerate() {
+                            *c = ((*c as f32) * kg[i]).clamp(0.0, 255.0) as u8;
+                        }
+                    }
+                    keyed = px;
+                    &keyed
                 } else if std::env::var("NFS4_TEX_GAIN").is_ok()
                     && std::env::var("NFS4_TEX_GAIN_PREFIXES")
                         .unwrap_or_else(|_| "WEL".to_string())
