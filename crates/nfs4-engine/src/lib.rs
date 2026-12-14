@@ -3005,6 +3005,41 @@ impl Engine {
         // silhouettes the reference has but the FRD does not: trees and the wooden
         // fence. The y comes from the nearest road sample so the base sits on the
         // ground.
+        // 4 m grid of the tallest ground vertex, so placed billboards can sit on
+        // the banks instead of on the road plane.
+        let terrain_y: std::collections::HashMap<(i32, i32), f32> = {
+            let mut terrain: std::collections::HashMap<(i32, i32), f32> =
+                std::collections::HashMap::new();
+            for b in &mesh.batches {
+                let name = b
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| assets.texture_names.get(i))
+                    .map(String::as_str)
+                    .unwrap_or("");
+                if !(name.starts_with("GR")
+                    || name.starts_with("WEL")
+                    || name.starts_with("STR")
+                    || name.starts_with("RCS"))
+                {
+                    continue;
+                }
+                for &vi in b.indices.iter().step_by(7) {
+                    if let Some(v) = mesh.vertices.get(vi as usize) {
+                        let k = (
+                            (v.position.x / 4.0).floor() as i32,
+                            (v.position.z / 4.0).floor() as i32,
+                        );
+                        let e = terrain.entry(k).or_insert(f32::MIN);
+                        if v.position.y > *e {
+                            *e = v.position.y;
+                        }
+                    }
+                }
+            }
+            terrain
+        };
         if let Ok(spec) = std::env::var("NFS4_TREES_AT") {
             let mut by_tex: std::collections::HashMap<
                 String,
@@ -3023,15 +3058,22 @@ impl Engine {
                     continue;
                 }
                 let (tx, tz, h) = (parts[0], parts[1], parts[2]);
-                let ground = assets
-                    .vroad
-                    .iter()
-                    .map(|v| {
-                        let p = glam::Vec3::from_array(v.ref_pt);
-                        ((p.x - tx).powi(2) + (p.z - tz).powi(2), p.y)
-                    })
-                    .fold((f32::MAX, 0.0f32), |a, b| if b.0 < a.0 { b } else { a })
-                    .1;
+                // Ground height: the terrain grid if it covers this spot (that side
+                // of the road is a raised bank), otherwise the nearest road sample.
+                let ground = terrain_y
+                    .get(&((tx / 4.0).floor() as i32, (tz / 4.0).floor() as i32))
+                    .copied()
+                    .unwrap_or_else(|| {
+                        assets
+                            .vroad
+                            .iter()
+                            .map(|v| {
+                                let p = glam::Vec3::from_array(v.ref_pt);
+                                ((p.x - tx).powi(2) + (p.z - tz).powi(2), p.y)
+                            })
+                            .fold((f32::MAX, 0.0f32), |a, b| if b.0 < a.0 { b } else { a })
+                            .1
+                    });
                 let p = glam::Vec3::new(tx, ground, tz);
                 let entry = by_tex.entry(tex_name).or_default();
                 let base = entry.0.len() as u32;
