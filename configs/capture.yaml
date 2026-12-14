@@ -11,6 +11,10 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Same gap as hud_start: this configuration never carried a grass gain, and the
+  # capture's hillside is much brighter than ours. GR 1.6 gains 0.47 at 2048
+  # (22.74 -> 22.27), with 1.4 and 1.8 either side and 2.2 turning back up.
+  tex_gain_map: "GR=1.6,1.6,1.6"
   # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
   gamma: 0.68
   # Retail's map panel is translucent; over this capture's bright sky it reads
