@@ -5,7 +5,7 @@
 > | 口径 | 数值 |
 > |---|---|
 > | `uk_road` | **23.986** |
-> | `uk_tunnel` | **18.694** |
+> | `uk_tunnel` | **17.955** |
 > | `uk_hud` | **20.854** |
 > | 抓帧 `thumb1` | **21.07** |
 > | 测试 | **76** |
@@ -527,7 +527,7 @@ gamma 0.68 → 0.72
 | 口径 | 数值 | 配置 | 参考 |
 |---|---|---|---|
 | `uk_road` | **23.986** | `s1_road.yaml` | `uk_road.jpg` |
-| `uk_tunnel` | **18.694** | `s2_tunnel.yaml` | `uk_tunnel.jpg` |
+| `uk_tunnel` | **17.955** | `s2_tunnel.yaml` | `uk_tunnel.jpg` |
 | `uk_hud` | **20.854** | `hud_start.yaml` | `uk_hud.jpg` |
 | 抓帧 | **21.623** | `capture.yaml` | `build/rdc/thumb1.png` |
 
@@ -584,7 +584,7 @@ build 0 errors · fmt ok · clippy 0 · 76 tests
 | 口径 | 最终值 |
 |---|---|
 | `uk_road` | **23.986** |
-| `uk_tunnel` | **18.694** |
+| `uk_tunnel` | **17.955** |
 | `uk_hud` | **20.854** |
 | 抓帧 | **21.079** |
 
