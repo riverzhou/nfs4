@@ -3777,11 +3777,26 @@ impl Engine {
             } else {
                 // The reference engine/ticket panels are darker than the raw
                 // sprite; a tint scale (A/B via NFS4_SPRITE_TINT) matches them.
-                let tk: f32 = std::env::var("NFS4_SPRITE_TINT")
+                // Only the damage panel takes the cooler tint; the LAP strip is
+                // already close to the reference and tinting it hurt uk_road.
+                let tint = std::env::var("NFS4_SPRITE_TINT")
                     .ok()
-                    .and_then(|v| v.parse().ok())
-                    // The reference panels measure ~0.79x the raw sprite brightness.
-                    .unwrap_or(0.8);
+                    .and_then(|v| {
+                        let p: Vec<f32> =
+                            v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                        match p.len() {
+                            1 => Some([p[0], p[0], p[0]]),
+                            3 => Some([p[0], p[1], p[2]]),
+                            _ => None,
+                        }
+                    })
+                    .unwrap_or(if *pos_name == "DamageMeter" {
+                        // The reference damage panel is cooler and ~0.79x the raw
+                        // sprite brightness.
+                        [0.75, 0.78, 0.95]
+                    } else {
+                        [0.8, 0.8, 0.8]
+                    });
                 self.thrash.draw_quad(
                     item_x,
                     item_y,
@@ -3789,7 +3804,7 @@ impl Engine {
                     item_h,
                     [0.0, 0.0, 1.0, 1.0],
                     0xFFFF_FFFF,
-                    [tk, tk, tk, 1.0],
+                    [tint[0], tint[1], tint[2], 1.0],
                 )?;
             }
         }
