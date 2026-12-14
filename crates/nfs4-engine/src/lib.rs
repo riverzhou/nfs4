@@ -3562,6 +3562,12 @@ impl Engine {
             let Some((tex, _, _)) = hud.sprites.get(*sprite_name) else {
                 continue;
             };
+            // The LAP strip is retail sprite art with the label baked in; nearest
+            // sampling looks blocky at 6x and scores the same as bilinear, so the
+            // sprite keeps the bilinear (smooth) path used by the other panels.
+            if *pos_name == "Laps" && std::env::var("NFS4_LAPS_POINT").is_ok() {
+                self.thrash.set_point_filter(true);
+            }
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
             // ~1.5x larger than the raw normalised rect on a 16:9 screen.
             let (item_x, item_y, item_w, item_h) = Self::hud_rect(item, w, h);
