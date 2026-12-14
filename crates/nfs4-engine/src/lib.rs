@@ -3874,11 +3874,14 @@ impl Engine {
             self.thrash.set_texture(None);
             // Retail panel is a vertical gradient, not a flat fill.
             for (i, (f0, f1, col)) in [
-                // Sampled from uk_hud's TIME panel at native resolution: dark header
-                // (16,4,33), body (39,39,68), lower band (28,29,49).
-                (0.0f32, 0.27f32, 0xFF10_0421u32),
-                (0.27, 0.78, 0xFF27_2744),
-                (0.78, 1.0, 0xFF1C_1D31),
+                // Vertical profile sampled from uk_hud's TIME panel (native): a blue
+                // header band (8,20,70), a near-black band (6,3,24), then the body
+                // (48,47,75) fading to (40,38,60) above the frame.
+                (0.0f32, 0.09f32, 0xB408_1446u32),
+                (0.09, 0.36, 0xB406_0318),
+                (0.36, 0.72, 0xB430_2F4B),
+                (0.72, 0.92, 0xB428_2640),
+                (0.92, 1.0, 0xB41C_1B30),
             ]
             .iter()
             .enumerate()
@@ -3926,18 +3929,24 @@ impl Engine {
                     .and_then(|v| v.parse::<f32>().ok())
                     .unwrap_or(1.0))
             .max(0.2);
+            // The reference centres every line and draws the digits much larger
+            // than the 1/80 base scale (cap height ~0.11 * panel height).
+            let time_label = "TIME";
+            let lw = self.text_width(time_label, ts * 1.9);
             texts.push((
-                "TIME".into(),
-                tx + tw * 0.14,
-                ty + th * 0.26,
-                ts * 1.2,
+                time_label.into(),
+                tx + (tw - lw) * 0.5,
+                ty + th * 0.30,
+                ts * 1.9,
                 0xFF30_A8FF,
             ));
+            let cur = format_time(self.race.time);
+            let cw = self.text_width(&cur, ts * 2.2);
             texts.push((
-                format_time(self.race.time),
-                tx + tw * 0.16,
-                ty + th * 0.56,
-                ts * 1.25,
+                cur,
+                tx + (tw - cw) * 0.5,
+                ty + th * 0.66,
+                ts * 2.2,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
