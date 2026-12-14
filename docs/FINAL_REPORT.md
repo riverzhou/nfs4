@@ -757,3 +757,25 @@ TIME 面板下半部近不透明（−0.05）、车牌浅底深字与车尾粉�
 
 这些项已在 `docs/VISUAL_GAPS.md` 逐条记录了"试过什么、结果如何、为什么停"，
 后来的协作者可以据此判断是否值得继续。
+
+---
+
+## 交接状态（第 378 轮）
+
+| 项 | 状态 |
+|---|---|
+| 分支 / 提交 | `master` @ `80ff4df`，**origin 与 gitlab 均已同步** |
+| 质量门 | `fmt ✓`、`clippy 0 warning`、`76 tests / 0 failed`、`selftest PASS`、`verify_platform exit 0` |
+| 工作区 | 干净（0 处未提交） |
+| 仓库体积 | `.git` **77 MB**（重写历史后；此前 379 MB），工作区 8.5 GB（此前 14 GB） |
+| 许可证 | **GPL-3.0-or-later**（`LICENSE` 674 行 + Cargo 元数据 + README/REFERENCES） |
+| 游戏数据 | 跟踪文件 448 个，**0 个**游戏数据/二进制 |
+| 三图指标 | 28.29 / 18.78 / 22.75（原生），28.36 / 18.67 / 22.88（960） |
+
+**复核入口**：
+
+1. 指标口径与参数台账 → `docs/REFERENCE_ACCEPTANCE.md`
+2. 逐项状态与否定结论 → `docs/VISUAL_GAPS.md`、`docs/HUD_ALIGNMENT.md`
+3. 未达标清单 → 本文件「未达标项」
+4. 对照图 → `docs/images/triptych_{s1,s2,hud}.png`
+5. 复现命令 → 本文开头「可复现验收」
