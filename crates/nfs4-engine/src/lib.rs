@@ -4730,61 +4730,48 @@ impl Engine {
                             self.thrash.set_texture(None);
                             // Filled discs (dark rim + lit core) via a triangle fan,
                             // built inline so the `hud` borrow stays valid.
-                            let disc = |thr: &mut nfs4_gfx::thrash::ThrashDriver,
-                                        ccx: f32,
-                                        ccy: f32,
-                                        rr: f32,
-                                        col: u32| {
-                                let to_v = |x: f32, y: f32| {
-                                    let nx = (x / w) * 2.0 - 1.0;
-                                    let ny = (y / h) * 2.0 - 1.0;
-                                    nfs4_gfx::thrash::Rvx::from_clip(
-                                        glam::Vec4::new(nx, ny, 0.0, 1.0),
-                                        w,
-                                        h,
+                            // The marker is drawn as a shaded grid of quads below.
+                            // A real lit sphere: a 20x20 grid of small quads, each
+                            // shaded by its own surface normal (Lambert plus a
+                            // specular term plus rim darkening). Concentric discs read
+                            // as a gradient with no light direction; this reproduces
+                            // retail's shading without needing another texture.
+                            let r_ball = 18.0 * (h / 1152.0);
+                            let n_grid = 28usize;
+                            let cell = 2.0 * r_ball / n_grid as f32 + 0.8;
+                            let light = glam::Vec3::new(-0.52, -0.46, 0.72).normalize();
+                            let half = (light + glam::Vec3::Z).normalize();
+                            for gy in 0..n_grid {
+                                for gx in 0..n_grid {
+                                    let nx = (gx as f32 + 0.5) / n_grid as f32 * 2.0 - 1.0;
+                                    let ny = (gy as f32 + 0.5) / n_grid as f32 * 2.0 - 1.0;
+                                    let r2 = nx * nx + ny * ny;
+                                    if r2 > 1.0 {
+                                        continue;
+                                    }
+                                    let nz = (1.0 - r2).max(0.0).sqrt();
+                                    let nrm = glam::Vec3::new(nx, ny, nz);
+                                    let lam = nrm.dot(light).max(0.0);
+                                    let spec = nrm.dot(half).max(0.0).powf(12.0);
+                                    let rim = (1.0 - nz).powf(2.5) * 0.30;
+                                    let shade = (0.26 + 0.74 * lam - rim).clamp(0.0, 1.0);
+                                    let ch = |b: f32| -> u32 {
+                                        ((176.0 * b * shade) + 255.0 * spec * 0.35)
+                                            .clamp(0.0, 255.0)
+                                            as u32
+                                    };
+                                    let col =
+                                        0xFF00_0000 | (ch(1.0) << 16) | (ch(1.0) << 8) | ch(1.05);
+                                    let _ = self.thrash.draw_quad(
+                                        cx + nx * r_ball - cell * 0.5,
+                                        cy + ny * r_ball - cell * 0.5,
+                                        cell,
+                                        cell,
+                                        [0.0; 4],
                                         col,
-                                        0.5,
-                                        0.5,
-                                    )
-                                };
-                                let mut verts: Vec<nfs4_gfx::thrash::Rvx> = Vec::with_capacity(17);
-                                verts.push(to_v(ccx, ccy));
-                                for k in 0..16 {
-                                    let a = std::f32::consts::TAU * k as f32 / 16.0;
-                                    verts.push(to_v(ccx + a.cos() * rr, ccy + a.sin() * rr));
+                                        [1.0; 4],
+                                    );
                                 }
-                                let mut idx = Vec::with_capacity(48);
-                                for k in 0..16u32 {
-                                    idx.extend_from_slice(&[0, 1 + k, 1 + (k + 1) % 16]);
-                                }
-                                let first = thr.upload_vertices(&verts);
-                                let _ = thr.draw_indices(first, &idx, [1.0; 4]);
-                            };
-                            // The capture's player marker is a 55 px shaded ball
-                            // with a dark rim and an upper-left highlight.
-                            // Concentric gradient discs: allocating an extra texture for a
-                            // lit-sphere sprite broke the FFN atlas binding (every glyph
-                            // rendered as a solid block), so the ball is shaded with discs.
-                            let r_ball = 16.0 * (h / 1152.0);
-                            let steps = 12;
-                            for i in 0..steps {
-                                let t = i as f32 / (steps - 1) as f32;
-                                let rr = r_ball * (1.0 - t * 0.94);
-                                let k = t;
-                                let shade = |a: f32, b: f32| -> u32 {
-                                    (a + (b - a) * k).clamp(0.0, 255.0) as u32
-                                };
-                                let col = 0xFF00_0000
-                                    | (shade(58.0, 160.0) << 16)
-                                    | (shade(60.0, 162.0) << 8)
-                                    | shade(66.0, 168.0);
-                                disc(
-                                    &mut self.thrash,
-                                    cx - r_ball * 0.34 * k,
-                                    cy - r_ball * 0.40 * k,
-                                    rr.max(0.6),
-                                    col,
-                                );
                             }
                         }
                     }
