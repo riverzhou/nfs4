@@ -1,3 +1,5 @@
+# Acceptance target: docs/images/reference/uk_tunnel.jpg (JPEG reference).
+# Judge this file only against that image: scripts/check_reference_metrics.sh.
 game: "E:/NFS4"
 track: HILLS
 car: LDIA

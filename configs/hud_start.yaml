@@ -1,3 +1,7 @@
+# Acceptance target: docs/images/reference/uk_hud.jpg (JPEG reference).
+# Note the two dumps disagree on some HUD properties - this one has a glass time
+# panel and a smaller car than build/rdc/thumb.png - so do not grade it against a
+# thumb. See docs/HUD_ALIGNMENT.md R62, R84.
 game: "E:/NFS4"
 track: HILLS
 car: LDIA

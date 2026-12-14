@@ -1,3 +1,6 @@
+# Acceptance target: build/rdc/thumb1.png, the thumbnail of ready1.rdc, i.e. the
+# same frame the 178 MB dump was taken from. Compare against that image only; the
+# uk_*.jpg references belong to the other three configurations.
 # Viewpoint recovered from the dump-matching capture (build/rdc/thumb1.png).
 # The capture's minimap places the car at arc 498 m of the world spline, i.e.
 # (40.4,-6.3,-361.1); a local search around that pose (yaw, pitch, camera z)
