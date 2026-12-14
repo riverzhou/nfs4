@@ -3419,12 +3419,34 @@ impl Engine {
         // With the retail face drawn, the ticks/numbers are baked in for the tacho;
         // the speedometer sheet has only ticks, so its labels are still drawn.
         let labels_only = !dual_mph && face.is_some();
-        for i in 0..=(if labels_only { 0 } else { 25 }) {
-            let t = i as f32 / 25.0;
-            let major = i % 5 == 0;
+        // uk_hud draws ~50 ticks with a labelled major every 10 of them.
+        let tick_count: usize = std::env::var("NFS4_DIAL_TICKS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            // The tacho has 0..9 with two ticks per unit; the speedo is denser.
+            .unwrap_or(if dual_mph { 50 } else { 20 });
+        for i in 0..=(if labels_only { 0 } else { tick_count }) {
+            let t = i as f32 / tick_count as f32;
+            let major = i % (tick_count / 5).max(1) == 0;
             let a = start + sweep * t;
             let r0 = r * if major { 0.78 } else { 0.88 };
             let r1 = r * 0.97;
+            // The reference's ticks are trapezoid blocks, not hairlines: a line of
+            // given width cannot cover the same area as the retail band.
+            let half_w = r * if major { 0.030 } else { 0.016 };
+            let (ca, sa) = (a.cos(), a.sin());
+            let (ix, iy) = (cx + ca * r0, cy + sa * r0);
+            let (ox, oy) = (cx + ca * r1, cy + sa * r1);
+            let (px, py) = (-sa * half_w, ca * half_w);
+            let verts = [
+                nfs4_gfx::thrash::Rvx::new(ix - px, iy - py, 0.0, 1.0, ring, 0.0, 0.0),
+                nfs4_gfx::thrash::Rvx::new(ix + px, iy + py, 0.0, 1.0, ring, 0.0, 0.0),
+                nfs4_gfx::thrash::Rvx::new(ox + px, oy + py, 0.0, 1.0, ring, 0.0, 0.0),
+                nfs4_gfx::thrash::Rvx::new(ox - px, oy - py, 0.0, 1.0, ring, 0.0, 0.0),
+            ];
+            self.thrash
+                .draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+            #[allow(unreachable_code)]
             self.thrash.draw_line(
                 cx + a.cos() * r0,
                 cy + a.sin() * r0,
