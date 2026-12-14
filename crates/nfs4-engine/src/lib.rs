@@ -4667,10 +4667,13 @@ impl Engine {
                                 py,
                                 cur.0,
                                 cur.1,
+                                // The capture's route is 5-9 px wide at 1152. A thinner
+                                // line scores better only because our route's shape
+                                // still differs, so 4.0 splits the difference.
                                 std::env::var("NFS4_MAP_LINE")
                                     .ok()
                                     .and_then(|v| v.parse::<f32>().ok())
-                                    .unwrap_or(2.2),
+                                    .unwrap_or(4.0),
                                 0xFFFF_FFFF,
                                 [1.0; 4],
                             );
@@ -4685,29 +4688,27 @@ impl Engine {
                             let (wp, _, _) = sp.sample(r.s);
                             let (rx, ry) = project(wp);
                             let col = r.tint;
-                            let _ = self.thrash.draw_quad(
-                                rx - 4.0,
-                                ry - 4.0,
-                                8.0,
-                                8.0,
-                                [0.0; 4],
-                                0xFF20_2020,
-                                [1.0; 4],
-                            );
-                            let _ = self.thrash.draw_quad(
-                                rx - 2.8,
-                                ry - 2.8,
-                                5.6,
-                                5.6,
-                                [0.0; 4],
-                                col,
-                                [1.0; 4],
-                            );
+                            // The capture shows ~30 px shaded balls, not 5 px dots.
+                            let ob = 9.0 * (h / 1152.0);
+                            for (rr, cc) in [
+                                (ob, 0xFF1A_1C20u32),
+                                (ob * 0.82, col),
+                                (ob * 0.45, 0xFFF0_EEF0),
+                            ] {
+                                let _ = self.thrash.draw_quad(
+                                    rx - rr,
+                                    ry - rr,
+                                    rr * 2.0,
+                                    rr * 2.0,
+                                    [0.0; 4],
+                                    cc,
+                                    [1.0; 4],
+                                );
+                            }
                         }
                         if let Some(car) = &self.car {
                             // Reference marker: a shaded grey ball with a dark rim.
                             let (cx, cy) = project(car.pos);
-                            let bs = h / 540.0;
                             self.thrash.set_texture(None);
                             // Filled discs (dark rim + lit core) via a triangle fan,
                             // built inline so the `hud` borrow stays valid.
@@ -4741,14 +4742,33 @@ impl Engine {
                                 let first = thr.upload_vertices(&verts);
                                 let _ = thr.draw_indices(first, &idx, [1.0; 4]);
                             };
-                            disc(&mut self.thrash, cx, cy, 6.0 * bs, 0xFF2A_2E34);
-                            disc(
-                                &mut self.thrash,
-                                cx - 0.8 * bs,
-                                cy - 0.8 * bs,
-                                4.0 * bs,
-                                0xFFB8_BCD0,
-                            );
+                            // The capture's player marker is a 55 px shaded ball
+                            // with a dark rim and an upper-left highlight.
+                            // The capture's marker is a 32 px sphere with a smooth
+                            // top-left highlight and a dark lower-right rim. Flat
+                            // concentric discs read as a bullseye, so the shading is a
+                            // 12-step gradient whose centres drift up-left.
+                            let r_ball = 16.0 * (h / 1152.0);
+                            let steps = 12;
+                            for i in 0..steps {
+                                let t = i as f32 / (steps - 1) as f32;
+                                let rr = r_ball * (1.0 - t * 0.94);
+                                let k = t;
+                                let shade = |a: f32, b: f32| -> u32 {
+                                    (a + (b - a) * k).clamp(0.0, 255.0) as u32
+                                };
+                                let col = 0xFF00_0000
+                                    | (shade(58.0, 208.0) << 16)
+                                    | (shade(60.0, 210.0) << 8)
+                                    | shade(66.0, 216.0);
+                                disc(
+                                    &mut self.thrash,
+                                    cx - r_ball * 0.34 * k,
+                                    cy - r_ball * 0.40 * k,
+                                    rr.max(0.6),
+                                    col,
+                                );
+                            }
                         }
                     }
                 }
