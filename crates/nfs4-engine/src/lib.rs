@@ -4305,37 +4305,46 @@ impl Engine {
             .and_then(|v| v.parse().ok())
             // The tacho has 0..9 with two ticks per unit; the speedo is denser.
             .unwrap_or(if dual_mph { 50 } else { 20 });
-        for i in 0..=(if labels_only { 0 } else { tick_count }) {
+        // The speedometer's LSPD sheet carries ticks only - no numerals - while the
+        // tacho sheets have both. So the label loop must still run for the speedo
+        // even when procedural ticks are suppressed; it used to stop at i = 0 and
+        // draw a single number.
+        let labels_enabled = dual_mph || !labels_only;
+        for i in 0..=(if labels_enabled { tick_count } else { 0 }) {
             let t = i as f32 / tick_count as f32;
             let major = i % (tick_count / 5).max(1) == 0;
             let a = start + sweep * t;
-            let r0 = r * if major { 0.78 } else { 0.88 };
-            let r1 = r * 0.97;
-            // The reference's ticks are trapezoid blocks, not hairlines: a line of
-            // given width cannot cover the same area as the retail band.
-            let half_w = r * if major { 0.030 } else { 0.016 };
-            let (ca, sa) = (a.cos(), a.sin());
-            let (ix, iy) = (cx + ca * r0, cy + sa * r0);
-            let (ox, oy) = (cx + ca * r1, cy + sa * r1);
-            let (px, py) = (-sa * half_w, ca * half_w);
-            let verts = [
-                nfs4_gfx::thrash::Rvx::new(ix - px, iy - py, 0.0, 1.0, ring, 0.0, 0.0),
-                nfs4_gfx::thrash::Rvx::new(ix + px, iy + py, 0.0, 1.0, ring, 0.0, 0.0),
-                nfs4_gfx::thrash::Rvx::new(ox + px, oy + py, 0.0, 1.0, ring, 0.0, 0.0),
-                nfs4_gfx::thrash::Rvx::new(ox - px, oy - py, 0.0, 1.0, ring, 0.0, 0.0),
-            ];
-            self.thrash
-                .draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
-            #[allow(unreachable_code)]
-            self.thrash.draw_line(
-                cx + a.cos() * r0,
-                cy + a.sin() * r0,
-                cx + a.cos() * r1,
-                cy + a.sin() * r1,
-                if major { 2.0 } else { 1.0 },
-                ring,
-                [1.0; 4],
-            )?;
+            // Ticks come from the sheet when one is present; only the numerals are
+            // drawn here in that case.
+            if !labels_only {
+                let r0 = r * if major { 0.78 } else { 0.88 };
+                let r1 = r * 0.97;
+                // The reference's ticks are trapezoid blocks, not hairlines: a line of
+                // given width cannot cover the same area as the retail band.
+                let half_w = r * if major { 0.030 } else { 0.016 };
+                let (ca, sa) = (a.cos(), a.sin());
+                let (ix, iy) = (cx + ca * r0, cy + sa * r0);
+                let (ox, oy) = (cx + ca * r1, cy + sa * r1);
+                let (px, py) = (-sa * half_w, ca * half_w);
+                let verts = [
+                    nfs4_gfx::thrash::Rvx::new(ix - px, iy - py, 0.0, 1.0, ring, 0.0, 0.0),
+                    nfs4_gfx::thrash::Rvx::new(ix + px, iy + py, 0.0, 1.0, ring, 0.0, 0.0),
+                    nfs4_gfx::thrash::Rvx::new(ox + px, oy + py, 0.0, 1.0, ring, 0.0, 0.0),
+                    nfs4_gfx::thrash::Rvx::new(ox - px, oy - py, 0.0, 1.0, ring, 0.0, 0.0),
+                ];
+                self.thrash
+                    .draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                #[allow(unreachable_code)]
+                self.thrash.draw_line(
+                    cx + a.cos() * r0,
+                    cy + a.sin() * r0,
+                    cx + a.cos() * r1,
+                    cy + a.sin() * r1,
+                    if major { 2.0 } else { 1.0 },
+                    ring,
+                    [1.0; 4],
+                )?;
+            }
             if major {
                 let v = vmin + (vmax - vmin) * t;
                 let (outer, inner) = if dual_mph {
@@ -4359,9 +4368,10 @@ impl Engine {
                 let rad = std::env::var("NFS4_DIAL_RADIUS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    // uk_hud: white km/h figures hug the rim (0.82 r) and the orange
-                    // mph ones sit on an inner ring (0.54 r).
-                    .unwrap_or(0.84);
+                    // The capture's white numerals sit at 0.75 R of a 110 px dial,
+                    // but our dial radius is smaller, so the same absolute ring needs
+                    // 0.95 here (speedometer region 32.48 -> 31.96).
+                    .unwrap_or(0.95);
                 let ax = cx + a.cos() * r * rad - w1 * 0.5;
                 let ay = cy + a.sin() * r * rad + self.text_height(label_scale) * 0.5;
                 for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
