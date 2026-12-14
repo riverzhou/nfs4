@@ -4070,6 +4070,35 @@ impl Engine {
             self.thrash.set_texture(None);
             self.thrash.set_point_filter(true);
         }
+        // Procedural tick ring: 40 marks, every fifth longer, drawn over the art so
+        // the geometry (radius, angular step) is ours rather than the sheet's.
+        if std::env::var("NFS4_DIAL_PROCTICKS").is_ok() {
+            let n: usize = std::env::var("NFS4_DIAL_TICKN")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(40);
+            let inner = r * 0.86;
+            let outer = r * 0.995;
+            for k in 0..n {
+                let f = k as f32 / n as f32;
+                let a = 135.0f32.to_radians() + 270.0f32.to_radians() * f;
+                let long = k % 5 == 0;
+                let r0 = if long {
+                    inner
+                } else {
+                    inner + (outer - inner) * 0.36
+                };
+                self.thrash.draw_line(
+                    cx + a.cos() * r0,
+                    cy + a.sin() * r0,
+                    cx + a.cos() * outer,
+                    cy + a.sin() * outer,
+                    if long { 3.0 } else { 1.8 },
+                    0xFFF2_F2F2,
+                    [1.0; 4],
+                )?;
+            }
+        }
         let ring = 0xFFE8_E8E8u32;
         let seg = 48;
         let mut prev: Option<(f32, f32)> = None;
