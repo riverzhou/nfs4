@@ -4374,7 +4374,10 @@ impl Engine {
         let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            .unwrap_or(if dual_mph { 252.0 } else { 270.0 });
+            // 264 beats 252 on every reference that shows the speedometer (uk_road
+            // 25.964 -> 25.953, uk_hud 21.370 -> 21.355) and matches the capture's
+            // wider numeral spread.
+            .unwrap_or(if dual_mph { 264.0 } else { 270.0 });
         let sweep = sweep_deg.to_radians();
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
         // With the retail face drawn, the ticks/numbers are baked in for the tacho;
