@@ -5451,17 +5451,31 @@ impl Engine {
                 // The slash and the total are drawn separately: our font's advance
                 // puts the 2 at x 194..205 where the capture has 185..199, so the
                 // glyph is placed by its measured x instead of as one string.
+                // The fraction's baseline and x are tunable: the capture has the
+                // group lower and slightly left of where our first guess put it.
+                let sy: f32 = std::env::var("NFS4_LAP_SY")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    // The capture's fraction sits 12 px lower than the first guess;
+                    // the lap strip measures 21.50 -> 21.13 with it.
+                    .unwrap_or(12.0)
+                    * k;
+                let sx: f32 = std::env::var("NFS4_LAP_SX")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.0)
+                    * k;
                 bold_texts.push((
                     "/".to_string(),
-                    lx + 165.0 * k,
-                    ly + 34.0 * k + dy,
+                    lx + 165.0 * k + sx,
+                    ly + 34.0 * k + dy + sy,
                     ts * 4.3,
                     0xFFB7_B6B6,
                 ));
                 bold_texts.push((
                     "2".to_string(),
-                    lx + 183.0 * k,
-                    ly + 34.0 * k + dy,
+                    lx + 183.0 * k + sx,
+                    ly + 34.0 * k + dy + sy,
                     ts * 4.3,
                     0xFFB7_B6B6,
                 ));
