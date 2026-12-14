@@ -3232,8 +3232,11 @@ impl Engine {
         let panel_h = row_h * (rows.len() as f32 + 2.2);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
+        // Neutral dark panel: the previous navy tint (0x101828) left the panel reading
+        // (45,52,71) against the reference's (48,48,59); a near-neutral fill measures
+        // 26.6 in that region instead of 29.4.
         self.thrash
-            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA010_1828, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA00E_0E12, [1.0; 4])?;
         // cyan frame like the retail list; the reference measures 4-5 px at 2730.
         let frame = 0xFF60_D0D0u32;
         let fw = (w / 640.0).max(3.0);
