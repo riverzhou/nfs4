@@ -3555,7 +3555,7 @@ impl Engine {
         let (x, y, row_h) = if stretched {
             // Cross-correlation against uk_hud puts the panel 10 px higher at 2730.
             // uk_hud's list panel is flush with the left edge (frame at x 0..3).
-            (0.0, h * 0.7205, h * 0.027)
+            (0.0, h * 0.7275, h * 0.02865)
         } else {
             (hw * 0.010, h * 0.857, h * 0.0156)
         };
@@ -3661,6 +3661,11 @@ impl Engine {
             // near-black, so the capture's panel is more transparent than its row
             // median suggests.
             .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA00E_0E12, [1.0; 4])?;
+        // The header bar is drawn before the frame: drawing it afterwards covered
+        // the panel's top border, which is why ours appeared to start 34 px low.
+        // header bar
+        self.thrash
+            .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xFF0C_0314, [1.0; 4])?;
         // cyan frame like the retail list; the reference measures 4-5 px at 2730.
         // The capture list frame peaks at (35,199,192).
         let frame = 0xFF23_C7C0u32;
@@ -3673,9 +3678,6 @@ impl Engine {
             .draw_quad(x, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
         self.thrash
             .draw_quad(x + panel_w - fw, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
-        // header bar
-        self.thrash
-            .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xFF0C_0314, [1.0; 4])?;
         // Same measured ratio as the TIME panel: retail HUD text is 0.0164 * h tall.
         let list_k: f32 = std::env::var("NFS4_TEXT_K")
             .ok()
@@ -3693,7 +3695,7 @@ impl Engine {
         self.draw_text_bottom(
             "POSITION",
             x + 12.0,
-            y + row_h * 1.68,
+            y + row_h * 1.42,
             scale * 1.18,
             0xFFFF_FFFF,
         )?;
@@ -3707,7 +3709,7 @@ impl Engine {
             0xFFFF_FFFF,
         )?;
         for (i, row) in rows.iter().enumerate() {
-            let ty = y + row_h * (i as f32 + 2.35);
+            let ty = y + row_h * (i as f32 + 1.93);
             self.draw_text_bottom(
                 &row.name,
                 x + 12.0,
