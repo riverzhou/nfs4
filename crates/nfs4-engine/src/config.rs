@@ -121,6 +121,12 @@ pub struct RenderConfig {
     /// (`road_gain: "1.28,1.30,1.44"`), which is what matches uk_road's bluer
     /// asphalt.
     pub road_gain: Option<serde_yaml::Value>,
+    /// Procedural roadside trees, `Some(step)` = place a tree every `step` VRoad
+    /// samples. Off by default: the placement is generated (HILLS ships the tree
+    /// art but no tree geometry), and it improves realism at the cost of the
+    /// per-pixel metric (28.19 -> 28.43 on uk_road).
+    #[serde(default)]
+    pub trees: Option<u32>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
@@ -308,6 +314,7 @@ impl Default for RenderConfig {
             mirror_fov: None,
             tickets_panel: None,
             road_gain: None,
+            trees: None,
             cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,

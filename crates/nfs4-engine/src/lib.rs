@@ -2993,6 +2993,87 @@ impl Engine {
             }
             log::info!("dial art: {} sheets from HUD98.QFS", self.dial_art.len());
         }
+        // ------------------------------------------------------------------
+        // Procedural roadside trees.
+        //
+        // HILLS ships full tree sheets (TRE1/TRE2/TRF1/TRF2) but its FRD never
+        // references them, so the reference's treeline has no geometry to draw.
+        // NFS4_TREES re-creates it from the game's own art along the spline; the
+        // placement is generated, not parsed, and is off by default.
+        // ------------------------------------------------------------------
+        if let Ok(n_trees) = std::env::var("NFS4_TREES") {
+            if let Some(idx) = assets
+                .texture_names
+                .iter()
+                .position(|n| n == "TRE1" || n == "TRE2")
+            {
+                let step: usize = n_trees.parse().unwrap_or(6).max(1);
+                let mut verts = Vec::new();
+                let mut idxs = Vec::new();
+                for (i, v) in assets.vroad.iter().enumerate().step_by(step) {
+                    let c = glam::Vec3::from_array(v.ref_pt);
+                    let r = glam::Vec3::from_array(v.right).normalize_or_zero();
+                    // Alternate sides and alternate the two sheets so the line
+                    // does not repeat identically.
+                    for (side, off) in [(-1.0f32, 11.0f32), (1.0f32, 15.0f32)] {
+                        let jitter = ((i * 37) % 9) as f32 - 4.0;
+                        let p = c + r * (side * (off + jitter));
+                        let h = 5.0 + ((i * 13) % 5) as f32 * 0.7;
+                        let half_w = h * 0.42;
+                        let base = verts.len() as u32;
+                        for corner in 0..4u8 {
+                            verts.push(crate::scene::SceneVertex {
+                                position: p,
+                                normal: glam::Vec3::Y,
+                                // 0=BL, 1=BR, 2=TR, 3=TL: the texture's top row
+                                // must land on the upper corners.
+                                uv: match corner {
+                                    0 => [0.0, 1.0],
+                                    1 => [1.0, 1.0],
+                                    2 => [1.0, 0.0],
+                                    _ => [0.0, 0.0],
+                                },
+                                color: 0xFFFF_FFFF,
+                                billboard: Some(crate::scene::Billboard {
+                                    center: p + glam::Vec3::Y * (h * 0.5),
+                                    half_w,
+                                    half_h: h * 0.5,
+                                    corner,
+                                }),
+                                unlit: false,
+                            });
+                        }
+                        idxs.extend_from_slice(&[
+                            base,
+                            base + 1,
+                            base + 2,
+                            base,
+                            base + 2,
+                            base + 3,
+                        ]);
+                    }
+                }
+                if !idxs.is_empty() {
+                    let base = mesh.vertices.len() as u32;
+                    let center = verts.iter().fold(glam::Vec3::ZERO, |a, v| a + v.position)
+                        / verts.len().max(1) as f32;
+                    mesh.vertices.extend(verts);
+                    let tri: Vec<u32> = idxs.iter().map(|i| i + base).collect();
+                    mesh.batches.push(Batch {
+                        texture: format!("tr:{idx}"),
+                        indices: tri,
+                        decal: false,
+                        alpha_test: true,
+                        center,
+                        lod: 0,
+                        overlay: false,
+                        // The batch spans the whole track, so a single centre would
+                        // fall outside the cull distance and drop every tree.
+                        no_cull: true,
+                    });
+                }
+            }
+        }
         self.scene = mesh;
         self.textures = textures;
         self.env = Some(assets.env.clone());

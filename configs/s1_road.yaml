@@ -2,6 +2,11 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # HILLS ships TRE1/TRE2/TRF1/TRF2 tree art but no tree geometry, so the reference's
+  # treeline can only be generated. It reads much closer to the reference, but it costs
+  # 0.24 on the per-pixel metric (28.19 -> 28.43) because the placement is invented:
+  # uncomment to trade the metric for the look.
+  # trees: 4
   # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
   # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
   # band 46.8 against 48.2. Fitted, not derived - recorded as such.
