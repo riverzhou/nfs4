@@ -929,15 +929,15 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 
 指标与构图都更优（镜内略差 0.6，但画面正确）→ `configs/hud_start.yaml` 改回节点 140。
 
-## 第 314 轮：当前验收口径（唯一权威数字）
+## 第 341 轮：当前验收口径（唯一权威数字）
 
-| 参考 | 配置 | 960×540 | 原生 2730×1536 | 周期起点（R290） |
-|---|---|---|---|---|
-| `uk_road` | `configs/s1_road.yaml` | **30.8** | **31.2** | 33.1 |
-| `uk_tunnel` | `configs/s2_tunnel.yaml`（无 HUD） | **19.8** | **20.0** | 22.5 |
-| `uk_hud` | `configs/hud_start.yaml`（车在 12 m） | **25.4** | **25.7** | 26.8 |
+| 参考 | 配置 | 960×540 | 原生 2730×1536 |
+|---|---|---|---|
+| `uk_road` | `configs/s1_road.yaml` | **29.1** | **29.06** |
+| `uk_tunnel` | `configs/s2_tunnel.yaml`（无 HUD） | **18.6** | **18.76** |
+| `uk_hud` | `configs/hud_start.yaml` | **23.1** | **22.96** |
 
-复现命令：
+复现命令（测量一律用**显式分辨率**，默认窗口尺寸会得到不同数值）：
 
 ```bash
 cargo run --release -- --config configs/s1_road.yaml --width 2730 --height 1536 --frames 2 --screenshot build/s1.png
@@ -945,12 +945,16 @@ cargo run --release -- --config configs/s2_tunnel.yaml --width 2730 --height 153
 cargo run --release -- --config configs/hud_start.yaml --width 2730 --height 1536 --frames 2 --screenshot build/hud.png
 ```
 
-三张参考的关键差异（都已用对照图与二进制度量确认）：
+质量门：`cargo fmt --all`、`cargo clippy --workspace --all-targets`（0 warning）、
+`cargo test --workspace`（76 tests）、`nfs4 --selftest --frames 14`、`scripts/verify_platform.sh E:/NFS4`。
 
-| 参考 | HUD | 玩家车 | 内容边界 |
-|---|---|---|---|
-| `uk_road` | 完整 | 无 | HILLS 无植被贴图 → 树无法复现 |
-| `uk_tunnel` | **无** | 有（+2 对手） | 参考是混凝土明洞，HILLS 是岩石隧道 |
-| `uk_hud` | 完整 | 有（12 m） | 参考有城堡近景与行道树 |
+机位参数（全部经坐标下降/网格扫描确定，见 `docs/VISUAL_GAPS.md`）：
 
-`cargo build --release` 与 debug 渲染逐像素一致；质量门：clippy 0 warning、76 tests、selftest PASS。
+| 参考 | 机位 | 俯角 | 高度 | FOV | 横向 |
+|---|---|---|---|---|---|
+| `uk_road` | HILLS node 100 反向 | −0.02 | 1.2 m | 52° | −1.5 m |
+| `uk_tunnel` | HILLS node 576 正向 | −0.12 | 2.1 m | 62° | 0 |
+| `uk_hud` | HILLS node 140 正向 | −0.09 | 1.6 m | 62° | −2.5 m |
+
+已知数据边界：HILLS 无 TRE/TRB/TRF/BRD 多边形（只有贴图），故三张参考里的树无法复现；
+`uk_tunnel` 的混凝土明洞与 `uk_hud` 的城堡近景同理。
