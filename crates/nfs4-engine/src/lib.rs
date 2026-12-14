@@ -3374,9 +3374,11 @@ impl Engine {
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
                     .map(|a| ((a.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x00FF_FFFF)
-                    // 0.30 measured best (tacho 31.5, speedo 32.7) against the
-                    // reference's translucent face.
-                    .unwrap_or(0x4DFF_FFFF),
+                    // Alpha solved from the reference: its disc reads (46,37,54) over a
+                    // scene of (90,95,110) with a (14,1,27) plate, i.e. ~0.62. The
+                    // metric prefers 0.30 because our backdrop is brighter than the
+                    // reference's, but the sampled colour is the honest target.
+                    .unwrap_or(0x9EFF_FFFF),
                 [1.0; 4],
             )?;
             self.thrash.set_texture(None);
@@ -3430,7 +3432,7 @@ impl Engine {
                 };
                 let s2 = label_scale * 0.85;
                 let w1 = self.text_width(&outer_txt, label_scale);
-                let _w2 = if inner >= 0 {
+                let w2 = if inner >= 0 {
                     self.text_width(&inner_txt, s2) + 2.0
                 } else {
                     0.0
@@ -3438,7 +3440,9 @@ impl Engine {
                 let rad = std::env::var("NFS4_DIAL_RADIUS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(0.74);
+                    // uk_hud: white km/h figures hug the rim (0.82 r) and the orange
+                    // mph ones sit on an inner ring (0.54 r).
+                    .unwrap_or(0.82);
                 let ax = cx + a.cos() * r * rad - w1 * 0.5;
                 let ay = cy + a.sin() * r * rad + self.text_height(label_scale) * 0.5;
                 for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
