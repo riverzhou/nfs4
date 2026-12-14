@@ -931,7 +931,7 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 
 ## 参数台账（每个机位的最终取值与依据）
 
-### `configs/s1_road.yaml`（uk_road，27.88 原生 / 27.95 @960）
+### `configs/s1_road.yaml`（uk_road，27.81 原生 / 27.88 @960）
 
 | 参数 | 值 | 依据 |
 |---|---|---|
@@ -955,7 +955,7 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 | 俯角 / FOV | −0.12 / 62° | 网格扫描 |
 | `hud` | **false** | 参考画面里没有 HUD（−2.24）|
 | 车距 | 6 m | 参考有玩家车（−0.12）|
-| `fog_density` | 0.0055 | 拟合（去掉 HUD 后重扫）|
+| `fog_density` | 0.0042 | 拟合（去掉 HUD 后重扫）|
 | `markings` | false | 该段标线在对侧，画出来是错的 |
 
 ### `configs/hud_start.yaml`（uk_hud，22.72 原生 / 22.86 @960）
