@@ -19,7 +19,9 @@ render:
   # (22.74 -> 22.27), with 1.4 and 1.8 either side and 2.2 turning back up.
   tex_gain_map: "GR=1.6,1.6,1.6"
   # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
-  gamma: 0.68
+  # The capture is brighter than the other three references: gamma 0.72 takes it
+  # from 22.206 to 21.926 at 2048, with 0.74 close and 0.76 already worse.
+  gamma: 0.72
   # Retail's map panel is translucent; over this capture's bright sky it reads
   # (97,134,120) against uk_hud's (33,74,50) over dark scene. Alpha 0 leaves
   # only the grid and route, which matches this frame best (map 84.2 -> 71.6).
