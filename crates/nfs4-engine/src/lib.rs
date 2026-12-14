@@ -3322,7 +3322,7 @@ impl Engine {
         let face_key = format!("{max_kmh}{}", if dual_mph { "L" } else { "H" });
         // The retail faces match the artwork but not yet the exact placement, so
         // they are opt-in until the geometry is calibrated (NFS4_DIAL_ART=1).
-        let face = if std::env::var("NFS4_DIAL_ART").is_ok() {
+        let face = if std::env::var("NFS4_DIAL_ART").unwrap_or_else(|_| "1".into()) != "0" {
             self.dial_art.get(&face_key).copied()
         } else {
             None
@@ -3331,12 +3331,18 @@ impl Engine {
             log::info!("dial face {face_key} -> {}", face.is_some());
         }
         if let Some(tex) = face {
-            let d = r * 2.06;
+            // The sheet's dial circle measures 57 px across inside a 64 px cell and
+            // sits 0.5 px left / 2.5 px up of the cell centre, so scale the quad to
+            // 64/57 of the target diameter and offset the centre accordingly.
+            let sc = (2.0 * r) / 57.0;
+            let d = 64.0 * sc;
             self.thrash.set_point_filter(false);
             self.thrash.set_texture(Some(tex));
+            let off_x = (32.0 - 31.5) * sc;
+            let off_y = (32.0 - 29.5) * sc;
             self.thrash.draw_quad(
-                cx - d * 0.5,
-                cy - d * 0.5,
+                cx - d * 0.5 + off_x,
+                cy - d * 0.5 + off_y,
                 d,
                 d,
                 [0.0, 0.0, 0.5, 1.0],
@@ -4046,8 +4052,15 @@ impl Engine {
             // tacho centre (901,394) r33.
             // Cross-correlating the dial region against uk_hud gives a 32 px upward
             // shift at 2730 (0.021 h); apply it to the dial group.
-            let (scx, scy, sr) = (w * 0.9302, h * 0.8848, w * 0.0521 * dscale);
-            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7348, w * 0.0260 * dscale);
+            // Geometry from the POS rects: the dial circle is centred in its item and
+            // fills ~93% of the smaller dimension.
+            let hw = h * 4.0 / 3.0;
+            let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
+            let (tpx, tpy, tpw, tph) = (0.875, 0.664583, 0.125, 0.147916);
+            let (scx, scy) = (w - (1.0 - spx - spw * 0.5) * hw, (spy + sph * 0.5) * h);
+            let (tcx, tcy) = (w - (1.0 - tpx - tpw * 0.5) * hw, (tpy + tph * 0.5) * h);
+            let sr = (spw * hw).min(sph * h) * 0.5 * 0.75 * dscale;
+            let tr = (tpw * hw).min(tph * h) * 0.5 * 0.93 * dscale;
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
             // Restore so the remaining HUD/2D passes keep their own gamma.

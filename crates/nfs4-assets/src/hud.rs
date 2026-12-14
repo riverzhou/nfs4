@@ -67,21 +67,24 @@ pub fn load_dial_art(
         if name.len() < 2 {
             continue;
         }
-        // The dial sheets carry an opaque backdrop colour; key it out so only the
-        // dial art is drawn over the scene.
+        // Each sheet holds two dial faces in 64 px cells; the dial circle is ~57 px
+        // across and centred at (31.5, 29.5) in its cell. The cell backdrop is an
+        // opaque plate, so key everything outside the circle to keep the scene.
         let mut keyed = img.clone();
-        if keyed.rgba.len() >= 4 {
-            let bg = [
-                keyed.rgba[0] as i32,
-                keyed.rgba[1] as i32,
-                keyed.rgba[2] as i32,
-            ];
-            for px in keyed.rgba.chunks_mut(4) {
-                let d = (px[0] as i32 - bg[0]).abs()
-                    + (px[1] as i32 - bg[1]).abs()
-                    + (px[2] as i32 - bg[2]).abs();
-                if d <= 12 {
-                    px[3] = 0;
+        let (w, h) = (img.width as i32, img.height as i32);
+        if w > 0 && h > 0 && keyed.rgba.len() >= (w * h * 4) as usize {
+            for half in 0..2 {
+                let cx = half as f32 * 64.0 + 31.5;
+                let cy = 29.5f32;
+                for y in 0..h {
+                    for x in 0..w {
+                        let dx = (x as f32 + 0.5) - cx;
+                        let dy = (y as f32 + 0.5) - cy;
+                        if (dx * dx + dy * dy).sqrt() > 29.5 {
+                            let i = ((y * w + x) * 4) as usize;
+                            keyed.rgba[i + 3] = 0;
+                        }
+                    }
                 }
             }
         }
