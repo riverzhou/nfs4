@@ -155,6 +155,11 @@ pub struct RenderConfig {
     /// reads (33,74,50); 0 shows only the grid and route over the scene.
     #[serde(default)]
     pub map_bg_alpha: Option<u32>,
+    /// Colour of the second sky band, `"RRGGBB"`. The dump capture's sky reads
+    /// (172..207) where the TR.INI-derived band gives (125..145); the override is
+    /// per-config because the JPEG references sit under it.
+    #[serde(default)]
+    pub sky_2: Option<String>,
     /// Fog colour scale, `"r,g,b"` (default 1,1,1). uk_tunnel's haze is bluer than
     /// the INI colour.
     #[serde(default)]
@@ -383,6 +388,7 @@ impl Default for RenderConfig {
             trees_at: None,
             map_bg: None,
             map_bg_alpha: None,
+            sky_2: None,
             fog_tint: None,
             rock_gain: None,
             cloud_alpha: None,

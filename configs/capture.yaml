@@ -12,6 +12,8 @@ render:
   # (97,134,120) against uk_hud's (33,74,50) over dark scene. Alpha 0 leaves
   # only the grid and route, which matches this frame best (map 84.2 -> 71.6).
   map_bg_alpha: 0
+  # The capture's sky reads (172..207) against the TR.INI band's (125..145).
+  sky_2: "A2A6CC"
   # Sampled from the retail capture: the map interior's median is (27,52,50)
   # - a grey-green, not pure green (the panel is a mottled bitmap upstream).
   map_bg: "1B3432"
