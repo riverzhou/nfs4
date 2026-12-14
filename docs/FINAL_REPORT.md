@@ -471,3 +471,27 @@ HUD 从 29.4 → **28.8**（天空 gamma 预补偿 + 零售 `screenW/640` 边框
 （`main.rs` 里 `if args.drive { engine.set_drive_mode(true) }`）。
 截图/验收配置都不带 `--drive`，所以车辆不会被驱动，参考机位保持静态——这与我们目前的验收流程一致。
 若要让「直接开跑」成为默认，需要同时让 `static_cam`/截图运行跳过驾驶更新，属于行为变更，未擅自改动。
+
+### 第 248 轮：驾驶模式成为交互启动的默认行为
+
+此前必须显式 `--drive` 才会驱动车辆，直接启动是自由相机。现在改为：
+
+```
+交互启动（无 --frames/--screenshot、无 static_cam） → 驾驶模式
+--frames / --screenshot（截图/CI）                → 静态（不做驾驶更新）
+配置里带 debug.static_cam                          → 静态
+--drive                                           → 强制驾驶
+```
+
+启动日志会打印判定结果，例如：
+`drive mode: true (automated=true static_cam=false)`。
+
+验证（`NFS4_FORCE_INTERACTIVE=1` 用于无窗口模拟交互启动）：
+
+| 场景 | drive mode | 车辆 |
+|---|---|---|
+| 交互启动（模拟） | **true** | 位置持续变化（1.5,2.5,2.3 → 1.9,2.5,2.0） |
+| `--frames` 自动化 | false | 静止 |
+| `static_cam` 配置 | false | 静止 |
+
+三张参考指标不变（32.0 / 22.5 / 26.9）。

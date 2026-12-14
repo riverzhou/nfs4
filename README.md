@@ -103,7 +103,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道/车辆渲染 | 🟡 部分 | 赛道 + B911 车身 + TR.INI 天空渐变/太阳/距离雾；`SKY.QFS` 云层已合成（CH* 平铺），车道多边形纹理未明（跳过），道具动画/LOD 未接 |
 | 对手 AI | 🟡 部分 | 7 台对手沿 VRoad 样条行驶（橡皮筋配速、车道偏移、4 种车色）；无碰撞/超车逻辑，HUD 名次列表未接 |
 | 比赛规则 | 🟡 部分 | 圈数/最佳圈速/终点覆盖层（FINISH + POSITION + BEST LAP）已接（回绕判定，1 单测；`NFS4_FINISH_TEST=1` 可预览）；名次结算/对手完赛未做 |
-| 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；`--drive`+`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
+| 车辆物理 / AI | 🟡 部分 | P2 预览升级：`carp.txt` 动力总成（质量/齿比/扭矩曲线/终传/极速）+ 自动换挡；自行车转向 + 平面速度 + 横向抓地；VRoad 边界夹紧/碰撞减速（`wall_hits`）；`debug.start_s/steer_bias/lateral_offset` 调试；**交互启动默认进入驾驶模式**（`--drive` 可显式开启；`--frames/--screenshot` 与 `static_cam` 的自动化运行自动保持静态）、`debug.autodrive`（中心线前视转向控制器）。轮胎侧偏角模型（alpha=atan(v_lat/v_fwd)，侧向力线性+饱和 → 推头/甩尾）、VRoad 边界碰撞；悬挂/AI 待接 | 参考 OpenNFS 的 NFS4 物理移植（188 个原版地址、64 Hz tick）已调研并写入路线图 |
 | 音频 | 🟡 部分 | BNK/EA ADPCM/MicroTalk/ASF 解码 + 混音器 + **SDL3 输出** + 引擎/滑移/撞击 + 3D 声像 + 采样级事件；ASF 音乐循环；**真实设备 A/V 漂移 12–17 ms**（阈值 100 ms，WASAPI 实测）；**MicroTalk(codec 9) 已解码**（RELP/multipulse LPC，全部 5,424 条语音/音效流）；流式/混响未接 |
 | 菜单 / 生涯 / 网络 / 电影 | 🟡 菜单可用 | `.MNU`/`FEART` 标题与 gnbg 底图、胶囊按钮、真实选项值、Audio/Graphics/Cameras/HUD 子页、音量滑块写回 `config.dat`、暂停菜单（继续/重开/退出）；生涯/CDB、网络、MAD 未接 |
 | Vulkan THRASH 驱动 | 🟡 部分 | 实例/设备/交换链/管线/深度/混合/纹理/截图；`clip`、`readrect`、`writerect`、`tupdate`、`tupdaterect`、`treset`、`lockwindow/unlockwindow`（CPU 影子缓冲）已实现；`--selftest` 覆盖 writerect/readrect + lockwindow 回读 + 状态寄存器；`setstate/getstate` 按低 16 位状态 + 高 16 位 stage 记录（含 guard band 63），完整状态语义仍待补 |

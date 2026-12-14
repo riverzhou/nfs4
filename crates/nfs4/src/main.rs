@@ -248,6 +248,18 @@ fn main() -> Result<()> {
     if let Some(t) = cfg.render.ambient_tint {
         unsafe { std::env::set_var("NFS4_AMB_TINT", format!("{t}")) };
     }
+    // Drive mode is the sensible default for an interactive launch; automated runs
+    // (screenshot/frames) and fixed cameras must stay static so the reference
+    // camera positions keep matching.
+    let automated_run = args.frames.is_some() || args.screenshot.is_some();
+    let interactive_run = (!automated_run || std::env::var("NFS4_FORCE_INTERACTIVE").is_ok())
+        && cfg.debug.static_cam.is_none();
+    let want_drive = args.drive || interactive_run;
+    log::info!(
+        "drive mode: {} (automated={automated_run} static_cam={})",
+        want_drive,
+        cfg.debug.static_cam.is_some()
+    );
     if cfg.debug.static_cam.is_some() || cfg.debug.skip_countdown {
         engine.skip_countdown();
     }
@@ -412,7 +424,7 @@ fn main() -> Result<()> {
                             if args.car_view {
                                 engine.view_car_side();
                             }
-                            if args.drive {
+                            if want_drive {
                                 engine.set_drive_mode(true);
                             }
                         }
