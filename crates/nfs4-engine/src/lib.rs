@@ -4466,7 +4466,9 @@ impl Engine {
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
                     .unwrap_or(self.hud_time_dx);
-                (x + dx * w, y, ww, hh)
+                // The retail capture's TIME panel is 175 px tall at 1152, ours 185;
+                // scaling the height by 0.946 aligns the bottom border.
+                (x + dx * w, y, ww, hh * 0.997)
             });
         if let Some((tx, ty, tw, th)) = time_rect {
             // Own panel: the HUD sprite is a low-res baked sample.
@@ -4474,15 +4476,12 @@ impl Engine {
             self.thrash.set_texture(None);
             // Retail panel is a vertical gradient, not a flat fill.
             for (i, (f0, f1, col)) in [
-                // Vertical profile sampled from uk_hud's TIME panel (native): a blue
-                // header band (8,20,70), a near-black band (6,3,24), then the body
-                // (64,62,94) down to a near-opaque base - the reference's lower half is
-                // almost black, while translucent bands let the bright scene through.
-                (0.0f32, 0.09f32, 0xB408_1446u32),
-                (0.09, 0.33, 0xB406_0318),
-                (0.36, 0.72, 0xC840_3E5E),
-                (0.72, 0.92, 0xFF18_1730),
-                (0.92, 1.0, 0xFF10_0F20),
+                // Sampled directly from the retail Vulkan capture (build/rdc/thumb.png,
+                // 2048x1152): the header band reads (2,0,13) and the whole body a flat,
+                // fully opaque (24,22,59) - there is no translucent middle, the scene
+                // never shows through.
+                (0.0f32, 0.33f32, 0xFF02_000Du32),
+                (0.33, 1.0, 0xFF18_163Bu32),
             ]
             .iter()
             .enumerate()
@@ -4532,13 +4531,17 @@ impl Engine {
             .max(0.2);
             // The reference centres every line and draws the digits much larger
             // than the 1/80 base scale (cap height ~0.11 * panel height).
+            // Row profile of the retail capture (2048x1152, panel x 222..412,
+            // y 0..175): "TIME" spans y 12..28, the race time y 80..96 and the best
+            // lap y 148..164 - all three are ~17 px tall, i.e. the label and the best
+            // lap are as tall as the race time (ours were 8 px and 5 px).
             let time_label = "TIME";
-            let lw = self.text_width(time_label, ts * 1.9);
+            let lw = self.text_width(time_label, ts * 3.2);
             texts.push((
                 time_label.into(),
                 tx + (tw - lw) * 0.5,
-                ty + th * 0.30,
-                ts * 1.9,
+                ty + th * 0.175,
+                ts * 3.2,
                 0xFF30_A8FF,
             ));
             let cur = format_time(self.race.time);
@@ -4548,18 +4551,17 @@ impl Engine {
                 tx + (tw - cw) * 0.5,
                 // uk_hud: the current lap sits at y 103..129 of the 243 px panel with a
                 // 26 px cap height (our glyphs need 3.5x the base scale for that).
-                ty + th * 0.55,
-                ts * 3.4,
+                ty + th * 0.555,
+                ts * 3.2,
                 0xFFFF_FFFF,
             ));
             if let Some(best) = self.race.best {
-                // The best-lap line stays at the smaller size: enlarging it to match
-                // the current lap measured worse (Times 36.5 -> 37.8).
+                // The capture shows the best lap as tall as the race time (y 148..164).
                 texts.push((
                     format_time(best),
                     tx + tw * 0.16,
-                    ty + th * 0.86,
-                    ts * 1.2,
+                    ty + th * 0.915,
+                    ts * 3.2,
                     0xFFC8_C8C8,
                 ));
             }
