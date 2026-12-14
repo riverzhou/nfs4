@@ -9,8 +9,9 @@ render:
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
   cloud_alpha: 0.0
-  # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art.
-  road_gain: 1.2
+  # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art; with the
+  # fog re-fit the optimum moved from 1.20 to 1.32 (28.44 against 28.70 at 1.20).
+  road_gain: 1.32
   # uk_road's frame has the castle behind this strip; the dark ticket panel matches
   # that silhouette better than the open sky (40.3 vs 144.3 in that region).
   tickets_panel: true
