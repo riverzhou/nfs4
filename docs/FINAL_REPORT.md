@@ -676,3 +676,17 @@ HILLS 的 TRE*/TRB*/TRF*/BRD* 多边形数量为 **0**（贴图存在但没有�
 （参考画面顶部有城堡轮廓，深色票据面板是更接近的填充。）
 
 质量门：`clippy 0 warning`、`76 tests`、`selftest PASS`、`verify_platform.sh exit 0`。
+
+### 第 360 轮：收尾核验
+
+| 参考 | 960×540 | 原生 | 与 R330 相比 |
+|---|---|---|---|
+| `uk_road` | **28.41** | **28.33** | −0.64 |
+| `uk_tunnel` | **18.64** | **18.76** | −0.87 |
+| `uk_hud` | **23.05** | **22.92** | −2.71 |
+
+质量门全部通过：`cargo fmt --check`、`clippy 0 warning`、`76 tests`、`--selftest` PASS、`verify_platform.sh` exit 0。
+
+参数台账见 `docs/REFERENCE_ACCEPTANCE.md`（逐机位列出取值与"数据/拟合"依据）；
+否定结论清单见 `docs/VISUAL_GAPS.md`（贴图增益、逐顶点隧道光照、单云四边形、
+全景穹顶、UK 赛道、植被贴图缺失等）。
