@@ -5608,6 +5608,11 @@ impl Engine {
             // (0.205 of its width); centring them made the two rows start at
             // different x because the strings differ in length.
             let time_x = tx + tw * 0.222;
+            // The reference's times read as a white core inside a dark outline, and
+            // the row mean of (175,175,175) is that outline averaged in. Drawing the
+            // outline explicitly was tried and measures worse (24.15 -> 25.50 here):
+            // our glyphs are already heavier than the reference's, so thickening them
+            // costs more than the brighter core gains.
             texts.push((
                 cur,
                 time_x,
