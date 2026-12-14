@@ -3876,7 +3876,14 @@ impl Engine {
             .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xFF0C_0314, [1.0; 4])?;
         // cyan frame like the retail list; the reference measures 4-5 px at 2730.
         // The capture list frame peaks at (35,199,192).
-        let frame = 0xFF23_C7C0u32;
+        // The capture's list frame measures (60,175,165) on the sides and about
+        // (32,202,190) on the top edge; the previous 0x23C7C0 read (66,215,210)
+        // everywhere, too blue and too bright on the sides.
+        let frame = std::env::var("NFS4_LIST_FRAME")
+            .ok()
+            .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+            .map(|c| 0xFF00_0000 | c)
+            .unwrap_or(0xFF1E_9288);
         let fw = (w / 640.0).max(3.0);
         self.draw_rounded_frame(
             x,
