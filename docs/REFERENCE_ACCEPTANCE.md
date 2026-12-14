@@ -996,7 +996,7 @@ scripts/check_reference_metrics.sh 0.2    # 放宽
 ```
 s1_road    expected 27.17  got 27.169 ok
 s2_tunnel  expected 18.31  got 18.310 ok
-hud_start  expected 22.47  got 22.470 ok
+hud_start  expected 22.38  got 22.383 ok
 ```
 
 改动验收相关代码后应先跑它，再看是否需要同步更新本文件的数字。

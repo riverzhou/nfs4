@@ -11,9 +11,11 @@ render:
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
   cloud_alpha: 0.0
-  # A convex rear-view mirror covers a very wide field; uk_hud's mirror matches
-  # ~120 degrees much better than the 55 degree default (65.5 -> 63.1).
-  mirror_fov: 120.0
+  # A convex rear-view mirror covers a very wide field: 120 degrees already beat the
+  # 55 default, and 150 puts the horizon higher (closer to the reference's sky/road
+  # split) while trimming the mirror region from 56.7 to 53.0. Beyond ~175 the
+  # projection degenerates (180 scores 23.9 with the region at 102).
+  mirror_fov: 150.0
   hud_gamma: 1.0
   # Displayed sky should equal the authored TR.INI colour (gamma pre-compensated).
   sky_precompensate: true
