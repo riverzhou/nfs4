@@ -3726,7 +3726,9 @@ impl Engine {
         self.draw_text_bottom(
             "POSITION",
             x + 12.0,
-            y + row_h * 1.42,
+            // The capture's POSITION sits at y 849..867 (19 px tall) while the 8/8
+            // beside it is 35 px tall and reaches down to 881.
+            y + row_h * 0.94,
             scale * 1.18,
             // The capture's POSITION header is blue (8,72,199), not white.
             0xFF08_48C7,
