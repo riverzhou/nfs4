@@ -62,6 +62,48 @@ pub fn load_dial_art(
     };
     let parsed = fsh::parse(&bytes)?;
     let mut out = std::collections::HashMap::new();
+    // `4444` is a 256x256 packed atlas whose top-left cell is the complete
+    // speedometer face - ticks, numerals and hub already in place - which the
+    // 128x64 sheets only carry as bare ticks. Crop that cell out as its own face.
+    if let Some(atlas) = parsed
+        .images
+        .iter()
+        .flatten()
+        .find(|i| i.name.eq_ignore_ascii_case("4444"))
+    {
+        let (w, h) = (atlas.width as i32, atlas.height as i32);
+        if w >= 100 && h >= 100 {
+            let (cx, cy, rad) = (49, 49, 45.0f32);
+            let mut cell = atlas.clone();
+            cell.width = 94;
+            cell.height = 94;
+            cell.rgba = Vec::with_capacity(94 * 94 * 4);
+            for y in 0..94i32 {
+                for x in 0..94i32 {
+                    let si = (((y + 2) * w + (x + 2)) * 4) as usize;
+                    let dx = (x as f32 + 0.5) - (cx as f32 - 2.0);
+                    let dy = (y as f32 + 0.5) - (cy as f32 - 2.0);
+                    let mut px = [
+                        atlas.rgba[si],
+                        atlas.rgba[si + 1],
+                        atlas.rgba[si + 2],
+                        atlas.rgba[si + 3],
+                    ];
+                    if (dx * dx + dy * dy).sqrt() > rad * 0.98 {
+                        px[3] = 0;
+                    } else {
+                        let lum =
+                            0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32;
+                        if lum < 45.0 {
+                            px[3] = 0;
+                        }
+                    }
+                    cell.rgba.extend_from_slice(&px);
+                }
+            }
+            out.insert("4444".to_string(), cell);
+        }
+    }
     for img in parsed.images.iter().flatten() {
         let name = img.name.to_ascii_uppercase();
         if name.len() < 2 {

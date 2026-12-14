@@ -4210,7 +4210,18 @@ impl Engine {
             // layout radius: the ring sits 27 px out in the 64 px LSPD cell and 29 px
             // out in the 400H/400L cells, and the capture measures 110 px for the
             // speedometer and 92 px for the tacho.
-            let ring_sheet: f32 = if dual_mph { 27.0 } else { 29.0 };
+            // The `4444` atlas cell is 94 px with its ring 40 px out; the 128x64
+            // sheets carry the ring at 27 or 29 px inside a 64 px cell.
+            let ring_sheet: f32 = if face_key == "4444" {
+                std::env::var("NFS4_ATLAS_RING")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(40.0)
+            } else if dual_mph {
+                27.0
+            } else {
+                29.0
+            };
             let target: f32 = std::env::var(if dual_mph {
                 "NFS4_DIAL_SRING"
             } else {
