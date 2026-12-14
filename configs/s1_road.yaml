@@ -28,8 +28,9 @@ render:
   # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art; with the
   # fog re-fit the optimum moved from 1.20 to 1.32 (28.44 against 28.70 at 1.20).
   # Per-channel: the reference asphalt is bluer than the raw WEL art, and a flat
-  # 1.32 left its blue 9 levels low (63,66,78 against 65,65,69).
-  road_gain: "1.28,1.30,1.44"
+  # 1.32 left its blue 9 levels low (63,66,78 against 65,65,69). Re-swept after the
+  # fog changes: 1.30,1.32,1.50 gives 27.784 against 1.28,1.30,1.44's 27.811.
+  road_gain: "1.30,1.32,1.50"
   # Grass mid-tone contrast: the 0.68 output gamma flattens it, and the reference's
   # turf is punchier (1.15 measures 28.33 against 28.44 untouched).
   texture_contrast: 1.15
