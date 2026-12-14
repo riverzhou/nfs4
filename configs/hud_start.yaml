@@ -64,4 +64,4 @@ debug:
   # for static shots so the value does not drift a frame at a time.
   best_lap_s: 93.84
   race_time_s: 3.59
-  static_cam: [-37.33, 0.06, -476.21, -1.2793, -0.09, 62.0]
+  static_cam: [-37.33, 0.06, -476.21, -1.2793, -0.09, 59.0]
