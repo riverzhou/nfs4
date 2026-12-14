@@ -33,10 +33,12 @@ debug:
   # the fog region, so it cannot be used to change the car's size: sweeping it for
   # the car dragged the fog with it. The reference's car fills about twice the
   # frame of the old ~30 m placement (HUD 22.78 -> 22.33, 22.50 at 10 m).
-  # Off: the knob places the car correctly in depth but its orientation basis is
-  # still wrong (the model renders tipped and off-centre), so enabling it raises the
-  # metric while looking broken (22.33 at 8 m). Fix the heading first.
-  car_dist: 0.0
+  # The reference's car is much closer than the old ~30 m placement, so it is put
+  # 8 m in front of the static camera. start_s cannot do this because it also
+  # selects the fog region. The car's yaw uses atan2(fwd.x, fwd.z) while the camera
+  # uses atan2(x, -z), so facing away from the camera is PI - camera.yaw (HUD
+  # 22.72 -> 22.56; 6 m gives 22.61 and 12 m 22.73).
+  car_dist: 8.0
   skip_countdown: true
   flip_car: true
   best_lap_s: 93.84

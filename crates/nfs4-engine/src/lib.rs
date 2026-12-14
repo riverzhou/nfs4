@@ -5547,7 +5547,10 @@ impl Engine {
             pos.y = sp.nearest(pos).y + 0.05;
         }
         car.pos = pos;
-        car.yaw = self.camera.yaw + std::f32::consts::PI;
+        // The car's yaw uses `atan2(forward.x, forward.z)` (see spawn_car_at_start)
+        // while the camera uses `atan2(x, -z)`, so facing the camera's forward
+        // direction is `PI - camera.yaw`, not `camera.yaw`.
+        car.yaw = std::f32::consts::PI - self.camera.yaw;
     }
 
     pub fn set_live_mirror(&mut self, on: bool) {
