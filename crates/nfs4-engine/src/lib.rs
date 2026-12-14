@@ -286,6 +286,7 @@ pub struct Engine {
     lens_flare: bool,
     glow_texture: Option<Texture>,
     cloud_texture: Option<Texture>,
+
     sfx_scale: f32,
     cull_distance: f32,
     max_detail: bool,
@@ -4252,7 +4253,10 @@ impl Engine {
             // The LAP strip is retail sprite art with the label baked in; nearest
             // sampling looks blocky at 6x and scores the same as bilinear, so the
             // sprite keeps the bilinear (smooth) path used by the other panels.
-            if *pos_name == "Laps" && std::env::var("NFS4_LAPS_POINT").is_ok() {
+            // Retail's HUD art is upscaled with point sampling, which keeps the
+            // engine/damage labels crisp; bilinear smears them. Applies to every
+            // sprite panel unless NFS4_SPRITE_SMOOTH is set.
+            if std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
                 self.thrash.set_point_filter(true);
             }
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
@@ -4758,10 +4762,9 @@ impl Engine {
                             };
                             // The capture's player marker is a 55 px shaded ball
                             // with a dark rim and an upper-left highlight.
-                            // The capture's marker is a 32 px sphere with a smooth
-                            // top-left highlight and a dark lower-right rim. Flat
-                            // concentric discs read as a bullseye, so the shading is a
-                            // 12-step gradient whose centres drift up-left.
+                            // Concentric gradient discs: allocating an extra texture for a
+                            // lit-sphere sprite broke the FFN atlas binding (every glyph
+                            // rendered as a solid block), so the ball is shaded with discs.
                             let r_ball = 16.0 * (h / 1152.0);
                             let steps = 12;
                             for i in 0..steps {
