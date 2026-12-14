@@ -4056,12 +4056,13 @@ impl Engine {
             for (i, (f0, f1, col)) in [
                 // Vertical profile sampled from uk_hud's TIME panel (native): a blue
                 // header band (8,20,70), a near-black band (6,3,24), then the body
-                // (48,47,75) fading to (40,38,60) above the frame.
+                // (64,62,94) down to a near-opaque base - the reference's lower half is
+                // almost black, while translucent bands let the bright scene through.
                 (0.0f32, 0.09f32, 0xB408_1446u32),
-                (0.09, 0.36, 0xB406_0318),
-                (0.36, 0.72, 0xB430_2F4B),
-                (0.72, 0.92, 0xB428_2640),
-                (0.92, 1.0, 0xB41C_1B30),
+                (0.09, 0.33, 0xB406_0318),
+                (0.36, 0.72, 0xC840_3E5E),
+                (0.72, 0.92, 0xFF18_1730),
+                (0.92, 1.0, 0xFF10_0F20),
             ]
             .iter()
             .enumerate()
