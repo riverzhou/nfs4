@@ -4030,8 +4030,10 @@ impl Engine {
                 .unwrap_or(1.0);
             // Geometry measured from uk_hud (960x540): speedo centre (901,477) r55,
             // tacho centre (901,394) r33.
-            let (scx, scy, sr) = (w * 0.9302, h * 0.9056, w * 0.0521 * dscale);
-            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7556, w * 0.0260 * dscale);
+            // Cross-correlating the dial region against uk_hud gives a 32 px upward
+            // shift at 2730 (0.021 h); apply it to the dial group.
+            let (scx, scy, sr) = (w * 0.9302, h * 0.8848, w * 0.0521 * dscale);
+            let (tcx, tcy, tr) = (w * 0.9313, h * 0.7348, w * 0.0260 * dscale);
             self.draw_dial(scx, scy, sr, 0.0, 400.0, hud_speed, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
             // Restore so the remaining HUD/2D passes keep their own gamma.
