@@ -4256,7 +4256,7 @@ impl Engine {
             // Retail's HUD art is upscaled with point sampling, which keeps the
             // engine/damage labels crisp; bilinear smears them. Applies to every
             // sprite panel unless NFS4_SPRITE_SMOOTH is set.
-            if std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
+            if *pos_name != "DamageMeter" && std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
                 self.thrash.set_point_filter(true);
             }
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
@@ -4752,16 +4752,24 @@ impl Engine {
                                     let nz = (1.0 - r2).max(0.0).sqrt();
                                     let nrm = glam::Vec3::new(nx, ny, nz);
                                     let lam = nrm.dot(light).max(0.0);
-                                    let spec = nrm.dot(half).max(0.0).powf(6.0);
-                                    let rim = (1.0 - nz).powf(2.5) * 0.30;
-                                    let shade = (0.42 + 0.58 * lam - rim).clamp(0.0, 1.0);
-                                    let ch = |b: f32| -> u32 {
-                                        ((176.0 * b * shade) + 255.0 * spec * 0.15)
-                                            .clamp(0.0, 255.0)
+                                    // Metal: a tight bright highlight over a darker
+                                    // body plus a Fresnel sheen at the rim that picks
+                                    // up the sky's blue.
+                                    let spec = nrm.dot(half).max(0.0).powf(48.0);
+                                    let fresnel = (1.0 - nz).powf(3.0);
+                                    let rim = (1.0 - nz).powf(3.5) * 0.55;
+                                    let shade = (0.20 + 0.80 * lam - rim).clamp(0.0, 1.0);
+                                    let sky = [0.42f32, 0.50, 0.62];
+                                    let ch = |b: f32, k: usize| -> u32 {
+                                        let body = 150.0 * b * shade;
+                                        let sheen = 110.0 * fresnel * sky[k];
+                                        (body + sheen + 255.0 * spec * 0.55).clamp(0.0, 255.0)
                                             as u32
                                     };
-                                    let col =
-                                        0xFF00_0000 | (ch(1.0) << 16) | (ch(1.0) << 8) | ch(1.05);
+                                    let col = 0xFF00_0000
+                                        | (ch(1.0, 0) << 16)
+                                        | (ch(1.0, 1) << 8)
+                                        | ch(1.05, 2);
                                     let _ = self.thrash.draw_quad(
                                         cx + nx * r_ball - cell * 0.5,
                                         cy + ny * r_ball - cell * 0.5,
