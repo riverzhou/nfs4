@@ -2211,6 +2211,11 @@ impl Engine {
         log::debug!("vertices uploaded at {first_vertex}");
 
         let stats = std::env::var("NFS4_RENDER_STATS").is_ok();
+        // Per-texture coverage: which sheets actually own the pixels. The tunnel
+        // wall could not be identified by sampling colours (the pixel is batch
+        // colour times lighting times fog), so this logs each batch by name and
+        // distance instead (NFS4_BATCH_STATS).
+        let batch_stats = std::env::var("NFS4_BATCH_STATS").is_ok();
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
         for batch in &self.scene.batches {
@@ -2239,6 +2244,19 @@ impl Engine {
             }
             if self.cull_distance > 0.0 && dist > self.cull_distance && !batch.no_cull {
                 continue;
+            }
+            if batch_stats && dist < 120.0 {
+                if let Some(name) = batch
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                {
+                    log::info!(
+                        "close batch {name} dist {dist:.0} idx {}",
+                        batch.indices.len()
+                    );
+                }
             }
             if std::env::var("NFS4_NO_BACKDROP").is_ok() && self.is_backdrop(&batch.texture) {
                 continue;
