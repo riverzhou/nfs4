@@ -3338,7 +3338,13 @@ impl Engine {
             .into_iter()
             .find(|v| (*v as f32) >= need_kmh)
             .unwrap_or(900);
-        let face_key = format!("{max_kmh}{}", if dual_mph { "L" } else { "H" });
+        // The speedometer's ticks come from the dedicated `LSPD` sheet (the `<max>L`
+        // sheets carry a red zone the reference speedometer does not have).
+        let face_key = if dual_mph {
+            "LSPD".to_string()
+        } else {
+            format!("{max_kmh}H")
+        };
         // The retail faces match the artwork but not yet the exact placement, so
         // they are opt-in until the geometry is calibrated (NFS4_DIAL_ART=1).
         // The retail faces are the real dial art (HUD98.QFS) and stay on: they cost
@@ -3450,16 +3456,18 @@ impl Engine {
                 }
                 self.draw_text_bottom(&outer_txt, ax, ay, label_scale, 0xFFF0_F0F0)?;
                 if inner >= 0 {
+                    // uk_hud puts the orange mph figures on an inner ring (~0.54 r)
+                    // instead of beside the white km/h number.
+                    let rad_in = std::env::var("NFS4_DIAL_RADIUS_IN")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(0.54);
+                    let ix = cx + a.cos() * r * rad_in - w2 * 0.5;
+                    let iy = cy + a.sin() * r * rad_in + self.text_height(s2) * 0.5;
                     for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-                        self.draw_text_bottom(
-                            &inner_txt,
-                            ax + w1 + 2.0 + ox,
-                            ay + oy,
-                            s2,
-                            0xE000_0000,
-                        )?;
+                        self.draw_text_bottom(&inner_txt, ix + ox, iy + oy, s2, 0xE000_0000)?;
                     }
-                    self.draw_text_bottom(&inner_txt, ax + w1 + 2.0, ay, s2, 0xFFFF_9A40)?;
+                    self.draw_text_bottom(&inner_txt, ix, iy, s2, 0xFFFF_9A40)?;
                 }
             }
         }
