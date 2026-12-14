@@ -94,4 +94,4 @@ debug:
   # the dump capture and uk_hud, where an opaque fill costs 30 points there.
   time_alpha: 112
   race_time_s: 171.54
-  static_cam: [42.66,-3.99,-347.55,-0.05,-0.14,62.0]
+  static_cam: [42.66,-3.99,-347.55,0.0,-0.14,62.0]
