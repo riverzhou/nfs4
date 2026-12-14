@@ -3709,7 +3709,8 @@ impl Engine {
             x + 12.0,
             y + row_h * 1.42,
             scale * 1.18,
-            0xFFFF_FFFF,
+            // The capture's POSITION header is blue (8,72,199), not white.
+            0xFF08_48C7,
         )?;
         let pos = format!("{position_now}/{}", rows.len());
         let pw = self.text_width(&pos, scale * 1.35);
