@@ -3491,6 +3491,61 @@ impl Engine {
                 let a = (a as f32 * ka) as u8;
                 rgba.extend_from_slice(&[g, g + 4, g + 14, a]);
             }
+            // Procedural soft clouds: the shipped SKY.QFS cards are hard-edged
+            // rectangles, and a flat gradient cannot reproduce the reference's
+            // overcast structure. Value noise with a radial falloff gives soft
+            // blobs that fade at the quad edges.
+            if std::env::var("NFS4_CLOUD_PROC").is_ok() {
+                let n = 256usize;
+                let mut rgba = vec![0u8; n * n * 4];
+                let seed = 0x9E37_79B9u32;
+                let hash = |x: i32, y: i32| -> f32 {
+                    let mut h = (x as u32).wrapping_mul(374_761_393)
+                        ^ (y as u32).wrapping_mul(668_265_263)
+                        ^ seed;
+                    h ^= h >> 13;
+                    h = h.wrapping_mul(1_274_126_177);
+                    (((h ^ (h >> 16)) & 0xFF) as f32) / 255.0
+                };
+                let smooth = |t: f32| t * t * (3.0 - 2.0 * t);
+                let noise = |x: f32, y: f32| -> f32 {
+                    let (xi, yi) = (x.floor() as i32, y.floor() as i32);
+                    let (xf, yf) = (x - xi as f32, y - yi as f32);
+                    let (u, v) = (smooth(xf), smooth(yf));
+                    let a = hash(xi, yi);
+                    let b = hash(xi + 1, yi);
+                    let c = hash(xi, yi + 1);
+                    let d = hash(xi + 1, yi + 1);
+                    (a * (1.0 - u) + b * u) * (1.0 - v) + (c * (1.0 - u) + d * u) * v
+                };
+                for y in 0..n {
+                    for x in 0..n {
+                        let (fx, fy) = (x as f32 / n as f32, y as f32 / n as f32);
+                        // three octaves, then a radial fade so the quad edges vanish
+                        let mut v = 0.0;
+                        let (mut amp, mut freq) = (0.55f32, 3.0f32);
+                        for _ in 0..3 {
+                            v += amp * noise(fx * freq, fy * freq);
+                            amp *= 0.5;
+                            freq *= 2.0;
+                        }
+                        let dx = fx * 2.0 - 1.0;
+                        let dy = fy * 2.0 - 1.0;
+                        let r = (dx * dx + dy * dy).sqrt().min(1.0);
+                        let fade = (1.0 - r) * (1.0 - r);
+                        let a = ((v * fade * 2.2).clamp(0.0, 1.0) * 255.0) as u8;
+                        let i = (y * n + x) * 4;
+                        rgba[i] = 196;
+                        rgba[i + 1] = 200;
+                        rgba[i + 2] = 214;
+                        rgba[i + 3] = a;
+                    }
+                }
+                if let Ok(tex) = self.thrash.alloc_texture(n as u32, n as u32, &rgba) {
+                    log::info!("procedural cloud texture uploaded");
+                    self.cloud_texture = Some(tex);
+                }
+            }
             match self.thrash.alloc_texture(cloud.width, cloud.height, &rgba) {
                 Ok(tex) => {
                     log::info!("cloud texture: {}x{}", cloud.width, cloud.height);
