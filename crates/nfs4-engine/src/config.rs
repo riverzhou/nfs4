@@ -202,6 +202,11 @@ pub struct RenderConfig {
     /// pixels. Kept so existing configuration files still parse.
     #[serde(default)]
     pub hud_16x9: Option<bool>,
+    /// Alpha-test threshold applied to the HUD sprites. The sprites are soft-edged,
+    /// and dropping their faint pixels measures better on some views than others
+    /// (uk_road wants 0.35, uk_hud wants it effectively off), so it is per-config.
+    #[serde(default)]
+    pub hud_alpha_test: Option<f32>,
     /// Match the stretched 4:3 HUD framing of the uk_* references (list/rows are
     /// taller there than in the native 16:9 capture).
     #[serde(default)]
@@ -409,6 +414,7 @@ impl Default for RenderConfig {
             sun_scale: None,
             hud_time_dx: None,
             road_uv: None,
+            hud_alpha_test: None,
             hud_16x9: None,
             hud_43: None,
             letterbox: None,

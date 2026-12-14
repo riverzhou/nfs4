@@ -4,6 +4,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # HUD sprites are soft-edged; dropping their faint pixels measures better on
+  # this view (uk_road wants 0.35, uk_hud wants it off).
+  hud_alpha_test: 0.35
   # Scene gamma; 0.68 is optimal for this view (0.60/0.75 cost 1.5, 0.85 costs 5).
   # The capture needs 0.72 - gamma is configuration-specific, not global.
   gamma: 0.68

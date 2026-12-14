@@ -4620,6 +4620,15 @@ impl Engine {
         // region 33.9 -> 27.7 with bilinear).
         self.thrash
             .set_point_filter(std::env::var("NFS4_HUD_POINT").is_ok());
+        // The HUD's alpha test used to depend on whichever scene batch ran last:
+        // with foliage in view the sprites inherited alpha_test(7, ref) and dropped
+        // their faint pixels, which measures better than the soft edges (uk_road
+        // 24.056 -> 24.021). Make it explicit and tunable instead of accidental.
+        let hud_at: f32 = std::env::var("NFS4_HUD_ALPHA_TEST")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(self.foliage_alpha_ref);
+        self.thrash.set_alpha_test(7, hud_at);
         if std::env::var("NFS4_HUD_DUMP").is_ok() {
             for it in &hud.layout.items {
                 log::info!(
