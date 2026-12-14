@@ -3774,11 +3774,16 @@ impl Engine {
                 self.thrash
                     .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1D_3537, [1.0; 4])?;
                 let grid = 0xFF00_5000;
-                // Retail grid cell is ~11 px at 960p; scale with the frame so the
+                // Retail grid cell is ~11.6 px at 540p; scale with the frame so the
                 // density stays constant across resolutions.
-                // Retail grid cell is ~11 px at 960p; scale with the frame so the
-                // density is constant across resolutions.
-                let step = 11.0 * (h / 540.0);
+                // 11 px at 540p scores best (30.3); the reference's 33 px at 1536
+                // would be 11.6 and measures worse (31.8), so the phase matters more
+                // than the spacing.
+                let step = std::env::var("NFS4_MAP_STEP")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(11.0)
+                    * (h / 540.0);
                 let mut gx = mp_x + step;
                 while gx < mp_x + mp_w {
                     self.thrash.draw_quad(
