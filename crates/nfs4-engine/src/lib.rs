@@ -4714,13 +4714,20 @@ impl Engine {
                 } else {
                     1.0
                 };
+                // Retail's panels read as glass in some shots (the capture's time
+                // panel is dark navy on top and light lavender where the bright
+                // scene shows through), so the sprite's alpha is adjustable.
+                let panel_alpha: u32 = std::env::var("NFS4_HUD_PANEL_ALPHA")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(255);
                 self.thrash.draw_quad(
                     item_x,
                     item_y,
                     item_w,
                     item_h,
                     [0.0, 0.0, 1.0, uv_v1],
-                    0xFFFF_FFFF,
+                    (panel_alpha << 24) | 0x00FF_FFFF,
                     [tint[0], tint[1], tint[2], 1.0],
                 )?;
             }
