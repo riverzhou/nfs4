@@ -4737,7 +4737,7 @@ impl Engine {
                             // as a gradient with no light direction; this reproduces
                             // retail's shading without needing another texture.
                             let r_ball = 18.0 * (h / 1152.0);
-                            let n_grid = 28usize;
+                            let n_grid = 40usize;
                             let cell = 2.0 * r_ball / n_grid as f32 + 0.8;
                             let light = glam::Vec3::new(-0.52, -0.46, 0.72).normalize();
                             let half = (light + glam::Vec3::Z).normalize();
@@ -4752,11 +4752,11 @@ impl Engine {
                                     let nz = (1.0 - r2).max(0.0).sqrt();
                                     let nrm = glam::Vec3::new(nx, ny, nz);
                                     let lam = nrm.dot(light).max(0.0);
-                                    let spec = nrm.dot(half).max(0.0).powf(12.0);
+                                    let spec = nrm.dot(half).max(0.0).powf(6.0);
                                     let rim = (1.0 - nz).powf(2.5) * 0.30;
-                                    let shade = (0.26 + 0.74 * lam - rim).clamp(0.0, 1.0);
+                                    let shade = (0.42 + 0.58 * lam - rim).clamp(0.0, 1.0);
                                     let ch = |b: f32| -> u32 {
-                                        ((176.0 * b * shade) + 255.0 * spec * 0.35)
+                                        ((176.0 * b * shade) + 255.0 * spec * 0.15)
                                             .clamp(0.0, 255.0)
                                             as u32
                                     };
