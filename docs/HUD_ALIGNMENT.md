@@ -3364,3 +3364,40 @@ let tdx = envf("NFS4_DIAL_TDX", -24.0);   // 在 768 高时仍是 -24 px（应�
 **不修**：2–3 px 在 390 px 的面板上占 0.5–0.8%，
 调整需要动 POS 表或加每面板的像素微调，收益低于复杂度。
 （审计工具的 `frame_delta` 报 2，与此吻合。）
+
+
+## R111：最终 HUD 审计（两套参考，各对正确的图）
+
+### `hud_start` vs `uk_hud`（2730×1536）
+
+| 子系统 | mad |
+|---|---|
+| engine_panel | **14.70** |
+| lap_strip | **21.14** |
+| minimap | 24.48 |
+| time_panel | 25.69 |
+| list_panel | 25.87 |
+| tachometer | 26.71 |
+| speedometer | 32.30 |
+| mirror | **43.04** |
+
+### `capture` vs `thumb1`（2048×1152）
+
+| 子系统 | mad |
+|---|---|
+| engine_panel | 17.13 |
+| lap_strip | 21.45 |
+| time_panel | **22.63** |
+| list_panel | 26.94 |
+| speedometer | 32.10 |
+| tachometer | 33.31 |
+| mirror | 34.60 |
+| **minimap** | **69.10** |
+
+### 抓帧地图 69.10 的原因（已知）
+
+`capture.yaml` 的 `map_bg_alpha: 0` 让地图**完全透出场景**。
+抓帧里地图背后是**明亮的天空**，我们的是**深色山坡**——
+所以地图面板差了 69。
+
+这是**场景内容差**，不是地图绘制差（R16 已诊断）。
