@@ -4212,7 +4212,11 @@ impl Engine {
                     cy,
                     r * 0.98,
                     20,
-                    ((plate.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x001D_1F44,
+                    ((plate.clamp(0.0, 1.0) * 255.0) as u32) << 24
+                        | std::env::var("NFS4_DIAL_PLATE_COL")
+                            .ok()
+                            .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                            .unwrap_or(0x001D_1F44),
                     self.logical_rect.2,
                     self.logical_rect.3,
                 )?;
