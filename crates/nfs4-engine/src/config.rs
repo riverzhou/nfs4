@@ -105,6 +105,10 @@ pub struct RenderConfig {
     /// larger than the capture-derived size).
     #[serde(default)]
     pub hud_list_scale: Option<f32>,
+    /// Vertical FOV of the rear-view mirror camera. A convex mirror is very wide;
+    /// `uk_hud`'s mirror reads better at ~120 degrees than the 55 default.
+    #[serde(default)]
+    pub mirror_fov: Option<f32>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -280,6 +284,7 @@ impl Default for RenderConfig {
             texture_contrast: None,
             hud_gamma: None,
             hud_list_scale: None,
+            mirror_fov: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

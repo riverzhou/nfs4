@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # A convex rear-view mirror covers a very wide field; uk_hud's mirror matches
+  # ~120 degrees much better than the 55 degree default (65.5 -> 63.1).
+  mirror_fov: 120.0
   hud_gamma: 1.0
   # Displayed sky should equal the authored TR.INI colour (gamma pre-compensated).
   sky_precompensate: true
