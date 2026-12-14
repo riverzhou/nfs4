@@ -4297,24 +4297,6 @@ impl Engine {
                     0xFFFF_FFFF,
                 )?;
             }
-            let gear = gear_label.to_string();
-            let gw = self.text_width(&gear, dial_label * 1.3);
-            self.thrash.draw_quad(
-                tcx + tr * 0.5,
-                tcy + tr * 0.5,
-                dial_label * 13.0,
-                dial_label * 15.0,
-                [0.0; 4],
-                0xFF10_1018,
-                [1.0; 4],
-            )?;
-            self.draw_text_bottom(
-                &gear,
-                tcx + tr * 0.5 + dial_label * 6.5 - gw * 0.5,
-                tcy + tr * 0.5 + dial_label * 12.0,
-                dial_label * 1.3,
-                0xFFFF_FFFF,
-            )?;
         }
 
         self.thrash.set_point_filter(false);
