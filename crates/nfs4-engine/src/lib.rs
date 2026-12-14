@@ -2999,6 +2999,24 @@ impl Engine {
     }
 
     fn draw_text(&mut self, text: &str, x: f32, y: f32, scale: f32, color: u32) -> Result<()> {
+        // The FFN glyph atlas must be sampled with point filtering: the game draws
+        // the HUD on a small canvas and upscales the whole frame, so bilinear on the
+        // glyph quads smears the letters.
+        let prev_point = !std::env::var("NFS4_TEXT_POINT").is_err();
+        self.thrash.set_point_filter(true);
+        let r = self.draw_text_inner(text, x, y, scale, color);
+        self.thrash.set_point_filter(prev_point);
+        r
+    }
+
+    fn draw_text_inner(
+        &mut self,
+        text: &str,
+        x: f32,
+        y: f32,
+        scale: f32,
+        color: u32,
+    ) -> Result<()> {
         let Some(font) = &self.hud else { return Ok(()) };
         let Some(font_data) = &font.font else {
             return Ok(());
@@ -3175,18 +3193,18 @@ impl Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1.0);
-        // uk_hud's list rows are ~1.5x the capture-derived text size (cap height
-        // ~26 px at 2730 against 19 px at 2048).
+        // Measured from uk_hud at native: list rows are 22-23 px tall (the base scale
+        // gives 19 px, the closest match) and the header twice that.
         let scale = (h * 0.000329 * list_k).max(0.2)
             * std::env::var("NFS4_LIST_TS")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(1.5);
+                .unwrap_or(1.0);
         self.draw_text_bottom(
             "POSITION",
             x + 8.0,
             y + row_h * 1.12,
-            scale * 1.15,
+            scale * 2.0,
             0xFFFF_FFFF,
         )?;
         let pos = format!("{position_now}/{}", rows.len());
