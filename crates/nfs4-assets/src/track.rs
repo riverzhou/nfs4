@@ -162,6 +162,11 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
         fsh.len(),
         fsh.decoded_count()
     );
+    if std::env::var("NFS4_DUMP_TEX_NAMES").is_ok() {
+        let mut names: Vec<&str> = fsh.names.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        log::info!("track {name} texture names: {}", names.join(" "));
+    }
 
     let env = load_env(game, &dir, name);
     log::info!(
