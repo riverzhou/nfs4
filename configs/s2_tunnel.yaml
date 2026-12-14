@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The uk_tunnel reference was captured without a HUD: its top-left corner is pure
+  # tunnel wall, and drawing our panels there costs 2.2 on the frame.
+  hud: false
   # uk_tunnel was captured with a darker in-game gamma
   hud_gamma: 0.68
   # TR.INI region 0 centre density (90) mapped through the documented 1/20000
