@@ -1097,7 +1097,9 @@ impl Engine {
         // 56.3 -> 49.3), while uk_hud prefers the light one (22.079 vs 22.200) because
         // our reflection still differs from retail's. Keep the light bezel until the
         // mirror content is fixed, then revisit; NFS4_MIRROR_FRAME_DARK opts in.
-        let frame = std::env::var("NFS4_MIRROR_FRAME_DARK").is_ok();
+        // The capture's bezel is dark (32,32,36) with a light inner highlight, not
+        // the silver frame we drew.
+        let frame = std::env::var("NFS4_MIRROR_FRAME_LIGHT").is_err();
         let col = if frame {
             0xFF20_2024u32
         } else {
@@ -3654,6 +3656,10 @@ impl Engine {
         // (45,52,71) against the reference's (48,48,59); a near-neutral fill measures
         // 26.6 in that region instead of 29.4.
         self.thrash
+            // Opaque fills were tried and rejected: (40,35,61) at full alpha reads
+            // 51.24 against this panel versus 29.71 for the original 62%-alpha
+            // near-black, so the capture's panel is more transparent than its row
+            // median suggests.
             .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA00E_0E12, [1.0; 4])?;
         // cyan frame like the retail list; the reference measures 4-5 px at 2730.
         // The capture list frame peaks at (35,199,192).
@@ -3669,7 +3675,7 @@ impl Engine {
             .draw_quad(x + panel_w - fw, y, fw, panel_h, [0.0; 4], frame, [1.0; 4])?;
         // header bar
         self.thrash
-            .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xE010_1A30, [1.0; 4])?;
+            .draw_quad(x, y, panel_w, row_h * 1.35, [0.0; 4], 0xFF0C_0314, [1.0; 4])?;
         // Same measured ratio as the TIME panel: retail HUD text is 0.0164 * h tall.
         let list_k: f32 = std::env::var("NFS4_TEXT_K")
             .ok()
@@ -3681,12 +3687,14 @@ impl Engine {
             * std::env::var("NFS4_LIST_TS")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(1.0);
+                // The capture's rows are 17-21 px tall at 2048 with a 33 px pitch;
+                // 2.6 reproduces that (our 1.0 gave 5-6 px rows).
+                .unwrap_or(2.6);
         self.draw_text_bottom(
             "POSITION",
             x + 12.0,
-            y + row_h * 1.12,
-            scale * 2.0,
+            y + row_h * 1.68,
+            scale * 1.18,
             0xFFFF_FFFF,
         )?;
         let pos = format!("{position_now}/{}", rows.len());
@@ -4693,13 +4701,21 @@ impl Engine {
             .enumerate()
             {
                 let _ = i;
+                // The capture and uk_hud disagree on this panel's fill - (25,24,61)
+                // against (68,67,93) - while the LAP strip reads the same in both, so
+                // the TIME panel is translucent and follows the scene behind it.
+                let a = std::env::var("NFS4_TIME_ALPHA")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .unwrap_or(*col >> 24);
+                let col = (a << 24) | (*col & 0x00FF_FFFF);
                 self.thrash.draw_quad(
                     tx,
                     ty + th * f0,
                     tw,
                     th * (f1 - f0),
                     [0.0; 4],
-                    *col,
+                    col,
                     [1.0; 4],
                 )?;
             }
@@ -4710,15 +4726,71 @@ impl Engine {
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(1.0)
                 * (w / 640.0).max(1.5);
-            let frame = 0xFF7C_D8D8u32;
+            let frame = if std::env::var("NFS4_HUD_FRAME").is_ok() {
+                u32::from_str_radix(
+                    std::env::var("NFS4_HUD_FRAME")
+                        .unwrap_or_default()
+                        .trim_start_matches("0x"),
+                    16,
+                )
+                .map(|c| 0xFF00_0000 | c)
+                .unwrap_or(0xFF7C_D8D8)
+            } else {
+                0xFF7C_D8D8u32
+            };
+            // The capture's panel corners are rounded (~10 px at 2048), so the four
+            // border segments stop short of the corners and are joined by a short
+            // arc of small quads.
+            let cr: f32 = std::env::var("NFS4_HUD_RADIUS")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(10.0)
+                * (h / 1152.0);
             self.thrash
-                .draw_quad(tx, ty, tw, bw, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx + cr, ty, tw - 2.0 * cr, bw, [0.0; 4], frame, [1.0; 4])?;
+            self.thrash.draw_quad(
+                tx + cr,
+                ty + th - bw,
+                tw - 2.0 * cr,
+                bw,
+                [0.0; 4],
+                frame,
+                [1.0; 4],
+            )?;
             self.thrash
-                .draw_quad(tx, ty + th - bw, tw, bw, [0.0; 4], frame, [1.0; 4])?;
-            self.thrash
-                .draw_quad(tx, ty, bw, th, [0.0; 4], frame, [1.0; 4])?;
-            self.thrash
-                .draw_quad(tx + tw - bw, ty, bw, th, [0.0; 4], frame, [1.0; 4])?;
+                .draw_quad(tx, ty + cr, bw, th - 2.0 * cr, [0.0; 4], frame, [1.0; 4])?;
+            self.thrash.draw_quad(
+                tx + tw - bw,
+                ty + cr,
+                bw,
+                th - 2.0 * cr,
+                [0.0; 4],
+                frame,
+                [1.0; 4],
+            )?;
+            // Corner arcs: eight steps each, drawn as small squares on the radius.
+            let steps = 8;
+            for (ccx, ccy, a0) in [
+                (tx + cr, ty + cr, std::f32::consts::PI),
+                (tx + tw - cr, ty + cr, std::f32::consts::PI * 1.5),
+                (tx + tw - cr, ty + th - cr, 0.0f32),
+                (tx + cr, ty + th - cr, std::f32::consts::PI * 0.5),
+            ] {
+                for i in 0..=steps {
+                    let a = a0 + std::f32::consts::FRAC_PI_2 * i as f32 / steps as f32;
+                    let px = ccx + a.cos() * cr;
+                    let py = ccy + a.sin() * cr;
+                    self.thrash.draw_quad(
+                        px - bw * 0.5,
+                        py - bw * 0.5,
+                        bw,
+                        bw,
+                        [0.0; 4],
+                        frame,
+                        [1.0; 4],
+                    )?;
+                }
+            }
             // Retail HUD text measures 0.0164 * frame height in both the 2048x1152
             // capture (19 px) and uk_hud at 2730x1536 (25 px); the glyph bitmap is
             // 38 px tall at scale 1, so scale = 0.0164 * h / 38.
@@ -4763,11 +4835,21 @@ impl Engine {
                     ts * 3.13,
                     0xFF09_43B4,
                 ));
+                // The capture enlarges the current lap: "1" is 36 px tall (x 134..159)
+                // while the "/2" group is 19-24 px (x 166..198), and the big digit
+                // hangs below it (bottom 43 against 29/34).
                 bold_texts.push((
-                    "1/2".to_string(),
+                    "1".to_string(),
                     lx + 131.0 * k,
-                    ly + 43.0 * k + dy,
-                    ts * 3.13,
+                    ly + 52.0 * k + dy,
+                    ts * 5.3,
+                    0xFFD2_D9DC,
+                ));
+                bold_texts.push((
+                    "/2".to_string(),
+                    lx + 165.0 * k,
+                    ly + 34.0 * k + dy,
+                    ts * 4.3,
                     0xFFB7_B6B6,
                 ));
             }
@@ -4781,10 +4863,13 @@ impl Engine {
                 0xFF0D_45CE,
             ));
             let cur = format_time(self.race.time);
-            let cw = self.text_width(&cur, ts * 3.4);
+            // The capture left-aligns both times at x 261 inside the 222..412 panel
+            // (0.205 of its width); centring them made the two rows start at
+            // different x because the strings differ in length.
+            let time_x = tx + tw * 0.222;
             texts.push((
                 cur,
-                tx + (tw - cw) * 0.5,
+                time_x,
                 // uk_hud: the current lap sits at y 103..129 of the 243 px panel with a
                 // 26 px cap height (our glyphs need 3.5x the base scale for that).
                 ty + th * 0.555,
@@ -4795,7 +4880,7 @@ impl Engine {
                 // The capture shows the best lap as tall as the race time (y 148..164).
                 texts.push((
                     format_time(best),
-                    tx + tw * 0.16,
+                    time_x,
                     ty + th * 0.915,
                     ts * 3.2,
                     // The capture's best-lap row peaks near (131,129,134), far dimmer
@@ -4933,9 +5018,16 @@ impl Engine {
                 w - (1.0 - spx - spw * 0.5) * hw,
                 (spy + sph * 0.5) * h + h * 0.013,
             );
-            let (tcx, tcy) = (w - (1.0 - tpx - tpw * 0.5) * hw, (tpy + tph * 0.5) * h);
-            let sr = (spw * hw).min(sph * h) * 0.5 * 1.00 * dscale;
-            let tr = (tpw * hw).min(tph * h) * 0.5 * 0.93 * dscale;
+            // The capture's two dials touch: the tacho's ring ends at y 999 and the
+            // speedo's starts at y 1000, with centres at y 882 and 1071 and radii of
+            // about 103 and 115. Ours sat 77 px higher with a visible gap.
+            let (tcx, tcy) = (
+                w - (1.0 - tpx - tpw * 0.5) * hw,
+                (tpy + tph * 0.5) * h + h * 0.030,
+            );
+            let sr = (spw * hw).min(sph * h) * 0.5 * 1.08 * dscale;
+            // The capture's rings measure r~103 (tacho) and r~115 (speedo).
+            let tr = (tpw * hw).min(tph * h) * 0.5 * 1.21 * dscale;
             // Outer scale is mph 0..250 (inner km/h 0..400), measured from uk_hud.
             self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed / 1.6, dial_label, true)?;
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
@@ -5085,7 +5177,9 @@ impl Engine {
                     }
                 }
                 log::info!(
-                    "car part {pi:2}: {count:4} tris  bbox x {:.2}..{:.2} y {:.2}..{:.2} z {:.2}..{:.2}  flags&3 {flags:?}",
+                    "car part {pi:2}: {count:4} tris  name {:9} pos {:?}  bbox x {:.2}..{:.2} y {:.2}..{:.2} z {:.2}..{:.2}  flags&3 {flags:?}",
+                    part.name,
+                    part.position,
                     mn.x, mx.x, mn.y, mx.y, mn.z, mx.z
                 );
             }
@@ -5134,9 +5228,43 @@ impl Engine {
                     continue;
                 }
             }
+            // Parts come in LOD sets named by their first letter: :HB/:MB/:LB are
+            // the high/medium/low bodies and :HLFW/…/:MLFW/… the matching wheels.
+            // Drawing them together stacked three LODs and hid the wheels, so pick
+            // one set (default high).
+            let part_idx = car.fce.parts.iter().position(|p| {
+                let first = p.first_triangle as usize;
+                tri_index >= first && tri_index < first + p.triangle_count as usize
+            });
+            let lod = std::env::var("NFS4_CAR_LOD").unwrap_or_else(|_| "h".into());
+            let lod_ok = part_idx
+                .and_then(|pi| car.fce.parts.get(pi))
+                .map(|p| {
+                    let n = p.name.as_str();
+                    // Mirrors (:ORM/:OLM) and trim (:TB) belong to every set.
+                    n.starts_with(":OR")
+                        || n.starts_with(":OL")
+                        || n.starts_with(":T")
+                        || match lod.as_str() {
+                            "l" => n.starts_with(":L") && n.as_bytes().get(2) == Some(&b'B'),
+                            "m" => {
+                                n.starts_with(":M") && n.as_bytes().get(2) == Some(&b'B')
+                                    || n.starts_with(":ML")
+                            }
+                            _ => n.starts_with(":H"),
+                        }
+                })
+                .unwrap_or(true);
+            if !lod_ok {
+                continue;
+            }
             if flag_filter.is_none()
                 && std::env::var("NFS4_CAR_ALL_TRIS").is_err()
                 && tri.flags & 3 != 0
+                && !part_idx
+                    .and_then(|pi| car.fce.parts.get(pi))
+                    .map(|p| p.name.ends_with('W'))
+                    .unwrap_or(false)
             {
                 continue;
             }
@@ -5171,9 +5299,17 @@ impl Engine {
             // UVs swapped, otherwise the texture scramble shows as a patchwork.
             let oriented = tri.v;
             let base = mesh.vertices.len() as u32;
+            // Wheel parts are modelled at the origin and carry their mount point in
+            // the part header; without this offset all four wheels pile up at the
+            // car's centre.
+            let part_offset = part_idx
+                .and_then(|pi| car.fce.parts.get(pi))
+                .filter(|p| p.name.ends_with('W'))
+                .map(|p| glam::Vec3::from_array(p.position))
+                .unwrap_or(glam::Vec3::ZERO);
             for (i, &vi) in oriented.iter().enumerate() {
                 mesh.vertices.push(SceneVertex {
-                    position: glam::Vec3::from_array(car.fce.vertices[vi as usize]),
+                    position: glam::Vec3::from_array(car.fce.vertices[vi as usize]) + part_offset,
                     normal: if std::env::var("NFS4_FLAT_NORMALS").is_ok() {
                         normal
                     } else {
