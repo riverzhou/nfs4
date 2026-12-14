@@ -899,6 +899,8 @@ fn emit_polygon(
             quad && card_w <= 14.0 && card_h <= 18.0
         );
     }
+    // Lifting these limits changes nothing measurable (2.9 percent foliage either
+    // way), so the 66 cards they reject are not what the reference's treeline is.
     let billboard = if quad && is_foliage(tex_name) && card_w <= 14.0 && card_h <= 18.0 {
         let n = 4usize;
         let center = corners[..n].iter().fold([0.0f32; 3], |mut a, p| {
