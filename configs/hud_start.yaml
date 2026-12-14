@@ -46,6 +46,8 @@ debug:
   car_dist: 8.0
   skip_countdown: true
   flip_car: true
+  # uk_hud's TIME panel reads 0:03.59 (uk_road's reads 0:25.29); the clock is frozen
+  # for static shots so the value does not drift a frame at a time.
   best_lap_s: 93.84
-  race_time_s: 25.29
+  race_time_s: 3.59
   static_cam: [-37.33, 0.06, -476.21, -1.2793, -0.09, 62.0]

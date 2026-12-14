@@ -335,6 +335,7 @@ fn main() -> Result<()> {
     }
     engine.set_best_lap(cfg.debug.best_lap_s);
     engine.set_race_time(cfg.debug.race_time_s);
+    engine.set_clock_frozen(cfg.debug.static_cam.is_some());
     if let Some(k) = cfg.render.sun_scale {
         engine.set_sun_scale(k);
     }

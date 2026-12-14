@@ -304,6 +304,7 @@ pub struct Engine {
     player_name: String,
     rival_spacing: f32,
     car_dist: f32,
+    clock_frozen: bool,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
@@ -454,6 +455,7 @@ impl Engine {
             player_name: "RIVER".into(),
             rival_spacing: 30.0,
             car_dist: 0.0,
+            clock_frozen: false,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
             vroad_pts: Vec::new(),
@@ -1619,7 +1621,11 @@ impl Engine {
             }
             return;
         }
-        self.race.time += dt;
+        // Static reference shots freeze the clock so the HUD's race time matches the
+        // authored value instead of drifting by one frame per rendered frame.
+        if !self.clock_frozen {
+            self.race.time += dt;
+        }
         if self.drive_mode {
             self.update_drive(dt, input);
             self.update_wrong_way(dt);
@@ -5020,6 +5026,11 @@ impl Engine {
 
     /// Seed the race best-lap display (seconds) for reference screenshots.
     /// Seed the running lap clock so a still frame matches a reference timestamp.
+    /// Freeze the race clock (static reference shots).
+    pub fn set_clock_frozen(&mut self, frozen: bool) {
+        self.clock_frozen = frozen;
+    }
+
     pub fn set_race_time(&mut self, seconds: f32) {
         if seconds > 0.0 {
             self.race.time = seconds;
