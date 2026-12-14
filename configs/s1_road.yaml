@@ -13,7 +13,7 @@ render:
   # reference's slope detail (uk_road 26.467 -> 26.44).
   uv_scale: 4.0
   tree_scale: 0.85
-  tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
+  tex_gain_map: "GR=0.75,0.7,0.75;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
   # The reference's sky climbs away from the horizon faster than a linear ramp;
   # a 2.0 exponent trims the sky band from 31.14 to 31.13 and the frame to 27.156.
   sky_curve: 2.5
@@ -52,9 +52,11 @@ render:
   road_gain: "1.30,1.32,1.50"
   # Grass mid-tone contrast: the 0.68 output gamma flattens it, and the reference's
   # turf is punchier (1.15 measures 28.33 against 28.44 untouched).
-  # texture_contrast was set to 1.15 but never applied: a tex_gain_map in
-  # the same `else if` chain shadowed it (fixed in the engine). Now that it
-  # works, 1.15 costs 0.22 and 1.0 is best, so the option stays off.
+  # Contrast restores the mid-tone the 0.68 gamma compresses (the reason the
+  # engine has the option at all). It used to be shadowed by tex_gain_map and
+  # so never ran; with the engine fixed, the pair below beats the old gain alone
+  # (25.9414 -> 25.9207). 1.15 and 1.3 both cost more.
+  texture_contrast: 1.1
   # uk_road's frame has the castle behind this strip; the dark ticket panel matches
   # that silhouette better than the open sky (40.3 vs 144.3 in that region).
   tickets_panel: true
