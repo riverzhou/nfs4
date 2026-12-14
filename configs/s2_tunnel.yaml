@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # This section's painted lines sit on the opposite side of the road from ours, so
+  # drawing them reads as an error (20.45 with them, 19.96 without).
+  markings: false
   # The uk_tunnel reference was captured without a HUD: its top-left corner is pure
   # tunnel wall, and drawing our panels there costs 2.2 on the frame.
   hud: false

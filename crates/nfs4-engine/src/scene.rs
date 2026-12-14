@@ -57,6 +57,9 @@ pub struct Batch {
     pub alpha_test: bool,
     /// World-space centre of the batch (distance culling).
     pub center: Vec3,
+    /// Never distance-cull this batch (road markings span the whole track, so a
+    /// single centre would be far from any camera).
+    pub no_cull: bool,
     /// 0 = always, 1 = low-detail (chunk 2), 2 = high-detail (chunk 4).
     pub lod: u8,
     /// Chunk-6 ground-detail overlay (alpha-blended colour patch).
@@ -82,6 +85,7 @@ impl Mesh {
                 center: b.center,
                 lod: b.lod,
                 overlay: b.overlay,
+                no_cull: b.no_cull,
             });
         }
     }
@@ -309,6 +313,7 @@ pub fn demo_scene() -> Mesh {
         center: Vec3::ZERO,
         lod: 0,
         overlay: false,
+        no_cull: false,
     });
 
     // Pillars to make depth and perspective visible.
@@ -367,6 +372,7 @@ pub fn demo_scene() -> Mesh {
         center: Vec3::ZERO,
         lod: 0,
         overlay: false,
+        no_cull: false,
     });
     mesh
 }

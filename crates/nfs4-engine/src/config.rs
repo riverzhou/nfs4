@@ -118,6 +118,10 @@ pub struct RenderConfig {
     /// the tunnel and HUD shots prefer the raw art.
     #[serde(default)]
     pub road_gain: Option<f32>,
+    /// Painted lane markings. Default on; the tunnel reference frames a section
+    /// whose lines are on the opposite side, so drawing ours reads as an error.
+    #[serde(default)]
+    pub markings: Option<bool>,
     /// Distance culling for track batches (metres, 0 disables).
     pub cull_distance: f32,
     /// Draw every FRD geometry layer at every distance (highest visual standard,
@@ -296,6 +300,7 @@ impl Default for RenderConfig {
             mirror_fov: None,
             tickets_panel: None,
             road_gain: None,
+            markings: None,
             cull_distance: 20000.0,
             max_detail: true,
             sun_scale: None,

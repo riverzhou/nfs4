@@ -2057,7 +2057,7 @@ impl Engine {
                     }
                 }
             }
-            if self.cull_distance > 0.0 && dist > self.cull_distance {
+            if self.cull_distance > 0.0 && dist > self.cull_distance && !batch.no_cull {
                 continue;
             }
             if std::env::var("NFS4_NO_BACKDROP").is_ok() && self.is_backdrop(&batch.texture) {
@@ -2668,6 +2668,7 @@ impl Engine {
                 center: glam::Vec3::from_array(b.center),
                 lod: b.lod,
                 overlay: b.overlay,
+                no_cull: false,
             })
             .collect();
 
@@ -4503,6 +4504,7 @@ impl Engine {
                     center: glam::Vec3::ZERO,
                     lod: 0,
                     overlay: false,
+                    no_cull: false,
                 });
             }
             added += 1;
@@ -5980,6 +5982,7 @@ fn add_road_surface(
         center,
         lod: 0,
         overlay: false,
+        no_cull: false,
     });
 }
 
@@ -6084,15 +6087,27 @@ fn add_road_markings(
             }
         }
     }
+    let mut center = glam::Vec3::ZERO;
+    let mut n = 0.0f32;
+    for i in indices.iter().step_by(97) {
+        if let Some(v) = mesh.vertices.get(*i as usize) {
+            center += v.position;
+            n += 1.0;
+        }
+    }
+    if n > 0.0 {
+        center /= n;
+    }
     if !indices.is_empty() {
         mesh.batches.push(Batch {
             texture: "white".into(),
             indices,
             decal: false,
             alpha_test: false,
-            center: glam::Vec3::ZERO,
+            center,
             lod: 0,
             overlay: false,
+            no_cull: true,
         });
     }
 }
