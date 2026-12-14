@@ -224,8 +224,15 @@ fn main() -> Result<()> {
     if cfg.render.markings == Some(false) {
         unsafe { std::env::set_var("NFS4_NO_MARKINGS", "1") };
     }
-    if let Some(g) = cfg.render.road_gain {
-        unsafe { std::env::set_var("NFS4_TEX_GAIN", format!("{g}")) };
+    if let Some(g) = &cfg.render.road_gain {
+        let text = match g {
+            serde_yaml::Value::Number(n) => n.to_string(),
+            serde_yaml::Value::String(s) => s.clone(),
+            _ => String::new(),
+        };
+        if !text.is_empty() {
+            unsafe { std::env::set_var("NFS4_TEX_GAIN", text) };
+        }
     }
     if cfg.render.tickets_panel == Some(true) {
         unsafe { std::env::set_var("NFS4_TICKETS_PANEL", "1") };

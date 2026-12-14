@@ -2583,14 +2583,24 @@ impl Engine {
                         .split(',')
                         .any(|p| img.name.starts_with(p.trim()))
                 {
-                    let k: f32 = std::env::var("NFS4_TEX_GAIN")
+                    // Accept a scalar or "r,g,b" so a material family can be
+                    // tinted, not just brightened.
+                    let kg: [f32; 3] = std::env::var("NFS4_TEX_GAIN")
                         .ok()
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(1.15);
+                        .and_then(|v| {
+                            let p: Vec<f32> =
+                                v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                            match p.len() {
+                                1 => Some([p[0], p[0], p[0]]),
+                                3 => Some([p[0], p[1], p[2]]),
+                                _ => None,
+                            }
+                        })
+                        .unwrap_or([1.15, 1.15, 1.15]);
                     let mut px = img.rgba.clone();
                     for chunk in px.chunks_mut(4) {
-                        for c in chunk.iter_mut().take(3) {
-                            *c = ((*c as f32) * k).clamp(0.0, 255.0) as u8;
+                        for (i, c) in chunk.iter_mut().take(3).enumerate() {
+                            *c = ((*c as f32) * kg[i]).clamp(0.0, 255.0) as u8;
                         }
                     }
                     keyed = px;

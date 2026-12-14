@@ -117,7 +117,10 @@ pub struct RenderConfig {
     /// reference's asphalt is about 12 levels brighter than ours in uk_road, but
     /// the tunnel and HUD shots prefer the raw art.
     #[serde(default)]
-    pub road_gain: Option<f32>,
+    /// Asphalt brightness: a scalar (`road_gain: 1.3`) or a per-channel triple
+    /// (`road_gain: "1.28,1.30,1.44"`), which is what matches uk_road's bluer
+    /// asphalt.
+    pub road_gain: Option<serde_yaml::Value>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
