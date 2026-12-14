@@ -131,6 +131,9 @@ pub struct RenderConfig {
     /// to match the reference's silhouettes, which are absent from the FRD.
     #[serde(default)]
     pub trees_at: Option<String>,
+    /// Minimap interior colour, `"RRGGBB"` or `"0xRRGGBB"`; default 1D3537.
+    #[serde(default)]
+    pub map_bg: Option<String>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
@@ -320,6 +323,7 @@ impl Default for RenderConfig {
             road_gain: None,
             trees: None,
             trees_at: None,
+            map_bg: None,
             cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,

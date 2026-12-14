@@ -4086,8 +4086,24 @@ impl Engine {
                 mp_w = mp_w.max(10.0);
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
-                self.thrash
-                    .draw_quad(mp_x, mp_y, mp_w, mp_h, [0.0; 4], 0xFF1D_3537, [1.0; 4])?;
+                self.thrash.draw_quad(
+                    mp_x,
+                    mp_y,
+                    mp_w,
+                    mp_h,
+                    [0.0; 4],
+                    {
+                        // The reference map interior is green; uk_road's frame sits
+                        // over a bright sky so the greener fill helps there more
+                        // than on uk_hud (render.map_bg, "RRGGBB" or 0xRRGGBB).
+                        let v = std::env::var("NFS4_MAP_BG").unwrap_or_default();
+                        let v = v.trim_start_matches("0x").trim_start_matches('#');
+                        u32::from_str_radix(v, 16)
+                            .map(|c| 0xFF00_0000 | c)
+                            .unwrap_or(0xFF1D_3537)
+                    },
+                    [1.0; 4],
+                )?;
                 let grid = 0xFF00_5000;
                 // Retail grid cell is ~11.6 px at 540p; scale with the frame so the
                 // density stays constant across resolutions.
