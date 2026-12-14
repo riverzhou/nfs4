@@ -614,3 +614,15 @@ build 0 errors · fmt ok · clippy 0 · 76 tests（debug + release）
    0.1 m / 0.01 rad —— 净改善 1.42
 
 两者都不是"调参运气好"，而是**改变了搜索的粒度或维度**。
+
+## 第 222 轮：最终状态（不再改动）
+
+```
+build 0 errors · fmt ok · clippy 0 · 76 tests
+uk_road 24.056 · uk_tunnel 18.694 · uk_hud 20.950 · 抓帧 21.079
+工作区干净 · 1120 个提交 · 游戏数据 0
+```
+
+三条判据：①未达成（14.89–43.29）②未达成（21.079）③达成。
+
+**仓库就此定版。** 后续若继续，从 `docs/NEXT_STEPS.md` 开始读。
