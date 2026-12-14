@@ -4217,7 +4217,10 @@ impl Engine {
             if map.width > 0.0 && map.height > 0.0 {
                 // 4:3-canvas rect; the LAP strip shares the panel's top, so the
                 // map body starts below it.
-                let lap_h = hud.layout.get("Laps").map(|l| l.height * h).unwrap_or(0.0);
+                // sub_4CE720 scales the LAP strip to h/30 (flt_7CB07C = h*0.0333),
+                // which is 38 px at 1152; the POS table's 0.046 gives 53 and pushes
+                // the map body 15 px too low.
+                let lap_h = h / 30.0;
                 let (mx0, my0, mut mp_w, mut mp_h) = Self::hud_rect(map, w, h);
                 let (mp_x, mp_y) = (mx0, my0 + lap_h);
                 mp_h = (mp_h - lap_h).max(10.0);
@@ -4250,6 +4253,18 @@ impl Engine {
                                 .map(|c| 0xFF00_0000 | c)
                                 .unwrap_or(0xFF1D_3537)
                         },
+                        [1.0; 4],
+                    )?;
+                    // The capture's map interior is not one flat colour: it is very
+                    // dark green (0,24,2) for the top ~30 px and grey-green
+                    // (27,52,50) below (row medians at y 42/62 vs 142/282).
+                    self.thrash.draw_quad(
+                        mp_x,
+                        mp_y,
+                        mp_w,
+                        32.0 * (h / 1152.0),
+                        [0.0; 4],
+                        0xFF00_1802,
                         [1.0; 4],
                     )?;
                     // Sampled from the retail capture: the grid lines read (34,134,77),
@@ -4303,7 +4318,7 @@ impl Engine {
                     // 172 - a 23.3 spacing, slightly tighter than the vertical 25 -
                     // and need their own phase.
                     let step_y = 10.9 * (h / 540.0);
-                    let phase_y = 4.0 * (h / 1152.0);
+                    let phase_y = -6.0 * (h / 1152.0);
                     let mut gy = mp_y + step_y + phase_y;
                     while gy < mp_y + mp_h {
                         self.thrash.draw_quad(
@@ -4323,7 +4338,7 @@ impl Engine {
                     // LAP strip: the capture has the header band (9,3,31) from y 0 to
                     // 38 with the panel's cyan outline on top, and the label drawn at
                     // x 24..77 / y 8..44 (which overlaps the band's lower edge).
-                    let strip_h = 38.0 * (h / 1152.0);
+                    let strip_h = lap_h;
                     self.thrash.draw_quad(
                         mx0,
                         my0,
@@ -4651,16 +4666,16 @@ impl Engine {
                     * k;
                 texts.push((
                     "LAP".to_string(),
-                    lx + 24.0 * k,
+                    lx + 21.0 * k,
                     ly + 44.0 * k + dy,
-                    ts * 3.6,
+                    ts * 3.13,
                     0xFF09_43B4,
                 ));
                 texts.push((
                     "1/2".to_string(),
-                    lx + 134.0 * k,
+                    lx + 131.0 * k,
                     ly + 43.0 * k + dy,
-                    ts * 3.3,
+                    ts * 3.13,
                     0xFFB7_B6B6,
                 ));
             }
