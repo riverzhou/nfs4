@@ -104,7 +104,7 @@ P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致�
 ## 7. 最终状态（199 轮）
 
 - 参考图：R1 ✅、R2 ✅；R3–R6/T1/T2/T4/H2–H5 🟡；H1/T3 ✅；
-- 可复现验收：verify exit 0、73 tests、selftest PASS、bnk-stats 0 失败、
+- 可复现验收：verify exit 0、76 tests、selftest PASS、bnk-stats 0 失败、
   WASAPI 漂移 12.3 ms；
 - **不声明目标完成**：后视镜独立深度/离屏 RT、音乐流式、EAX、MicroTalk 语音事件、
   回放/幽灵、CDB 字段、建筑 LOD、P5 实机仍未达成。
@@ -139,7 +139,7 @@ P4 的菜单/设置写回已达成。仍未达到“三张参考图完全一致�
 ```text
 cargo build --workspace --locked      OK
 cargo clippy --workspace --all-targets 0 warnings
-cargo test --workspace                73 tests passed
+cargo test --workspace                76 tests passed
 nfs4 --selftest --frames 14           PASS
 nfs4-tools verify E:/NFS4             all parsers OK
 scripts/verify_platform.sh E:/NFS4    exit 0
