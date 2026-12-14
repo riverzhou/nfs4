@@ -4764,10 +4764,21 @@ impl Engine {
         // Procedural dials (opt-in; still being calibrated against the retail art).
         let procedural_dials = std::env::var("NFS4_DIALS_SPRITE").is_err();
         #[allow(unused_variables)]
+        // The capture's dials read 0 km/h in first gear with the tacho needle near
+        // 5.2k; static reference shots set these directly instead of deriving them
+        // from a stationary car.
+        let env_f =
+            |k: &str| -> Option<f32> { std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok()) };
         let (hud_speed, hud_rpm) = if let Some(car) = &self.car {
-            (car.speed * 3.6, car.rpm)
+            (
+                env_f("NFS4_DEMO_SPEED").unwrap_or(car.speed * 3.6),
+                env_f("NFS4_DEMO_RPM").unwrap_or(car.rpm),
+            )
         } else {
-            (self.demo_speed_kmh, 900.0 + self.demo_speed_kmh * 25.0)
+            (
+                self.demo_speed_kmh,
+                env_f("NFS4_DEMO_RPM").unwrap_or(900.0 + self.demo_speed_kmh * 25.0),
+            )
         };
         let dial_label = (h / 480.0)
             * std::env::var("NFS4_DIAL_LABEL")
