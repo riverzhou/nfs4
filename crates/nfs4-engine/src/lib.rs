@@ -4176,6 +4176,11 @@ impl Engine {
                         // The reference damage panel is cooler and ~0.79x the raw
                         // sprite brightness.
                         [0.75, 0.78, 0.95]
+                    } else if *pos_name == "Laps" {
+                        // The capture's LAP label reads (9,67,180) while ours read
+                        // (6,51,138) - exactly the 0.8 tint the other panels take, so
+                        // the strip must be drawn untinted.
+                        [1.0, 1.0, 1.0]
                     } else {
                         [0.8, 0.8, 0.8]
                     });
