@@ -1658,3 +1658,18 @@ build/                      187 MB（仅必要参考数据）
 
 **四处一致。** 文档中仍出现的 21.091 等旧值是**按轮次标注的历史记录**，
 不是当前声明。
+
+### R221：唯一参考数据完整性确认
+
+| 文件 | 大小 | 状态 |
+|---|---|---|
+| `build/rdc/ready1.bin` | **178.2 MB** | 完整（170 个区间）|
+| `build/rdc/ready1.bin.ranges.json` | 9.7 KB | 完整 |
+| `build/rdc/ready1.rdc` | 2.76 MB | 完整 |
+| `build/rdc/ready1.xml` | 2.08 MB | 完整 |
+| `build/rdc/thumb1.png` / `thumb.png` | — | 两张缩略图 |
+| `docs/images/reference/uk_*.jpg` | — | 五张原始参考 |
+| `build/splines/*` | 30 个文件（15 条赛道 × json+yaml）| 完整 |
+
+**这份数据是目标里说的"清理后保留的唯一一份 DUMP + 抓帧"**，
+所有指标都从它而来，未做任何修改（只读使用）。
