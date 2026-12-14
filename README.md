@@ -88,7 +88,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
 | 实机取证 | ✅ | RenderDoc 抓帧（569 draw/16,956 顶点、全管线 `cull=NONE`、RGBA8+mip、4K 目标）+ 只读内存 dump（车模型与磁盘一致、132 B 运行时三角形布局）+ 窗口抓图；详见 `docs/LIVE_CAPTURE.md` |
-| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素（0–255 平均绝对差）：**S1 27.156、S2 18.310、HUD 22.046**（960 口径 27.23 / 18.19 / 22.19，均值 22.50）；回归守门 `scripts/check_reference_metrics.sh`（容差 0.05，三张全绿）；机位用**坐标下降**扫过 (前后/横向/高度/俯角/FOV) 五维，并逐项对齐 HUD 面板的边框线宽（`w/640`）、透明度和表盘美术；残差已归因：`uk_road` 地平线带缺树（HILLS 无 TRE/TRB/TRF/BRD 多边形）、`uk_tunnel` 为混凝土明洞且洞顶有几何缺口、`uk_hud` 镜内与远景缺树/城堡、三图的 HUD 文字受 FFN 字形限制；天空云带已定位为"提交了但零像素"的渲染器缺陷（见 `docs/VISUAL_GAPS.md` R448–R466）。差异图见 `docs/images/triptych_*.png`，逐项状态见 `docs/HUD_ALIGNMENT.md` 与 `docs/VISUAL_GAPS.md` |
+| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素（0–255 平均绝对差）：**S1 26.445、S2 18.099、HUD 21.091**（均值 21.88）；回归守门 `scripts/check_reference_metrics.sh`（容差 0.05，三张全绿）；机位用**坐标下降**扫过 (前后/横向/高度/俯角/FOV) 五维，并逐项对齐 HUD 面板的边框线宽（`w/640`）、透明度和表盘美术；残差已归因：`uk_road` 地平线带树木分布与石墙材质不符（树经计数器确认在渲染，仅分布不同）、`uk_tunnel` 为混凝土明洞且洞顶有几何缺口、`uk_hud` 镜内与远景缺树/城堡、三图的 HUD 文字受 FFN 字形限制；天空云带已定位为"提交了但零像素"的渲染器缺陷（见 `docs/VISUAL_GAPS.md` R448–R466）。差异图见 `docs/images/triptych_*.png`，逐项状态见 `docs/HUD_ALIGNMENT.md` 与 `docs/VISUAL_GAPS.md` |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
 | 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、76 tests、selftest、verify、`verify_platform.sh` 全绿 |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
@@ -406,13 +406,13 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
   [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。
 
 
-## 静态渲染验收现状（R547）
+## 静态渲染验收现状（R574）
 
 | 参考 | 平均绝对差（0–255）| 说明 |
 |---|---|---|
-| `uk_road` | 26.77 | 天空/路面/草地已对齐；**树木分布与石墙材质仍差** |
+| `uk_road` | 26.49 | 天空/路面/草地已对齐；**树木分布与石墙材质仍差** |
 | `uk_tunnel` | 18.10 | 隧道壁偏绿偏暗、隧道偏长；车在场景中不可见 |
-| `uk_hud` | 21.87 | 面板边框 0–2 px；表盘刻线、后视镜上沿仍未对齐 |
+| `uk_hud` | 21.09 | 面板边框 0–2 px；表盘刻线、后视镜上沿仍未对齐 |
 
 未达标项与逐项证据见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`、
 `docs/HUD_ALIGNMENT.md`、`docs/ALIGNMENT_SOURCES.md`。
