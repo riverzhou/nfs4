@@ -3683,7 +3683,11 @@ impl Engine {
         // the HUD on a small canvas and upscales the whole frame, so bilinear on the
         // glyph quads smears the letters.
         let prev_point = !std::env::var("NFS4_TEXT_POINT").is_err();
-        self.thrash.set_point_filter(true);
+        // Retail's HUD text is anti-aliased, and sampling the glyph atlas bilinearly
+        // measures better on all three references (25.984/18.880/21.386 point
+        // against 25.966/18.877/21.371). NFS4_TEXT_POINT restores point sampling.
+        self.thrash
+            .set_point_filter(std::env::var("NFS4_TEXT_POINT").is_ok());
         let r = self.draw_text_inner(text, x, y, scale, color);
         self.thrash.set_point_filter(prev_point);
         r
