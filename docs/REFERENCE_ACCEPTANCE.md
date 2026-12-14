@@ -1384,7 +1384,7 @@ expected one of `sky`, `fog`, `hud`, ... `alpha_test` at line 5 column 3
 | `uk_hud` | **21.370** | `uk_hud.jpg` |
 | 抓帧同帧 | **22.66** | `build/rdc/thumb1.png`（`ready1.rdc` 缩略图）|
 
-回归守门：`bash scripts/check_reference_metrics.sh`（容差 0.005，三张全绿）。
+回归守门：`bash scripts/check_reference_metrics.sh`（默认容差 0.05，三张全绿）。
 
 ### HUD 子系统（各自对正确的参考）
 
