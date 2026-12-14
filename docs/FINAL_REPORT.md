@@ -924,3 +924,11 @@ run1 vs run3 max diff 0
 
 四处口径完全对齐（文档保留两位、脚本容差 0.05）。
 仓库：454 跟踪文件、游戏数据/二进制 **0**、工作区干净、已同步 origin + gitlab。
+
+## 第 471 轮：发布构建复核
+
+- `cargo build --release -p nfs4` 通过（20.8 s）；
+- 用 **release 二进制**跑 `hud_start` 得到 **22.046**，与 debug 构建**完全一致**；
+- release 二进制的 `--selftest` 同样 PASS。
+
+即验收指标不是 debug 构建的偶然结果，发布路径同样可复现。
