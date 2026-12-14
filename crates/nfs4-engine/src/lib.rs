@@ -352,6 +352,8 @@ pub struct Engine {
     fog_density: f32,
     fog_start: f32,
     sun_scale: f32,
+    /// YAML `render.tex_gain_map`: per-material texture gain.
+    tex_gain_map: Option<String>,
     hud_time_dx: f32,
     hud_16x9: bool,
     fog_end: f32,
@@ -408,6 +410,7 @@ impl Engine {
             pending_rect_top: None,
             sky: None,
             sun_scale: 1.0,
+            tex_gain_map: None,
             hud_time_dx: 0.0,
             hud_16x9: false,
 
@@ -2708,26 +2711,31 @@ impl Engine {
                     }
                     keyed = px;
                     &keyed
-                } else if let Some(kg) = std::env::var("NFS4_TEX_GAIN_MAP").ok().and_then(|spec| {
-                    // "PREFIX=r,g,b;PREFIX2=1.2" - one slot per material family,
-                    // so several families can be corrected at once (the single
-                    // NFS4_TEX_GAIN slot can only serve one).
-                    spec.split(';').find_map(|item| {
-                        let (prefix, value) = item.split_once('=')?;
-                        if !img.name.starts_with(prefix.trim()) {
-                            return None;
-                        }
-                        let p: Vec<f32> = value
-                            .split(',')
-                            .filter_map(|x| x.trim().parse().ok())
-                            .collect();
-                        match p.len() {
-                            1 => Some([p[0], p[0], p[0]]),
-                            3 => Some([p[0], p[1], p[2]]),
-                            _ => None,
-                        }
+                } else if let Some(kg) = self
+                    .tex_gain_map
+                    .clone()
+                    .or_else(|| std::env::var("NFS4_TEX_GAIN_MAP").ok())
+                    .and_then(|spec| {
+                        // "PREFIX=r,g,b;PREFIX2=1.2" - one slot per material family,
+                        // so several families can be corrected at once (the single
+                        // NFS4_TEX_GAIN slot can only serve one).
+                        spec.split(';').find_map(|item| {
+                            let (prefix, value) = item.split_once('=')?;
+                            if !img.name.starts_with(prefix.trim()) {
+                                return None;
+                            }
+                            let p: Vec<f32> = value
+                                .split(',')
+                                .filter_map(|x| x.trim().parse().ok())
+                                .collect();
+                            match p.len() {
+                                1 => Some([p[0], p[0], p[0]]),
+                                3 => Some([p[0], p[1], p[2]]),
+                                _ => None,
+                            }
+                        })
                     })
-                }) {
+                {
                     let mut px = img.rgba.clone();
                     for chunk in px.chunks_mut(4) {
                         for (i, c) in chunk.iter_mut().take(3).enumerate() {
@@ -5910,6 +5918,11 @@ impl Engine {
 
     pub fn set_sun_scale(&mut self, scale: f32) {
         self.sun_scale = scale.max(0.0);
+    }
+
+    /// Per-material texture gain from YAML (`render.tex_gain_map`).
+    pub fn set_tex_gain_map(&mut self, spec: Option<String>) {
+        self.tex_gain_map = spec;
     }
 
     pub fn set_fog(&mut self, mode: crate::scene::FogMode, density: f32) {

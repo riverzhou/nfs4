@@ -80,6 +80,12 @@ pub struct RenderConfig {
     /// authored sky-bottom colour). 0.3 is the value validated against the refs.
     #[serde(default)]
     pub ambient_tint: Option<f32>,
+    /// Per-material texture gain, `"PREFIX=r,g,b;PREFIX2=1.2"`. Retail's ground
+    /// sheets are brighter than the reference's lit slopes, so the vegetation
+    /// families are pulled down here rather than by a global brightness change,
+    /// which would also darken the road and the sky.
+    #[serde(default)]
+    pub tex_gain_map: Option<String>,
     /// Track environment variant: `TR` (day, default), `TRN` (night) or `TRNW`
     /// (night wet). The retail build ships `TR.INI` / `TRN.INI` / `TRNW.INI`.
     #[serde(default)]
@@ -346,6 +352,7 @@ impl Default for RenderConfig {
             widescreen: Some(true),
             lens_flare: None,
             ambient_tint: None,
+            tex_gain_map: None,
             env_variant: None,
             sky_mode: None,
             sky_precompensate: None,
