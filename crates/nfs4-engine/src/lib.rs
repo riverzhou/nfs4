@@ -5534,21 +5534,34 @@ impl Engine {
             // Geometry from the POS rects: the dial circle is centred in its item and
             // fills ~93% of the smaller dimension.
             let hw = h * 4.0 / 3.0;
+            let absf = |k: &str| -> Option<f32> {
+                std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok())
+            };
             let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
             let (tpx, tpy, tpw, tph) = (0.855, 0.664583, 0.125, 0.147916);
             // Overlay: the reference speedometer sits 20 px lower (0.013 h) with a
             // 140 px rim, both measured against uk_hud at native resolution.
-            let (scx, scy) = (
+            let (mut scx, mut scy) = (
                 w - (1.0 - spx - spw * 0.5) * hw,
                 (spy + sph * 0.5) * h + h * 0.013,
             );
+            if let (Some(x), Some(y)) = (absf("NFS4_DIAL_SCX"), absf("NFS4_DIAL_SCY")) {
+                scx = x * (h / 1152.0);
+                scy = y * (h / 1152.0);
+            }
             // The capture's two dials touch: the tacho's ring ends at y 999 and the
             // speedo's starts at y 1000, with centres at y 882 and 1071 and radii of
             // about 103 and 115. Ours sat 77 px higher with a visible gap.
-            let (tcx, tcy) = (
+            let (mut tcx, mut tcy) = (
                 w - (1.0 - tpx - tpw * 0.5) * hw,
                 (tpy + tph * 0.5) * h + h * 0.026,
             );
+            // Absolute-centre overrides measured from the capture (1152-space):
+            // tacho (1952,858), speedo (1922,1050).
+            if let (Some(x), Some(y)) = (absf("NFS4_DIAL_TCX"), absf("NFS4_DIAL_TCY")) {
+                tcx = x * (h / 1152.0);
+                tcy = y * (h / 1152.0);
+            }
             let sr = (spw * hw).min(sph * h) * 0.5 * 1.08 * dscale;
             // The capture's rings measure r~103 (tacho) and r~115 (speedo).
             let tr = (tpw * hw).min(tph * h) * 0.5 * 1.21 * dscale;
