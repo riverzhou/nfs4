@@ -118,6 +118,11 @@ pub struct RenderConfig {
     /// the tunnel and HUD shots prefer the raw art.
     #[serde(default)]
     pub road_gain: Option<f32>,
+    /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
+    /// rectangles, so the reference's soft overcast is better served by the
+    /// procedural streaks alone.
+    #[serde(default)]
+    pub cloud_alpha: Option<f32>,
     /// Painted lane markings. Default on; the tunnel reference frames a section
     /// whose lines are on the opposite side, so drawing ours reads as an error.
     #[serde(default)]
@@ -300,6 +305,7 @@ impl Default for RenderConfig {
             mirror_fov: None,
             tickets_panel: None,
             road_gain: None,
+            cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,
             max_detail: true,

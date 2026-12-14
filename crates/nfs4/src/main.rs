@@ -218,6 +218,9 @@ fn main() -> Result<()> {
     engine.set_environment(cfg.render.fog, cfg.render.sky);
     engine.set_hud_layout(cfg.render.hud_layout.clone());
     engine.set_menu_language(cfg.render.menu_language.clone());
+    if let Some(a) = cfg.render.cloud_alpha {
+        unsafe { std::env::set_var("NFS4_CLOUD_ALPHA", format!("{a}")) };
+    }
     if cfg.render.markings == Some(false) {
         unsafe { std::env::set_var("NFS4_NO_MARKINGS", "1") };
     }

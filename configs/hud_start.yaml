@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
+  # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
+  cloud_alpha: 0.0
   # A convex rear-view mirror covers a very wide field; uk_hud's mirror matches
   # ~120 degrees much better than the 55 degree default (65.5 -> 63.1).
   mirror_fov: 120.0
