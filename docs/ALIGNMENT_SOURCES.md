@@ -481,3 +481,45 @@ renderdoccmd thumb --out build/rdc/thumb1.png --format png build/rdc/ready1.rdc
 
 用 `camera-frame` 找出**所有**正交帧后，按"高度 2–4 m + 朝向与赛道一致"筛主相机；
 `0x5CEF24` 那组可以先拿来做**后视镜**的精确对齐。
+
+
+## 16. 参考数据清理（R1，新会话）
+
+### 清理前的混乱状态
+
+| 位置 | 内容 | 大小 |
+|---|---|---|
+| `build/rdc/` | race.rdc（旧抓帧）、ready1.rdc（新抓帧）、ready1.bin（内存 dump）、all/、buf/、r1/、3 张缩略图 | 269 M |
+| `build/memdump_game/` | Dec 13 18:21 的分区 dump | 291 M |
+| `build/memdump_game2/` | Dec 13 18:25 | 310 M |
+| `build/memdump_race/` | Dec 13 18:39 | 292 M |
+| `build/memdump_test/` | Dec 13 18:18 | 280 M |
+
+合计 **1.5 GB**，且**没有任何一个分区 dump 与任何一份抓帧是同一时刻**。
+
+### 保留（唯一一致的 dump + 抓帧对）
+
+| 文件 | 说明 |
+|---|---|
+| **`build/rdc/ready1.bin`** + `.ranges.json` | 内存 dump（178 MB，Dec 14 19:17）|
+| **`build/rdc/ready1.rdc`** + `ready1.xml` | **同一秒**的 Vulkan 抓帧（Dec 14 19:17）|
+| **`build/rdc/thumb1.png`** | 上面对应的缩略图（2048×1152）|
+| `build/rdc/thumb.png` | **旧抓帧的缩略图**，保留原因见下 |
+
+### 为什么保留 `thumb.png`
+
+实测四块 HUD 面板与 `uk_hud.jpg` 的差异：
+
+| 缩略图 | 整帧 | LAP+map | list |
+|---|---|---|---|
+| **`thumb.png`**（旧抓帧）| **33.03** | **11.71** | **14.50** |
+| `thumb1.png`（ready1）| 36.51 | **65.14** | 23.34 |
+
+`thumb.png` 与验收参考图**几乎一致**（LAP/map 只差 11.7），
+而 `thumb1` 的地图面板**配色完全不同**（浅底亮绿网格 vs 深底暗网格）。
+
+结论：
+- **HUD 对齐的判定基准 = `uk_hud.jpg` + `thumb.png`**；
+- **dump/抓帧一致性 = `ready1.bin` + `ready1.rdc` + `thumb1.png`**。
+
+两者用途不同，都保留；其余全部删除（1.5 GB → 179 M）。
