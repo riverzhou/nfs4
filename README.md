@@ -317,6 +317,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 阶段交接：已完成/未完成/下一轮起点 |
 | [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) | 100 轮最终报告：可验证交付、未达成项、下一阶段入口 |
 | [docs/STAGE_SUMMARY.md](docs/STAGE_SUMMARY.md) | 60 轮阶段总结：交付、证据、未完成项、下一阶段入口 |
+| **[docs/ALIGNMENT_SOURCES.md](docs/ALIGNMENT_SOURCES.md)** | **对齐基准与取证方法（核心）：内存 dump / Vulkan 抓帧 > 反编译 > JPEG；任何"和原版一致"的判断以此为准** |
 | [docs/REFERENCE_ACCEPTANCE.md](docs/REFERENCE_ACCEPTANCE.md) | 三张原版参考截图的逐项验收标准（最低门槛） |
 | [docs/SAVEDATA.md](docs/SAVEDATA.md) | 原版 SAVEDATA 结构（config.dat/DB/RECORDS/replay），保持原生格式 |
 | [docs/ROAD_MARKINGS.md](docs/ROAD_MARKINGS.md) | ZR 路面/标线纹理亮度分析（ZR21/ZR40 为标线候选） |

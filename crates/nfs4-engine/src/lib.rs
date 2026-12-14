@@ -4223,7 +4223,13 @@ impl Engine {
                     },
                     [1.0; 4],
                 )?;
-                let grid = 0xFF00_5000;
+                // Sampled from the retail capture: the grid lines read (34,134,77),
+                // far brighter and slightly cyan compared with the old (0,80,0).
+                let grid = std::env::var("NFS4_MAP_GRID")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .map(|c| 0xFF00_0000 | c)
+                    .unwrap_or(0xFF00_5000);
                 // Retail grid cell is ~11.6 px at 540p; scale with the frame so the
                 // density stays constant across resolutions.
                 // 11 px at 540p scores best (30.3); the reference's 33 px at 1536
@@ -4239,7 +4245,11 @@ impl Engine {
                     self.thrash.draw_quad(
                         gx,
                         mp_y,
-                        1.0 * (h / 540.0),
+                        std::env::var("NFS4_MAP_LW")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(1.0)
+                            * (h / 540.0),
                         mp_h,
                         [0.0; 4],
                         grid,
