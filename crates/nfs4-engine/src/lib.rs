@@ -5712,7 +5712,12 @@ impl Engine {
                 let k = h / 1152.0;
                 let scale = self.text_height(1.0);
                 let _ = scale;
-                let ts = h * 0.000329 * 2.45;
+                let ts = h
+                    * 0.000329
+                    * std::env::var("NFS4_DT_TEXT")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(2.45);
                 for (i, label) in ["Engine", "Steering", "Body", "Suspension"]
                     .iter()
                     .enumerate()
@@ -5731,8 +5736,45 @@ impl Engine {
                 let k = h / 1152.0;
                 self.thrash.set_texture(None);
                 self.thrash.state.depth_test = false;
-                self.thrash
-                    .draw_quad(dx, dy, dw, dh, [0.0; 4], 0xFF02_0C18, [1.0; 4])?;
+                // The capture's panel is a vertical gradient, not a flat fill:
+                // (2,0,20) at the top, (15,0,31) across the middle and (0,17,33)
+                // at the bottom. Eight bands interpolate it closely enough that
+                // banding stays under one unit.
+                let top = [2.0f32 / 255.0, 0.0, 20.0 / 255.0];
+                let mid = [15.0f32 / 255.0, 0.0, 31.0 / 255.0];
+                let bot = [0.0f32, 17.0 / 255.0, 33.0 / 255.0];
+                const BANDS: usize = 8;
+                for i in 0..BANDS {
+                    let t = i as f32 / (BANDS - 1) as f32;
+                    let c = if t < 0.5 {
+                        let u = t * 2.0;
+                        [
+                            top[0] + (mid[0] - top[0]) * u,
+                            top[1] + (mid[1] - top[1]) * u,
+                            top[2] + (mid[2] - top[2]) * u,
+                        ]
+                    } else {
+                        let u = (t - 0.5) * 2.0;
+                        [
+                            mid[0] + (bot[0] - mid[0]) * u,
+                            mid[1] + (bot[1] - mid[1]) * u,
+                            mid[2] + (bot[2] - mid[2]) * u,
+                        ]
+                    };
+                    let col = 0xFF00_0000
+                        | ((c[0] * 255.0) as u32) << 16
+                        | ((c[1] * 255.0) as u32) << 8
+                        | (c[2] * 255.0) as u32;
+                    self.thrash.draw_quad(
+                        dx,
+                        dy + dh * t,
+                        dw,
+                        dh / (BANDS - 1) as f32 + 1.0,
+                        [0.0; 4],
+                        col,
+                        [1.0; 4],
+                    )?;
+                }
                 for i in 0..4 {
                     let by = dy + (39.0 + 40.0 * i as f32) * k;
                     self.thrash.draw_quad(
@@ -5745,12 +5787,17 @@ impl Engine {
                         [1.0; 4],
                     )?;
                 }
-                let ts = h * 0.000329 * 2.45;
+                let ts = h
+                    * 0.000329
+                    * std::env::var("NFS4_DT_TEXT")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(2.45);
                 for (i, label) in ["Engine", "Steering", "Body", "Suspension"]
                     .iter()
                     .enumerate()
                 {
-                    let ty = dy + (19.0 + 39.5 * i as f32) * k + ts;
+                    let ty = dy + (36.0 + 39.5 * i as f32) * k;
                     self.draw_text_bottom(label, dx + 18.0 * k, ty, ts, 0xFFE8_E4D8)?;
                 }
             }
