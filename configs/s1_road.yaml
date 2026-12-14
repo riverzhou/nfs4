@@ -5,6 +5,7 @@ render:
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
   # 26.77 -> 26.64, upper band 40.79 -> 39.63).
+  tree_scale: 0.85
   tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
   # The reference's sky climbs away from the horizon faster than a linear ramp;
   # a 2.0 exponent trims the sky band from 31.14 to 31.13 and the frame to 27.156.

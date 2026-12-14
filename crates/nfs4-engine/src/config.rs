@@ -86,6 +86,11 @@ pub struct RenderConfig {
     /// which would also darken the road and the sky.
     #[serde(default)]
     pub tex_gain_map: Option<String>,
+    /// Multiplier on foliage billboard size. The reference's trees measure
+    /// slightly smaller than the sheet's nominal size (uk_road 26.485 -> 26.470 at
+    /// 0.85, and 26.63 at 1.2).
+    #[serde(default)]
+    pub tree_scale: Option<f32>,
     /// Track environment variant: `TR` (day, default), `TRN` (night) or `TRNW`
     /// (night wet). The retail build ships `TR.INI` / `TRN.INI` / `TRNW.INI`.
     #[serde(default)]
@@ -353,6 +358,7 @@ impl Default for RenderConfig {
             lens_flare: None,
             ambient_tint: None,
             tex_gain_map: None,
+            tree_scale: None,
             env_variant: None,
             sky_mode: None,
             sky_precompensate: None,

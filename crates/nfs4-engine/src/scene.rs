@@ -41,7 +41,14 @@ impl Billboard {
             1.0
         };
         let sy = if self.corner < 2 { -1.0 } else { 1.0 };
-        self.center + right * (self.half_w * sx) + Vec3::Y * (self.half_h * sy)
+        // Foliage cards are authored per texture sheet; the reference's trees read
+        // taller and wider than the sheet's nominal size, so a global multiplier is
+        // exposed for A/B (NFS4_TREE_SCALE).
+        let k: f32 = std::env::var("NFS4_TREE_SCALE")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.0);
+        self.center + right * (self.half_w * sx * k) + Vec3::Y * (self.half_h * sy * k)
     }
 }
 
