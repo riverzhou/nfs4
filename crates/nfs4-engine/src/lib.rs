@@ -919,7 +919,7 @@ impl Engine {
         // Reference mirror is wider/taller (about 3:1); use a dedicated rect for
         // the live view so it matches the reference framing.
         // Measured from uk_hud (960x540): x 340..575, y 3..80.
-        let rect = (0.354, 0.006, 0.245, 0.143);
+        let rect = (0.352, 0.010, 0.245, 0.143);
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
             return Ok(());
@@ -987,11 +987,24 @@ impl Engine {
         }
         self.thrash.set_texture(None);
         self.thrash.set_logical_rect(ox, oy, lw as u32, lh as u32);
-        // Dark bezel around the mirror, like the reference's thick frame.
+        // The reference's mirror carries a thin silver bezel (about 12 px at
+        // 2730 wide), not the thick black frame used earlier.
         let (lx, ly) = (mx - ox as f32, my - oy as f32);
-        let b = 12.0 * (lh / 480.0);
+        let b = std::env::var("NFS4_MIRROR_BEZEL")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            // The reference bezel measures about 10 px at 2730 wide; the previous
+            // value (38 px, black) covered a large part of the mirror.
+            .unwrap_or(10.0)
+            * (lh / 1536.0).max(0.6);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
+        let frame = std::env::var("NFS4_MIRROR_FRAME_DARK").is_ok();
+        let col = if frame {
+            0xFF20_2024u32
+        } else {
+            0xFFB4_B4BCu32
+        };
         for (bx, by, bw, bh) in [
             (lx - b, ly - b, mw + 2.0 * b, b),
             (lx - b, ly + mh, mw + 2.0 * b, b),
@@ -999,7 +1012,7 @@ impl Engine {
             (lx + mw, ly, b, mh),
         ] {
             self.thrash
-                .draw_quad(bx, by, bw, bh, [0.0; 4], 0xE800_0000, [1.0; 4])?;
+                .draw_quad(bx, by, bw, bh, [0.0; 4], col, [1.0; 4])?;
         }
         self.thrash.state.depth_test = true;
         Ok(())
@@ -2228,7 +2241,9 @@ impl Engine {
                         let exponent = std::env::var("NFS4_CAR_SPEC_POW")
                             .ok()
                             .and_then(|v| v.parse::<f32>().ok())
-                            .unwrap_or(12.0);
+                            // The reference bezel measures about 10 px at 2730 wide; the previous
+            // value (38 px, black) covered a large part of the mirror.
+            .unwrap_or(10.0);
                         let spec =
                             wn.normalize_or_zero().dot(half).max(0.0).powf(exponent) * strength;
                         let add = (spec * 255.0) as u32;
