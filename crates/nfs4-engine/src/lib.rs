@@ -2018,7 +2018,17 @@ impl Engine {
                         .max(0.0);
                     match self.fog_mode {
                         crate::scene::FogMode::Exp | crate::scene::FogMode::Exp2 => {
-                            authored / 20_000.0
+                            // The authored density plus the track's fog horizon and
+                            // horizon radius reproduce the retail coefficient
+                            // (sub_4CD4A0 / sub_4BFBB0); 30% on HILLS gives 1/1050.
+                            // The retail coefficient is one over
+                            // `end * 5 * (100 - density%)` (sub_4CD4A0 /
+                            // sub_4BFBB0). A fog region overrides the track's
+                            // density, so it gets its own coefficient from the same
+                            // formula; otherwise the track's own density is used.
+                            let mut e = env.clone();
+                            e.fog_density = authored;
+                            e.fog_coefficient()
                         }
                         crate::scene::FogMode::Linear => self.fog_density,
                     }

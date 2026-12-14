@@ -77,6 +77,13 @@ pub struct TrackEnv {
     pub fog_color: [u8; 3],
     /// 0..100 as stored in the file.
     pub fog_density: f32,
+    /// `[fog] fogHorizon` (0..1) and `[STRIP12] hrzfRadius`: the retail fog
+    /// distance is `(1 - fog_horizon) * hrzf_radius * 0.01` and the density
+    /// divisor is `that * 5 * (100 - fog_density)`, i.e. a coefficient of
+    /// `1 / divisor` (see sub_4CD4A0 / sub_4BFBB0 in re/decompiled).
+    pub fog_horizon: f32,
+    pub hrzf_radius: f32,
+
     pub horizon_offset: f32,
     pub sun_color: [u8; 3],
     /// `[light] AmbientRed/Green/Blue` (0..255 each).
@@ -117,6 +124,8 @@ impl Default for TrackEnv {
             sky_bottom: [30, 30, 60],
             fog_color: [30, 30, 60],
             fog_density: 50.0,
+            fog_horizon: 0.75,
+            hrzf_radius: 1200.0,
             horizon_offset: 0.0,
             sun_color: [238, 182, 81],
             ambient: [100, 100, 100],
@@ -499,6 +508,21 @@ fn load_env(game: &GameData, dir: &str, name: &str) -> TrackEnv {
     env
 }
 
+impl TrackEnv {
+    /// Exponential fog coefficient the retail renderer ends up with.
+    ///
+    /// `sub_4CD4A0` computes `end = (int)((1 - fogHorizon) * hrzfRadius * 0.01)`
+    /// and `sub_4BFBB0` sets `FOG_DENSITY` to `end * 5 * clamp(100 - fogDensity,
+    /// 1, 100)`; THRASH reads an integer there as a divisor, so the coefficient is
+    /// one over that product. HILLS (30%, 0.75, 1200) gives 1/1050.
+    pub fn fog_coefficient(&self) -> f32 {
+        let end = ((1.0 - self.fog_horizon) * self.hrzf_radius * 0.01).max(1.0);
+        let inv = (100.0 - self.fog_density).clamp(1.0, 100.0);
+        let divisor = (end * 5.0 * inv).max(1.0);
+        1.0 / divisor
+    }
+}
+
 /// Parse a track `TR.INI` environment block (exposed for tests/tools).
 pub fn parse_env(text: &str) -> TrackEnv {
     let ini = Ini::parse(text);
@@ -507,6 +531,8 @@ pub fn parse_env(text: &str) -> TrackEnv {
     env.sky_bottom = ini.rgb("strip", "hrzEarthBotColor", env.sky_bottom);
     env.fog_color = ini.rgb("fog", "fogColor", env.fog_color);
     env.fog_density = ini.f32("fog", "fogDensity", env.fog_density);
+    env.fog_horizon = ini.f32("fog", "fogHorizon", env.fog_horizon);
+    env.hrzf_radius = ini.f32("strip12", "hrzfRadius", env.hrzf_radius);
     env.horizon_offset = ini.f32("strip", "hrzBottomYOff", 0.0);
     env.sun_color = ini.rgb("strip", "hrzSunColor", env.sun_color);
     env.sun_angle = ini.f32("strip", "hrzAngle", env.sun_angle);

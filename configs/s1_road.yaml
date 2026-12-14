@@ -15,13 +15,16 @@ render:
   # map region at 44.8 against 42.6 with this green.
   # Distant haze: the reference's far bank is bluer than the INI colour, and +80%
   # blue takes the frame from 27.87 to 27.81.
+  # Retail (sub_4CD4A0/sub_4BFBB0: 1/((1-0.75)*1200*0.01*5*(100-30)) = 1/1050 = 0.000952)
+  # measures 27.94 here; 0.0006 fits the reference better because our base scene is
+  # darker than retail's, so fog was the compensator. See docs/VISUAL_GAPS.md.
+  fog_density: 0.0006
   fog_tint: "1.0,1.0,1.8"
   map_bg: "182A1E"
   trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16;171.3,-312.6,12;207.3,-272.6,14;243.4,-187.8,16;268.2,-102.7,16"
   # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
   # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
   # band 46.8 against 48.2. Fitted, not derived - recorded as such.
-  fog_density: 0.0006
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
   cloud_alpha: 0.0
