@@ -92,4 +92,4 @@ debug:
   hide_opponents: true
   race_time_s: 25.29
   best_lap_s: 93.84
-  static_cam: [71.11, -4.48, -336.22, 2.0309, -0.02, 52]
+  static_cam: [71.11, -4.48, -336.22, 2.0309, -0.01, 52]
