@@ -5398,9 +5398,9 @@ impl Engine {
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(d)
             };
-            let tdx = envf("NFS4_DIAL_TDX", -18.0);
+            let tdx = envf("NFS4_DIAL_TDX", -24.0);
             let tdy = envf("NFS4_DIAL_TDY", 12.0);
-            let ts = envf("NFS4_DIAL_TS", 0.90);
+            let ts = envf("NFS4_DIAL_TS", 0.85);
             let sdx = envf("NFS4_DIAL_SDX", 0.0);
             let sdy = envf("NFS4_DIAL_SDY", -14.0);
             let ss = envf("NFS4_DIAL_SS", 1.0);
