@@ -23,6 +23,8 @@ render:
   sun_scale: 0.4
   live_mirror: true
 debug:
+  # The reference looks slightly down from a raised viewpoint inside the tunnel;
+  # pitch -0.12 at 2.1 m measures 18.64 against 19.67 at the level 1.6 m pose.
   # uk_tunnel frames the player car (white, "RIVER") with two rivals further up the
   # road; 6 m ahead reproduces that composition (20.07 -> 19.95).
   # VRoad node 576 (forward): chosen with a tunnel-frame constraint (dark ceiling
@@ -33,4 +35,4 @@ debug:
   hide_opponents: false
   rival_spacing: 12.0
   skip_countdown: true
-  static_cam: [-1605.73, 5.82, -213.11, -2.7773, -0.02, 62.0]
+  static_cam: [-1605.73, 6.32, -213.11, -2.7773, -0.12, 62.0]
