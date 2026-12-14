@@ -2916,6 +2916,26 @@ impl Engine {
                 );
             }
         }
+        if let Ok(prefix) = std::env::var("NFS4_DUMP_BATCHES") {
+            for b in &mesh.batches {
+                let name = b
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| assets.texture_names.get(i))
+                    .cloned()
+                    .unwrap_or_default();
+                if name.starts_with(&prefix) {
+                    log::info!(
+                        "batch {name} center {:.1},{:.1},{:.1} tris {}",
+                        b.center.x,
+                        b.center.y,
+                        b.center.z,
+                        b.indices.len() / 3
+                    );
+                }
+            }
+        }
         if std::env::var("NFS4_TEX_SUMMARY").is_ok() {
             let mut counts: std::collections::HashMap<String, usize> =
                 std::collections::HashMap::new();
