@@ -201,6 +201,22 @@ impl Lighting {
             let c = self.sun_color[i];
             *o = factor * (1.0 + (c - 1.0) * 0.35) * self.ambient_color[i];
         }
+        // Wet-road sheen: retail's asphalt carries a broad blue reflection of the
+        // sky that a pure Lambert term cannot produce. Up-facing surfaces get a
+        // flat additive lift tinted towards the sky (NFS4_ROAD_SHEEN).
+        let sheen: f32 = std::env::var("NFS4_ROAD_SHEEN")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0);
+        if sheen > 0.0 {
+            let n = normal.normalize_or_zero();
+            if n.y > 0.75 {
+                let k = sheen * n.y;
+                out[0] += k * 0.42;
+                out[1] += k * 0.46;
+                out[2] += k * 0.72;
+            }
+        }
         if self.tunnel {
             let n = normal.normalize_or_zero();
             let prof = if n.y < -0.3 {
