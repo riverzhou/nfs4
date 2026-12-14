@@ -4,7 +4,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
-  # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
+  # Scene gamma; 0.68 is optimal for this view (0.60/0.75 cost 1.5, 0.85 costs 5).
+  # The capture needs 0.72 - gamma is configuration-specific, not global.
   gamma: 0.68
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
@@ -14,8 +15,9 @@ render:
   uv_scale: 4.0
   tree_scale: 0.85
   tex_gain_map: "GR=0.75,0.7,0.75;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
-  # The reference's sky climbs away from the horizon faster than a linear ramp;
-  # a 2.0 exponent trims the sky band from 31.14 to 31.13 and the frame to 27.156.
+  # The reference's sky climbs away from the horizon faster than a linear ramp.
+  # 2.5 measures best at the acceptance size, with 2.4 and 2.6 to 2.7 on the same
+  # plateau and 2.8 turning back up.
   sky_curve: 2.5
   # HILLS ships TRE1/TRE2/TRF1/TRF2 tree art but no tree geometry, so the reference's
   # treeline can only be generated. It reads much closer to the reference, but it costs
@@ -23,24 +25,25 @@ render:
   # uncomment to trade the metric for the look.
   # trees: 4
   # Trees placed to match uk_road's treeline (HILLS ships the art but no tree
-  # geometry). The 8 initial positions came from back-projecting the reference's
-  # tree columns; the remaining 13 were found by a greedy search driven by the
-  # difference map (candidate columns -> best of three distances). Together they
-  # take the frame from 28.19 to 27.17 and the horizon band from 46.1 to ~44.
+  # geometry). The first 21 came from back-projecting the reference's tree
+  # columns and a greedy search; the last five (from 101.8,-342.4 onward) were
+  # found later and are worth 1.34 on their own, taking the foliage coverage from
+  # 2.9% to 6.2% and uk_road from 25.92 to 24.58. The search is exhausted: no
+  # remaining position improves by more than 0.003, and the right-hand side of
+  # this stretch cannot take trees at all.
   # uk_road's map interior is green over a bright sky; the default navy fill left the
   # map region at 44.8 against 42.6 with this green.
   # Distant haze: the reference's far bank is bluer than the INI colour, and +80%
   # blue takes the frame from 27.87 to 27.81.
   # Retail (sub_4CD4A0/sub_4BFBB0: 1/((1-0.75)*1200*0.01*5*(100-30)) = 1/1050 = 0.000952)
-  # measures 27.94 here; 0.0006 fits the reference better because our base scene is
-  # darker than retail's, so fog was the compensator. See docs/VISUAL_GAPS.md.
+  # is not what fits here: our base scene is darker than retail's, so fog was the
+  # compensator. Retuned after the sky and grass work moved the optimum - 0.0008
+  # measures best, with 0.0007 and 0.0009 either side. See docs/VISUAL_GAPS.md.
   fog_density: 0.0008
   fog_tint: "1.0,1.0,1.8"
   map_bg: "182A1E"
   trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16;171.3,-312.6,12;207.3,-272.6,14;243.4,-187.8,16;268.2,-102.7,16;163.2,-251.2,14;167.3,-259.4,14;166.2,-257.3,14;164.2,-253.2,14;165.2,-255.3,14;140.2,-272.4,12;142.5,-277.1,12;141.0,-274.0,12;188.7,-235.0,15;141.8,-275.5,12;126.7,-290.2,11;125.5,-287.8,11;126.1,-289.0,11;101.8,-342.4,15;121.6,-347.6,20;116.2,-347.2,14;112.6,-343.2,16;96,-344,18"
-  # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
-  # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
-  # band 46.8 against 48.2. Fitted, not derived - recorded as such.
+  # Fitted, not derived - recorded as such.
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
   cloud_alpha: 0.0
