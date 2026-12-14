@@ -708,3 +708,19 @@ HILLS 的 TRE*/TRB*/TRF*/BRD* 多边形数量为 **0**（贴图存在但没有�
 - 无新增异常（无粉红方块、无重复徽标）
 
 说明静态机位之外的实际游玩画面同样保持正确。
+
+### 第 368 轮：最终核验（全部通过）
+
+| 项目 | 结果 |
+|---|---|
+| `cargo fmt --check` | ✓ |
+| `cargo clippy --workspace --all-targets` | **0 warning** |
+| `cargo test --workspace` | **76 passed / 0 failed** |
+| `nfs4 --selftest --frames 14` | PASS |
+| `scripts/verify_platform.sh E:/NFS4` | exit 0 |
+| 工作区 | 干净（0 个未提交改动）|
+
+三图验收：`uk_road` **28.33**、`uk_tunnel` **18.78**、`uk_hud` **22.88**，
+三者均值 **23.33**（项目起点为 36.2 / 36.3 / 46.0，均值 39.5）。
+
+验收图已刷新：`docs/images/triptych_{s1,s2,hud}.png`。
