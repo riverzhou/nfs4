@@ -4625,8 +4625,13 @@ impl Engine {
                 // 2048x1152): the header band reads (2,0,13) and the whole body a flat,
                 // fully opaque (24,22,59) - there is no translucent middle, the scene
                 // never shows through.
-                (0.0f32, 0.33f32, 0xFF02_000Du32),
-                (0.33, 1.0, 0xFF18_163Bu32),
+                // Row medians of the capture's TIME panel: (2,0,13) at the very top,
+                // (15,0,31) through the label, a dark (6,3,24) separator around
+                // y 40-60 and the opaque (24,22,59) body from y ~70.
+                (0.0f32, 0.10f32, 0xFF02_000Du32),
+                (0.10, 0.20, 0xFF0F_001Fu32),
+                (0.20, 0.36, 0xFF06_0318u32),
+                (0.36, 1.0, 0xFF18_163Bu32),
             ]
             .iter()
             .enumerate()
@@ -4717,7 +4722,7 @@ impl Engine {
                 tx + (tw - lw) * 0.5,
                 ty + th * 0.175,
                 ts * 3.2,
-                0xFF30_A8FF,
+                0xFF0D_45CE,
             ));
             let cur = format_time(self.race.time);
             let cw = self.text_width(&cur, ts * 3.4);
@@ -4728,7 +4733,7 @@ impl Engine {
                 // 26 px cap height (our glyphs need 3.5x the base scale for that).
                 ty + th * 0.555,
                 ts * 3.2,
-                0xFFFF_FFFF,
+                0xFFAF_AFB0, // capture race-time row averages (175,175,175)
             ));
             if let Some(best) = self.race.best {
                 // The capture shows the best lap as tall as the race time (y 148..164).
@@ -4737,7 +4742,9 @@ impl Engine {
                     tx + tw * 0.16,
                     ty + th * 0.915,
                     ts * 3.2,
-                    0xFFC8_C8C8,
+                    // The capture's best-lap row peaks near (131,129,134), far dimmer
+                    // than the race time above it.
+                    0xFF83_8180,
                 ));
             }
         }
