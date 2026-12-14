@@ -3841,7 +3841,15 @@ impl Engine {
             .and_then(|v| v.parse::<f32>().ok())
             .map(|f| w * f)
             .unwrap_or(w * 0.130);
-        let panel_h = row_h * (rows.len() as f32 + 2.2);
+        // The panel's bottom border was falling outside the frame: at 8 rows the
+        // 2.2 padding makes the panel 337 px tall, so its bottom edge lands at
+        // y 1175 and gets clipped, leaving no bottom border at all. The capture's
+        // panel ends at y 1149, i.e. 9.42 row heights.
+        let hpad = std::env::var("NFS4_LIST_HPAD")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(1.42);
+        let panel_h = row_h * (rows.len() as f32 + hpad);
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
         // Neutral dark panel: the previous navy tint (0x101828) left the panel reading
@@ -4409,6 +4417,13 @@ impl Engine {
 
     fn draw_hud(&mut self, w: f32, h: f32) -> Result<()> {
         let Some(hud) = &self.hud else { return Ok(()) };
+        // Captured now because `hud` is borrowed for the whole function while the
+        // damage frame is drawn at the very end, after the sprite pass.
+        let damage_rect: Option<(f32, f32, f32, f32)> = hud
+            .layout
+            .get("DamageMeter")
+            .filter(|_| self.hud_damage)
+            .map(|dm| Self::hud_rect(dm, w, h));
         // HUD art is already display-ready: the scene gamma would brighten it away
         // from the reference panels (A/B via NFS4_HUD_GAMMA).
         let hud_gamma = std::env::var("NFS4_HUD_GAMMA")
@@ -4640,7 +4655,13 @@ impl Engine {
                 let (mx0, my0, mut mp_w, mut mp_h) = Self::hud_rect(map, w, h);
                 let (mp_x, mp_y) = (mx0, my0 + lap_h);
                 mp_h = (mp_h - lap_h).max(10.0);
-                mp_w = mp_w.max(10.0);
+                // Border audit: the capture's map frame ends at x 211 while ours
+                // reached 214, so the width is trimmed by the same proportion.
+                let mw_scale = std::env::var("NFS4_MAP_WSCALE")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.985);
+                mp_w = (mp_w * mw_scale).max(10.0);
                 // The retail capture's map interior is a mottled bitmap (pixels vary
                 // row to row: dark green (1,22,3), grey-blue (28,49,52), bright green
                 // lines (1,77,5)) - it is the HUD sprite's own artwork, not a flat
@@ -5555,6 +5576,28 @@ impl Engine {
                     unit,
                     0xFFFF_FFFF,
                 )?;
+            }
+        }
+
+        // Explicit frame over the damage panel. The stretched sprite's own border
+        // collapses to ~1 px on the right and disappears on the top, where the
+        // capture has a uniform 4 px cyan frame on all four sides (measured
+        // x 1751..2043, y 0..182 at 2048x1152).
+        if std::env::var("NFS4_DAMAGE_XFRAME").is_ok() {
+            if let Some((dx0, dy0, dw0, dh0)) = damage_rect {
+                let bw = (w / 512.0).max(2.0)
+                    * std::env::var("NFS4_DAMAGE_BW")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(1.0);
+                let col = std::env::var("NFS4_DAMAGE_FRAME")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .map(|c| 0xFF00_0000 | c)
+                    .unwrap_or(0xFF86_D8D8);
+                self.thrash.set_texture(None);
+                self.thrash.state.depth_test = false;
+                self.draw_rounded_frame(dx0, dy0, dw0, dh0, bw, bw * 2.0, col)?;
             }
         }
 
