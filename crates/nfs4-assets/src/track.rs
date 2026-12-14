@@ -89,6 +89,10 @@ pub struct TrackEnv {
     /// `[light] AmbientRed/Green/Blue` (0..255 each).
     pub ambient: [u8; 3],
     /// `[light] lightTheta` / `lightRho`: spherical sun direction.
+    /// `[sun] angleTheta/angleRho`: where the sun glow sprite is placed. The
+    /// directional light is separate (`light_theta/light_rho`).
+    pub sun_theta: f32,
+    pub sun_rho: f32,
     pub light_theta: f32,
     pub light_rho: f32,
     /// `[light] carshadow`: RGBA bytes used for the contact shadow.
@@ -129,6 +133,8 @@ impl Default for TrackEnv {
             horizon_offset: 0.0,
             sun_color: [238, 182, 81],
             ambient: [100, 100, 100],
+            sun_theta: 0.50,
+            sun_rho: 0.22,
             light_theta: 0.77,
             light_rho: 0.15,
             car_shadow: [111, 255, 255, 255],
@@ -548,6 +554,8 @@ pub fn parse_env(text: &str) -> TrackEnv {
         ini.i32("light", "AmbientBlue", env.ambient[2] as i32)
             .clamp(0, 255) as u8,
     ];
+    env.sun_theta = ini.f32("sun", "angleTheta", env.sun_theta);
+    env.sun_rho = ini.f32("sun", "angleRho", env.sun_rho);
     env.light_theta = ini.f32("light", "lightTheta", env.light_theta);
     env.light_rho = ini.f32("light", "lightRho", env.light_rho);
     if let Some(rgba) = ini.rgba("light", "carshadow") {

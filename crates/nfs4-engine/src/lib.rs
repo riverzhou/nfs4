@@ -634,8 +634,14 @@ impl Engine {
         let Some(glow) = self.glow_texture else {
             return Ok(());
         };
-        let dir =
-            glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos()).normalize_or_zero();
+        // `[sun] angleTheta/angleRho` place the glow; the light direction is the
+        // separate [light] pair.
+        let dir = glam::Vec3::new(
+            env.sun_theta.cos() * env.sun_rho.sin(),
+            env.sun_theta.sin(),
+            -env.sun_theta.cos() * env.sun_rho.cos(),
+        )
+        .normalize_or_zero();
         let clip = *vp * (dir * 900.0).extend(1.0);
         if clip.w <= 0.0 {
             return Ok(());
@@ -933,8 +939,15 @@ impl Engine {
             // `[light] lightTheta/lightRho` describe the sun; the projection into
             // world space is not yet confirmed against the retail build, so the
             // validated direction stays in use (data kept for later).
-            sun: glam::Vec3::new(env.sun_angle.sin(), 0.55, -env.sun_angle.cos())
-                .normalize_or_zero(),
+            // The directional light is `[light] lightTheta` (elevation) and
+            // `lightRho` (azimuth), as parsed from TR.INI; `[strip] hrzAngle` only
+            // places the horizon sun glow.
+            sun: {
+                let th = env.light_theta;
+                let rho = env.light_rho;
+                glam::Vec3::new(th.cos() * rho.sin(), th.sin(), -th.cos() * rho.cos())
+                    .normalize_or_zero()
+            },
             // Sky bounce: tint the ambient towards the authored sky bottom so
             // shaded banks read cooler, as in the references.
             ambient_color: {
