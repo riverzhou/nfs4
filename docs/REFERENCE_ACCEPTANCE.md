@@ -1498,8 +1498,8 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.584** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.815** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **24.539** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **18.795** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.623** |
 

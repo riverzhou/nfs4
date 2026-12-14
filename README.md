@@ -344,7 +344,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 
 ```text
 cargo build --workspace --locked                 OK
-cargo test --workspace                           73 tests passed
+cargo test --workspace                           76 tests passed
 nfs4 --selftest --frames 14                      PASS (writerect/readrect + lockwindow/unlockwindow)
 nfs4 --track HILLS --frames 20 --screenshot ...  114k verts / 57k tris / 828 batches / 156 textures
 nfs4-tools verify E:/NFS4                        1,279 files, all parsers OK
