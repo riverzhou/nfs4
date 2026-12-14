@@ -931,7 +931,7 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 
 ## 参数台账（每个机位的最终取值与依据）
 
-### `configs/s1_road.yaml`（uk_road，28.33 原生 / 28.41 @960）
+### `configs/s1_road.yaml`（uk_road，27.88 原生 / 27.95 @960）
 
 | 参数 | 值 | 依据 |
 |---|---|---|
@@ -944,6 +944,8 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 | `sky_mode` / `NFS4_SKY_SPAN` | retail / 0.35 | 反编译 `sub_4C9C30` + 扫描 |
 | `cloud_alpha` | 0.0 | 我们的云卡片是硬边矩形，关闭更干净 |
 | `tickets_panel` | true | 拟合（顶替参考里的城堡轮廓）|
+| `trees_at` | 8 棵（左坡 4 + 按参考屏幕位置反投影 4）| 拟合（FRD 无树几何，用赛道自带 TRE1 贴图）|
+| `map_bg` | "182A1E" | 拟合（参考小地图内部是深绿）|
 
 ### `configs/s2_tunnel.yaml`（uk_tunnel，18.76 原生 / 18.64 @960）
 
@@ -956,7 +958,7 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 | `fog_density` | 0.0055 | 拟合（去掉 HUD 后重扫）|
 | `markings` | false | 该段标线在对侧，画出来是错的 |
 
-### `configs/hud_start.yaml`（uk_hud，22.92 原生 / 23.05 @960）
+### `configs/hud_start.yaml`（uk_hud，22.72 原生 / 22.86 @960）
 
 | 参数 | 值 | 依据 |
 |---|---|---|
@@ -973,7 +975,7 @@ python tools/research/scan_x.py > build/scan_x.log 2>&1 &
 ## 复现性核验（第 376 轮）
 
 1. **不依赖任何调试环境变量**：清空 `NFS4_*` 后重跑三个配置，
-   数值与带环境时一致（960 口径 28.36 / 18.67 / 22.88），
+   数值与带环境时一致（960 口径 27.95 / 18.62 / 22.86），
    即所有取值都写在 YAML 里，没有隐藏的手工调参。
 2. **仓库不含游戏数据**：`git ls-files` 中 `.viv/.qfs/.fsh/.frd/.fce/.bnk/.asf/.tga/.mad/.exe/.dll/.i64/.zip`
    数量为 **0**；448 个跟踪文件中最大的是 `docs/images` 下的验收图（≤2.2 MB）。
