@@ -3628,7 +3628,8 @@ impl Engine {
         self.thrash
             .draw_quad(x, y, panel_w, panel_h, [0.0; 4], 0xA00E_0E12, [1.0; 4])?;
         // cyan frame like the retail list; the reference measures 4-5 px at 2730.
-        let frame = 0xFF60_D0D0u32;
+        // The capture list frame peaks at (35,199,192).
+        let frame = 0xFF23_C7C0u32;
         let fw = (w / 640.0).max(3.0);
         self.thrash
             .draw_quad(x, y, panel_w, fw, [0.0; 4], frame, [1.0; 4])?;
@@ -3655,7 +3656,7 @@ impl Engine {
                 .unwrap_or(1.0);
         self.draw_text_bottom(
             "POSITION",
-            x + 8.0,
+            x + 12.0,
             y + row_h * 1.12,
             scale * 2.0,
             0xFFFF_FFFF,
@@ -3673,7 +3674,7 @@ impl Engine {
             let ty = y + row_h * (i as f32 + 2.35);
             self.draw_text_bottom(
                 &row.name,
-                x + 8.0,
+                x + 12.0,
                 ty,
                 scale,
                 if row.player { 0xFFFF_FFFF } else { row.color },
