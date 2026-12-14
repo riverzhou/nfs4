@@ -4758,13 +4758,13 @@ impl Engine {
                                 let segs = 48usize;
                                 let mut verts: Vec<nfs4_gfx::thrash::Rvx> =
                                     Vec::with_capacity(segs + 1);
-                                verts.push(to_v(cx, cy, 0xFF1A_1B20));
+                                verts.push(to_v(cx, cy, 0xFF3A_3E48));
                                 for k in 0..segs {
                                     let a = std::f32::consts::TAU * k as f32 / segs as f32;
                                     verts.push(to_v(
                                         cx + a.cos() * r_ball,
                                         cy + a.sin() * r_ball,
-                                        0xFF1A_1B20,
+                                        0xFF3A_3E48,
                                     ));
                                 }
                                 let mut idx = Vec::with_capacity(segs * 3);
@@ -4775,7 +4775,7 @@ impl Engine {
                                 let _ = self.thrash.draw_indices(first, &idx, [1.0; 4]);
                             }
                             let n_grid = 40usize;
-                            let cell = 2.0 * r_ball * 0.92 / n_grid as f32 + 0.9;
+                            let cell = 2.0 * r_ball * 0.97 / n_grid as f32 + 0.9;
                             let light = glam::Vec3::new(-0.52, -0.46, 0.72).normalize();
                             let half = (light + glam::Vec3::Z).normalize();
                             for gy in 0..n_grid {
@@ -4783,7 +4783,7 @@ impl Engine {
                                     let nx = (gx as f32 + 0.5) / n_grid as f32 * 2.0 - 1.0;
                                     let ny = (gy as f32 + 0.5) / n_grid as f32 * 2.0 - 1.0;
                                     let r2 = nx * nx + ny * ny;
-                                    if r2 > 0.92 {
+                                    if r2 > 0.97 {
                                         continue;
                                     }
                                     let nz = (1.0 - r2).max(0.0).sqrt();
