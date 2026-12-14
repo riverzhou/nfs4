@@ -4150,8 +4150,11 @@ impl Engine {
             .unwrap_or(900);
         // The speedometer's ticks come from the dedicated `LSPD` sheet (the `<max>L`
         // sheets carry a red zone the reference speedometer does not have).
+        // The speedometer's sheet is a choice, not a fact: LSPD carries a plain tick
+        // ring, while the <max>H sheets carry ticks AND numerals. Which one retail
+        // uses is worth measuring (NFS4_DIAL_SHEET).
         let face_key = if dual_mph {
-            "LSPD".to_string()
+            std::env::var("NFS4_DIAL_SHEET").unwrap_or_else(|_| "LSPD".to_string())
         } else {
             format!("{max_kmh}H")
         };
