@@ -1602,3 +1602,14 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 | release 的 `uk_road` | **24.5387**（与 debug 完全相同）|
 
 即优化等级**不影响任何渲染结果**——所有指标都是在 release 下同样成立的。
+
+
+### R196：release 模式下 76 个测试同样全部通过
+
+| 模式 | 通过 | 失败 |
+|---|---|---|
+| debug | 76 | 0 |
+| **release** | **76** | **0** |
+
+与 R191 的"release 渲染逐像素一致"合起来：
+**两种构建模式在测试和渲染上都等价。**
