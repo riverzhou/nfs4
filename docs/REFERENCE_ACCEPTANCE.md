@@ -1629,3 +1629,20 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 
 四个机位的 x/y/z/yaw/pitch/fov 六个自由度、十一个色调参数，
 现在**都已在细步进下确认过**。
+
+### R214：最终验证（全绿）
+
+```
+cargo build --workspace     0 errors
+cargo fmt --all --check     ok
+cargo clippy --workspace    0 warnings
+cargo test --workspace      76 passed（debug 与 release 均通过）
+渲染确定性                  两次渲染逐像素相同
+uk_road / uk_tunnel / uk_hud  24.056 / 18.694 / 20.950
+抓帧                        21.079
+工作区                      干净
+build/                      187 MB（仅必要参考数据）
+提交的游戏数据              0
+```
+
+**四个口径全部处于本会话历史最好水平。**
