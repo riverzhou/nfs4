@@ -127,6 +127,10 @@ impl Mesh {
                     color
                 };
                 let mut shade = l.shade(v.normal);
+                let spec = l.specular(v.normal, camera - world);
+                for (i, s) in spec.iter().enumerate() {
+                    shade[i] += s;
+                }
                 if l.tunnel {
                     // Position-based fill: road under the camera gets some light
                     // back, the soffit above goes dark, walls sit in between.
@@ -193,6 +197,33 @@ pub struct Lighting {
 }
 
 impl Lighting {
+    /// Blinn-Phong specular for view-dependent highlights. The capture's asphalt
+    /// carries a broad blue reflection of the sky which a Lambert term cannot
+    /// produce; this is added on top of `shade` for surfaces that face up.
+    pub fn specular(&self, normal: Vec3, to_view: Vec3) -> [f32; 3] {
+        let strength: f32 = std::env::var("NFS4_SPEC_K")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0);
+        if strength <= 0.0 {
+            return [0.0; 3];
+        }
+        let n = normal.normalize_or_zero();
+        if n.y < 0.6 {
+            return [0.0; 3];
+        }
+        let v = to_view.normalize_or_zero();
+        let h = (self.sun + v).normalize_or_zero();
+        let d = n.dot(h).max(0.0);
+        let power: f32 = std::env::var("NFS4_SPEC_POW")
+            .ok()
+            .and_then(|x| x.parse().ok())
+            .unwrap_or(8.0);
+        let k = d.powf(power) * strength;
+        // Sky-tinted, like the reflection the reference shows.
+        [k * 0.55, k * 0.60, k * 0.95]
+    }
+
     pub fn shade(&self, normal: Vec3) -> [f32; 3] {
         let lambert = normal.normalize_or_zero().dot(self.sun).max(0.0);
         let factor = (self.ambient + (1.0 - self.ambient) * lambert).clamp(0.0, 1.0);
