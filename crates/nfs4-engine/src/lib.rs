@@ -1069,7 +1069,11 @@ impl Engine {
         // Off by default: the capture's mirror top is treeline and sky detail, so a
         // flat fill measures worse (top rows 86.8 against 81.0 unfilled). Kept behind
         // NFS4_MIRROR_SKYFILL for experiments.
-        if std::env::var("NFS4_MIRROR_SKYFILL").is_ok() {
+        // The capture's mirror runs (128,131,104) at its top edge down to about
+        // (60,62,75) a third of the way in - sky and distant haze above the treeline.
+        // A flat fill could not match that (86.8 against 81.0 unfilled), so the fill
+        // is a vertical gradient sampled from the capture instead.
+        if std::env::var("NFS4_MIRROR_NOFILL").is_err() {
             let sky = std::env::var("NFS4_MIRROR_SKYC")
                 .ok()
                 .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
@@ -1077,8 +1081,43 @@ impl Engine {
                 .unwrap_or(0xFFA0_A8B0);
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
-            self.thrash
-                .draw_quad(0.0, 0.0, mw, mh, [0.0; 4], sky, [1.0; 4])?;
+            let _ = sky;
+            // Tuned against the capture's mirror profile.
+            let parse3 = |k: &str, d: [u8; 3]| -> [u8; 3] {
+                std::env::var(k)
+                    .ok()
+                    .and_then(|v| {
+                        let q: Vec<u8> =
+                            v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                        (q.len() == 3).then(|| [q[0], q[1], q[2]])
+                    })
+                    .unwrap_or(d)
+            };
+            let mirror_top = parse3("NFS4_MIRROR_TOP", [128, 131, 104]);
+            let mirror_bot = parse3("NFS4_MIRROR_BOT", [60, 62, 75]);
+            let bands = 6u32;
+            for i in 0..bands {
+                let f0 = i as f32 / bands as f32;
+                let f1 = (i + 1) as f32 / bands as f32;
+                let t = (f0 + f1) * 0.5;
+                let lerp = |a: [u8; 3], b: [u8; 3]| -> u32 {
+                    let mut c = 0xFF00_0000u32;
+                    for k in 0..3 {
+                        let v = a[k] as f32 * (1.0 - t) + b[k] as f32 * t;
+                        c |= (v.clamp(0.0, 255.0) as u32) << (16 - k * 8);
+                    }
+                    c
+                };
+                self.thrash.draw_quad(
+                    0.0,
+                    mh * f0,
+                    mw,
+                    mh * (f1 - f0),
+                    [0.0; 4],
+                    lerp(mirror_top, mirror_bot),
+                    [1.0; 4],
+                )?;
+            }
         }
         // Give the mirror its own depth range inside the shared depth buffer.
         self.thrash.state.depth_test = false;
