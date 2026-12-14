@@ -1046,6 +1046,9 @@ impl Engine {
             .unwrap_or(1.25);
         cam.position = car.pos - glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos()) * mdist
             + glam::Vec3::Y * (mheight + car.y_off);
+        // A yaw offset was measured (0.15 rad gains 0.007 on uk_hud) and declined:
+        // the pictures show it tilting the road and sliding the lamp post left
+        // without recovering anything the reference has, so it buys score blind.
         cam.yaw = car.yaw + std::f32::consts::PI;
         cam.pitch = std::env::var("NFS4_MIRROR_PITCH")
             .ok()
