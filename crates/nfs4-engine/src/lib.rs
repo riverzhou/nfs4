@@ -3643,26 +3643,28 @@ impl Engine {
                 Err(e) => log::warn!("HUD sprite {} upload failed: {e}", image.name),
             }
         }
-        let font =
-            data.read("DATA/GAMEART/640.FFN")
-                .ok()
-                .and_then(|bytes| match nfs4_assets::ffn::parse(&bytes) {
-                    Ok(ffn) => match self.thrash.alloc_texture(
-                        ffn.atlas_width,
-                        ffn.atlas_height,
-                        &ffn.atlas_rgba(),
-                    ) {
-                        Ok(texture) => Some((ffn, texture)),
-                        Err(e) => {
-                            log::warn!("HUD font upload failed: {e}");
-                            None
-                        }
-                    },
+        let font = data
+            .read(
+                &std::env::var("NFS4_FONT").unwrap_or_else(|_| "DATA/GAMEART/640.FFN".to_string()),
+            )
+            .ok()
+            .and_then(|bytes| match nfs4_assets::ffn::parse(&bytes) {
+                Ok(ffn) => match self.thrash.alloc_texture(
+                    ffn.atlas_width,
+                    ffn.atlas_height,
+                    &ffn.atlas_rgba(),
+                ) {
+                    Ok(texture) => Some((ffn, texture)),
                     Err(e) => {
-                        log::warn!("HUD font parse failed: {e}");
+                        log::warn!("HUD font upload failed: {e}");
                         None
                     }
-                });
+                },
+                Err(e) => {
+                    log::warn!("HUD font parse failed: {e}");
+                    None
+                }
+            });
         self.hud = Some(HudTextures {
             sprites,
             layout: hud.layout,
