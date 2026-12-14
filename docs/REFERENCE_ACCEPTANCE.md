@@ -1440,3 +1440,15 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 | HUD 面板文字 | 精灵位图字形 |
 | 表盘 32.3 | 贴图角分布 |
 | 隧道明暗 | 雾/曝光曲线 |
+
+
+## R110：release 构建验证
+
+| 项 | 结果 |
+|---|---|
+| `cargo build --release --workspace` | **成功**（18.9 s）|
+| release 下 `uk_hud` | **21.351**（与 debug 相同）|
+| release vs debug 渲染 | **逐像素完全一致** ✓ |
+
+即**优化等级不影响渲染结果**——这对"像素级验收"很重要：
+所有指标在 release 构建下同样成立，不存在"只在 debug 成立"的风险。
