@@ -150,6 +150,11 @@ pub struct RenderConfig {
     /// Minimap interior colour, `"RRGGBB"` or `"0xRRGGBB"`; default 1D3537.
     #[serde(default)]
     pub map_bg: Option<String>,
+    /// Alpha of the map fill, 0..255. The panel is translucent in retail, so the
+    /// capture over bright sky reads (97,134,120) while uk_hud over dark scene
+    /// reads (33,74,50); 0 shows only the grid and route over the scene.
+    #[serde(default)]
+    pub map_bg_alpha: Option<u32>,
     /// Fog colour scale, `"r,g,b"` (default 1,1,1). uk_tunnel's haze is bluer than
     /// the INI colour.
     #[serde(default)]
@@ -377,6 +382,7 @@ impl Default for RenderConfig {
             trees: None,
             trees_at: None,
             map_bg: None,
+            map_bg_alpha: None,
             fog_tint: None,
             rock_gain: None,
             cloud_alpha: None,

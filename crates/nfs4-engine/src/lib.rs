@@ -4739,8 +4739,18 @@ impl Engine {
                             // than on uk_hud (render.map_bg, "RRGGBB" or 0xRRGGBB).
                             let v = std::env::var("NFS4_MAP_BG").unwrap_or_default();
                             let v = v.trim_start_matches("0x").trim_start_matches('#');
+                            // The capture's map is light (97,134,120) where uk_hud's
+                            // is dark (33,74,50), because retail's panel is
+                            // translucent and takes the scene behind it. The alpha is
+                            // therefore configurable (NFS4_MAP_ALPHA, 0..255).
                             u32::from_str_radix(v, 16)
-                                .map(|c| 0xFF00_0000 | c)
+                                .map(|c| {
+                                    let a: u32 = std::env::var("NFS4_MAP_ALPHA")
+                                        .ok()
+                                        .and_then(|x| x.parse().ok())
+                                        .unwrap_or(255);
+                                    (a << 24) | c
+                                })
                                 .unwrap_or(0xFF1D_3537)
                         },
                         [1.0; 4],

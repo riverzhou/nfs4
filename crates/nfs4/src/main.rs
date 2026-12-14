@@ -250,6 +250,9 @@ fn main() -> Result<()> {
     if let Some(t) = &cfg.render.fog_tint {
         unsafe { std::env::set_var("NFS4_FOG_TINT", t) };
     }
+    if let Some(a) = cfg.render.map_bg_alpha {
+        unsafe { std::env::set_var("NFS4_MAP_ALPHA", format!("{a}")) };
+    }
     if let Some(bg) = &cfg.render.map_bg {
         unsafe { std::env::set_var("NFS4_MAP_BG", bg) };
     }

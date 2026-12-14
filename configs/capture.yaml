@@ -8,6 +8,10 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Retail's map panel is translucent; over this capture's bright sky it reads
+  # (97,134,120) against uk_hud's (33,74,50) over dark scene. Alpha 0 leaves
+  # only the grid and route, which matches this frame best (map 84.2 -> 71.6).
+  map_bg_alpha: 0
   # Sampled from the retail capture: the map interior's median is (27,52,50)
   # - a grey-green, not pure green (the panel is a mottled bitmap upstream).
   map_bg: "1B3432"
