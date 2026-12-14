@@ -250,6 +250,9 @@ fn main() -> Result<()> {
     if let Some(t) = &cfg.render.fog_tint {
         unsafe { std::env::set_var("NFS4_FOG_TINT", t) };
     }
+    if let Some(v) = cfg.render.sky_top.clone() {
+        unsafe { std::env::set_var("NFS4_SKY_TOP", format!("FF{v}")) };
+    }
     if let Some(v) = cfg.render.sky_2.clone() {
         unsafe { std::env::set_var("NFS4_SKY_2", format!("FF{v}")) };
     }

@@ -14,6 +14,7 @@ render:
   map_bg_alpha: 0
   # The capture's sky reads (172..207) against the TR.INI band's (125..145).
   sky_2: "A2A6CC"
+  sky_top: "A0A6C0"
   # Sampled from the retail capture: the map interior's median is (27,52,50)
   # - a grey-green, not pure green (the panel is a mottled bitmap upstream).
   map_bg: "1B3432"

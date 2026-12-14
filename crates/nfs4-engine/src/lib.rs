@@ -1786,10 +1786,14 @@ impl Engine {
             // ring reliance) so every frame gets the same sky.
             self.thrash.state.depth_test = false;
             self.thrash.set_texture(None);
+            // A bare "RRGGBB" is opaque: without this the parsed value keeps alpha
+            // zero and the band draws nothing at all, which is why years of sky
+            // parameter sweeps measured no change.
             let hexenv = |k: &str, d: u32| -> u32 {
                 std::env::var(k)
                     .ok()
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .map(|c| if c <= 0x00FF_FFFF { 0xFF00_0000 | c } else { c })
                     .unwrap_or(d)
             };
             // Sky colours come from the track environment (TR.INI
@@ -1829,6 +1833,8 @@ impl Engine {
             let top = std::env::var("NFS4_SKY_TOP")
                 .ok()
                 .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                // Same trap as the band colours: a bare RRGGBB has alpha zero.
+                .map(|c| if c <= 0x00FF_FFFF { 0xFF00_0000 | c } else { c })
                 .unwrap_or_else(|| pre(pack(top_c, 0xFF)));
             let sky2 = hexenv("NFS4_SKY_2", pre(pack(mix(top_c, bot_c, 0.45), 0xFF)));
             let sky3 = hexenv("NFS4_SKY_3", pre(pack(bot_c, 0xFF)));

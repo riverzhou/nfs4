@@ -160,6 +160,9 @@ pub struct RenderConfig {
     /// per-config because the JPEG references sit under it.
     #[serde(default)]
     pub sky_2: Option<String>,
+    /// Colour of the topmost sky band, `"RRGGBB"`.
+    #[serde(default)]
+    pub sky_top: Option<String>,
     /// Fog colour scale, `"r,g,b"` (default 1,1,1). uk_tunnel's haze is bluer than
     /// the INI colour.
     #[serde(default)]
@@ -389,6 +392,7 @@ impl Default for RenderConfig {
             map_bg: None,
             map_bg_alpha: None,
             sky_2: None,
+            sky_top: None,
             fog_tint: None,
             rock_gain: None,
             cloud_alpha: None,
