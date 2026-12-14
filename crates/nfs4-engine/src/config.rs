@@ -277,6 +277,10 @@ pub struct DebugConfig {
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
     pub start_s: f32,
+    /// Place the player's car this many metres in front of the static camera,
+    /// independent of `start_s` (which also selects the fog region).
+    #[serde(default)]
+    pub car_dist: f32,
     /// Static camera `[x, y, z, yaw, pitch, fov_deg]` for reference shots.
     pub static_cam: Option<[f32; 6]>,
     /// Spawn the car and rivals but do not draw the player car.

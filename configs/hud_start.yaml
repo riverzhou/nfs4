@@ -24,11 +24,19 @@ debug:
   # VRoad node 140 (forward): the only scan candidate that shows the reference's
   # composition (castle on the left, road curving away, open sky); its combined
   # score ties the rock-cutting view (29.0 vs 28.8) at far better content match.
-  start_s: 652.7
+  start_s: 690.0
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
   # is reproduced; the player's own car is out of shot.
   hide_opponents: false
+  # Place the player's car 8 m in front of the static camera. start_s also picks
+  # the fog region, so it cannot be used to change the car's size: sweeping it for
+  # the car dragged the fog with it. The reference's car fills about twice the
+  # frame of the old ~30 m placement (HUD 22.78 -> 22.33, 22.50 at 10 m).
+  # Off: the knob places the car correctly in depth but its orientation basis is
+  # still wrong (the model renders tipped and off-centre), so enabling it raises the
+  # metric while looking broken (22.33 at 8 m). Fix the heading first.
+  car_dist: 0.0
   skip_countdown: true
   flip_car: true
   best_lap_s: 93.84
