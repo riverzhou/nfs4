@@ -2849,6 +2849,14 @@ impl Engine {
                 unlit: false,
             })
             .collect();
+        if std::env::var("NFS4_BILLBOARD_COUNT").is_ok() {
+            let n = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.billboard.is_some())
+                .count();
+            log::info!("billboard vertices: {} of {}", n, mesh.vertices.len());
+        }
         mesh.batches = assets
             .mesh
             .batches
