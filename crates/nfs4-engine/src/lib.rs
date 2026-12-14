@@ -5043,7 +5043,6 @@ impl Engine {
                         prev = Some(cur);
                     }
                     if draw_poly {
-                        // Opponents appear as coloured dots on the retail map.
                         let spline = self.spline.clone();
                         for r in &self.rivals {
                             let Some(sp) = spline.as_ref() else { break };
