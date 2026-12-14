@@ -3001,72 +3001,84 @@ impl Engine {
         // NFS4_TREES re-creates it from the game's own art along the spline; the
         // placement is generated, not parsed, and is off by default.
         // ------------------------------------------------------------------
-        // Explicitly placed trees (world x,z and height), used to match specific
-        // silhouettes in a reference frame; the y comes from the nearest road
-        // sample so the trunk sits on the ground.
+        // Explicitly placed billboards ("TEXTURE:x,z,height;...") used to rebuild
+        // silhouettes the reference has but the FRD does not: trees and the wooden
+        // fence. The y comes from the nearest road sample so the base sits on the
+        // ground.
         if let Ok(spec) = std::env::var("NFS4_TREES_AT") {
-            log::info!("trees_at spec {:?}", spec);
-            if let Some(idx) = assets.texture_names.iter().position(|n| n == "TRE1") {
-                let mut verts = Vec::new();
-                let mut idxs = Vec::new();
-                for item in spec.split(';').filter(|s| !s.trim().is_empty()) {
-                    let parts: Vec<f32> = item
-                        .split(',')
-                        .filter_map(|x| x.trim().parse().ok())
-                        .collect();
-                    if parts.len() < 3 {
-                        continue;
-                    }
-                    let (tx, tz, h) = (parts[0], parts[1], parts[2]);
-                    let ground = assets
-                        .vroad
-                        .iter()
-                        .map(|v| {
-                            let p = glam::Vec3::from_array(v.ref_pt);
-                            ((p.x - tx).powi(2) + (p.z - tz).powi(2), p.y)
-                        })
-                        .fold((f32::MAX, 0.0f32), |a, b| if b.0 < a.0 { b } else { a })
-                        .1;
-                    let p = glam::Vec3::new(tx, ground, tz);
-                    let half_w = h * 0.42;
-                    let base = verts.len() as u32;
-                    for corner in 0..4u8 {
-                        verts.push(crate::scene::SceneVertex {
-                            position: p,
-                            normal: glam::Vec3::Y,
-                            uv: match corner {
-                                0 => [0.0, 1.0],
-                                1 => [1.0, 1.0],
-                                2 => [1.0, 0.0],
-                                _ => [0.0, 0.0],
-                            },
-                            color: 0xFFFF_FFFF,
-                            billboard: Some(crate::scene::Billboard {
-                                center: p + glam::Vec3::Y * (h * 0.5),
-                                half_w,
-                                half_h: h * 0.5,
-                                corner,
-                            }),
-                            unlit: false,
-                        });
-                    }
-                    idxs.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+            let mut by_tex: std::collections::HashMap<
+                String,
+                (Vec<crate::scene::SceneVertex>, Vec<u32>),
+            > = std::collections::HashMap::new();
+            for item in spec.split(';').filter(|s| !s.trim().is_empty()) {
+                let (tex_name, rest) = match item.split_once(':') {
+                    Some((n, r)) => (n.trim().to_string(), r),
+                    None => ("TRE1".to_string(), item),
+                };
+                let parts: Vec<f32> = rest
+                    .split(',')
+                    .filter_map(|x| x.trim().parse().ok())
+                    .collect();
+                if parts.len() < 3 {
+                    continue;
                 }
-                if !idxs.is_empty() {
-                    let base = mesh.vertices.len() as u32;
-                    mesh.vertices.extend(verts);
-                    let tri: Vec<u32> = idxs.iter().map(|i| i + base).collect();
-                    mesh.batches.push(Batch {
-                        texture: format!("tr:{idx}"),
-                        indices: tri,
-                        decal: false,
-                        alpha_test: true,
-                        center: glam::Vec3::ZERO,
-                        lod: 0,
-                        overlay: false,
-                        no_cull: true,
+                let (tx, tz, h) = (parts[0], parts[1], parts[2]);
+                let ground = assets
+                    .vroad
+                    .iter()
+                    .map(|v| {
+                        let p = glam::Vec3::from_array(v.ref_pt);
+                        ((p.x - tx).powi(2) + (p.z - tz).powi(2), p.y)
+                    })
+                    .fold((f32::MAX, 0.0f32), |a, b| if b.0 < a.0 { b } else { a })
+                    .1;
+                let p = glam::Vec3::new(tx, ground, tz);
+                let entry = by_tex.entry(tex_name).or_default();
+                let base = entry.0.len() as u32;
+                for corner in 0..4u8 {
+                    entry.0.push(crate::scene::SceneVertex {
+                        position: p,
+                        normal: glam::Vec3::Y,
+                        uv: match corner {
+                            0 => [0.0, 1.0],
+                            1 => [1.0, 1.0],
+                            2 => [1.0, 0.0],
+                            _ => [0.0, 0.0],
+                        },
+                        color: 0xFFFF_FFFF,
+                        billboard: Some(crate::scene::Billboard {
+                            center: p + glam::Vec3::Y * (h * 0.5),
+                            half_w: h * 0.42,
+                            half_h: h * 0.5,
+                            corner,
+                        }),
+                        unlit: false,
                     });
                 }
+                entry
+                    .1
+                    .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+            }
+            for (tex_name, (verts, idxs)) in by_tex {
+                let Some(idx) = assets.texture_names.iter().position(|n| *n == tex_name) else {
+                    continue;
+                };
+                if idxs.is_empty() {
+                    continue;
+                }
+                let base = mesh.vertices.len() as u32;
+                mesh.vertices.extend(verts);
+                let tri: Vec<u32> = idxs.iter().map(|i| i + base).collect();
+                mesh.batches.push(Batch {
+                    texture: format!("tr:{idx}"),
+                    indices: tri,
+                    decal: false,
+                    alpha_test: true,
+                    center: glam::Vec3::ZERO,
+                    lod: 0,
+                    overlay: false,
+                    no_cull: true,
+                });
             }
         }
         if let Ok(n_trees) = std::env::var("NFS4_TREES") {
