@@ -127,6 +127,10 @@ pub struct RenderConfig {
     /// per-pixel metric (28.19 -> 28.43 on uk_road).
     #[serde(default)]
     pub trees: Option<u32>,
+    /// Explicitly placed trees: `"x,z,height;x,z,height;..."` in world space. Used
+    /// to match the reference's silhouettes, which are absent from the FRD.
+    #[serde(default)]
+    pub trees_at: Option<String>,
     /// Opacity of the SKY.QFS cloud cards. 0 disables them: our cards are hard
     /// rectangles, so the reference's soft overcast is better served by the
     /// procedural streaks alone.
@@ -315,6 +319,7 @@ impl Default for RenderConfig {
             tickets_panel: None,
             road_gain: None,
             trees: None,
+            trees_at: None,
             cloud_alpha: None,
             markings: None,
             cull_distance: 20000.0,

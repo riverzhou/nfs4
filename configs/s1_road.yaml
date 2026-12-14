@@ -7,6 +7,10 @@ render:
   # 0.24 on the per-pixel metric (28.19 -> 28.43) because the placement is invented:
   # uncomment to trade the metric for the look.
   # trees: 4
+  # Four trees placed to match uk_road's treeline (HILLS ships the art but no tree
+  # geometry). These three sit on the left bank and take the frame from 28.19 to
+  # 28.10 and the horizon band from 46.1 to 45.7.
+  trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16"
   # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
   # over-hazes this shot: 0.0006 measures 28.70 against 28.93, and the horizon
   # band 46.8 against 48.2. Fitted, not derived - recorded as such.

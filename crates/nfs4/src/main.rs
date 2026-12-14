@@ -234,6 +234,9 @@ fn main() -> Result<()> {
             unsafe { std::env::set_var("NFS4_TEX_GAIN", text) };
         }
     }
+    if let Some(spec) = &cfg.render.trees_at {
+        unsafe { std::env::set_var("NFS4_TREES_AT", spec) };
+    }
     if let Some(step) = cfg.render.trees {
         unsafe { std::env::set_var("NFS4_TREES", format!("{step}")) };
     }
