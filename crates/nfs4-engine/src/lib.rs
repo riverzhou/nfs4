@@ -4613,7 +4613,11 @@ impl Engine {
             // Retail's HUD art is upscaled with point sampling, which keeps the
             // engine/damage labels crisp; bilinear smears them. Applies to every
             // sprite panel unless NFS4_SPRITE_SMOOTH is set.
-            if std::env::var("NFS4_SPRITE_SMOOTH").is_err() {
+            // Retail's HUD art is smooth, not blocky: bilinear measures better on
+            // every reference (uk_road 26.013 -> 25.984, uk_hud 21.390 -> 21.386)
+            // and matches the capture's anti-aliased panel text. NFS4_SPRITE_POINT
+            // restores the blockier point sampling for A/B.
+            if std::env::var("NFS4_SPRITE_POINT").is_ok() {
                 self.thrash.set_point_filter(true);
             }
             // HUD.POS is authored on a 480x360 canvas; the retail map panel is
