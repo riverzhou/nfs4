@@ -432,3 +432,52 @@ Python 解析器没有加**区块中心（block centre）**，所以拿到的是
 
 用正确的世界中心线重做内存扫描（Python 太慢，改用 Rust 工具），
 这次相机/车的坐标应该能明显收敛。
+
+
+## 15. Rust 扫描器 + 与 dump 同帧的抓帧（R541）
+
+### 新工具：`crates/nfs4-tools/src/bin/dump_scan.rs`
+
+Python 扫 178 MB 的 dump 要几分钟；Rust 版 **0.11 秒**。
+
+```bash
+cargo build --release -p nfs4-tools --bin dump_scan
+target/release/dump_scan.exe near-spline build/rdc/ready1.bin build/spline_world.json     --max-dist 3 --height 6
+target/release/dump_scan.exe camera-frame build/rdc/ready1.bin build/spline_world.json
+target/release/dump_scan.exe value build/rdc/ready1.bin f32 1.2793 --tol 0.001
+```
+
+`camera-frame` 用**结构签名**（位置 + 三个正交单位向量）而不是几何猜测，
+这比"贴着中心线"靠谱得多。
+
+### 重要修正：对比用的抓帧搞错了
+
+`build/rdc/thumb.png` 是**旧抓帧**，与 `ready1.bin` 的 dump **不是同一帧**。
+
+```bash
+renderdoccmd thumb --out build/rdc/thumb1.png --format png build/rdc/ready1.rdc
+```
+
+`thumb1.png`（2048×1152）才是与 dump **同帧**的抓帧，之后所有同帧对比必须用它。
+
+### 找到了一个世界坐标的相机帧（但不是主相机）
+
+`camera-frame` 在 `0x005CEF24` 找到唯一的"真实世界位置 + 正交基"结构：
+
+```
+0x5CEF24  pos (-65.243,  7.546, 53.685)   ← 在赛道上，高于路面 2.09 m
+0x5CEF30  fwd (-0.586,  0.000, -0.810)
+0x5CEF3C  up  (+0.125, +0.988, -0.091)
+0x5CEF48  right(+0.800, -0.155, -0.579)
+0x5CEF54  5.239, 5.585, 84.486
+0x5CEF60  上面三个向量的**转置**（视图矩阵 Rᵀ 的写法）
+```
+
+用它与 `thumb1.png` 同帧对比：最好 **42.16**（yaw 取反、pitch −0.3、fov 62）；
+而现有 `hud_start` 是 **38.49**。**更差**，所以它**不是主相机**
+（高度 +2.09 m、朝向反，更像是**后视镜相机**或光源/音源）。
+
+### 下一步
+
+用 `camera-frame` 找出**所有**正交帧后，按"高度 2–4 m + 朝向与赛道一致"筛主相机；
+`0x5CEF24` 那组可以先拿来做**后视镜**的精确对齐。
