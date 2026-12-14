@@ -69,6 +69,26 @@ R476 用这个方法证明"云带被天空带覆盖"，从而修正了此前"提
 
 ---
 
+## 2b. 抓帧里**已经能读到的结构化数据**（本轮确认）
+
+`race.zip` 里的 blob 按序号命名（`000000`…），但 **push constants 的 payload 是真数据**：
+
+```
+buffer 167..173 (各 60 字节) 解成 f32：
+[3840, 2160, 0, 0, 0, 0, 0, 0, 0.004, 0, 1.0, 0, 0, 1.0, 0.983]
+ └─ 屏幕尺寸 ─┘                     └ 可能是 depth bias/gamma
+```
+
+- **能拿到**：每次状态变更的 push constant（含屏幕尺寸 3840×2160、gamma 相关的 0.004/0.983）、
+  569 次 `vkCmdDraw` 的顺序、53 次 `vkCmdBindPipeline`、每次 draw 前的
+  `vkCmdBindDescriptorSets`（贴图/UBO 绑定）；
+- **拿不到**：**顶点数据**。`race.zip` 里 208 个 blob 大面积是 0
+  （引擎用持久映射缓冲，初始内容没被导出），所以 HUD 四边形的坐标无法从 zip 读出。
+
+> 结论：**几何仍要靠"呈现像素的剖面"**，但**状态/常量**可以直接从 push constants 与内存 dump 读。
+> 若用户在**同一机位**抓帧，RenderDoc 的 Mesh Viewer 在 GUI 里能直接看到顶点，
+> 那是唯一能拿到 HUD 顶点坐标的途径。
+
 ## 3. 内存 DUMP 怎么用（下一步主力）
 
 零售进程运行时把结构体/常量直接读出来，避免"从像素反推"。
@@ -78,6 +98,18 @@ R476 用这个方法证明"云带被天空带覆盖"，从而修正了此前"提
 - IDA 数据库 `re/ida/bin/nfs4.exe.i64` 与已导出的全局地址（`re/ida/out/globals.csv`）；
 - 已知关键地址：`0x4CE720`（HUD 布局装载）、`0x5BA2F0`（环境光）、`0x7C85EC`（雾色）等；
 - 抓帧里 `vkCmdPushConstants` 的字节可在 `race.xml` 里直接读。
+
+**工具**：`tools/research/dump_read.py`
+
+```bash
+# 直接从出厂 exe 读常量（不需要 dump）
+python tools/research/dump_read.py re/ida/bin/nfs4.exe 0x59961B:f64 0x5BA2F0:u32
+0x0059961B: 0.01      # 雾常数 dbl_59961B
+0x005BA2F0: 100       # AmbientRed 初值（与 HILLS INI 的 100 一致）
+
+# 从运行时 dump 读（需要按 ranges.json 指定 dumped 区间）
+python tools/research/dump_read.py build/rdc/nfs4.dmp 0x7C85F0:u32 0x7C85EC:hex32
+```
 
 **用法**
 
