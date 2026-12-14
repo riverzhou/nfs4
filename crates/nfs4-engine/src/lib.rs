@@ -4181,7 +4181,25 @@ impl Engine {
             // The sheet's dial circle measures 57 px across inside a 64 px cell and
             // sits 0.5 px left / 2.5 px up of the cell centre, so scale the quad to
             // 64/57 of the target diameter and offset the centre accordingly.
-            let sc = (2.0 * r) / 57.0;
+            // The LSPD face is a 64x64 cell with 3 px of margin, so its tick ring
+            // sits at 27 of the 32 half-size pixels. Landing that ring on the
+            // capture's 110 px needs a quad of 110*64/27 = 261 px, i.e. a divisor of
+            // 2r*64/261 = 48.1 rather than the previous 57.
+            // Size the quad from the capture's tick-ring radius instead of from the
+            // layout radius: the ring sits 27 px out in the 64 px LSPD cell and 29 px
+            // out in the 400H/400L cells, and the capture measures 110 px for the
+            // speedometer and 92 px for the tacho.
+            let ring_sheet: f32 = if dual_mph { 27.0 } else { 29.0 };
+            let target: f32 = std::env::var(if dual_mph {
+                "NFS4_DIAL_SRING"
+            } else {
+                "NFS4_DIAL_TRING"
+            })
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(if dual_mph { 110.0 } else { 92.0 })
+                * (self.logical_rect.3 / 1152.0);
+            let sc = target / ring_sheet;
             let d = 64.0 * sc;
             self.thrash.set_point_filter(false);
             self.thrash.set_texture(Some(tex));
@@ -4289,8 +4307,10 @@ impl Engine {
         let start_deg = std::env::var("NFS4_DIAL_START")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            // Blob centroids of uk_hud's numerals fit a 130 degree start.
-            .unwrap_or(if dual_mph { 130.0 } else { 135.0 });
+            // Blob centroids of uk_hud's numerals fit a 130 degree start; with the
+            // capture's own ring sizing in place the speedometer prefers 120
+            // (31.94 -> 31.57).
+            .unwrap_or(if dual_mph { 120.0 } else { 135.0 });
         let start = start_deg.to_radians();
         // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
         let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
