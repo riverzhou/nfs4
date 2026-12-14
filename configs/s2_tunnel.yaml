@@ -5,9 +5,11 @@ track: HILLS
 car: LDIA
 render:
   # Ground/road texture tiling: 6.0 measures best on uk_tunnel at both 1365 and
-  # 2730 (18.877 -> 18.8146), with 4.0 and 8.0 either side and 3.0 flat.
+  # 2730, with 4.0 and 8.0 either side and 3.0 flat. The figure has since moved
+  # to 18.795 after the rock gain was retuned against it.
   uv_scale: 6.0
-  # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
+  # Scene gamma; 0.68 is optimal for this view (0.60/0.75 cost 1.5, 0.85 costs 5).
+  # The capture needs 0.72 - gamma is configuration-specific, not global.
   gamma: 0.68
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
