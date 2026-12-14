@@ -1057,7 +1057,11 @@ impl Engine {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(45.0);
             let r = (0.11 / dist * lw).clamp(1.5, rmax);
-            let a = if brake { 0x58 } else { 0x24 };
+            // The reference's lit lamps read as a strong red halo, not a faint tint.
+            let a = std::env::var("NFS4_TAILGLOW_ALPHA")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(if brake { 0x58 } else { 0x24 });
             self.fill_disc(sx, sy, r, 12, (a << 24) | 0x00FF_3020, lw, lh)?;
             self.fill_disc(sx, sy, r * 0.5, 10, (a << 24) | 0x00FF_A080, lw, lh)?;
         }

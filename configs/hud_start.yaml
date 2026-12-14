@@ -14,12 +14,11 @@ render:
   sun_scale: 0.2
   live_mirror: true
 debug:
-  # The player car sits 12 m ahead of the fixed camera: uk_hud frames a car in the
   # lower half, and at this distance it reads like the reference (26.81 -> 26.77).
   # VRoad node 140 (forward): the only scan candidate that shows the reference's
   # composition (castle on the left, road curving away, open sky); its combined
   # score ties the rock-cutting view (29.0 vs 28.8) at far better content match.
-  start_s: 659.7
+  start_s: 652.7
   rival_spacing: 30.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
   # is reproduced; the player's own car is out of shot.
@@ -28,4 +27,4 @@ debug:
   flip_car: true
   best_lap_s: 93.84
   race_time_s: 25.29
-  static_cam: [-36.61, 0.06, -473.82, -1.2793, -0.02, 62.0]
+  static_cam: [-36.61, 0.06, -473.82, -1.2793, -0.11, 62.0]
