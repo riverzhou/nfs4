@@ -3914,6 +3914,12 @@ impl Engine {
         // The retail faces are the real dial art (HUD98.QFS) and stay on: they cost
         // ~0.16 on the frame versus our bare procedural tick ring but are the
         // correct artwork (NFS4_DIAL_ART=0 turns them off).
+        if std::env::var("NFS4_DIAL_ART_DUMP").is_ok() {
+            if let Some(t) = self.dial_art.get(&face_key) {
+                // save the sheet through the engine's own texture data
+                log::info!("dial art {face_key} texture id {}", t.0);
+            }
+        }
         let face = if std::env::var("NFS4_DIAL_ART").unwrap_or_else(|_| "1".into()) != "0" {
             self.dial_art.get(&face_key).copied()
         } else {
@@ -3956,7 +3962,22 @@ impl Engine {
                 cy - d * 0.5 + off_y,
                 d,
                 d,
-                [0.0, 0.0, 0.5, 1.0],
+                {
+                    // The sheets hold two faces side by side; which half is the white
+                    // variant is worth A/B testing (NFS4_DIAL_UV=0.5,0,1,1).
+                    match std::env::var("NFS4_DIAL_UV") {
+                        Ok(v) => {
+                            let p: Vec<f32> =
+                                v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                            if p.len() == 4 {
+                                [p[0], p[1], p[2], p[3]]
+                            } else {
+                                [0.0, 0.0, 0.5, 1.0]
+                            }
+                        }
+                        Err(_) => [0.0, 0.0, 0.5, 1.0],
+                    }
+                },
                 // The reference's face lets the scene through (disc interior reads
                 // 46,37,54 over a blue sky), so the plate is blended, not opaque.
                 std::env::var("NFS4_DIAL_ALPHA")
@@ -3967,6 +3988,10 @@ impl Engine {
                     // (dials 23.21 at 0.22-0.26, 24.02 at the previous 0.62, 25.50
                     // with no face at all); our backdrop is brighter than retail's,
                     // so the sampled 0.62 over-blends the plate.
+                    // Over the opaque plate the art still loses at higher opacity (22.60 at
+                    // 0.24 against 27.41 at full), which means our tick positions are
+                    // offset from retail's: bright ticks amplify that, so the art stays
+                    // faint until the angular alignment is solved.
                     .unwrap_or(0x3DFF_FFFF),
                 {
                     // The HUD98 face art is warmer than the reference's dials
@@ -5112,7 +5137,7 @@ impl Engine {
             // fills ~93% of the smaller dimension.
             let hw = h * 4.0 / 3.0;
             let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
-            let (tpx, tpy, tpw, tph) = (0.875, 0.664583, 0.125, 0.147916);
+            let (tpx, tpy, tpw, tph) = (0.855, 0.664583, 0.125, 0.147916);
             // Overlay: the reference speedometer sits 20 px lower (0.013 h) with a
             // 140 px rim, both measured against uk_hud at native resolution.
             let (scx, scy) = (
@@ -5124,14 +5149,16 @@ impl Engine {
             // about 103 and 115. Ours sat 77 px higher with a visible gap.
             let (tcx, tcy) = (
                 w - (1.0 - tpx - tpw * 0.5) * hw,
-                (tpy + tph * 0.5) * h + h * 0.030,
+                (tpy + tph * 0.5) * h + h * 0.026,
             );
             let sr = (spw * hw).min(sph * h) * 0.5 * 1.08 * dscale;
             // The capture's rings measure r~103 (tacho) and r~115 (speedo).
             let tr = (tpw * hw).min(tph * h) * 0.5 * 1.21 * dscale;
             // Outer scale is mph 0..250 (inner km/h 0..400), measured from uk_hud.
-            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed / 1.6, dial_label, true)?;
+            // Draw order matches retail: the large speedometer is complete and the
+            // smaller tacho sits behind it, so its lower edge is occluded.
             self.draw_dial(tcx, tcy, tr, 0.0, 9.0, hud_rpm / 1000.0, dial_label, false)?;
+            self.draw_dial(scx, scy, sr, 0.0, 250.0, hud_speed / 1.6, dial_label, true)?;
             // Restore so the remaining HUD/2D passes keep their own gamma.
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
