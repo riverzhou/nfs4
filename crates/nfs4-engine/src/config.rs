@@ -10,14 +10,14 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct RaceConfig {
     /// Spawn the police unit (Hot Pursuit style) with siren and radar.
     pub police: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub race: RaceConfig,
     /// Where original-format player data (config.dat) is written when the game
@@ -36,7 +36,7 @@ pub struct Config {
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AlphaTestConfig {
     /// D3D CMP function: 1 NEVER .. 8 ALWAYS (2 LESS, 7 GREATEREQUAL).
     pub func: u32,
@@ -53,7 +53,7 @@ impl Default for AlphaTestConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct WindowConfig {
     pub width: u32,
     pub height: u32,
@@ -61,7 +61,7 @@ pub struct WindowConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct RenderConfig {
     pub sky: bool,
     pub fog: bool,
@@ -257,7 +257,7 @@ pub struct RenderConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AudioConfig {
     /// Open the SDL3 playback device.
     pub enabled: bool,
@@ -283,7 +283,7 @@ impl Default for AudioConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct SyncConfig {
     /// `audio_master` (default), `fixed`, or `off`.
     pub mode: crate::timing::SyncMode,
@@ -304,7 +304,7 @@ impl Default for SyncConfig {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DebugConfig {
     pub frames: Option<u64>,
     pub screenshot: Option<String>,

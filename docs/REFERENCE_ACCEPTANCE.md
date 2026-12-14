@@ -1351,3 +1351,23 @@ if let Some(t) = cfg.render.ambient_tint {
 2. 树木/城堡分布 → 我们的 billboard 集合与零售不同
 3. 路面**环境反射** → 需要反射贴图
 4. 车模型/材质 → 需要 FCE 网格与材质对齐
+
+
+## R43：配置笔误现在会**报错**（此前是静默忽略）
+
+发现：YAML 里写错字段名时，`serde` 会**静默忽略**——配置看起来生效了，
+实际没生效。这正是本会话早些时候 `gamma` vs `hud_gamma`、`mirror_pitch`
+之类混淆的根源。
+
+修复：给所有配置结构体加 `deny_unknown_fields`：
+
+```
+Error: parse build/typo.yaml: render: unknown field `bogus_key_xyz`,
+expected one of `sky`, `fog`, `hud`, ... `alpha_test` at line 5 column 3
+```
+
+并且**四个现有配置仍全部正常加载**（s1_road / s2_tunnel / hud_start / capture），
+指标不变。
+
+**这条对后续工作很重要**：以后任何"改了配置没效果"的情况，
+第一件事应该是看是否报了 unknown field。
