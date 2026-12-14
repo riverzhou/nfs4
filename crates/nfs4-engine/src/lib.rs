@@ -2826,6 +2826,22 @@ impl Engine {
                             *c = ((*c as f32) * kg[i]).clamp(0.0, 255.0) as u8;
                         }
                     }
+                    // Contrast used to live in its own `else if` below, where a
+                    // configured tex_gain_map always shadowed it - so texture_contrast
+                    // silently did nothing. Apply it in the same pass instead.
+                    if let Some(k) = std::env::var("NFS4_TEX_CONTRAST")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                    {
+                        if contrast_prefixes
+                            .iter()
+                            .any(|p| img.name.starts_with(p.as_str()))
+                        {
+                            for c in px.chunks_mut(4).flat_map(|chunk| chunk[..3].iter_mut()) {
+                                *c = ((*c as f32 - 128.0) * k + 128.0).clamp(0.0, 255.0) as u8;
+                            }
+                        }
+                    }
                     keyed = px;
                     &keyed
                 } else if std::env::var("NFS4_TEX_GAIN").is_ok()
