@@ -209,6 +209,10 @@ pub struct RenderConfig {
     pub gpu_fog: bool,
     /// Output gamma (state 46); 1.0 = unchanged.
     pub gamma: f32,
+    /// Exponent on the sky gradient's parameter (1.0 = linear). uk_road's reference
+    /// is slightly faster off the horizon, so 2.0 trims the sky band.
+    #[serde(default = "one")]
+    pub sky_curve: f32,
     /// Car paint scale, `"r,g,b"`. The reference's silver body is much brighter and
     /// bluer than the raw art under our lighting; this is a material correction like
     /// the dial tint.
@@ -380,6 +384,7 @@ impl Default for RenderConfig {
             lighting: true,
             gpu_fog: true,
             gamma: 0.68,
+            sky_curve: 1.0,
             car_tint: None,
             geom_gain: 1.0,
             alpha_test: None,

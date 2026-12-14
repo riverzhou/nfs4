@@ -2,6 +2,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The reference's sky climbs away from the horizon faster than a linear ramp;
+  # a 2.0 exponent trims the sky band from 31.14 to 31.13 and the frame to 27.156.
+  sky_curve: 2.0
   # HILLS ships TRE1/TRE2/TRF1/TRF2 tree art but no tree geometry, so the reference's
   # treeline can only be generated. It reads much closer to the reference, but it costs
   # 0.24 on the per-pixel metric (28.19 -> 28.43) because the placement is invented:

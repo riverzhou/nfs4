@@ -1907,7 +1907,12 @@ impl Engine {
                     .unwrap_or(0.35);
                 for k in 0..8u32 {
                     let t = (k as f32 + 0.5) / 8.0;
-                    let c = lerp(top, sky4, t);
+                    // NFS4_SKY_CURVE bends the gradient (1.0 = linear).
+                    let p: f32 = std::env::var("NFS4_SKY_CURVE")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(1.0);
+                    let c = lerp(top, sky4, t.powf(p));
                     self.thrash.draw_quad(
                         0.0,
                         lh * span * (k as f32 / 8.0),
