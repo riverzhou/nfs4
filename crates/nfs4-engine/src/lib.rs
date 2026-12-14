@@ -6359,9 +6359,10 @@ fn tunnel_roof_points(
             .and_then(|i| names.get(i))
             .map(String::as_str)
             .unwrap_or("");
+        // Rock textures (CAB/CAC/CAA) are the roof of a rock tunnel, so they must
+        // not be skipped here; only vegetation, paint and shadows are excluded.
         let skip = [
-            "CAB", "CAC", "CAA", "TRE", "TRB", "TRF", "GRS", "LFT", "TUA", "white", "FNC", "STR",
-            "SHD", "ZR", "WEL",
+            "TRE", "TRB", "TRF", "GRS", "LFT", "TUA", "white", "FNC", "STR", "SHD", "ZR", "WEL",
         ];
         if skip.iter().any(|p| name.starts_with(p)) {
             continue;
