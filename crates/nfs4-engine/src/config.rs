@@ -343,6 +343,10 @@ pub struct DebugConfig {
     pub flip_car: bool,
     /// Demo best-lap time in seconds (reference HUD shows the recorded best lap).
     pub best_lap_s: f32,
+    /// Opacity of the time panel's fill, 0-255. The capture and uk_hud show it as
+    /// glass over the scene, where uk_road has it opaque; 255 keeps it solid.
+    #[serde(default = "default_time_alpha")]
+    pub time_alpha: u8,
     /// Seed the current lap clock (seconds) so a still frame can reproduce a
     /// reference HUD timestamp such as `0:25.29`.
     #[serde(default)]
@@ -464,4 +468,8 @@ impl Config {
 
 fn one() -> f32 {
     1.0
+}
+
+fn default_time_alpha() -> u8 {
+    255
 }

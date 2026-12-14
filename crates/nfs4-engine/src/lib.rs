@@ -309,6 +309,7 @@ pub struct Engine {
     car_scale: f32,
     car_dy: f32,
     clock_frozen: bool,
+    time_alpha: u8,
     ghost_keys: Vec<nfs4_assets::savedata::GhostKey>,
     ghost_vroad: Vec<(glam::Vec3, glam::Vec3, glam::Vec3)>,
     /// VRoad reference points, used to locate the camera's slice for TR.INI fog.
@@ -465,6 +466,7 @@ impl Engine {
             car_scale: 1.0,
             car_dy: 0.0,
             clock_frozen: false,
+            time_alpha: 255,
             ghost_keys: Vec::new(),
             ghost_vroad: Vec::new(),
             vroad_pts: Vec::new(),
@@ -5273,10 +5275,14 @@ impl Engine {
                 // The capture and uk_hud disagree on this panel's fill - (25,24,61)
                 // against (68,67,93) - while the LAP strip reads the same in both, so
                 // the TIME panel is translucent and follows the scene behind it.
+                // The panel is glass: at 0x70 the capture's time region improves from
+                // 53.4 to 23.1 and uk_hud's from 31.8 to 26.7, while an opaque fill
+                // matches neither. 0x60 is best for the capture alone, 0x90 for
+                // uk_hud, and 0x70 is the best joint value.
                 let a = std::env::var("NFS4_TIME_ALPHA")
                     .ok()
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
-                    .unwrap_or(*col >> 24);
+                    .unwrap_or(self.time_alpha as u32);
                 let col = (a << 24) | (*col & 0x00FF_FFFF);
                 self.thrash.draw_quad(
                     tx,
@@ -6264,6 +6270,11 @@ impl Engine {
         if seconds > 0.0 {
             self.race.time = seconds;
         }
+    }
+
+    /// Opacity of the time panel's fill (0-255).
+    pub fn set_time_alpha(&mut self, alpha: u8) {
+        self.time_alpha = alpha;
     }
 
     pub fn set_best_lap(&mut self, seconds: f32) {

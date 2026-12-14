@@ -66,5 +66,8 @@ debug:
   # uk_hud's TIME panel reads 0:03.59 (uk_road's reads 0:25.29); the clock is frozen
   # for static shots so the value does not drift a frame at a time.
   best_lap_s: 93.84
+  # The reference panel is glass over the bright scene; 112 (0x70) matches both
+  # the dump capture and uk_hud, where an opaque fill costs 30 points there.
+  time_alpha: 112
   race_time_s: 3.59
   static_cam: [-37.33, 0.06, -476.21, -1.2793, -0.09, 59.0]
