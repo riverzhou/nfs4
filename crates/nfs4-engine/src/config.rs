@@ -207,6 +207,11 @@ pub struct RenderConfig {
     /// (uk_road wants 0.35, uk_hud wants it effectively off), so it is per-config.
     #[serde(default)]
     pub hud_alpha_test: Option<f32>,
+    /// How far behind the car the rear-view mirror's camera sits. Zero is the
+    /// physical placement and measures best on the two uk_* views, but the dump
+    /// capture wants 2.2, so it is per-config.
+    #[serde(default)]
+    pub mirror_dist: Option<f32>,
     /// Match the stretched 4:3 HUD framing of the uk_* references (list/rows are
     /// taller there than in the native 16:9 capture).
     #[serde(default)]
@@ -415,6 +420,7 @@ impl Default for RenderConfig {
             hud_time_dx: None,
             road_uv: None,
             hud_alpha_test: None,
+            mirror_dist: None,
             hud_16x9: None,
             hud_43: None,
             letterbox: None,

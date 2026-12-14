@@ -47,6 +47,9 @@ render:
   # 55 default, and 150 puts the horizon higher (closer to the reference's sky/road
   # split) while trimming the mirror region from 56.7 to 53.0. Beyond ~175 the
   # projection degenerates (180 scores 23.9 with the region at 102).
+  # This view's mirror measures best with the camera 2.2 m behind the car, unlike
+  # the uk_* views where the physical placement at the car wins.
+  mirror_dist: 2.2
   mirror_fov: 150.0
   hud_gamma: 1.0
   # Displayed sky should equal the authored TR.INI colour (gamma pre-compensated).
