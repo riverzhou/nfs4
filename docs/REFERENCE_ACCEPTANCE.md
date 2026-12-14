@@ -1551,3 +1551,22 @@ cargo test --workspace      76 passed
 
 **剩余差距全部归因到资产层**（缺树、地形形状、位图字形、贴图角分布），
 证据见 `docs/VISUAL_GAPS.md` 与 `docs/HUD_ALIGNMENT.md`。
+
+### R176：八份配置与配置校验的健壮性检查
+
+| 检查 | 结果 |
+|---|---|
+| `configs/*.yaml` 八份全部能加载并渲染 | ✓ 全部 ok |
+| `--selftest`（writerect/lockwindow 往返）| ✓ PASS |
+| 未知字段被拒绝 | ✓ 报错并列出全部 56 个合法字段 |
+
+未知字段的报错示例（`serde(deny_unknown_fields)` 生效）：
+
+```
+Error: parse build/bad.yaml: render: unknown field `not_a_real_option`,
+expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
+```
+
+这条检查很重要：**R132 发现的 `texture_contrast` 静默失效**就是
+"配置写了但没生效"这类问题的近亲——拼错的字段现在会立刻报错，
+而不是被悄悄忽略。
