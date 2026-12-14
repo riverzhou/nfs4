@@ -291,6 +291,27 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
             // and are still parsed so the block walk stays in sync.
             if obj.kind == 2 || obj.kind == 3 || obj.kind == 4 || obj.kind == 6 {
                 objects += 1;
+                if std::env::var("NFS4_OBJ_TEX").is_ok() {
+                    let mut set: Vec<&str> = obj
+                        .polygons
+                        .iter()
+                        .map(|p| {
+                            texture_names
+                                .get((p.texture / 8) as usize)
+                                .map(String::as_str)
+                                .unwrap_or("?")
+                        })
+                        .collect();
+                    set.sort_unstable();
+                    set.dedup();
+                    log::info!(
+                        "obj kind {} pos {:?} polys {} tex {:?}",
+                        obj.kind,
+                        obj.position,
+                        obj.polygons.len(),
+                        set
+                    );
+                }
                 for poly in &obj.polygons {
                     emit_polygon(
                         &mut mesh,

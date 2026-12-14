@@ -3255,3 +3255,27 @@ lane poly tex 256 (?) texflags 0 anim 0     ← 2342 个全部如此
 （与 COUNTRY 那个橙色字母贴图是同一类缺陷）——即对象/多边形的 texture 字段
 在这类数据上不是 FSH 目录序号。验证方法：反编译 4.50 的 D3D 绘制路径，
 或 RenderDoc 抓帧比对同一位置采样到的纹理。
+
+### R384：对象贴图与共享档案的排除
+
+新增 `NFS4_OBJ_TEX` 打印每个对象的贴图名：
+
+```
+obj kind 4 pos [34.6, 0.08, -31.1] polys 3 tex ["B4DR"]
+obj kind 2 pos [73.9, 5.9, 6.7]  polys 1 tex ["B5DR"]
+obj kind 2 pos [63.7, 1.06, -21.7] polys 2 tex ["HZ09"]
+```
+
+对象用的是建筑类贴图（B4DR/B5DR）与 HZ 色块，**没有一个是植被**。
+
+另外排查了共享档案：
+
+| 档案 | 内容 | 是否含植被 |
+|---|---|---|
+| `DATA/PLAC.VIV` | carp.txt / car.fce / car00.tga / fedata.* | 否（车辆与文本）|
+| `DATA/GAMEART` | FFN 字体、CONE/COP 等 FCE 车模 | 否 |
+| `DATA/TRACKS/HILLS/` 全部文件 | FRD/QFS/SKY/CAM/CAN/SIM/BIN | 已逐个排除（见上几轮）|
+
+**至此，能在文件系统里找到的、与 HILLS 植被相关的来源已全部排除。**
+下一步必须拿到原版的绘制侧证据（RenderDoc 抓帧或反编译 D3D 绘制路径），
+否则无法判断树是"运行时生成"还是"来自我们未解析的结构"。
