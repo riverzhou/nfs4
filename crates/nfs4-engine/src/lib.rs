@@ -3735,7 +3735,7 @@ impl Engine {
                 let gap = (leader - row.progress).max(0.0) / 42.0;
                 format!("+{}:{:05.2}", (gap / 60.0) as u32, gap % 60.0)
             };
-            let dash_scale = scale * 0.48;
+            let dash_scale = scale * 0.8;
             let tw = self.text_width(&text, dash_scale);
             self.draw_text_bottom(
                 &text,
@@ -3923,6 +3923,25 @@ impl Engine {
             log::info!("dial face {face_key} -> {}", face.is_some());
         }
         if let Some(tex) = face {
+            // The capture's dials read as a solid dark plate with crisp ticks and
+            // numerals, but its interior is nearly black rather than see-through, so
+            // paint the plate first and lay the art over it. Blending the art alone
+            // washed the whole face out.
+            let plate: f32 = std::env::var("NFS4_DIAL_PLATE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.0);
+            if plate > 0.0 {
+                self.fill_disc(
+                    cx,
+                    cy,
+                    r * 0.98,
+                    20,
+                    ((plate.clamp(0.0, 1.0) * 255.0) as u32) << 24 | 0x001D_1F34,
+                    self.logical_rect.2,
+                    self.logical_rect.3,
+                )?;
+            }
             // The sheet's dial circle measures 57 px across inside a 64 px cell and
             // sits 0.5 px left / 2.5 px up of the cell centre, so scale the quad to
             // 64/57 of the target diameter and offset the centre accordingly.
