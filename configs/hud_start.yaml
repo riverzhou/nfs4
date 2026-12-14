@@ -2,6 +2,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Scene gamma; 0.68 is optimal for every view (0.60/0.75 cost 1.5, 0.85 costs 5).
+  gamma: 0.68
   # Sampled from the retail capture: the map interior's median is (27,52,50)
   # - a grey-green, not pure green (the panel is a mottled bitmap upstream).
   map_bg: "1B3432"
