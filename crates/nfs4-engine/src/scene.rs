@@ -121,7 +121,10 @@ impl Mesh {
             let clip = *vp * world.extend(1.0);
             let mut color = v.color;
             if let Some(l) = lighting.filter(|_| !v.unlit) {
-                let base = if std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
+                // Backdrop geometry (the HZ horizon sheets) is a flat colour sheet
+                // that retail draws without the baked shading, so its vertex colour
+                // would otherwise darken it into the hillside.
+                let base = if v.unlit || std::env::var("NFS4_IGNORE_SHADING").is_ok() || l.flat {
                     0xFFFF_FFFF
                 } else {
                     color

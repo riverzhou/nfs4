@@ -36,6 +36,9 @@ pub struct TrackVertex {
     pub uv: [f32; 2],
     pub color: u32,
     pub decal: bool,
+    /// Distant backdrop geometry (the HZ horizon sheets): drawn without scene
+    /// lighting so it blends into the sky the way the references show.
+    pub unlit: bool,
     pub billboard: Option<BillboardVertex>,
 }
 
@@ -858,6 +861,7 @@ fn emit_polygon(
                         },
                         color,
                         decal: false,
+                        unlit: true,
                         billboard: Some(BillboardVertex {
                             center,
                             half_w: half_w.max(0.2),
@@ -995,6 +999,7 @@ fn emit_polygon(
             uv,
             color: color.unwrap_or(0xFFFF_FFFF),
             decal: tex_name.starts_with("ZR") && !tex_name.eq_ignore_ascii_case("ZR01"),
+            unlit: tex_name.starts_with("HZ"),
             billboard: billboard.map(|(center, half_w, half_h)| BillboardVertex {
                 center,
                 half_w,

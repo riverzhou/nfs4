@@ -2925,7 +2925,7 @@ impl Engine {
                     half_h: b.half_h,
                     corner: b.corner,
                 }),
-                unlit: false,
+                unlit: v.unlit,
             })
             .collect();
         if std::env::var("NFS4_BILLBOARD_COUNT").is_ok() {
