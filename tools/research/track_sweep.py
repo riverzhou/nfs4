@@ -10,7 +10,7 @@ the neighbourhood; a refinement pass then narrows it down.
 Usage::
 
     python tools/research/track_sweep.py --ref build/rdc/thumb.png \
-        --vroad build/vroad.json --step 50 --width 480 --height 270
+        --vroad build/spline_world.json --step 50 --width 480 --height 270
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def render(cfg: str, w: int, h: int, out: Path) -> np.ndarray | None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref", default="build/rdc/thumb.png")
-    ap.add_argument("--vroad", default="build/vroad.json")
+    ap.add_argument("--vroad", default="build/spline_world.json")
     ap.add_argument("--config", default="configs/hud_start.yaml")
     ap.add_argument("--step", type=float, default=50.0)
     ap.add_argument("--width", type=int, default=480)
