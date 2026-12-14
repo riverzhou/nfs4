@@ -4156,6 +4156,8 @@ impl Engine {
                     0xFFFF_FFFF,
                     [1.0; 4],
                 )?;
+            } else if *pos_name == "Laps" && std::env::var("NFS4_NO_LAPS_SPRITE").is_ok() {
+                // diagnostic: skip the strip sprite entirely
             } else {
                 // The reference engine/ticket panels are darker than the raw
                 // sprite; a tint scale (A/B via NFS4_SPRITE_TINT) matches them.
@@ -4184,12 +4186,23 @@ impl Engine {
                     } else {
                         [0.8, 0.8, 0.8]
                     });
+                // The Laps sprite carries a cyan border on its bottom row; scaled to
+                // our taller strip it blurs into a wide teal band across the map top.
+                // Cropping the last few percent of the sprite's V range removes it.
+                let uv_v1 = if *pos_name == "Laps" {
+                    std::env::var("NFS4_LAPS_V1")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(0.96)
+                } else {
+                    1.0
+                };
                 self.thrash.draw_quad(
                     item_x,
                     item_y,
                     item_w,
                     item_h,
-                    [0.0, 0.0, 1.0, 1.0],
+                    [0.0, 0.0, 1.0, uv_v1],
                     0xFFFF_FFFF,
                     [tint[0], tint[1], tint[2], 1.0],
                 )?;
@@ -4306,8 +4319,13 @@ impl Engine {
                         gy += step_y;
                     }
                     let frame = 0xFF86_D8D8u32;
-                    self.thrash
-                        .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                    // No top border: in the capture the LAP strip and the map share
+                    // one cyan outline with no line between them, while ours drew a
+                    // 2 px teal band across the panel.
+                    if std::env::var("NFS4_MAP_TOPBORDER").is_ok() {
+                        self.thrash
+                            .draw_quad(mp_x, mp_y, mp_w, 2.0, [0.0; 4], frame, [1.0; 4])?;
+                    }
                     self.thrash.draw_quad(
                         mp_x,
                         mp_y + mp_h - (w / 640.0).max(3.0),
