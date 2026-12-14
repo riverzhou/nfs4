@@ -4156,8 +4156,9 @@ impl Engine {
                     0xFFFF_FFFF,
                     [1.0; 4],
                 )?;
-            } else if *pos_name == "Laps" && std::env::var("NFS4_NO_LAPS_SPRITE").is_ok() {
-                // diagnostic: skip the strip sprite entirely
+            } else if *pos_name == "Laps" && std::env::var("NFS4_LAPS_SPRITE").is_err() {
+                // The strip is redrawn from capture measurements instead of using
+                // the baked sprite (its text scales wrong with our taller strip).
             } else {
                 // The reference engine/ticket panels are darker than the raw
                 // sprite; a tint scale (A/B via NFS4_SPRITE_TINT) matches them.
@@ -4319,6 +4320,33 @@ impl Engine {
                         gy += step_y;
                     }
                     let frame = 0xFF86_D8D8u32;
+                    // LAP strip: the capture has the header band (9,3,31) from y 0 to
+                    // 38 with the panel's cyan outline on top, and the label drawn at
+                    // x 24..77 / y 8..44 (which overlaps the band's lower edge).
+                    let strip_h = 38.0 * (h / 1152.0);
+                    self.thrash.draw_quad(
+                        mx0,
+                        my0,
+                        mp_w,
+                        strip_h,
+                        [0.0; 4],
+                        0xFF09_031F,
+                        [1.0; 4],
+                    )?;
+                    let bw0 = (w / 640.0).max(3.0);
+                    self.thrash
+                        .draw_quad(mx0, my0, mp_w, bw0, [0.0; 4], frame, [1.0; 4])?;
+                    self.thrash
+                        .draw_quad(mx0, my0, bw0, strip_h, [0.0; 4], frame, [1.0; 4])?;
+                    self.thrash.draw_quad(
+                        mx0 + mp_w - bw0,
+                        my0,
+                        bw0,
+                        strip_h,
+                        [0.0; 4],
+                        frame,
+                        [1.0; 4],
+                    )?;
                     // No top border: in the capture the LAP strip and the map share
                     // one cyan outline with no line between them, while ours drew a
                     // 2 px teal band across the panel.
@@ -4606,6 +4634,36 @@ impl Engine {
             // y 0..175): "TIME" spans y 12..28, the race time y 80..96 and the best
             // lap y 148..164 - all three are ~17 px tall, i.e. the label and the best
             // lap are as tall as the race time (ours were 8 px and 5 px).
+            // The LAP label and the "1/2" fraction are baked into the retail strip
+            // sprite, but that sprite is 18% taller in our layout, which scales the
+            // baked text down (measured: glyph height 31 px against the capture's 36,
+            // mean (6,51,138) against (9,67,180)). Draw them ourselves at the
+            // capture's geometry instead: "LAP" spans x 24..77, y 8..44 and "1/2"
+            // spans x 134..199, y 10..43 (2048x1152).
+            let _ = &hud;
+            if let Some(laps) = hud.layout.get("Laps") {
+                let (lx, ly, _, _) = Self::hud_rect(laps, w, h);
+                let k = h / 1152.0;
+                let dy = std::env::var("NFS4_LAP_DY")
+                    .ok()
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(-12.0)
+                    * k;
+                texts.push((
+                    "LAP".to_string(),
+                    lx + 24.0 * k,
+                    ly + 44.0 * k + dy,
+                    ts * 3.6,
+                    0xFF09_43B4,
+                ));
+                texts.push((
+                    "1/2".to_string(),
+                    lx + 134.0 * k,
+                    ly + 43.0 * k + dy,
+                    ts * 3.3,
+                    0xFFB7_B6B6,
+                ));
+            }
             let time_label = "TIME";
             let lw = self.text_width(time_label, ts * 3.2);
             texts.push((
