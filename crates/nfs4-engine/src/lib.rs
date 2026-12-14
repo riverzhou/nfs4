@@ -1795,14 +1795,23 @@ impl Engine {
                     };
                     mix(24) | mix(16) | mix(8) | mix(0)
                 };
+                // The gradient only needs to cover the visible sky (above the
+                // horizon); spreading it over the full frame flattens it
+                // (NFS4_SKY_SPAN for A/B).
+                let span: f32 = std::env::var("NFS4_SKY_SPAN")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    // 0.35 measured best: the gradient then spans just the visible
+                    // sky instead of being spread thin over the whole frame.
+                    .unwrap_or(0.35);
                 for k in 0..8u32 {
                     let t = (k as f32 + 0.5) / 8.0;
                     let c = lerp(top, sky4, t);
                     self.thrash.draw_quad(
                         0.0,
-                        lh * (k as f32 / 8.0),
+                        lh * span * (k as f32 / 8.0),
                         lw,
-                        lh / 8.0 + 1.0,
+                        lh * span / 8.0 + 1.0,
                         [0.0; 4],
                         c,
                         [1.0; 4],
