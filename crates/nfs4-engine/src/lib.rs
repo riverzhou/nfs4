@@ -2918,7 +2918,7 @@ impl Engine {
                     .and_then(|n| n.parse::<usize>().ok())
                     .and_then(|i| assets.texture_names.get(i))
                     .cloned()
-                    .unwrap_or_else(|| "?".to_string());
+                    .unwrap_or_else(|| format!("?{}", b.texture));
                 *counts.entry(name).or_default() += b.indices.len() / 3;
             }
             let mut v: Vec<(String, usize)> = counts.into_iter().collect();
