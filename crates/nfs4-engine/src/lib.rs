@@ -1036,10 +1036,14 @@ impl Engine {
         self.thrash
             .set_logical_rect(mx as u32, my as u32, mw as u32, mh as u32);
         let mut cam = self.camera.clone();
+        // A rear-view mirror sits at the car, not two metres behind it: sweeping the
+        // offset shows the error falling monotonically to zero (mirror 43.08 -> 41.85,
+        // frame 20.7971 -> 20.7521), which is both the physical placement and the
+        // measured optimum. An earlier session declined 0.3 without this sweep.
         let mdist: f32 = std::env::var("NFS4_MIRROR_DIST")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(2.2);
+            .unwrap_or(0.0);
         let mheight: f32 = std::env::var("NFS4_MIRROR_H")
             .ok()
             .and_then(|v| v.parse().ok())
