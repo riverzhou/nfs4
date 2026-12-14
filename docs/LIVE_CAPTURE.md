@@ -274,3 +274,17 @@ build/tools/RenderDoc_1.47_64/renderdoccmd.exe convert \
 
 下一步：查 `tunnel_roof_points` 的判定（是否把桥面板当成超长洞顶），
 并对照 FRD 中该段的实际几何。这条比"找树"更可能有实质进展。
+
+### 388：抓帧缓冲提取的进展与限制
+
+1. `renderdoccmd convert -c zip.xml` 能导出**带 buffer 数据的 zip**（213 个 blob）。
+2. 从抓帧里查到关键事实：零售 Vulkan 驱动使用的**顶点 stride 是 40 字节**（不是 32 字节的 `Rvx`）——
+   说明 `vulkana.dll` 在 THRASH 顶点上又加了 8 字节（可能是额外的 UV/法线/标志）。
+3. 但 zip 里的 blob 与 `vkCreateBuffer` 的 ResourceId **无法一一对应**（XML 导出里没有 create 调用，
+   抓帧是中途开始的），33 MB 的那个 blob 全为 0，不是顶点数据。
+
+**结论**：不借助 RenderDoc GUI，无法确定哪段缓冲是顶点数据、也就无法直接读出零售的树几何。
+
+**需要的 GUI 操作（两个数就对拍上了）**：
+- 打开 `build/rdc/race.rdc`，在 **Mesh Viewer** 里选一个含树/洞顶的 draw；
+- 记下 **EventID** 与它的 **Index Count / Vertex Offset**。
