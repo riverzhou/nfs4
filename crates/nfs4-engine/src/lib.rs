@@ -4463,9 +4463,10 @@ impl Engine {
                     let pad = std::env::var("NFS4_MAP_PAD")
                         .ok()
                         .and_then(|v| v.parse::<f32>().ok())
-                        // uk_hud keeps a wider margin around the route (pad 12-20
-                        // scores 30.3 against 30.6 at 4).
-                        .unwrap_or(16.0f32);
+                        // The capture's route spans x 4..207 and y 40..228 inside the
+                        // panel; a pad of 8 matches that better than 16 (map region
+                        // 23.74 against 24.23).
+                        .unwrap_or(8.0f32);
                     let map_w = mp_w - pad * 2.0;
                     let map_h = mp_h - pad * 2.0;
                     let uni = (map_w / size.x).min(map_h / size.y);
