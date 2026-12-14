@@ -4223,8 +4223,13 @@ impl Engine {
         // The speedometer's sheet is a choice, not a fact: LSPD carries a plain tick
         // ring, while the <max>H sheets carry ticks AND numerals. Which one retail
         // uses is worth measuring (NFS4_DIAL_SHEET).
+        // The speedometer draws its own ring rather than the LSPD sheet: the sheet's
+        // ring is a 200-grey that reads pale against the navy plate, while the
+        // reference's bezel is near-white, and the procedural ring measures better
+        // too (speedometer 32.30 -> 29.97, frame 20.9144 -> 20.8852). The tacho keeps
+        // its <max>H sheet, which carries the 0..9 numerals the ring cannot.
         let face_key = if dual_mph {
-            std::env::var("NFS4_DIAL_SHEET").unwrap_or_else(|_| "LSPD".to_string())
+            std::env::var("NFS4_DIAL_SHEET").unwrap_or_default()
         } else {
             format!("{max_kmh}H")
         };
