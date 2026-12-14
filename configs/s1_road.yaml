@@ -13,6 +13,9 @@ render:
   # horizon band from 46.1 to 44.9.
   # uk_road's map interior is green over a bright sky; the default navy fill left the
   # map region at 44.8 against 42.6 with this green.
+  # Distant haze: the reference's far bank is bluer than the INI colour, and +80%
+  # blue takes the frame from 27.87 to 27.81.
+  fog_tint: "1.0,1.0,1.8"
   map_bg: "182A1E"
   trees_at: "157.4,-307.0,10;199.5,-279.4,12;247.9,-242.0,14;308.8,-229.7,16;171.3,-312.6,12;207.3,-272.6,14;243.4,-187.8,16;268.2,-102.7,16"
   # The INI-derived density (30/20000 = 0.0015 through the slice interpolation)
