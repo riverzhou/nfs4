@@ -5930,10 +5930,10 @@ impl Engine {
             // acceptance resolution untouched.
             let kd = h / 1536.0;
             let tdx = envf("NFS4_DIAL_TDX", -24.0) * kd;
-            let tdy = envf("NFS4_DIAL_TDY", 12.0) * kd;
+            let tdy = envf("NFS4_DIAL_TDY", 36.0) * kd;
             let ts = envf("NFS4_DIAL_TS", 0.85);
             let sdx = envf("NFS4_DIAL_SDX", 0.0) * kd;
-            let sdy = envf("NFS4_DIAL_SDY", -14.0) * kd;
+            let sdy = envf("NFS4_DIAL_SDY", -2.0) * kd;
             let ss = envf("NFS4_DIAL_SS", 1.0);
             self.draw_dial(
                 tcx + tdx,
