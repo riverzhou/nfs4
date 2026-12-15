@@ -373,12 +373,8 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 固定机位：`configs/s1_road.yaml`（公路）、`configs/s2_tunnel.yaml`（隧道，弧长 2390）。
 对照图与指标见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`。
 
-| 区域（960×540 均值） | 参考 | 当前 |
-|---|---|---|
-| 天空 | 171/171/186 | 173/178/191 |
-| 中景 | 84/89/97 | 85/87/85 |
-| 路面 | 70/72/86 | 66/65/80（已改为 5 m×8 m 平铺，见 VISUAL_GAPS） |
-| 隧道内路面 | 52/50/52 | 46/35/34 |
+区域均值（天空/中景/路面）的逐项对照见 `docs/VISUAL_GAPS.md`，
+那里每次测量都记录了**取样框坐标**，可以复现；README 不再重复一份无法核对的摘要。
 
 | 机位 | 960×540 | 原生 2730×1536 |
 |---|---|---|
