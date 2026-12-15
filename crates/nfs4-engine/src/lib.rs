@@ -1912,6 +1912,9 @@ impl Engine {
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(0.08);
+            // Only the topmost boundary is adjustable: the two below it sit under
+            // the horizon in every reference view, so sweeping them changes nothing
+            // (0.35 and 0.55 both measure 59.2467).
             let bands = [
                 (0.0f32, top_end, top),
                 (top_end, 0.45, sky2),
