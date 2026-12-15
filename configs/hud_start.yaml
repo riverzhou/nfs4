@@ -8,7 +8,7 @@ car: LDIA
 render:
   # The topmost sky band ends this far down; at 0.15 its boundary sits where the
   # reference has none, taking uk_hud from 19.766 to 19.391.
-  sky_top_end: 0.15
+  sky_top_end: 0.10
   # This view reads better with slightly less ambient (0.75 default).
   ambient: 0.70
   # Measured: this view's car needs 1.06x the modelled size.
