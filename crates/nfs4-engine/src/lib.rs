@@ -4991,6 +4991,9 @@ impl Engine {
                     .ok()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(255);
+                // Darkening the panel towards the reference's navy was tried
+                // through a colour scale and costs (59.83 -> 59.87 at a quarter
+                // darker): the panel's brightness is not what differs.
                 self.thrash.draw_quad(
                     item_x,
                     item_y,
