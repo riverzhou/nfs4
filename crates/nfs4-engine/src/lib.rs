@@ -2097,7 +2097,7 @@ impl Engine {
                 let height: f32 = std::env::var("NFS4_PANO_H")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or(0.22);
+                    .unwrap_or(0.28);
                 self.thrash.set_texture(Some(pano));
                 self.thrash.draw_quad(
                     lw * -0.05,
