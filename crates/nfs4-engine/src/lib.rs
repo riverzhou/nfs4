@@ -6531,6 +6531,10 @@ impl Engine {
                 yaw: 0.0,
                 // Neutral greys, matching the cars the references actually show:
                 // bright primaries were chosen early and no reference has them.
+                // Bright primaries were tried against the tunnel reference, which
+                // does show a yellow and a red car: at 49 m the change is 0.003 on
+                // the frame and needs the cars moved from their default 247 m, so
+                // the neutral greys stay.
                 tint: [0xFFC8_C8C8, 0xFFB0_B0B8, 0xFFD0_D0D0, 0xFFA8_A8B0][i % 4],
                 finished: false,
             });
