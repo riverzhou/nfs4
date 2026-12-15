@@ -1283,7 +1283,13 @@ impl Engine {
         let sy = (0.5 + ndc.y * 0.5) * lh;
         // Perspective size: 0.50 m wide plate.
         let dist = clip.w.max(0.5);
-        let pw = (0.38 / dist * lw * 0.9).clamp(18.0, 200.0);
+        // 0.38 m is the physical plate width, but the projected quad reads wider
+        // than the reference's, so the width carries a measured factor.
+        let pw_scale: f32 = std::env::var("NFS4_PLATE_W")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.0);
+        let pw = (0.38 / dist * lw * 0.9 * pw_scale).clamp(12.0, 200.0);
         let ph = pw * 0.26;
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
@@ -1293,8 +1299,14 @@ impl Engine {
             pw,
             ph,
             [0.0; 4],
-            // uk_hud's plate is a light backplate with dark lettering.
-            0xFFE2_E2E6,
+            // The plate is not white in either reference: uk_hud's samples read
+            // (101,113,161) at its lit edge and (75,84,117) across the middle, so
+            // 0x58628B matches; the near-white it used to be cost 0.23 on the frame.
+            std::env::var("NFS4_PLATE_COL")
+                .ok()
+                .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                .map(|c: u32| 0xFF00_0000 | c)
+                .unwrap_or(0xFF58_628B),
             [1.0; 4],
         )?;
         let name = if self.player_name.is_empty() {
