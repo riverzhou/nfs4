@@ -3410,6 +3410,10 @@ impl Engine {
                 if img.width == 0 || img.height == 0 {
                     continue;
                 }
+                // A contrast curve about mid-grey was tried to lift the sheets'
+                // dim ticks towards the reference's white ring; even at 1.6 the
+                // region gains no pixel above 200, so the sheet's maximum is simply
+                // too low and the effect only costs (+0.15 on the frame).
                 if let Ok(tex) = self.thrash.alloc_texture(img.width, img.height, &img.rgba) {
                     self.dial_art.insert(name, tex);
                 }
