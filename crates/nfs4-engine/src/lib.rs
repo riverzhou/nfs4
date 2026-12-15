@@ -5871,6 +5871,11 @@ impl Engine {
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma.to_bits());
             // Gear indicator: a dark disc with the white gear digit (retail style).
+            // Moving it to the position the reference's badge occupies - 132 px
+            // right of and 47 px below the tacho at 17 px across - was tried and
+            // withdrawn: it costs uk_hud a hundredth and uk_road five hundredths,
+            // because both views place their dials differently and this single
+            // offset cannot serve both.
             let (gx, gy, gr) = (tcx + tr * 1.35, tcy + tr * 0.85, tr * 0.62);
             self.thrash.set_texture(None);
             self.thrash.state.depth_test = false;
