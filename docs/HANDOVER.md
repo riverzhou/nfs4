@@ -852,3 +852,20 @@ uk_road 24.056 · uk_tunnel 18.694 · uk_hud 20.950 · 抓帧 21.079
 
 **四个视角的机位、参数、HUD 元素均已核验收敛。**
 剩余的全部差异都已在文档中定位到具体原因，且都已被实验证否或归因到不允许分发的资产。
+
+
+### R382：代码里只剩一个 TODO，且不属于本次目标
+
+`grep -rn "TODO\|FIXME\|XXX\|HACK" crates/` 只有 1 处：
+
+```
+crates/nfs4-engine/src/lib.rs:7432
+/// Apply an option-list choice to the running game (persistence to YAML is
+/// still TODO for the fields that are not exposed as config yet).
+```
+
+即**菜单选项写到 `config.dat`（原版存档，允许）之后，没有同步回 YAML**。
+这属于菜单/配置层，**不影响四个参考视角的渲染**，也不违反"配置只用 YAML"
+（`SAVEDATA/` 是明确豁免的原版二进制格式）。
+
+**记录在案，不在本次目标范围内。**
