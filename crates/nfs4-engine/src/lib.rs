@@ -929,6 +929,14 @@ impl Engine {
             {
                 let (p, right, _) = sp.sample(r.s);
                 let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
+                if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
+                    let d = self
+                        .car
+                        .as_ref()
+                        .map(|c| (pos - c.pos).length())
+                        .unwrap_or(-1.0);
+                    log::info!("opp {} at s={:.1} dist={:.1}", r.name, r.s, d);
+                }
                 let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 for v in &r.mesh.vertices {
