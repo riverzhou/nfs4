@@ -4699,7 +4699,16 @@ impl Engine {
                 for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                     self.draw_text_bottom(&outer_txt, ax + ox, ay + oy, label_scale, 0xE000_0000)?;
                 }
-                self.draw_text_bottom(&outer_txt, ax, ay, label_scale, 0xFFF0_F0F0)?;
+                let lc: u32 = std::env::var("NFS4_DIAL_LABEL_COL")
+                    .ok()
+                    .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+                    .map(|c| 0xFF00_0000 | (c & 0x00FF_FFFF))
+                    // The reference's numerals are cream rather than white: at
+                    // F0F0F0 the speedometer counts 1706 near-white pixels against
+                    // the reference's 1282, at D8D0A0 it counts 1327 and the region
+                    // reads 27.54 against 27.81.
+                    .unwrap_or(0xFFD8_D0A0);
+                self.draw_text_bottom(&outer_txt, ax, ay, label_scale, lc)?;
                 if inner >= 0 {
                     // uk_hud puts the orange mph figures on an inner ring (~0.54 r)
                     // instead of beside the white km/h number.
