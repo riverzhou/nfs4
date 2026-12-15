@@ -72,7 +72,7 @@ render:
   texture_contrast: 1.1
   # uk_road's frame has the castle behind this strip; the dark ticket panel matches
   # that silhouette better than the open sky (40.3 vs 144.3 in that region).
-  tickets_panel: true
+  tickets_panel: false
   hud_gamma: 1.0
   # `retail` reproduces sub_4C9C30's 8-step two-colour sky gradient; on this shot
   # it matches the reference sky better than the hand-authored bands.

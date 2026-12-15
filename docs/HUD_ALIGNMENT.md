@@ -4301,3 +4301,29 @@ R163 曾经试过给 `hud_start` 加树，结论是"坐标被忽略"——那次
 试把 "N" 徽章移到参考的位置（tacho 右 132 px、下 47 px、直径 34 px）：
 `uk_hud` 变差 0.015、`uk_road` 变差 0.051（两个视角的盘位不同，一个偏移服务不了两边）。
 **已回退**，并把这个结论写进代码注释。
+
+
+## R301：`s1_road` 的 **TICKETS 面板不该显示**（−0.095）
+
+区域网格里最差格 (896,96) 是 **71.1**，而且**加树完全无效**（378 个候选全无变化）。
+放大看才发现：**我们在右上角画了一个 "TICKETS" 面板，参考图里根本没有**。
+
+代码里本来就有正确的判断：
+
+```rust
+// Retail only shows the ticket panels once the player has earned a ticket;
+// uk_hud has none, and no ticket state exists yet, so they stay hidden
+"RacerTickets" | "CopTickets" => std::env::var("NFS4_TICKETS_PANEL").is_ok(),
+```
+
+但 `configs/s1_road.yaml` 里写着 `tickets_panel: true` —— **配置覆盖了正确的默认**。
+
+| | 该格 | `uk_road` |
+|---|---|---|
+| 显示（原）| 71.45 | 21.3219 |
+| **隐藏（采用）** | **67.87** | **21.2267** |
+
+### 教训
+
+**最差区域加了 378 棵树都没反应**，说明差异不在那里 —— 应该先放大看，
+而不是继续搜位置。这次是"看"解决了"搜"解决不了的问题。
