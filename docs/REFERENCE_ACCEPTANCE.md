@@ -994,9 +994,9 @@ scripts/check_reference_metrics.sh 0.2    # 放宽
 当前输出：
 
 ```
-s1_road    expected 21.05  got 21.048 ok
-s2_tunnel  expected 17.61  got 17.610 ok
-hud_start  expected 20.62  got 20.616 ok
+s1_road    expected 20.90  got 20.902 ok
+s2_tunnel  expected 19.25  got 19.250 ok
+hud_start  expected 19.84  got 19.840 ok
 ```
 
 改动验收相关代码后应先跑它，再看是否需要同步更新本文件的数字。
@@ -1498,7 +1498,7 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.048** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **20.902** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **19.250** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.840** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **19.275** |
