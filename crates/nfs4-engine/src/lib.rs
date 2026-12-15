@@ -3385,6 +3385,10 @@ impl Engine {
                     continue;
                 }
                 let (tx, tz, h) = (parts[0], parts[1], parts[2]);
+                // Optional fourth value: the card's width relative to its default
+                // aspect. The reference's trees are not all the same shape, and a
+                // separate width is cheaper to search than another height.
+                let aspect = parts.get(3).copied().unwrap_or(1.0).clamp(0.3, 3.0);
                 // Ground height: the terrain grid if it covers this spot (that side
                 // of the road is a raised bank), otherwise the nearest road sample.
                 let ground = terrain_y
@@ -3426,7 +3430,7 @@ impl Engine {
                         color: 0xFFFF_FFFF,
                         billboard: Some(crate::scene::Billboard {
                             center: p + glam::Vec3::Y * (h * 0.5),
-                            half_w: h * 0.42,
+                            half_w: h * 0.42 * aspect,
                             half_h: h * 0.5,
                             corner,
                         }),
