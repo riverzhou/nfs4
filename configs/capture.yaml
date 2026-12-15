@@ -14,7 +14,7 @@ render:
   # Two trees beside the road in the dump's view. The earlier search over this
   # view found nothing because its candidates sat too far out and too tall;
   # with shorter trees nearer the road it gains 21.0715 -> 20.9083.
-  trees_at: "24.7,-370.6,6,1.1,0;24.7,-358.6,12,1,-4"
+  trees_at: "24.7,-370.6,6,1.1,0;24.7,-358.6,12,1,-4;72.66,-366.55,16,1.3,0"
   # Retuned after the gamma change: 1.2 is best, with 1.1 and 1.3 either side
   # and the old 1.5 now worse.
   fog_tint: "1.0,1.0,1.2"
