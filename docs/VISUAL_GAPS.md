@@ -8947,3 +8947,46 @@ opp Ace     s=439.5  dist=197.1
 差 0.0025 **不值得加两个参数**，把临时的 `NFS4_PANO_X/W` 开关回退了。
 
 **全景这条线（贴图选择、高度、横向）三项都已到局部最优。**
+
+
+## R342：**在反编译源码里找到了天空/地平线的权威参数表**
+
+用户提示去查逆向源码。在 `re/decompiled/all/004C70A0_sub_4C70A0.c` 里找到了
+读取 `[strip]` 段的完整键表（`hrz*` = horizon 地平线）：
+
+```c
+GetPrivateProfileStringA(aStrip_0, aHrzmirror,   ..., &dword_7C84A4);  // hrzMirror
+GetPrivateProfileStringA(aStrip_1, aHrzhaspmx,   ..., &dword_7C84A8);  // hrzHasPMX
+GetPrivateProfileStringA(aStrip_2, aHrzbottomyoff,..., &flt_7C84AC);   // hrzBottomYOff
+GetPrivateProfileStringA(aStrip_3, aHrzgouraudheig,..., &flt_7C84B0);  // hrzGouraudHeight
+GetPrivateProfileStringA(aStrip_4, aHrzgouraudmidd,..., &flt_7C84B4);  // hrzGouraudMiddle
+GetPrivateProfileStringA(aStrip_5, aHrzpmxtop,    ..., &flt_7C84B8);   // hrzPmxTop
+GetPrivateProfileStringA(aStrip_6, aHrzpmxbottom, ..., &flt_7C84BC);   // hrzPmxBottom
+GetPrivateProfileStringA(aStrip_7, aHrzsuncolor,  ...,  byte_7C84C0);  // hrzSunColor
+```
+
+`TR.INI` 的实际值：
+
+| 键 | 值 | 含义 |
+|---|---|---|
+| `hrzHasPMX` | **1** | **启用全景带** |
+| `hrzPmxTop` / `hrzPmxBottom` | **1450 / 1120** | 全景带的上下高度 |
+| `hrzGouraudHeight` / `Middle` | 2500 / 1200 | 天穹分段高度 |
+| `hrzSunColor` | **[220,220,100]** | **太阳侧的天空色——就是那条亮黄带！** |
+| `hrzSkyTopColor` | [160,160,200] | 天顶色 |
+| `hrzBottomYOff` | −1200 | 地平线垂直偏移 |
+| `hrzfRadius` | 1200 | 天穹半径 |
+| `hrzAngle` | 0.22 | 太阳方位角 |
+
+### 两个重要结论
+
+1. **`hrzHasPMX=1` 说明"全景带"是零售天空的固有部分** —— 我在 R339 加的
+   `panorama` 功能方向是对的，只是**上下范围应该按 1450/1120 而不是我猜的 0.34/0.28**。
+2. **那条亮黄带就是 `hrzSunColor=[220,220,100]`** —— 零售在天穹的太阳侧铺一层太阳色。
+
+### 试过的
+
+直接改 `sky_top` 为太阳色（220,220,100）：顶部区 33.53→38.07、整帧 21.14→27.37，
+**代价太大** —— 因为天顶整体变黄，而不只是太阳侧那一条。
+
+**正确做法需要"按方位角分区上色"**，那是下一步。
