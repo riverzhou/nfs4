@@ -25,6 +25,9 @@ render:
   # The reference's sky climbs away from the horizon faster than a linear ramp.
   # 2.5 measures best at the acceptance size, with 2.4 and 2.6 to 2.7 on the same
   # plateau and 2.8 turning back up.
+  # The retail sky gradient spans the whole frame on this view (21.5882 -> 21.5597);
+  # the hud and capture views ignore the setting.
+  sky_span: 1.0
   sky_curve: 2.5
   # HILLS ships TRE1/TRE2/TRF1/TRF2 tree art but no tree geometry, so the reference's
   # treeline can only be generated. It reads much closer to the reference, but it costs

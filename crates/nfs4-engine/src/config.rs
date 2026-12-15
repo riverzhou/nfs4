@@ -104,6 +104,11 @@ pub struct RenderConfig {
     /// reproduces `sub_4C9C30`'s 8-step two-colour gradient.
     #[serde(default)]
     pub sky_mode: Option<String>,
+    /// How much of the frame height the retail sky gradient covers. The road view
+    /// measures best with the full height (21.5882 -> 21.5597) where the hud and
+    /// capture views ignore it entirely.
+    #[serde(default)]
+    pub sky_span: Option<f32>,
     /// Pre-compensate the sky colours for the output gamma so the displayed sky
     /// equals the authored TR.INI colour.
     #[serde(default)]
@@ -402,6 +407,7 @@ impl Default for RenderConfig {
             uv_scale: None,
             env_variant: None,
             sky_mode: None,
+            sky_span: None,
             sky_precompensate: None,
             texture_contrast: None,
             hud_gamma: None,
