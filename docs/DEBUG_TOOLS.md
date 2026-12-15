@@ -62,3 +62,17 @@
 ```bash
 grep -ohE 'NFS4_[A-Z0-9_]+' crates/*/src/*.rs | sort -u
 ```
+
+
+### 研究脚本（`tools/research/`）
+
+| 脚本 | 用途 |
+|---|---|
+| `tri.py <参考> <渲染>` | 三指标：mad / ssim / edge（R395）|
+| `vsweep.py <变量> <值...>` | **跨三个视角**扫一个环境变量，输出逐视角值与合计（R424）|
+| `structdiff.py <参考> <渲染>` | `tri.py` 的前身，带详细输出 |
+| `fsh.py` / `frd.py` / `viv.py` | 资源格式探针 |
+| `hud_audit.py` | HUD 区域差异审计 |
+
+**`vsweep.py` 是本会话最有用的脚本**：它直接回答"这个改动是否三视角同向"，
+而"三视角同向"是采纳改动的判据（见 `docs/HUD_ALIGNMENT.md` R422）。
