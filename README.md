@@ -370,7 +370,7 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 
 ### 静态渲染专项（HILLS = Celtic Ruins）
 
-固定机位：`configs/s1_road.yaml`（公路）、`configs/s2_tunnel.yaml`（拱桥）。
+固定机位：`configs/s1_road.yaml`（公路）、`configs/s2_tunnel.yaml`（隧道，弧长 2390）。
 对照图与指标见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`。
 
 | 区域（960×540 均值） | 参考 | 当前 |
@@ -382,9 +382,10 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 
 | 机位 | 960×540 | 原生 2730×1536 |
 |---|---|---|
-| S1 `configs/s1_road.yaml` | 38.8 | 39.1 |
-| S2 `configs/s2_tunnel.yaml` | 38.0 | 38.3 |
-| HUD `configs/hud_start.yaml` | 50.4 | 50.8 |
+| S1 `configs/s1_road.yaml` | 21.33 | **20.83** |
+| S2 `configs/s2_tunnel.yaml` | 18.58 | **18.67** |
+| HUD `configs/hud_start.yaml` | 20.09 | **19.62** |
+| 抓帧 `configs/capture.yaml` | — | **18.93**（2048×1152）|
 
 已对齐：画幅/机位、天空色带 + CLD 云纹理、中景/路面色调、两侧黄实线 + 中央白虚线、
 尾灯自发光 + 光晕、车底阴影、动态车牌（玩家名）、HUD 全面板 4:3 锚定布局、
