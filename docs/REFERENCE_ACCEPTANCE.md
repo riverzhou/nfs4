@@ -1500,8 +1500,8 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 |---|---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **20.897** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **19.250** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.840** |
-| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **19.275** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.832** |
+| 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **19.102** |
 
 对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
 
