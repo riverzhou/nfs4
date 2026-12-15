@@ -1009,3 +1009,17 @@ cargo test --workspace --release → 76 passed, 0 failed
 | 全景背板 + 雾色 | −0.185 |
 
 **判据：三视角同向 + 画面无退化，才采纳。**
+
+
+### R441：约束「配置仅 YAML」的复核
+
+本会话新增的三个选项全部走 YAML，并受 `deny_unknown_fields` 约束：
+
+| 检查 | 结果 |
+|---|---|
+| `render.panorama: "HDC2"` | ✅ 接受 |
+| `render.ambient: 0.70` | ✅ 已存在（重复插入会被拒，正确）|
+| `debug.rival_arcs: [600, 620]` | ✅ 接受 |
+| `render.not_a_field: 1` | ✅ **拒绝**（`unknown field`）|
+
+**没有引入任何 INI 依赖**，新配置项一律在 `nfs4.yaml` / `--config` 里。
