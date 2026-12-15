@@ -7759,6 +7759,10 @@ fn build_sky_image(
     let _ = env;
     for y in 0..h {
         let v = y as f32 / (h - 1).max(1) as f32;
+        // uk_road's column profile puts the storm band's lower edge at about 15%
+        // of the frame where this ramps over a tenth of the height, but the active
+        // sky is the retail one (`sky_mode: retail`), so this generator is not what
+        // those views draw; making the edge tunable changes nothing on screen.
         let t = ((v - 0.11) / 0.10).clamp(0.0, 1.0);
         let t = t * t * (3.0 - 2.0 * t);
         let haze = ((v - 0.55) / 0.45).clamp(0.0, 1.0) * 0.5;
