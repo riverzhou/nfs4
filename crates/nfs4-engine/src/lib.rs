@@ -2058,6 +2058,9 @@ impl Engine {
             // A flat band of hrzSunColor across the top was tried and costs 0.44
             // (21.14 -> 21.59): retail lays that colour on the sun's side of the
             // dome rather than as a uniform strip, so a band is the wrong shape.
+            // Laying hrzSunColor on the sky as a gradient weighted towards the sun's
+            // azimuth was tried too and costs 0.04 to 0.08 at usable strengths, so
+            // the sun colour stays unused until the dome geometry itself is modelled.
             let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
             for (x0, y0, w, h, col, a) in [
                 (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
