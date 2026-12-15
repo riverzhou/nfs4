@@ -11,6 +11,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # This view reads better with slightly less ambient (0.75 default).
+  ambient: 0.70
   # Measured: this view's car needs 1.10x the modelled size.
   car_scale: 1.12
   # Two trees beside the road in the dump's view. The earlier search over this
