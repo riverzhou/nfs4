@@ -109,6 +109,10 @@ pub struct RenderConfig {
     /// capture views ignore it entirely.
     #[serde(default)]
     pub sky_span: Option<f32>,
+    /// Height where the topmost sky band ends, as a fraction of the logical
+    /// height. The band boundary is visible where the two colours differ, so
+    /// where it sits changes how much of it the frame shows.
+    pub sky_top_end: Option<f32>,
     /// Uniform scale on the player's car. The hud view measures best at 1.06 and
     /// the dump capture at 1.10 where the tunnel prefers the real size.
     #[serde(default)]
@@ -424,6 +428,7 @@ impl Default for RenderConfig {
             env_variant: None,
             sky_mode: None,
             sky_span: None,
+            sky_top_end: None,
             car_scale: None,
             ambient: None,
             panorama: None,
