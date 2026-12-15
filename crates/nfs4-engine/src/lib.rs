@@ -4460,6 +4460,9 @@ impl Engine {
         let ring = 0xFFE8_E8E8u32;
         let seg = 48;
         let mut prev: Option<(f32, f32)> = None;
+        // The reference's bezel is a solid white band with ticks cut into it, but
+        // drawing one of our own over the art only loses - 28.11 to 31.24 at three
+        // pixels, 36.34 at six - so the ring stays limited to the no-art path.
         for i in 0..=(if face.is_some() { 0 } else { seg }) {
             let a = std::f32::consts::PI * 2.0 * i as f32 / seg as f32;
             let p = (cx + a.cos() * r, cy + a.sin() * r);
