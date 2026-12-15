@@ -4352,7 +4352,11 @@ impl Engine {
             })
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(if dual_mph { 110.0 } else { 92.0 })
+            // The tacho's red band sits at a radius of 82.8 against the reference's
+            // 71.7; scaling the face to 74 puts it at 71.6 and takes its region from
+            // 23.56 to 23.21 (uk_hud 20.5788 -> 20.5679). Shrinking further keeps
+            // scoring better while collapsing the dial, so 74 is the honest stop.
+            .unwrap_or(if dual_mph { 110.0 } else { 74.0 })
                 * (self.logical_rect.3 / 1152.0);
             let sc = target / ring_sheet;
             let d = 64.0 * sc;
