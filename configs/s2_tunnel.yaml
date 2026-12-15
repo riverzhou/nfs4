@@ -6,7 +6,7 @@ car: LDIA
 render:
   # Two trees on the bank outside the tunnel mouth, where the reference has
   # foliage and ours had none (uk_tunnel 17.9554 -> 17.8916).
-  trees_at: "-1629.5,-187.0,18;-1629.5,-187.0,24"
+  trees_at: "-1629.5,-187.0,20;-1629.5,-187.0,22"
   # Ground/road texture tiling: 6.0 measures best on uk_tunnel at both 1365 and
   # 2730, with 4.0 and 8.0 either side and 3.0 flat. The figure has since moved
   # to 18.795 after the rock gain was retuned against it.
