@@ -59,7 +59,7 @@ debug:
   list_rows: ["Ace:D1DBDD", "Wild 1:EDC60D", "Bogey:EA0E06", "Sleepy:428AE5",
               "Bully:3C3C4A", "Scream:EBC30C", "Gotcha:CFD6DF", "River:D2D9DC"]
   start_s: 690.0
-  rival_spacing: 30.0
+  rival_spacing: 37.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
   # is reproduced; the player's own car is out of shot.
   hide_opponents: false
