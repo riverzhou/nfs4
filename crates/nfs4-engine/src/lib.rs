@@ -4638,6 +4638,9 @@ impl Engine {
         // draw a single number.
         // Drawing our own tacho numerals was tried and loses (23.78 -> 24.16):
         // the sheet's dim ones still carry retail's glyph shapes.
+        // Forcing our ring over the art was tried: it reaches 160 near-white pixels
+        // against the reference's 1474 in that region, and costs the dial 0.6, so
+        // the sheet's own ticks stay.
         let labels_enabled = dual_mph || !labels_only;
         for i in 0..=(if labels_enabled { tick_count } else { 0 }) {
             let t = i as f32 / tick_count as f32;
