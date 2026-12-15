@@ -59,3 +59,21 @@ python tools/research/tri.py <参考> <渲染>      # mad / ssim / edge 三指�
 ```
 
 调试开关见 `docs/DEBUG_TOOLS.md`。
+
+## 可复现性
+
+四个数值在 **debug 与 release 构建下相同**（R386、R466 两次核对，四位小数）：
+
+| 口径 | debug | release |
+|---|---|---|
+| `uk_road` | 20.8972 | **20.8972** |
+| `uk_tunnel` | 19.2499 | **19.2499** |
+| `uk_hud` | 19.8320 | **19.8316** |
+| 抓帧 | 19.1016 | **19.1016** |
+
+`cargo test --workspace --release` 同样 76 通过。
+**验收数字与构建配置无关** —— 没有未定义行为、未初始化读取或 debug 专属路径。
+
+另：三条无关赛道（`AQUATICA` / `COUNTRY` / `EMPIRE`）正常出图，
+本阶段新增的选项（`panorama` / `ambient` / `rival_arcs` / `NFS4_CAM_ARC`）
+在未配置时不改变它们的行为。
