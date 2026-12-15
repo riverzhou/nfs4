@@ -207,6 +207,11 @@ pub struct RenderConfig {
     /// (uk_road wants 0.35, uk_hud wants it effectively off), so it is per-config.
     #[serde(default)]
     pub hud_alpha_test: Option<f32>,
+    /// Sheet name for the speedometer's face (`<max>L` carries ticks and rim with
+    /// no numerals). Empty leaves the dial on its procedural ring, which measures
+    /// better on uk_road while uk_hud prefers the sheet.
+    #[serde(default)]
+    pub dial_sheet: Option<String>,
     /// How far behind the car the rear-view mirror's camera sits. Zero is the
     /// physical placement and measures best on the two uk_* views, but the dump
     /// capture wants 2.2, so it is per-config.
@@ -420,6 +425,7 @@ impl Default for RenderConfig {
             hud_time_dx: None,
             road_uv: None,
             hud_alpha_test: None,
+            dial_sheet: None,
             mirror_dist: None,
             hud_16x9: None,
             hud_43: None,

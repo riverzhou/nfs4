@@ -283,6 +283,9 @@ fn main() -> Result<()> {
     if let Some(k) = cfg.render.texture_contrast {
         unsafe { std::env::set_var("NFS4_TEX_CONTRAST", format!("{k}")) };
     }
+    if let Some(sh) = cfg.render.dial_sheet.as_ref() {
+        unsafe { std::env::set_var("NFS4_DIAL_SHEET", sh) };
+    }
     if let Some(d) = cfg.render.mirror_dist {
         unsafe { std::env::set_var("NFS4_MIRROR_DIST", format!("{d}")) };
     }

@@ -4257,6 +4257,11 @@ impl Engine {
         // reference's bezel is near-white, and the procedural ring measures better
         // too (speedometer 32.30 -> 29.97, frame 20.9144 -> 20.8852). The tacho keeps
         // its <max>H sheet, which carries the 0..9 numerals the ring cannot.
+        // The speedometer's face is the `<max>L` sheet - ticks and rim with no
+        // numerals, which our drawn labels then sit inside - and it had been left
+        // empty, so the dial showed only the procedural ring. Giving it 400L takes
+        // the speedometer region from 28.29 to 27.53 and the frame from 20.5788 to
+        // 20.5570; `<max>H` (numerals) and the 4444 atlas both measure worse.
         let face_key = if dual_mph {
             std::env::var("NFS4_DIAL_SHEET").unwrap_or_default()
         } else {
