@@ -6389,7 +6389,9 @@ impl Engine {
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
-                tint: [0xFFFF_6060, 0xFF60_FF60, 0xFFFF_FF60, 0xFF60_60FF][i % 4],
+                // Neutral greys, matching the cars the references actually show:
+                // bright primaries were chosen early and no reference has them.
+                tint: [0xFFC8_C8C8, 0xFFB0_B0B8, 0xFFD0_D0D0, 0xFFA8_A8B0][i % 4],
                 finished: false,
             });
         }
