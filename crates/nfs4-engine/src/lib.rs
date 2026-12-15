@@ -4533,6 +4533,8 @@ impl Engine {
         // tacho sheets have both. So the label loop must still run for the speedo
         // even when procedural ticks are suppressed; it used to stop at i = 0 and
         // draw a single number.
+        // Drawing our own tacho numerals was tried and loses (23.78 -> 24.16):
+        // the sheet's dim ones still carry retail's glyph shapes.
         let labels_enabled = dual_mph || !labels_only;
         for i in 0..=(if labels_enabled { tick_count } else { 0 }) {
             let t = i as f32 / tick_count as f32;
