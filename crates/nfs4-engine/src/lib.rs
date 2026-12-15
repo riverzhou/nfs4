@@ -5501,7 +5501,7 @@ impl Engine {
 
         // Analogue needles: speed dial 0..250 km/h, tacho 0..9 (x1000 rpm),
         // both sweeping -120..+120 degrees like the retail HUD.
-        let (hud_speed, _hud_rpm, gear_label) = if let Some(car) = &self.car {
+        let (_hud_speed, _hud_rpm, gear_label) = if let Some(car) = &self.car {
             (
                 car.speed * 3.6,
                 car.rpm,
@@ -5817,14 +5817,11 @@ impl Engine {
             .layout
             .get("BigSpeedometer")
             .map(|r| Self::hud_rect(r, w, h));
-        if let Some((sx, sy, sw, sh)) = speed_rect {
-            texts.push((
-                format!("{}", hud_speed.round() as i32),
-                sx + sw * 0.60,
-                sy + sh * 0.93,
-                scale * 0.5,
-                0xFFFF_FFFF,
-            ));
+        if let Some((sx, _sy, sw, sh)) = speed_rect {
+            // The reference has no separate speed numeral: it prints the value as
+            // "N kph" and "N mph" and nothing else, so this white figure was 202
+            // extra near-white pixels where the reference has 11.
+            let _ = (sx, sw, sh);
         }
         let tach_rect = hud
             .layout
@@ -6060,14 +6057,22 @@ impl Engine {
             // uk_hud puts the readout low and left of centre: "0 kph" spans
             // x 2500..2559, y 1466..1486 for a dial centred at (2563, 1401).
             let unit = dial_label * 0.9;
-            for (dx, dy, txt) in [(-0.13f32, 0.62f32, "0 kph"), (-0.13f32, 0.76f32, "0 mph")] {
+            // The reference sets these two in orange, not white, and they are the
+            // only speed readout it has - so they carry the live value and the
+            // separate white numeral is gone.
+            let kph = format!("{} kph", hud_speed.round() as i32);
+            let mph = format!("{} mph", (hud_speed * 0.621_371).round() as i32);
+            for (dx, dy, txt) in [
+                (-0.13f32, 0.62f32, kph.as_str()),
+                (-0.13f32, 0.76f32, mph.as_str()),
+            ] {
                 let tw = self.text_width(txt, unit);
                 self.draw_text_bottom(
                     txt,
                     scx + sr * dx - tw * 0.5,
                     scy + sr * dy,
                     unit,
-                    0xFFFF_FFFF,
+                    0xFFF0_7828,
                 )?;
             }
         }
