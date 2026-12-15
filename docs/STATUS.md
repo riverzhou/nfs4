@@ -13,6 +13,10 @@
 
 （2048×1152 / 2730×1536 逐像素平均绝对差；`bash scripts/check_reference_metrics.sh`）
 
+**验收目标就是这四个。** `docs/images/reference/` 下另有 `uk_start.jpg` 与 `uk_chase.jpg`，
+它们是历史/上下文参考（早期构图讨论、用户实机截图），**不在验收口径内** ——
+没有与之匹配的配置，也不该为它们调参。
+
 ## 三个子目标
 
 | 子目标 | 状态 |
