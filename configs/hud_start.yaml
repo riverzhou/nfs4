@@ -8,7 +8,7 @@ car: LDIA
 render:
   # Two placed trees behind and beside the car: the reference's mirror and
   # hillside carry them and ours did not (uk_hud 20.7840 -> 20.7333).
-  trees_at: "-105.3,-482.7,10;-101.9,-471.2,10"
+  trees_at: "-105.3,-482.7,10;-103.9,-473.2,12"
   # HUD sprites are soft-edged; dropping their faint pixels measures better on
   # this view (uk_road wants 0.35, uk_hud wants it off).
   hud_alpha_test: 0.02
