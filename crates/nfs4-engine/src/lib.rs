@@ -286,6 +286,9 @@ pub struct Engine {
     lens_flare: bool,
     glow_texture: Option<Texture>,
     cloud_texture: Option<Texture>,
+    /// One of SKY.QFS's HD* panoramas - distant hill bands drawn behind the
+    /// scene. Off unless asked for; the FRD already supplies hills.
+    panorama_texture: Option<Texture>,
 
     sfx_scale: f32,
     cull_distance: f32,
@@ -445,6 +448,7 @@ impl Engine {
             lens_flare: true,
             glow_texture: None,
             cloud_texture: None,
+            panorama_texture: None,
             sfx_scale: 1.0,
             cull_distance: 20000.0,
             max_detail: true,
@@ -2082,6 +2086,30 @@ impl Engine {
             }
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+            // Distant hill panorama from SKY.QFS, laid across the horizon behind
+            // the terrain: the scene draws over it, so it only shows where the
+            // data has no geometry.
+            if let Some(pano) = self.panorama_texture {
+                let top: f32 = std::env::var("NFS4_PANO_TOP")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.34);
+                let height: f32 = std::env::var("NFS4_PANO_H")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.22);
+                self.thrash.set_texture(Some(pano));
+                self.thrash.draw_quad(
+                    lw * -0.05,
+                    lh * top,
+                    lw * 1.10,
+                    lh * height,
+                    [0.0, 0.0, 1.0, 1.0],
+                    0xFFFF_FFFF,
+                    [1.0; 4],
+                )?;
+                self.thrash.set_texture(None);
+            }
             self.thrash.state.depth_test = true;
         }
 
@@ -3676,6 +3704,26 @@ impl Engine {
                     self.cloud_texture = Some(tex)
                 }
                 Err(e) => log::warn!("cloud texture upload failed: {e}"),
+            }
+        }
+        // SKY.QFS's HD* entries are distant hill panoramas. Upload one so the sky
+        // pass can lay it across the horizon behind the terrain.
+        if let Some(name) = std::env::var("NFS4_PANORAMA").ok() {
+            let img = assets.sky.as_ref().and_then(|s| {
+                s.images
+                    .iter()
+                    .flatten()
+                    .find(|i| i.name.starts_with(&name) && !i.rgba.is_empty())
+            });
+            match img {
+                Some(i) => match self.thrash.alloc_texture(i.width, i.height, &i.rgba) {
+                    Ok(t) => {
+                        log::info!("panorama {}: {}x{}", i.name, i.width, i.height);
+                        self.panorama_texture = Some(t);
+                    }
+                    Err(e) => log::warn!("panorama upload failed: {e}"),
+                },
+                None => log::warn!("panorama {name} not found in SKY.QFS"),
             }
         }
         let sky_img = build_sky_image(1280, 720, &sky, assets.sky.as_ref(), self.gamma);

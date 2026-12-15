@@ -117,6 +117,10 @@ pub struct RenderConfig {
     /// 0.70 where the road and tunnel views keep the 0.75 default.
     #[serde(default)]
     pub ambient: Option<f32>,
+    /// Name prefix of a SKY.QFS panorama to lay across the horizon behind the
+    /// terrain (for example "HDC2"). Empty leaves the sky as a gradient.
+    #[serde(default)]
+    pub panorama: Option<String>,
     /// Pre-compensate the sky colours for the output gamma so the displayed sky
     /// equals the authored TR.INI colour.
     #[serde(default)]
@@ -418,6 +422,7 @@ impl Default for RenderConfig {
             sky_span: None,
             car_scale: None,
             ambient: None,
+            panorama: None,
             sky_precompensate: None,
             texture_contrast: None,
             hud_gamma: None,

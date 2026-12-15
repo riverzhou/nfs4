@@ -295,6 +295,9 @@ fn main() -> Result<()> {
     if cfg.render.sky_precompensate == Some(true) {
         unsafe { std::env::set_var("NFS4_SKY_PRECOMP", "1") };
     }
+    if let Some(v) = cfg.render.panorama.as_ref() {
+        unsafe { std::env::set_var("NFS4_PANORAMA", v) };
+    }
     if let Some(v) = cfg.render.ambient {
         unsafe { std::env::set_var("NFS4_AMBIENT", format!("{v}")) };
     }
