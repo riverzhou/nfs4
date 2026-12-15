@@ -4152,6 +4152,10 @@ impl Engine {
             // Measured optimum: the fraction sits a touch higher than the first
             // estimate (list panel 23.74 -> 23.62).
             .unwrap_or(1.02);
+        // Splitting the counter into a large numeral and a small grey total was
+        // tried against the reference's "8/8" and measures worse at every scale
+        // (26.32 -> 31.31 on the header box): what does match is the tone, the
+        // reference's counter sitting near a hundred and ninety rather than white.
         let pos = format!("{position_now}/{}", rows.len());
         let pw = self.text_width(&pos, scale * k8);
         self.draw_text_bottom(
@@ -4159,7 +4163,7 @@ impl Engine {
             x + panel_w - pw - 8.0,
             y + row_h * dy8,
             scale * k8,
-            0xFFFF_FFFF,
+            0xFFA8_A8A8,
         )?;
         if std::env::var("NFS4_LIST_DEBUG").is_ok() {
             log::info!(
