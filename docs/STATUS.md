@@ -7,8 +7,8 @@
 | 口径 | 参考 | 现在 |
 |---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | **20.833** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **18.667** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.622** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **18.628** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.262** |
 | 抓帧 | `build/rdc/thumb1.png` | **18.928** |
 
 （2048×1152 / 2730×1536 逐像素平均绝对差；`bash scripts/check_reference_metrics.sh`）
@@ -27,7 +27,7 @@
 |---|---|---|
 | `uk_road` 最大残差 | 地形轮廓：参考有山坡处**探针 no hit** | FRD 数据里没有那段地形；`cull_distance` 放宽 10 倍无变化 |
 | `uk_road` 天空顶部亮带 | **在镜内**，不在主天空（R457 更正） | 镜内是另一段路景（资产）|
-| `uk_tunnel` 洞壁 | 参考是亮混凝土 (147,151,158)，原为 (47,50,56) | **已用 `GLB` 贴图增益提到 (70,72,84)**（19.250 → 18.667）；再提饱和于贴图亮度 |
+| `uk_tunnel` 洞壁 | 参考是亮混凝土 (147,151,158)，原为 (47,50,56) | **已用 `GLB` 贴图增益提到 (70,72,84)**（19.250 → 18.628）；再提饱和于贴图亮度 |
 | `uk_hud` 后视镜 42.07 | 镜内缺整条街（树线/墙/桥）| 864 次补树 + 12 方向扫描全部无效 |
 | 表盘 20–28 | 官方只有**一张** `LSPD 128×64` | 提亮/染色/缩放/换贴图全部更差 |
 | HUD 文字 | 用的就是零售 `640.FFN` | 字号/过滤已封死；差在位图放大边缘 |
