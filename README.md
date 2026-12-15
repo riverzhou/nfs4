@@ -6,6 +6,9 @@
 同一套 `_THRASH_*@N` ABI），输入用 **SDL3**。
 目标平台：Windows 10/11 x64、macOS 26+ Apple Silicon（KosmicKrisp）、Ubuntu 26.04+ x64。
 
+> **想快速了解现状？** 先读 [docs/STATUS.md](docs/STATUS.md) —— 一页纸说明四个参考视角的
+> 当前数值、三个子目标的达成情况、剩余六项残差的根因，以及"区域均值看不到内容"这个判断盲区。
+
 > **许可证：GNU GPL v3.0 或更新版本**（见 [LICENSE](LICENSE)）。
 
 > **本项目不附带任何 EA 游戏数据。** 需要你自己合法持有的 NFS4 安装目录（含 `DATA/`）。
