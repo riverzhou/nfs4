@@ -4378,6 +4378,14 @@ impl Engine {
                     // 0.24 against 27.41 at full), which means our tick positions are
                     // offset from retail's: bright ticks amplify that, so the art stays
                     // faint until the angular alignment is solved.
+                    // Measured again this session: the tacho's red band sits at a
+                    // radius of 82.8 against the reference's 71.7 and its angle
+                    // matches (97.1 against 98.5), so the band is too far out rather
+                    // than rotated. Raising the alpha to 1.0 takes the band from 244
+                    // red pixels to 1002 of the reference's 2049 but costs the region
+                    // 1.75, and shrinking the face to put the band at 71.7 still
+                    // costs, so the art stays at the measured 0.55 until the tick
+                    // angles themselves match.
                     .unwrap_or(0x8CFF_FFFF),
                 {
                     // The HUD98 face art is warmer than the reference's dials
