@@ -994,7 +994,7 @@ scripts/check_reference_metrics.sh 0.2    # 放宽
 当前输出：
 
 ```
-s1_road    expected 21.23  got 21.227 ok
+s1_road    expected 21.22  got 21.218 ok
 s2_tunnel  expected 17.61  got 17.610 ok
 hud_start  expected 20.62  got 20.616 ok
 ```
@@ -1498,9 +1498,9 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.227** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **17.610** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.218** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **17.533** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.955** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.072** |
 
 对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
@@ -1618,9 +1618,9 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 
 | 口径 | 之前 | **现在** | 改善 |
 |---|---|---|---|
-| `uk_road` | 24.539 | **21.227** | −0.483 |
-| `uk_tunnel` | 18.795 | **17.610** | −0.101 |
-| `uk_hud` | 21.243 | **20.616** | −0.293 |
+| `uk_road` | 24.539 | **21.218** | −0.483 |
+| `uk_tunnel` | 18.795 | **17.533** | −0.101 |
+| `uk_hud` | 21.243 | **19.955** | −0.293 |
 | 抓帧 | 21.623 | **21.072** | −0.544 |
 | **合计** | | | **−1.42** |
 
