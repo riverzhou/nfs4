@@ -1053,6 +1053,10 @@ impl Engine {
         // A yaw offset was measured (0.15 rad gains 0.007 on uk_hud) and declined:
         // the pictures show it tilting the road and sliding the lamp post left
         // without recovering anything the reference has, so it buys score blind.
+        // An aim offset was re-tested here (0.6 rad measures 37.96 -> 34.66 on the
+        // mirror and 21.9131 -> 21.8009 on the frame) and declined again: the
+        // rendered mirror still shows the same sign gantry, only shifted, so the
+        // gain is in where the gantry sits, not in matching the reference.
         cam.yaw = car.yaw + std::f32::consts::PI;
         cam.pitch = std::env::var("NFS4_MIRROR_PITCH")
             .ok()
