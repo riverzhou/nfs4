@@ -1023,3 +1023,18 @@ cargo test --workspace --release → 76 passed, 0 failed
 | `render.not_a_field: 1` | ✅ **拒绝**（`unknown field`）|
 
 **没有引入任何 INI 依赖**，新配置项一律在 `nfs4.yaml` / `--config` 里。
+
+
+### R442：约束「不提交游戏数据/反编译产物」的复核
+
+```
+git ls-files | grep -icE "\.(viv|qfs|fsh|frd|fce|bnk|asf|tga|mad|exe|dll|i64|dat|cdb)$"
+→ 0
+```
+
+**仓库里没有任何原版格式文件、二进制或 IDA 数据库。**
+
+最大的被跟踪文件是 `docs/images/` 下的 PNG（我们自己渲染的截图与参考图），
+它们是验收证据，不是游戏数据文件。
+
+`re/`（反编译产物）由 `.gitignore` 覆盖，未入库。
