@@ -13,7 +13,7 @@ render:
   uv_scale: 6.0
   # Scene gamma; 0.68 is optimal for this view (0.60/0.75 cost 1.5, 0.85 costs 5).
   # The capture needs 0.72 - gamma is configuration-specific, not global.
-  gamma: 0.68
+  gamma: 0.695
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
   # 26.77 -> 26.64, upper band 40.79 -> 39.63).
