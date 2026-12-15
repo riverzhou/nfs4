@@ -1044,6 +1044,8 @@ impl Engine {
         // Reference mirror is wider/taller (about 3:1); use a dedicated rect for
         // the live view so it matches the reference framing.
         // Measured from uk_hud (960x540): x 340..575, y 3..80.
+        // Measured from the reference: the POS table's RearView is the static
+        // sprite's box, and using it instead measures worse (frame 19.77 -> 20.30).
         let rect = (0.352, 0.010, 0.245, 0.143);
         let (rx, ry, rw, rh) = rect;
         if rw <= 0.0 || rh <= 0.0 {
