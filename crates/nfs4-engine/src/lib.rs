@@ -286,6 +286,8 @@ pub struct Engine {
     lens_flare: bool,
     glow_texture: Option<Texture>,
     cloud_texture: Option<Texture>,
+    /// Set when a camera scan was requested before the track finished loading.
+    pending_cam_arc: Option<f32>,
     /// One of SKY.QFS's HD* panoramas - distant hill bands drawn behind the
     /// scene. Off unless asked for; the FRD already supplies hills.
     panorama_texture: Option<Texture>,
@@ -448,6 +450,9 @@ impl Engine {
             lens_flare: true,
             glow_texture: None,
             cloud_texture: None,
+            pending_cam_arc: std::env::var("NFS4_CAM_ARC")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok()),
             panorama_texture: None,
             sfx_scale: 1.0,
             cull_distance: 20000.0,
@@ -1701,6 +1706,26 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        // A deferred camera placement: the track is not loaded when the config is
+        // parsed, so a scan request is stored and applied on the first update.
+        if let Some(arc) = self.pending_cam_arc.take() {
+            if let Some(sp) = self.spline.clone() {
+                let total = sp.total();
+                let (p, _, f) = sp.sample(arc.rem_euclid(total));
+                self.camera.position = p + glam::Vec3::Y * 1.2;
+                self.camera.yaw = f.x.atan2(-f.z);
+                self.camera.pitch = 0.0;
+                log::info!(
+                    "cam arc {} -> [{:.2},{:.2},{:.2},{:.4},0.0,{}]",
+                    arc,
+                    self.camera.position.x,
+                    self.camera.position.y,
+                    self.camera.position.z,
+                    self.camera.yaw,
+                    self.camera.fov_y.to_degrees()
+                );
+            }
+        }
         self.apply_car_dist();
         if let Some((list, choice)) = self.pending_menu_choice.take() {
             self.apply_menu_choice(&list, choice);
@@ -7093,6 +7118,20 @@ impl Engine {
     }
 
     /// Freeze the camera at a fixed pose (static reference screenshots).
+    /// Place the camera at an arc along the track, looking forwards. Used to scan
+    /// the whole circuit for a composition; the fixed poses in the configs then
+    /// start from a measured point rather than a guess.
+    pub fn camera_to_arc(&mut self, arc: f32) {
+        if let Some(sp) = self.spline.clone() {
+            let total = sp.total();
+            let (p, _, f) = sp.sample(arc.rem_euclid(total));
+            let yaw = f.x.atan2(-f.z);
+            self.camera.position = p + glam::Vec3::Y * 1.2;
+            self.camera.yaw = yaw;
+            self.camera.pitch = 0.0;
+        }
+    }
+
     pub fn set_camera_pose(&mut self, position: glam::Vec3, yaw: f32, pitch: f32, fov_deg: f32) {
         self.camera.position = position;
         self.camera.yaw = yaw;

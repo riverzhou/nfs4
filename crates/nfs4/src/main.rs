@@ -351,6 +351,10 @@ fn main() -> Result<()> {
             cam[5],
         );
     }
+    // Applied after static_cam so a scan can override a configured pose.
+    if let Ok(Ok(arc)) = std::env::var("NFS4_CAM_ARC").map(|v| v.parse::<f32>()) {
+        engine.camera_to_arc(arc);
+    }
     engine.set_selftest_mode(selftest);
     engine.set_hide_car(cfg.debug.hide_car);
     engine.set_hide_opponents(cfg.debug.hide_opponents);
