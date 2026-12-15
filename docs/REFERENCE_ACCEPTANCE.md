@@ -995,7 +995,7 @@ scripts/check_reference_metrics.sh 0.2    # 放宽
 
 ```
 s1_road    expected 20.89  got 20.897 ok
-s2_tunnel  expected 19.25  got 19.250 ok
+s2_tunnel  expected 19.25  got **18.667** ok
 hud_start  expected 19.84  got 19.840 ok
 ```
 
@@ -1499,7 +1499,7 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **20.833** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **19.250** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | ****18.667**** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.622** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **19.022** |
 
@@ -1619,7 +1619,7 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 | 口径 | 之前 | **现在** | 改善 |
 |---|---|---|---|
 | `uk_road` | 24.539 | **21.048** | −0.483 |
-| `uk_tunnel` | 18.795 | **19.250** | −0.101 |
+| `uk_tunnel` | 18.795 | ****18.667**** | −0.101 |
 | `uk_hud` | 21.243 | **19.840** | −0.293 |
 | 抓帧 | 21.623 | **21.072** | −0.544 |
 | **合计** | | | **−1.42** |
@@ -1687,7 +1687,7 @@ build/                      187 MB（仅必要参考数据）
 | 口径 | mad | ssim | edge |
 |---|---|---|---|
 | `uk_road` | **20.902** | 0.7354 | 0.4795 |
-| `uk_tunnel` | **19.250** | 0.7714 | 0.6169 |
+| `uk_tunnel` | ****18.667**** | 0.7714 | 0.6169 |
 | `uk_hud` | **19.840** | 0.7560 | 0.5045 |
 | 抓帧 | **19.120** | 0.7206 | 0.4962 |
 

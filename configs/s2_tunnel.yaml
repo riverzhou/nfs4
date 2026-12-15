@@ -17,7 +17,11 @@ render:
   # Retail's ground sheets are brighter than the reference's lit slopes; pull the
   # vegetation families down without touching the road or the sky (uk_road
   # 26.77 -> 26.64, upper band 40.79 -> 39.63).
-  tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4"
+  # The tunnel-side GLB1 wall is dark where the reference is bright concrete
+  # (147,151,158 against our 47,50,56); a gain on that family alone reaches
+  # 70,72,84 and takes this view from 19.2499 to 18.667. Higher values saturate
+  # because the texture itself is dark, not the lighting.
+  tex_gain_map: "GR=0.6,0.55,0.6;TRE=0.4,0.4,0.4;TRB=0.4,0.4,0.4;GLB=6,6,6"
   # The tunnel ceiling reads about 14 levels darker and warmer than the reference;
   # a per-channel lift (more blue) trims the frame further than a flat 1.25
   # (18.318 -> 18.310).

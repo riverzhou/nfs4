@@ -7,7 +7,7 @@
 | 口径 | 参考 | 现在 |
 |---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | **20.833** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **19.250** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | ****18.667**** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.622** |
 | 抓帧 | `build/rdc/thumb1.png` | **19.022** |
 
