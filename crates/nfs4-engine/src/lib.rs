@@ -1814,6 +1814,8 @@ impl Engine {
         self.logical_rect = (ox, oy, lw, lh);
         let aspect = lw / lh.max(1.0);
         let vp: Mat4 = self.camera.view_projection(aspect);
+        // Spherical sky dome: a 3D cylinder cap coloured by height and azimuth so
+        // hrzSunColor can tint the sun's side, which screen-space bands cannot do.
         if self.sky_enabled {
             // The sky is a backdrop, not scene geometry: disable the scene fog for
             // these quads, otherwise the far-distance vertices blend towards the
