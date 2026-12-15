@@ -80,7 +80,7 @@ debug:
   car_dist: 5.7
   # The reference's car sits slightly lower in frame; -0.25 m takes the HUD from
   # 22.38 to 22.05.
-  car_dy: -0.25
+  car_dy: -0.2
   skip_countdown: true
   flip_car: true
   # uk_hud's TIME panel reads 0:03.59 (uk_road's reads 0:25.29); the clock is frozen
