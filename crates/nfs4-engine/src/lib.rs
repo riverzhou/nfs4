@@ -2055,6 +2055,9 @@ impl Engine {
             // some structure without a cloud texture dependency.
             self.thrash
                 .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
+            // A flat band of hrzSunColor across the top was tried and costs 0.44
+            // (21.14 -> 21.59): retail lays that colour on the sun's side of the
+            // dome rather than as a uniform strip, so a band is the wrong shape.
             let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
             for (x0, y0, w, h, col, a) in [
                 (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
