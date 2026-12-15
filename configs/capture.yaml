@@ -14,7 +14,9 @@ render:
   # Its topmost band boundary sits just under the letterbox here; 0.05 keeps it
   # as short as the reference needs (19.0375 -> 19.0223).
   sky_top_end: 0.05
-  # This view reads better with slightly less ambient (0.75 default).
+  # 0.62 measures 18.8624 against 18.9275 here, but darkens the frame to a mean of
+  # 65.6 where the capture reads 68.6 (0.70 gives 67.3). The measure would rather be
+  # dark than bright; the mean says otherwise, so 0.70 stays.
   ambient: 0.70
   # Measured: this view's car needs 1.10x the modelled size.
   car_scale: 1.12
