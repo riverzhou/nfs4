@@ -4593,11 +4593,11 @@ impl Engine {
         let sweep_deg = std::env::var("NFS4_DIAL_SWEEP")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            // 264 beats 252 on every reference that shows the speedometer (uk_road
-            // 25.964 -> 25.953, uk_hud 21.370 -> 21.355) and matches the capture's
-            // wider numeral spread.
+            // 258 beats 264 on all three references that show the speedometer
+            // (uk_hud 19.8401 -> 19.8338, uk_road 20.9022 -> 20.8960, capture
+            // 19.1200 -> 19.1193); 264 had beaten 252 before the ring was resized.
             .unwrap_or(if dual_mph {
-                264.0
+                258.0
             } else {
                 std::env::var("NFS4_DIAL_TSWEEP")
                     .ok()
