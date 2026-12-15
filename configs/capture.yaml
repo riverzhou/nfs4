@@ -45,7 +45,10 @@ render:
   map_bg: "B0B4B8"
   # The reference's silver body reads about (80,84,123); the raw art under our
   # lighting gives (53,50,65). This is a material correction (HUD 22.56 -> 22.47).
-  car_tint: "1.25,1.35,1.55"
+  # The capture’s car body reads (83,90,149) - a blue - against the raw art under
+  # our lighting. More blue than the previous measured tint takes the frame from
+  # 19.0223 to 18.9275 and the car region from 35.97 to 34.39.
+  car_tint: "1.0,1.25,2.8"
   # Retail's formula gives 1/1050 = 0.000952 here; the shipped 0.0025 is higher,
   # compensating for a base scene darker than retail's. Retuned after the gamma
   # moved to 0.72: 0.0025 measures best, with 0.002 and 0.003 either side and
