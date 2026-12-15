@@ -409,13 +409,14 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
   [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。
 
 
-## 静态渲染验收现状（R26 / 新目标会话）
+## 静态渲染验收现状（R560）
 
 | 参考 | 平均绝对差（0–255）| 说明 |
 |---|---|---|
-| `uk_road` | 26.18 | 天空/路面/草地已对齐；**树木分布与石墙材质仍差** |
-| `uk_tunnel` | 18.10 | 隧道壁偏绿偏暗、隧道偏长；车在场景中不可见 |
-| `uk_hud` | 21.11 | 面板边框 0–2 px；表盘刻线、后视镜上沿仍未对齐 |
+| `uk_road` | **20.833** | 天空/路面/草地已对齐；最大逐格差来自**机位看不到的那片山坡**（FRD 完整解析，是取舍不是丢数据）|
+| `uk_tunnel` | **18.667** | 车可见；洞壁已按 `GLB` 贴图族提亮（47→70），但仍差参考的 147 一半 |
+| `uk_hud` | **19.622** | 面板边框 0–2 px；表盘刻线、后视镜内街景仍未对齐 |
+| 抓帧 | **18.928** | `configs/capture.yaml`，同为 2048×1152 |
 
 未达标项与逐项证据见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`、
 `docs/HUD_ALIGNMENT.md`、`docs/ALIGNMENT_SOURCES.md`。
