@@ -3708,7 +3708,7 @@ impl Engine {
         }
         // SKY.QFS's HD* entries are distant hill panoramas. Upload one so the sky
         // pass can lay it across the horizon behind the terrain.
-        if let Some(name) = std::env::var("NFS4_PANORAMA").ok() {
+        if let Ok(name) = std::env::var("NFS4_PANORAMA") {
             let img = assets.sky.as_ref().and_then(|s| {
                 s.images
                     .iter()
