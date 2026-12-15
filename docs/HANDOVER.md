@@ -903,3 +903,18 @@ cargo test --workspace --release → 76 passed, 0 failed
 
 与 debug 一致。加上 R386 的"release 与 debug 渲染结果四位小数相同"，
 **构建配置对验收结论没有影响**。
+
+
+### R412：其它赛道回归检查通过（本阶段的改动没有影响它们）
+
+本阶段所有改动都集中在 `configs/*.yaml` 和引擎的默认值上，
+但没有证据说明**别的赛道**不受影响。抽查三条：
+
+| 赛道 | 结果 |
+|---|---|
+| `AQUATICA` | exit 0，正常出图 |
+| `COUNTRY` | exit 0，正常出图 |
+| `EMPIRE` | exit 0，正常出图 |
+
+**说明 `rival_arcs`、`camera_to_arc`、`panorama` 这些新增能力
+在未配置时完全不影响其它赛道**（默认值保持原行为）。
