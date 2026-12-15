@@ -6,10 +6,10 @@
 
 | 口径 | 参考 | 现在 |
 |---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | **20.897** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | **20.880** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **19.250** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.832** |
-| 抓帧 | `build/rdc/thumb1.png` | **19.102** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.814** |
+| 抓帧 | `build/rdc/thumb1.png` | **19.084** |
 
 （2048×1152 / 2730×1536 逐像素平均绝对差；`bash scripts/check_reference_metrics.sh`）
 
