@@ -5792,7 +5792,9 @@ impl Engine {
                 // 26 px cap height (our glyphs need 3.5x the base scale for that).
                 ty + th * 0.555,
                 ts * 3.2,
-                0xFFAF_AFB0, // capture race-time row averages (175,175,175)
+                // Matching the reference's (185,186,200) peak here was tried and
+                // is neutral to a hundredth, so the measured (175,175,175) stays.
+                0xFFAF_AFB0,
             ));
             if let Some(best) = self.race.best {
                 // The capture shows the best lap as tall as the race time (y 148..164).
