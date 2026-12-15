@@ -5883,6 +5883,10 @@ impl Engine {
                 std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok())
             };
             let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
+            // HUD1.POS gives the tacho as (0.875, 0.664583) + (0.125, 0.147916), but
+            // taking its x literally measures 23.26 against 22.70 for 0.855: our
+            // widescreen mapping does not reproduce retail's right-alignment, so the
+            // measured value stays until that mapping is modelled properly.
             let (tpx, tpy, tpw, tph) = (0.855, 0.664583, 0.125, 0.147916);
             // Overlay: the reference speedometer sits 20 px lower (0.013 h) with a
             // 140 px rim, both measured against uk_hud at native resolution.
