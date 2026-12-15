@@ -8,7 +8,7 @@
 |---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | **20.833** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | **18.628** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.262** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | **19.131** |
 | 抓帧 | `build/rdc/thumb1.png` | **18.928** |
 
 （2048×1152 / 2730×1536 逐像素平均绝对差；`bash scripts/check_reference_metrics.sh`）

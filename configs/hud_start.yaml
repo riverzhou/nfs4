@@ -52,7 +52,7 @@ render:
   letterbox: [0.056, 0.056]
   hud_43: true
   road_uv: [5.0, 8.0]
-  sun_scale: 0.2
+  sun_scale: 0.0
   live_mirror: true
 debug:
   # lower half, and at this distance it reads like the reference (26.81 -> 26.77).
