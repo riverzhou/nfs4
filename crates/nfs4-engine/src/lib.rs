@@ -5756,14 +5756,14 @@ impl Engine {
                     lx + 165.0 * k + sx,
                     ly + 34.0 * k + dy + sy,
                     ts * 4.3,
-                    0xFFB7_B6B6,
+                    0xFF80_8082,
                 ));
                 bold_texts.push((
                     "2".to_string(),
                     lx + 183.0 * k + sx,
                     ly + 34.0 * k + dy + sy,
                     ts * 4.3,
-                    0xFFB7_B6B6,
+                    0xFF80_8082,
                 ));
             }
             let time_label = "TIME";
