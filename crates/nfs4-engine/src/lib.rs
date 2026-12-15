@@ -4575,11 +4575,11 @@ impl Engine {
         let start_deg = std::env::var("NFS4_DIAL_START")
             .ok()
             .and_then(|v| v.parse::<f32>().ok())
-            // Blob centroids of uk_hud's numerals fit a 130 degree start; with the
-            // capture's own ring sizing in place the speedometer prefers 120
-            // (31.94 -> 31.57).
+            // 128 beats 120 on all three references that show the speedometer
+            // (uk_hud 19.8366 -> 19.8318, uk_road 20.8976 -> 20.8965, capture
+            // 19.1221 -> 19.1012); 120 was measured before the ring was resized.
             .unwrap_or(if dual_mph {
-                120.0
+                128.0
             } else {
                 std::env::var("NFS4_DIAL_TSTART")
                     .ok()
