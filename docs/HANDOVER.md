@@ -893,3 +893,13 @@ debug 与 release 若渲染结果不同，通常意味着：
 
 **现在可以确认：验收数字对构建配置不敏感**，
 所以 `scripts/check_reference_metrics.sh` 用 debug 跑出来的结论对发布版同样成立。
+
+
+### R392：release 模式下测试同样全绿
+
+```
+cargo test --workspace --release → 76 passed, 0 failed
+```
+
+与 debug 一致。加上 R386 的"release 与 debug 渲染结果四位小数相同"，
+**构建配置对验收结论没有影响**。
