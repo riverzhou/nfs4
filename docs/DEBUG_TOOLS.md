@@ -76,3 +76,13 @@ grep -ohE 'NFS4_[A-Z0-9_]+' crates/*/src/*.rs | sort -u
 
 **`vsweep.py` 是本会话最有用的脚本**：它直接回答"这个改动是否三视角同向"，
 而"三视角同向"是采纳改动的判据（见 `docs/HUD_ALIGNMENT.md` R422）。
+
+### 一致性检查脚本（`scripts/`）
+
+| 脚本 | 作用 |
+|---|---|
+| `check_reference_metrics.sh` | 三个 JPEG 口径 vs 参考，容差 0.05 |
+| **`check_docs_consistency.sh`** | **核对四份文档是否都写着当前四个数值**（R464）|
+
+后者是因为本会话中这批数字**漂移过 8 次**（摘要/表格各自过期），
+靠人眼 grep 不可靠。它读实跑的四个值，再逐个文档确认。
