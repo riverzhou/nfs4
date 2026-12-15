@@ -419,6 +419,9 @@ fn main() -> Result<()> {
     } else {
         30.0
     });
+    if !cfg.debug.rival_arcs.is_empty() {
+        engine.set_rival_arcs(cfg.debug.rival_arcs.clone());
+    }
     engine.set_menu_text_align(&cfg.render.menu_text_align);
     engine.set_max_detail(cfg.render.max_detail);
     engine.set_fog(cfg.render.fog_mode, cfg.render.fog_density);

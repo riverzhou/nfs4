@@ -372,6 +372,10 @@ pub struct DebugConfig {
     pub player_name: String,
     /// Rival start spacing along the spline (metres, default 30).
     pub rival_spacing: f32,
+    /// Explicit track positions (arc distance) for the rivals, for views whose
+    /// reference places them at known points. Empty keeps the spacing rule.
+    #[serde(default)]
+    pub rival_arcs: Vec<f32>,
     /// Skip the 3-2-1 countdown for static reference screenshots.
     pub skip_countdown: bool,
     /// Rotate the spawned car 180° (reference shots look back along the track).

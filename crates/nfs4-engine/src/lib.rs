@@ -309,6 +309,8 @@ pub struct Engine {
     car_bounds: Option<(glam::Vec3, glam::Vec3)>,
     player_name: String,
     rival_spacing: f32,
+    /// Explicit rival track positions; empty means use `rival_spacing`.
+    rival_arcs: Vec<f32>,
     car_dist: f32,
     /// Uniform scale applied to the player car's model (static reference shots).
     car_scale: f32,
@@ -471,6 +473,7 @@ impl Engine {
             car_bounds: None,
             player_name: "RIVER".into(),
             rival_spacing: 30.0,
+            rival_arcs: Vec::new(),
             car_dist: 0.0,
             car_scale: 1.0,
             car_dy: 0.0,
@@ -6483,7 +6486,11 @@ impl Engine {
                 laps: 0,
                 // The capture's opponents sit behind the player on the minimap, so
                 // they are placed back along the arc rather than ahead of it.
-                s: arc0 - self.rival_spacing * (i as f32 + 1.0),
+                s: self
+                    .rival_arcs
+                    .get(i)
+                    .copied()
+                    .unwrap_or(arc0 - self.rival_spacing * (i as f32 + 1.0)),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
@@ -7089,6 +7096,11 @@ impl Engine {
 
     pub fn set_rival_spacing(&mut self, metres: f32) {
         self.rival_spacing = metres.max(5.0);
+    }
+
+    /// Place the rivals at fixed track positions instead of by spacing.
+    pub fn set_rival_arcs(&mut self, arcs: Vec<f32>) {
+        self.rival_arcs = arcs;
     }
 
     pub fn set_player_name(&mut self, name: &str) {
