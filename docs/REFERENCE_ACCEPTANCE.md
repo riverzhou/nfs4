@@ -1499,7 +1499,7 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.048** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **17.533** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **19.250** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.840** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **19.275** |
 
@@ -1619,7 +1619,7 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 | 口径 | 之前 | **现在** | 改善 |
 |---|---|---|---|
 | `uk_road` | 24.539 | **21.048** | −0.483 |
-| `uk_tunnel` | 18.795 | **17.533** | −0.101 |
+| `uk_tunnel` | 18.795 | **19.250** | −0.101 |
 | `uk_hud` | 21.243 | **19.840** | −0.293 |
 | 抓帧 | 21.623 | **21.072** | −0.544 |
 | **合计** | | | **−1.42** |
