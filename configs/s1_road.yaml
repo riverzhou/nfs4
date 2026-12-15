@@ -88,6 +88,11 @@ render:
   cull_distance: 600.0
   live_mirror: true
 debug:
+  # uk_road's rows run Bogey, Ace, Wild 1, Sleepy, Bully, Scream, Gotcha, River -
+  # not the order the demo race state produces, which put the player first and the
+  # rest reversed (uk_road 21.0478 -> 20.9146).
+  list_rows: ["Bogey:EA0E06", "Ace:D1DBDD", "Wild 1:EDC60D", "Sleepy:428AE5",
+              "Bully:3C3C4A", "Scream:EBC30C", "Gotcha:CFD6DF", "RIVER:D2D9DC"]
   # 52 degrees vertical (62 was the default): the reference is a tighter lens, and the
   # sweep gives 29.06 at 52 against 29.48 at 62.
   # Eye height 1.2 m above the road (coordinate descent: 30.44 against 31.01 at 1.6 m).
