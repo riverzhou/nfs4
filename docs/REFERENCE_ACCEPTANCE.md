@@ -1500,7 +1500,7 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 |---|---|---|---|
 | `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **20.833** |
 | `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | ****18.518**** |
-| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.131** |
+| `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **19.113** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **18.831** |
 
 对照图：`docs/images/acceptance_final.png`（四组 A/B，每组标注差异值）。
@@ -1759,7 +1759,7 @@ build/                      187 MB（仅必要参考数据）
 
 | 口径 | 0.08 | **0.10（采用）** | 0.15 |
 |---|---|---|---|
-| `uk_hud` 整帧 | 19.766 | **19.131** | **19.391** |
+| `uk_hud` 整帧 | 19.766 | **19.113** | **19.391** |
 | `time_panel` 子系统 | 24.18 | **23.95** | 25.60 |
 | 子系统均值 | 24.93 | **24.89** | 25.10 |
 

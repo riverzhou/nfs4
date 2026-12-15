@@ -271,6 +271,9 @@ fn main() -> Result<()> {
     if cfg.render.tickets_panel == Some(true) {
         unsafe { std::env::set_var("NFS4_TICKETS_PANEL", "1") };
     }
+    if cfg.render.mirror_noflip == Some(true) {
+        unsafe { std::env::set_var("NFS4_MIRROR_NOFLIP", "1") };
+    }
     if let Some(f) = cfg.render.mirror_fov {
         unsafe { std::env::set_var("NFS4_MIRROR_FOV", format!("{f}")) };
     }

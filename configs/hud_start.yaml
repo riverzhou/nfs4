@@ -6,6 +6,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # The reference's mirror measures better without the horizontal flip (region
+  # 42.69 -> 42.24, frame 19.1307 -> 19.1133).
+  mirror_noflip: true
   # The topmost sky band ends this far down; at 0.15 its boundary sits where the
   # reference has none, taking uk_hud from 19.766 to 19.391.
   sky_top_end: 0.10

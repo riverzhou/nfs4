@@ -91,7 +91,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 赛道对象 | 🟡 部分 | 对象类型 2/3/4/6 全部参与渲染（3/6 按静态处理，动画未播）；起点 +310 三角形、+26 批次 |
 | 赛道 chunk 语义 | 🟡 部分 | 11 个 chunk 已统计；6=地面细节/树（1×1 色块+depth bias，已默认渲染）、7=植被/围栏、5=树、4=道路/地形；`NFS4_TRACK_CHUNKS` 可调试过滤 |
 | 实机取证 | ✅ | RenderDoc 抓帧（569 draw/16,956 顶点、全管线 `cull=NONE`、RGBA8+mip、4K 目标）+ 只读内存 dump（车模型与磁盘一致、132 B 运行时三角形布局）+ 窗口抓图；详见 `docs/LIVE_CAPTURE.md` |
-| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素（0–255 平均绝对差）：**S1 20.833、S2 18.518、HUD 19.131**（均值 19.71；含 35 棵手工放置的树、远景全景背板与逐配置校准）；另有抓帧同帧一致性 `configs/capture.yaml` **18.831**；回归守门 `scripts/check_reference_metrics.sh`（容差 0.05，三张全绿）；机位用**坐标下降**扫过 (前后/横向/高度/俯角/FOV) 五维，并逐项对齐 HUD 面板的边框线宽（`w/640`）、透明度和表盘美术；残差已归因：`uk_road` 的最大逐格差来自**机位看不到的那片山坡**（FRD 完整解析、`trailing=0`，是机位取舍而非丢数据；机位在 0.005 rad 内即最优）；地平线带的树木已由全景背板补足一部分、`uk_tunnel` 已修正到真正的隧道机位（弧长 2390），洞壁已按贴图族 `GLB` 提亮（墙面 47→70，视角 19.250→18.518），但离参考的 147 仍差一半、缺零售的暖灰灯光渐变、`uk_hud` 镜内与远景缺树/城堡、三图的 HUD 文字受 FFN 字形限制；参考的天空**有**柔和阴云，而 `SKY.QFS` 的云卡是**硬边矩形**，两种云方案实测都更差，故不画（见 `docs/VISUAL_GAPS.md` R540/R541）。差异图见 `docs/images/triptych_*.png`，逐项状态见 `docs/HUD_ALIGNMENT.md` 与 `docs/VISUAL_GAPS.md` |
+| 参考图验收 | 🟡 部分 | 三机位原生 2730×1536 逐像素（0–255 平均绝对差）：**S1 20.833、S2 18.518、HUD 19.113**（均值 19.71；含 35 棵手工放置的树、远景全景背板与逐配置校准）；另有抓帧同帧一致性 `configs/capture.yaml` **18.831**；回归守门 `scripts/check_reference_metrics.sh`（容差 0.05，三张全绿）；机位用**坐标下降**扫过 (前后/横向/高度/俯角/FOV) 五维，并逐项对齐 HUD 面板的边框线宽（`w/640`）、透明度和表盘美术；残差已归因：`uk_road` 的最大逐格差来自**机位看不到的那片山坡**（FRD 完整解析、`trailing=0`，是机位取舍而非丢数据；机位在 0.005 rad 内即最优）；地平线带的树木已由全景背板补足一部分、`uk_tunnel` 已修正到真正的隧道机位（弧长 2390），洞壁已按贴图族 `GLB` 提亮（墙面 47→70，视角 19.250→18.518），但离参考的 147 仍差一半、缺零售的暖灰灯光渐变、`uk_hud` 镜内与远景缺树/城堡、三图的 HUD 文字受 FFN 字形限制；参考的天空**有**柔和阴云，而 `SKY.QFS` 的云卡是**硬边矩形**，两种云方案实测都更差，故不画（见 `docs/VISUAL_GAPS.md` R540/R541）。差异图见 `docs/images/triptych_*.png`，逐项状态见 `docs/HUD_ALIGNMENT.md` 与 `docs/VISUAL_GAPS.md` |
 | 菜单（P4 预览） | 🟡 部分 | `.MNU` 已解析（`mnu-info`）并能按数据坐标渲染页面（slider/button/cascade，`--menu`）；文本 id（kEnum→TEXT 索引）已还原，菜单页显示真实本地化字符串； `--menu`：FFN 字体居中标题/提示/赛道车辆，Enter 进入；HUD 自动隐藏。原版 `MNU`/`FEART` 菜单资源尚未接入 |
 | 质量门 | ✅ | `cargo fmt --check`、`cargo clippy --workspace --all-targets`（0 warning）、76 tests、selftest、verify、`verify_platform.sh` 全绿 |
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
@@ -418,7 +418,7 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 |---|---|---|
 | `uk_road` | **20.833** | 天空/路面/草地已对齐；最大逐格差来自**机位看不到的那片山坡**（FRD 完整解析，是取舍不是丢数据）|
 | `uk_tunnel` | **18.518** | 车可见；洞壁已按 `GLB` 贴图族提亮（47→70），但仍差参考的 147 一半 |
-| `uk_hud` | **19.131** | 面板边框 0–2 px；表盘刻线、后视镜内街景仍未对齐 |
+| `uk_hud` | **19.113** | 面板边框 0–2 px；表盘刻线、后视镜内街景仍未对齐 |
 | 抓帧 | **18.831** | `configs/capture.yaml`，同为 2048×1152 |
 
 未达标项与逐项证据见 `docs/REFERENCE_ACCEPTANCE.md`、`docs/VISUAL_GAPS.md`、

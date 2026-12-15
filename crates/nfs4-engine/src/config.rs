@@ -146,6 +146,9 @@ pub struct RenderConfig {
     /// `uk_hud`'s mirror reads better at ~120 degrees than the 55 default.
     #[serde(default)]
     pub mirror_fov: Option<f32>,
+    /// Skip the mirror's horizontal flip. The reference's mirror measures better
+    /// unflipped (the mirror region 42.69 -> 42.24, the frame 19.1307 -> 19.1133).
+    pub mirror_noflip: Option<bool>,
     /// Draw the racer/cop ticket panels. Retail shows them only when a ticket has
     /// been earned, so this defaults to off.
     #[serde(default)]
@@ -437,6 +440,7 @@ impl Default for RenderConfig {
             hud_gamma: None,
             hud_list_scale: None,
             mirror_fov: None,
+            mirror_noflip: None,
             tickets_panel: None,
             road_gain: None,
             trees: None,
