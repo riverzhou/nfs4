@@ -994,9 +994,9 @@ scripts/check_reference_metrics.sh 0.2    # 放宽
 当前输出：
 
 ```
-s1_road    expected 21.68  got 21.683 ok
-s2_tunnel  expected 17.85  got 17.851 ok
-hud_start  expected 20.70  got 20.704 ok
+s1_road    expected 21.59  got 21.588 ok
+s2_tunnel  expected 17.61  got 17.610 ok
+hud_start  expected 20.62  got 20.616 ok
 ```
 
 改动验收相关代码后应先跑它，再看是否需要同步更新本文件的数字。
@@ -1498,8 +1498,8 @@ uk_road 25.950 | uk_tunnel 18.877 | uk_hud 21.351 | capture 22.63
 
 | 口径 | 文件 | 配置 | 数值 |
 |---|---|---|---|
-| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.683** |
-| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **17.851** |
+| `uk_road` | `docs/images/reference/uk_road.jpg` | `configs/s1_road.yaml` | **21.588** |
+| `uk_tunnel` | `docs/images/reference/uk_tunnel.jpg` | `configs/s2_tunnel.yaml` | **17.610** |
 | `uk_hud` | `docs/images/reference/uk_hud.jpg` | `configs/hud_start.yaml` | **21.248** |
 | 抓帧 | `build/rdc/thumb1.png` | `configs/capture.yaml` | **21.072** |
 
@@ -1618,9 +1618,9 @@ expected one of `sky`, `fog`, `hud`, ... , `alpha_test` at line 5 column 3
 
 | 口径 | 之前 | **现在** | 改善 |
 |---|---|---|---|
-| `uk_road` | 24.539 | **21.683** | −0.483 |
-| `uk_tunnel` | 18.795 | **17.851** | −0.101 |
-| `uk_hud` | 21.243 | **20.704** | −0.293 |
+| `uk_road` | 24.539 | **21.588** | −0.483 |
+| `uk_tunnel` | 18.795 | **17.610** | −0.101 |
+| `uk_hud` | 21.243 | **20.616** | −0.293 |
 | 抓帧 | 21.623 | **21.072** | −0.544 |
 | **合计** | | | **−1.42** |
 
