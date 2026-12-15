@@ -11,6 +11,9 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Its topmost band boundary sits just under the letterbox here; 0.05 keeps it
+  # as short as the reference needs (19.0375 -> 19.0223).
+  sky_top_end: 0.05
   # This view reads better with slightly less ambient (0.75 default).
   ambient: 0.70
   # Measured: this view's car needs 1.10x the modelled size.
