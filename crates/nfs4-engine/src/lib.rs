@@ -2063,6 +2063,9 @@ impl Engine {
             // Laying hrzSunColor on the sky as a gradient weighted towards the sun's
             // azimuth was tried too and costs 0.04 to 0.08 at usable strengths, so
             // the sun colour stays unused until the dome geometry itself is modelled.
+            // A dark cap over the sky's top rows was tried and measures nothing: the
+            // reference's top rows are dark but whatever covers that strip already
+            // reproduces them, and at visible sizes the cap only adds error.
             let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
             for (x0, y0, w, h, col, a) in [
                 (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
