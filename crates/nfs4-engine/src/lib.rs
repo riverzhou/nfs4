@@ -2078,6 +2078,9 @@ impl Engine {
                     }
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                    // A second band above the first was tried for the treeline the data
+                    // has no geometry for; at any height it costs six points, because
+                    // the panoramas are brighter and busier than the sky they replace.
                     self.thrash.set_texture(None);
                 }
             }
