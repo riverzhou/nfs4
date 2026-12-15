@@ -21,6 +21,8 @@ use ash::vk;
 
 use crate::thrash::Rvx;
 
+static DRAWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 const MAX_FRAMES_IN_FLIGHT: usize = 2;
 const VERTEX_BUFFER_SIZE: u64 = 64 * 1024 * 1024;
 const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
@@ -1326,6 +1328,11 @@ impl Renderer {
         if index_count == 0 {
             return Ok(());
         }
+        // The reference capture carries 576 draws in its frame; counting ours makes
+        // the two comparable without a frame debugger.
+        if std::env::var("NFS4_DRAW_COUNT").is_ok() {
+            DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         unsafe {
             let cb = self.command_buffers[self.frame];
             log::trace!("draw_range: pipeline");
@@ -1530,6 +1537,10 @@ impl Renderer {
     }
 
     pub fn end_frame(&mut self) -> Result<()> {
+        if std::env::var("NFS4_DRAW_COUNT").is_ok() {
+            let n = DRAWS.swap(0, std::sync::atomic::Ordering::Relaxed);
+            log::info!("draws this frame: {n}");
+        }
         unsafe {
             let cb = self.command_buffers[self.frame];
             self.device.cmd_end_render_pass(cb);
