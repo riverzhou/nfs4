@@ -11,6 +11,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Measured: this view's car needs 1.10x the modelled size.
+  car_scale: 1.10
   # Two trees beside the road in the dump's view. The earlier search over this
   # view found nothing because its candidates sat too far out and too tall;
   # with shorter trees nearer the road it gains 21.0715 -> 20.9083.

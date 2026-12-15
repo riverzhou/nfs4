@@ -6,6 +6,8 @@ game: "E:/NFS4"
 track: HILLS
 car: LDIA
 render:
+  # Measured: this view's car needs 1.06x the modelled size.
+  car_scale: 1.06
   # Two placed trees behind and beside the car: the reference's mirror and
   # hillside carry them and ours did not (uk_hud 20.7840 -> 20.7333).
   trees_at: "TRF1:-105.3,-482.7,10,1.1,0;TRF1:-103.9,-473.2,12;-66.53,-516.21,16,1.3,0"

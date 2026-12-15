@@ -109,6 +109,10 @@ pub struct RenderConfig {
     /// capture views ignore it entirely.
     #[serde(default)]
     pub sky_span: Option<f32>,
+    /// Uniform scale on the player's car. The hud view measures best at 1.06 and
+    /// the dump capture at 1.10 where the tunnel prefers the real size.
+    #[serde(default)]
+    pub car_scale: Option<f32>,
     /// Pre-compensate the sky colours for the output gamma so the displayed sky
     /// equals the authored TR.INI colour.
     #[serde(default)]
@@ -408,6 +412,7 @@ impl Default for RenderConfig {
             env_variant: None,
             sky_mode: None,
             sky_span: None,
+            car_scale: None,
             sky_precompensate: None,
             texture_contrast: None,
             hud_gamma: None,
