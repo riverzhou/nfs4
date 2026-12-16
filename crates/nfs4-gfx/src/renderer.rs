@@ -197,9 +197,6 @@ pub struct Renderer {
     uniform_stride: u64,
     default_sampler: vk::Sampler,
     point_sampler: vk::Sampler,
-    wrap_sampler: vk::Sampler,
-    use_wrap: bool,
-    wrap_descriptors: std::collections::HashMap<u32, vk::DescriptorSet>,
     /// Lazily created descriptor sets that bind `point_sampler`.
     point_descriptors: std::collections::HashMap<u32, vk::DescriptorSet>,
     use_point: bool,
@@ -219,12 +216,6 @@ pub struct Renderer {
     scissor: Option<vk::Rect2D>,
     logical: vk::Rect2D,
     viewport_dirty: bool,
-    /// Retail `RaceWidescreenMode=2`: HUD/2D draws are fitted into a 4:3 area so
-    /// the wide screen expands the world instead of stretching the UI
-    /// (sub_100299E0 + sub_10029A90 + sub_10029DA0).
-    hud_fit: bool,
-    hor_plus: bool,
-    ui_viewport: bool,
     /// Whether `begin_frame` clears the colour/depth attachments.
     clear_enabled: bool,
     /// Snapshot of a frame the game wants kept on screen (the load-slide card).
@@ -707,25 +698,6 @@ impl Renderer {
         // Nearest-neighbour sampler for HUD art: the retail HUD sprites are tiny
         // (e.g. 61x38) and are upscaled with point sampling, giving the blocky
         // look the reference screenshots show.
-        // Tiled textures (state 13 == 1, e.g. the minimap grid) need REPEAT
-        // addressing; retail keeps two sampler variants selected by that state
-        // (sub_100337D0 indexes 8*(state != 1) into the sampler table).
-        let wrap_sampler = device.create_sampler(
-            &vk::SamplerCreateInfo::default()
-                .mag_filter(vk::Filter::LINEAR)
-                .min_filter(vk::Filter::LINEAR)
-                .mipmap_mode(vk::SamplerMipmapMode::LINEAR)
-                .address_mode_u(vk::SamplerAddressMode::REPEAT)
-                .address_mode_v(vk::SamplerAddressMode::REPEAT)
-                .address_mode_w(vk::SamplerAddressMode::REPEAT)
-                .anisotropy_enable(anisotropy)
-                .max_anisotropy(if anisotropy {
-                    limits.max_sampler_anisotropy
-                } else {
-                    1.0
-                }),
-            None,
-        )?;
         let point_sampler = device.create_sampler(
             &vk::SamplerCreateInfo::default()
                 .mag_filter(vk::Filter::NEAREST)
@@ -804,9 +776,6 @@ impl Renderer {
             uniform_stride,
             default_sampler,
             point_sampler,
-            wrap_sampler,
-            use_wrap: false,
-            wrap_descriptors: std::collections::HashMap::new(),
             point_descriptors: std::collections::HashMap::new(),
             use_point: false,
             textures: Vec::new(),
@@ -824,9 +793,6 @@ impl Renderer {
             last_frame_size: (0, 0),
             scissor: None,
             viewport_dirty: true,
-            hud_fit: false,
-            hor_plus: false,
-            ui_viewport: false,
             clear_enabled: true,
             freeze_tex: None,
             freeze_request: false,
@@ -1444,47 +1410,12 @@ impl Renderer {
     pub fn set_fog(&mut self, mode: u32, density: f32, near: f32, far: f32, color: [f32; 3]) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
-        // Retail takes near/far verbatim: a degenerate range (far <= near)
-        // simply disables linear fog instead of clamping to a narrow band.
         self.fog_near = near;
-        self.fog_far = far;
+        self.fog_far = far.max(near + 1.0);
         self.fog_color = color;
     }
 
     /// Select the state-derived pipeline (vulkana d/z/c/b key).
-    /// Opt-in Hor+ world squeeze (experimental; see draw_range).
-    pub fn set_hor_plus(&mut self, enabled: bool) {
-        self.hor_plus = enabled;
-    }
-
-    /// Enable retail's HUD 4:3 fitting (race widescreen).
-    pub fn set_hud_fit(&mut self, enabled: bool) {
-        self.hud_fit = enabled;
-        self.viewport_dirty = true;
-    }
-
-    /// The 4:3 area the HUD is fitted into, inside the logical rect.
-    fn hud_rect(&self) -> vk::Rect2D {
-        let l = self.logical;
-        let (lw, lh) = (l.extent.width.max(1), l.extent.height.max(1));
-        // Retail: fit only when the surface is wider than 4:3.
-        if (lw as u64) * 3 <= (lh as u64) * 4 {
-            return l;
-        }
-        let w = (lh as f32 * 4.0 / 3.0).round() as u32;
-        let w = w.min(lw);
-        vk::Rect2D {
-            offset: vk::Offset2D {
-                x: l.offset.x + ((lw - w) / 2) as i32,
-                y: l.offset.y,
-            },
-            extent: vk::Extent2D {
-                width: w,
-                height: lh,
-            },
-        }
-    }
-
     pub fn set_view_key(&mut self, key: crate::thrash::ViewStateKey) {
         self.view_key = key;
     }
@@ -1809,25 +1740,9 @@ impl Renderer {
             data[68..72].copy_from_slice(&self.fog_density.to_le_bytes());
             data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
             data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
-            // Hor+ factor for the world layer (see the vertex shader).
-            let lw = self.logical.extent.width.max(1) as f64;
-            let lh = self.logical.extent.height.max(1) as f64;
-            let wide = lw * 3.0 > lh * 4.0;
-            let hor_plus = if wide && !ui {
-                (lh * 4.0 / (lw * 3.0)) as f32
-            } else {
-                1.0
-            };
-            let mut flags = self.flags;
-            if wide && !ui {
-                flags |= 64;
-            } else {
-                flags &= !64;
-            }
-            data[80..84].copy_from_slice(&flags.to_le_bytes());
-            data[84..88].copy_from_slice(&hor_plus.to_le_bytes());
-            data[88..92].copy_from_slice(&self.fog_depth_near.to_le_bytes());
-            data[92..96].copy_from_slice(&self.fog_depth_far.to_le_bytes());
+            data[80..84].copy_from_slice(&self.flags.to_le_bytes());
+            data[84..88].copy_from_slice(&self.fog_depth_near.to_le_bytes());
+            data[88..92].copy_from_slice(&self.fog_depth_far.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),
@@ -1837,8 +1752,6 @@ impl Renderer {
             log::trace!("draw_range: descriptor offset {dynamic_offset}");
             let descriptor = if self.use_point {
                 self.point_descriptor(texture)?
-            } else if self.use_wrap {
-                self.wrap_descriptor(texture)?
             } else {
                 tex.descriptor
             };
@@ -1850,26 +1763,19 @@ impl Renderer {
                 &[descriptor],
                 &[dynamic_offset],
             );
-            let want_ui = ui && self.hud_fit;
-            if self.viewport_dirty || want_ui != self.ui_viewport {
-                let rect = if want_ui {
-                    self.hud_rect()
-                } else {
-                    self.logical
-                };
+            if self.viewport_dirty {
                 let vp = vk::Viewport {
-                    x: rect.offset.x as f32,
-                    y: rect.offset.y as f32,
-                    width: rect.extent.width as f32,
-                    height: rect.extent.height as f32,
+                    x: self.logical.offset.x as f32,
+                    y: self.logical.offset.y as f32,
+                    width: self.logical.extent.width as f32,
+                    height: self.logical.extent.height as f32,
                     min_depth: 0.0,
                     max_depth: 1.0,
                 };
                 self.device.cmd_set_viewport(cb, 0, &[vp]);
-                self.device.cmd_set_scissor(cb, 0, &[rect]);
                 self.viewport_dirty = false;
-                self.ui_viewport = want_ui;
-            } else if let Some(rect) = self.scissor {
+            }
+            if let Some(rect) = self.scissor {
                 self.device.cmd_set_scissor(cb, 0, &[rect]);
             } else {
                 self.device.cmd_set_scissor(cb, 0, &[self.logical]);
@@ -1945,11 +1851,6 @@ impl Renderer {
     }
 
     /// Select nearest-neighbour sampling for subsequent draws (HUD art).
-    /// Select the REPEAT sampler (retail THRASH state 13 == 1).
-    pub fn set_wrap_mode(&mut self, on: bool) {
-        self.use_wrap = on;
-    }
-
     pub fn set_point_filter(&mut self, on: bool) {
         self.use_point = on;
     }
@@ -1992,46 +1893,6 @@ impl Renderer {
         ];
         unsafe { self.device.update_descriptor_sets(&writes, &[]) };
         self.point_descriptors.insert(id.0, descriptor);
-        Ok(descriptor)
-    }
-
-    fn wrap_descriptor(&mut self, id: TextureId) -> Result<vk::DescriptorSet> {
-        if let Some(d) = self.wrap_descriptors.get(&id.0) {
-            return Ok(*d);
-        }
-        let tex = &self.textures[id.0 as usize];
-        let set_layouts = [self.descriptor_layout];
-        let set_info = vk::DescriptorSetAllocateInfo::default()
-            .descriptor_pool(self.descriptor_pool)
-            .set_layouts(&set_layouts);
-        let descriptor = unsafe { self.device.allocate_descriptor_sets(&set_info) }?[0];
-        let image_info = [vk::DescriptorImageInfo::default()
-            .image_view(tex.view)
-            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
-        let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.wrap_sampler)];
-        let buffer_info = [vk::DescriptorBufferInfo::default()
-            .buffer(self.uniform_buffer.buffer)
-            .offset(0)
-            .range(UNIFORM_DATA_SIZE)];
-        let writes = [
-            vk::WriteDescriptorSet::default()
-                .dst_set(descriptor)
-                .dst_binding(0)
-                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
-                .image_info(&image_info),
-            vk::WriteDescriptorSet::default()
-                .dst_set(descriptor)
-                .dst_binding(1)
-                .descriptor_type(vk::DescriptorType::SAMPLER)
-                .image_info(&sampler_info),
-            vk::WriteDescriptorSet::default()
-                .dst_set(descriptor)
-                .dst_binding(2)
-                .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
-                .buffer_info(&buffer_info),
-        ];
-        unsafe { self.device.update_descriptor_sets(&writes, &[]) };
-        self.wrap_descriptors.insert(id.0, descriptor);
         Ok(descriptor)
     }
 

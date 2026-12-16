@@ -130,44 +130,6 @@ fn fit_rect(sw: u32, sh: u32, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32) 
 /// canvas) to the whole screen instead of keeping the 4:3 pillarbox.
 static FRONTEND_STRETCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Retail `[Display] Widescreen`: when on, the HUD/2D layer is fitted into a 4:3
-/// area so the widescreen view expands the world instead of stretching the UI.
-static HUD_FIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-
-/// Mirror the game's stage markers into the graphics layer.
-pub fn sync_stage_hint() {
-    let stage = if !crate::patches::stage_markers_active() {
-        None
-    } else {
-        Some(crate::patches::stage_is_ui())
-    };
-    nfs4_gfx::set_ui_stage_hint(stage);
-}
-
-/// Retail HUD reflow: patch the game's 1/640 layout constant on wide targets.
-static HUD_REFLOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn set_hud_reflow_enabled(enabled: bool) {
-    HUD_REFLOW.store(enabled, std::sync::atomic::Ordering::Relaxed);
-}
-
-pub fn update_hud_reflow(width: u32, height: u32) {
-    if !HUD_REFLOW.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let (w, h) = (width.max(1) as f64, height.max(1) as f64);
-    let ratio = if w * 3.0 > h * 4.0 {
-        (h * 4.0) / (w * 3.0)
-    } else {
-        1.0
-    };
-    crate::patches::set_hud_reflow(ratio as f32);
-}
-
-pub fn set_hud_fit(enabled: bool) {
-    HUD_FIT.store(enabled, std::sync::atomic::Ordering::Relaxed);
-}
-
 pub fn set_frontend_stretch(enabled: bool) {
     FRONTEND_STRETCH.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }
@@ -227,8 +189,6 @@ fn ensure() -> bool {
                 movie_size: (0, 0),
             };
             gpu.driver.set_logical_rect(x, y, w, h);
-            gpu.driver
-                .set_hud_fit(HUD_FIT.load(std::sync::atomic::Ordering::Relaxed));
             gpu.driver.set_clear_color(0);
             crate::win32::enable_alt_tab(hwnd);
             // Retail front end is a pure pass-through for input; see
@@ -265,7 +225,6 @@ impl Gpu {
     }
 
     fn ensure_frame(&mut self) {
-        crate::patches::reset_stage();
         if self.frame_active {
             return;
         }
@@ -350,21 +309,6 @@ impl Gpu {
     }
 
     fn draw_mesh(&mut self, verts: &[Rvx], indices: &[u32]) {
-        if std::env::var_os("THRASH_DRAW_TRACE2").is_some() {
-            use std::sync::atomic::{AtomicU32, Ordering};
-            static F: AtomicU32 = AtomicU32::new(0);
-            let f = F.fetch_add(1, Ordering::Relaxed);
-            if (2000..2200).contains(&f) {
-                let (x0, y0) = verts.first().map(|v| (v.x, v.y)).unwrap_or((0.0, 0.0));
-                crate::log_line(format!(
-                    "draw2 #{f}: tris={} tex={} first=({:.1},{:.1})",
-                    indices.len() / 3,
-                    self.current_handle,
-                    x0,
-                    y0
-                ));
-            }
-        }
         if verts.is_empty() || indices.is_empty() {
             return;
         }
@@ -380,7 +324,6 @@ impl Gpu {
             self.paint_load_card();
         }
         self.frame_draws += 1;
-        sync_stage_hint();
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
         FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -462,46 +405,6 @@ impl Gpu {
                     info.height,
                     rgba.len()
                 ));
-            }
-        }
-        // Dump uploaded textures as PPM so a specific image (e.g. the minimap
-        // background) can be inspected offline: THRASH_TEX_DUMP=1.
-        if std::env::var_os("THRASH_TEX_DUMP").is_some() && info.width >= 64 && info.height >= 64 {
-            use std::sync::atomic::{AtomicU32, Ordering};
-            static D: AtomicU32 = AtomicU32::new(0);
-            static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<u32>>> =
-                std::sync::OnceLock::new();
-            let seen = SEEN.get_or_init(|| std::sync::Mutex::new(Default::default()));
-            let first = {
-                let mut guard = match seen.lock() {
-                    Ok(g) => g,
-                    Err(p) => p.into_inner(),
-                };
-                guard.insert(handle)
-            };
-            let n = D.fetch_add(1, Ordering::Relaxed);
-            if first && n < 400 {
-                let _ = std::fs::create_dir_all("build/recon/texdump");
-                let path = format!(
-                    "build/recon/texdump/{handle}_{w}x{h}_fmt{fmt}.ppm",
-                    w = info.width,
-                    h = info.height,
-                    fmt = info.format
-                );
-                let mut out = format!(
-                    "P6
-{} {}
-255
-",
-                    info.width, info.height
-                )
-                .into_bytes();
-                for px in rgba.as_chunks::<4>().0 {
-                    out.extend_from_slice(&px[..3]);
-                }
-                if std::fs::write(&path, out).is_ok() {
-                    crate::log_line(format!("texdump #{n}: {path}"));
-                }
             }
         }
         if let Err(e) = self

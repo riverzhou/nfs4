@@ -723,20 +723,6 @@ pub unsafe fn about() -> *const Descriptor {
             .unwrap_or(0);
         let limit = if mailbox { 0 } else { fps_limit };
         nfs4_gfx::set_frame_limit_fps(limit);
-        // Retail `[Display] Widescreen` is the master switch for the race
-        // viewport / HUD fitting.
-        // Retail fits the HUD into a 4:3 area via vkCmdSetViewport
-        // (sub_100299E0 -> sub_100298D0 -> sub_10029DA0).  Applying it needs a
-        // reliable world/UI split: our `ui` heuristic (depth test off) also
-        // catches world layers, so the fitted viewport squeezes them too.
-        // Gate it behind its own key until the split is verified.
-        let hud_fit = retail_ini_bool("Display", "HudFit", false);
-        // Two independent mechanisms: the game-constant reflow (retail
-        // sub_10004B30) and the driver-side 4:3 viewport.  Only the former is
-        // verified so far; the viewport needs its own switch.
-        gpu::set_hud_fit(false);
-        gpu::set_hud_reflow_enabled(hud_fit);
-        log_line(format!("display: HudFit(reflow)={hud_fit}"));
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
         gpu::set_frontend_stretch(frontend_stretch);
         log_line(format!("display: FrontEndStretch={frontend_stretch}"));
@@ -805,14 +791,6 @@ pub unsafe fn about() -> *const Descriptor {
             patches::set_input_queue_gate(gate);
             log_line(format!("display: SmoothInputQueueGate={gate}"));
             if smooth {
-                let stage = if std::env::var_os("THRASH_NO_STAGE_MARKERS").is_some() {
-                    0
-                } else {
-                    patches::install_stage_hooks()
-                };
-                log_line(format!(
-                    "retail-patch: race stage markers applied={stage}/2"
-                ));
                 let ok = patches::install_smooth_clock();
                 log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }
@@ -842,18 +820,6 @@ pub unsafe fn about() -> *const Descriptor {
 
 pub unsafe fn init() -> u32 {
     log_line("init");
-    // Retail `THRASH_init` sets the game's FogSupport flag (0x8287D4) to 1 right
-    // after the display configuration.  With the flag at its ini default (0) the
-    // game disables its GRAPH_FOG / GRAPH_FOG_CASCADE nodes and never emits the
-    // FOG_* render states, so the track has no distance haze at all.
-    #[cfg(all(windows, target_arch = "x86"))]
-    {
-        let addr = patches::game_address(0x8287D4);
-        if !addr.is_null() && std::env::var_os("THRASH_NO_FOGSUPPORT").is_none() {
-            std::ptr::write_volatile(addr as *mut u32, 1);
-            log_line("init: FogSupport = 1 (retail THRASH_init parity)");
-        }
-    }
     #[cfg(all(windows, target_arch = "x86"))]
     if std::env::var_os("THRASH_NO_MAD").is_none() {
         mad::install();
@@ -875,24 +841,6 @@ pub unsafe fn is() -> u32 {
 }
 
 pub unsafe fn setstate(key: u32, value: u32) -> u32 {
-    // Fog tracing: log the raw values the game pushes for the fog states so the
-    // shader inputs can be compared with retail's fragment shader expectations.
-    if std::env::var_os("THRASH_FOG_TRACE").is_some()
-        && matches!(
-            key,
-            0x0E | 0x0F | 0x14 | 0x15 | 0x16 | 0x17 | 0x4B | 0x4C | 0x69
-        )
-    {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        if n < 24 || n % 400 == 0 {
-            log_line(format!(
-                "fog-state[{key:#04x}] #{n}: raw={value:#010x} as_f32={} as_u32={value}",
-                f32::from_bits(value)
-            ));
-        }
-    }
     // Diagnostic: THRASH state 0x13 is FOG_CONFIG, a pointer to the game's fog
     // configuration block.  Retail reads its fields; log them so the layout can
     // be reconstructed.
@@ -1046,16 +994,6 @@ pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
 }
 
 pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state: u32) -> u32 {
-    if std::env::var_os("THRASH_TEX_TRACE").is_some() {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        if n < 64 || n % 200 == 0 {
-            log_line(format!(
-                "talloc #{n}: {width}x{height} format={format:#x} palette={_palette:#x} state={_state:#x}"
-            ));
-        }
-    }
     #[cfg(windows)]
     if let Some(h) = gpu::talloc(width, height, format) {
         return h;
@@ -1203,11 +1141,6 @@ pub unsafe fn settexture(handle: u32) -> u32 {
 
 pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     load_phase(2, "clearwindow");
-    // Retail HUD reflow: keep 4:3 HUD geometry on wide targets.
-    {
-        let (mw, mh) = gpu::mode_size();
-        gpu::update_hud_reflow(mw, mh);
-    }
     // Retail sub_1001E230 detects the load-slide call sites by return address
     // (0x4E7A13 / 0x4E7A2F / 0x4E7A4B) and returns without clearing the window,
     // so the frozen 3D cutscene stays visible behind the progress bar.

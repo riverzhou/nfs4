@@ -339,16 +339,6 @@ impl ThrashDriver {
         self.renderer.set_logical_rect(x, y, width, height);
     }
 
-    /// Retail race widescreen: HUD/2D draws are fitted into a 4:3 area.
-    pub fn set_hud_fit(&mut self, enabled: bool) {
-        self.renderer.set_hud_fit(enabled);
-    }
-
-    /// Experimental Hor+ world squeeze.
-    pub fn set_hor_plus(&mut self, enabled: bool) {
-        self.renderer.set_hor_plus(enabled);
-    }
-
     /// Screen-space clip rectangle (`THRASH_clip`).
     pub fn set_clip(&mut self, rect: Option<(i32, i32, i32, i32)>) {
         self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {
@@ -496,20 +486,13 @@ impl ThrashDriver {
                 };
             }
             state::CULL => self.state.cull = value.min(2) as u8,
-            state::TEXTURE_ADDRESS => {
-                // Retail sub_100337D0 keeps two sampler variants and selects by
-                // this state: 1 = tiling (REPEAT), anything else = clamp.
-                // Sampler selection stays at the previous, verified behaviour
-                // (clamp) until retail's two sampler variants are identified from
-                // its sampler-creation code instead of guessed from state values.
-                let _ = value;
-                self.renderer.set_wrap_mode(false);
-            }
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
-                // Keep retail's raw encoding: 2 linear, 4 exp, 8 exp2.
                 self.fog_mode = match value {
-                    2 | 4 | 8 => value,
+                    2 => 1,
+                    4 => 2,
+                    8 => 3,
+                    1 => 1,
                     _ => 0,
                 };
                 self.state.fog = self.fog_mode != 0;
@@ -517,8 +500,6 @@ impl ThrashDriver {
             }
             14 => {
                 // SELECT_FOG_DENSITY: small integers are divisors, otherwise float bits.
-                // Retail sub_10020490 case 0x0E: a small integer is a divisor
-                // (density = 1/value), anything else is float bits.
                 self.fog_density = if (1..=0xFFFF).contains(&value) {
                     1.0 / value as f32
                 } else {
@@ -583,32 +564,7 @@ impl ThrashDriver {
         self.renderer.set_alpha_test(func, self.alpha_ref);
     }
 
-    /// Diagnostic: log the fog parameters actually pushed to the shader.
-    fn log_fog(&self, why: &str) {
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static N: AtomicU32 = AtomicU32::new(0);
-        if std::env::var_os("THRASH_FOG_TRACE").is_none() {
-            return;
-        }
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        if n < 12 || n % 600 == 0 {
-            log::info!(
-                "fog[{why}] #{n}: mode={} density={:.6} near={:.3} far={:.3} color=({:.3},{:.3},{:.3}) depthNear={:.3} depthFar={:.3}",
-                self.fog_mode,
-                self.fog_density,
-                self.fog_near,
-                self.fog_far,
-                self.fog_color[0],
-                self.fog_color[1],
-                self.fog_color[2],
-                self.fog_depth_near,
-                self.fog_depth_far,
-            );
-        }
-    }
-
     fn apply_fog(&mut self) {
-        self.log_fog("apply");
         self.renderer.set_fog(
             self.fog_mode,
             self.fog_density,
@@ -728,16 +684,13 @@ impl ThrashDriver {
         let Some(first_index) = self.renderer.push_indices(indices) else {
             return Ok(());
         };
-        // Stage markers do not map 1:1 to world/UI order inside a frame, so the
-        // depth-test heuristic stays authoritative for pipeline selection.
-        let ui = !self.state.depth_test;
         self.renderer.draw_range(
             first_vertex,
             first_index,
             indices.len() as u32,
             tex,
             tint,
-            ui,
+            !self.state.depth_test,
         )
     }
 
