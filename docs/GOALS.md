@@ -190,3 +190,15 @@
 - 直接写 `dword_661A0C`/`dword_661A08` 不够；需要找到 nextmenu 的 MNU 加载路径
   （`sub_4ACA70` 返回码 → 引擎加载 nextmenu）。
 - 比赛仍未进入。
+
+## Round 14：MNU 加载器与 autorace
+
+- 找到 MNU 加载器 `sub_48F190`：读取 `%s.mnu`，把按钮填进
+  `dword_68DB34` 全局表，并处理 `nextmenu`。
+- autorace 增加测试路径：`sub_48F190("main", reload=1, buffer, 1)` →
+  设置 `dword_661A08/661A04=1` → `sub_443FE0(&dword_7C4B40)` →
+  再找 `racenow`。
+- 实测 autorace 第一次轮询读到 `dword_661A0C = 0`，之后没有加载日志；
+  说明当前菜单指针不是这个全局，或菜单还没写入它。autorace 仍只在
+  `NFS4_AUTORACE=1` 时启用，默认无影响。
+- 比赛仍未进入。
