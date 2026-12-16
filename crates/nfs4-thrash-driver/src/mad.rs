@@ -83,15 +83,24 @@ unsafe fn trampoline() -> Option<usize> {
         return Some(*a);
     }
     // Retail replaces the game's movie present (call 0x544FC0 at 0x4E8A9D)
-    // with its own CPU-surface presenter (sub_1001F340 -> sub_10029270):
-    // the game has already converted the frame into the locked primary
-    // surface, so the driver only has to present that surface.
+    // with its own presenter.  The frame source pointer arrives in EAX.
     //
     //   pushad
-    //   call present_movie_shadow
+    //   mov eax, [esp+28]      ; saved EAX (source frame)
+    //   push eax
+    //   call present_movie
+    //   add esp, 4
     //   popad
     //   ret
-    let mut code = vec![0x60u8, 0xE8, 0, 0, 0, 0, 0x61, 0xC3];
+    let mut code = vec![
+        0x60u8, // pushad
+        0x8B, 0x44, 0x24, 0x1C, // mov eax, [esp+28]
+        0x50, // push eax
+        0xE8, 0, 0, 0, 0, // call helper
+        0x83, 0xC4, 0x04, // add esp, 4
+        0x61, // popad
+        0xC3, // ret
+    ];
     let mem = VirtualAlloc(
         std::ptr::null_mut(),
         0x1000,
@@ -102,45 +111,99 @@ unsafe fn trampoline() -> Option<usize> {
         log_line("mad: VirtualAlloc trampoline failed");
         return None;
     }
-    let helper_site = mem as i64 + 6; // next instruction after E8
-    let rel = (present_movie_shadow as usize as i64 - helper_site) as i32;
-    code[2..6].copy_from_slice(&rel.to_le_bytes());
+    let helper_site = mem as i64 + 11; // E8 at offset 6, rel32 at 7..11
+    let rel = (present_movie as usize as i64 - helper_site) as i32;
+    code[7..11].copy_from_slice(&rel.to_le_bytes());
     std::ptr::copy_nonoverlapping(code.as_ptr(), mem, code.len());
     FlushInstructionCache(GetCurrentProcess(), mem, code.len());
     let _ = TRAMP.set(mem as usize);
     Some(mem as usize)
 }
 
-/// Replacement for the game's movie present: present the CPU primary surface
-/// the game just finished writing, exactly like retail sub_1001F340.
-pub extern "C" fn present_movie_shadow() {
+const GAME_MOVIE_WIDTH: usize = 0x8C_1978;
+const GAME_MOVIE_HEIGHT: usize = 0x8C_197C;
+const GAME_MOVIE_FORMAT: usize = 0x8C_1980;
+const GAME_MOVIE_MODE: usize = 0x8C_1984;
+const GAME_YUV_ROW: usize = 0x56070C;
+
+unsafe fn game_u32(offset: usize) -> u32 {
+    *((game_base() + offset - IMAGE_BASE) as *const u32)
+}
+
+/// Call one of the game's own routines that expects its arguments in
+/// EAX/EDX/EBX (`sub_56070C`: YUV422 row -> packed RGB565 pairs).
+#[allow(clippy::too_many_arguments)]
+unsafe fn call_yuv_row(src: *const u8, dst: *mut u32, count: u32) {
+    let f = (game_base() + GAME_YUV_ROW - IMAGE_BASE) as usize;
+    std::arch::asm!(
+        "push ebx",
+        "push ebp",
+        "push esi",
+        "push edi",
+        "mov ebx, {count}",
+        "call {f}",
+        "pop edi",
+        "pop esi",
+        "pop ebp",
+        "pop ebx",
+        inout("eax") src => _,
+        inout("edx") dst => _,
+        count = in(reg) count,
+        f = in(reg) f,
+        out("ecx") _,
+        options(nostack, preserves_flags),
+    );
+}
+
+static FRAME_RGB: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+
+/// Replacement for the game's movie present (call 0x544FC0 at 0x4E8A9D).
+///
+/// `src` is the frame the movie decoder just produced.  Retail converts it into
+/// the locked primary surface (`sub_555C10`/`sub_56070C`) and uploads that
+/// surface; we call the game's own YUV422 row converter (so the colours and the
+/// packed format match retail exactly) and hand the RGB565 result to the GPU.
+pub extern "C" fn present_movie(src: usize) {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 8 || n % 240 == 0 {
-        let (w, h, nonzero, first) = {
-            let s = state().lock().unwrap();
-            let d = &s.shadows[s.current_window];
-            let nz = d.iter().filter(|b| **b != 0).count();
-            let sample: Vec<u8> = d.iter().take(16).copied().collect();
-            (s.width, s.height, nz, sample)
-        };
-        log_line(format!(
-            "mad: present frame #{n} {w}x{h} nonzero={nonzero} head={first:02x?}"
-        ));
-    }
     unsafe {
-        let (w, h, data) = {
-            let mut s = state().lock().unwrap();
-            s.stretch = false;
-            (s.width, s.height, s.shadows[s.current_window].clone())
-        };
-        if !crate::gpu::present_cpu_surface(w, h, &data) {
-            let s = state().lock().unwrap();
-            let idx = s.current_window;
-            let shadow = s.shadows[idx].clone();
-            let (w, h, stretch) = (s.width, s.height, s.stretch);
-            drop(s);
-            crate::win32::present_shadow(&shadow, w, h, stretch);
+        let width = game_u32(GAME_MOVIE_WIDTH) as usize;
+        let height = game_u32(GAME_MOVIE_HEIGHT) as usize;
+        let mode = game_u32(GAME_MOVIE_MODE);
+        if n < 8 || n % 240 == 0 {
+            log_line(format!(
+                "mad: frame #{n} src={src:#x} {width}x{height} mode={mode} fmt={}",
+                game_u32(GAME_MOVIE_FORMAT)
+            ));
+        }
+        if src == 0 || width == 0 || height == 0 || width > 4096 || height > 4096 {
+            return;
+        }
+        // YUV422: four source bytes per two pixels, so one row is width*2 bytes
+        // and produces width RGB565 pixels (width*2 bytes).
+        let mut rgb = FRAME_RGB.lock().unwrap();
+        rgb.resize(width * height * 4, 0);
+        let row_bytes = width * 2;
+        for y in 0..height {
+            let src_row = (src + y * row_bytes) as *const u8;
+            let dst_row = rgb.as_mut_ptr().add(y * width * 4) as *mut u32;
+            call_yuv_row(src_row, dst_row, (width / 2) as u32);
+        }
+        // RGB565 pairs -> BGRA for the GPU upload.
+        let mut bgra = vec![0u8; width * height * 4];
+        for i in 0..width * height {
+            let v = *(rgb.as_ptr().add(i * 4) as *const u16);
+            let r = ((v >> 11) & 0x1F) as u8;
+            let g = ((v >> 5) & 0x3F) as u8;
+            let b = (v & 0x1F) as u8;
+            bgra[i * 4] = (b << 3) | (b >> 2);
+            bgra[i * 4 + 1] = (g << 2) | (g >> 4);
+            bgra[i * 4 + 2] = (r << 3) | (r >> 2);
+            bgra[i * 4 + 3] = 255;
+        }
+        drop(rgb);
+        if !crate::gpu::present_cpu_surface(width as u32, height as u32, &bgra) {
+            crate::win32::present_shadow(&bgra, width as u32, height as u32, false);
         }
     }
 }

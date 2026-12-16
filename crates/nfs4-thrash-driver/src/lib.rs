@@ -631,7 +631,9 @@ pub unsafe fn about() -> *const Descriptor {
 pub unsafe fn init() -> u32 {
     log_line("init");
     #[cfg(all(windows, target_arch = "x86"))]
-    mad::install();
+    if std::env::var_os("THRASH_NO_MAD").is_none() {
+        mad::install();
+    }
     #[cfg(all(windows, target_arch = "x86"))]
     if std::env::var("NFS4_AUTORACE").is_ok() {
         autorace::start();

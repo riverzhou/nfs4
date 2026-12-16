@@ -30,8 +30,8 @@ use crate::thrash::Rvx;
 static DRAWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 const MAX_FRAMES_IN_FLIGHT: usize = 2;
-const VERTEX_BUFFER_SIZE: u64 = 64 * 1024 * 1024;
-const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
+const VERTEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
+const INDEX_BUFFER_SIZE: u64 = 4 * 1024 * 1024;
 /// 48 bytes: viewport.xy + pad + tint.rgba + params.xyzw (x = depth bias), delivered through a dynamically
 /// offset uniform buffer (WGSL has no push-constant address space).
 const UNIFORM_DATA_SIZE: u64 = 96;

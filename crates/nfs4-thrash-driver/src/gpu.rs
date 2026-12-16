@@ -451,8 +451,6 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         ];
         let _ = gpu.driver.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4]);
         gpu.driver.set_texture(None);
-        let (vx, vy, vw, vh, _, _) = layout(&gpu.driver, gpu.mode_w, gpu.mode_h);
-        gpu.driver.set_logical_rect(vx, vy, vw, vh);
         gpu.present();
         true
     })
