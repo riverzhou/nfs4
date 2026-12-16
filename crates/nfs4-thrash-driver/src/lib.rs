@@ -768,6 +768,19 @@ pub unsafe fn is() -> u32 {
 }
 
 pub unsafe fn setstate(key: u32, value: u32) -> u32 {
+    // Diagnostic: THRASH state 0x13 is FOG_CONFIG, a pointer to the game's fog
+    // configuration block.  Retail reads its fields; log them so the layout can
+    // be reconstructed.
+    if key == 0x13 && std::env::var_os("THRASH_FOG_DEBUG").is_some() && value > 0x1000 {
+        let p = value as *const u32;
+        let mut words = [0u32; 16];
+        for i in 0..16 {
+            words[i] = std::ptr::read_volatile(p.add(i));
+        }
+        let floats: Vec<f32> = words.iter().map(|w| f32::from_bits(*w)).collect();
+        log_line(format!("fog: cfg @{value:#x} words={words:08x?}"));
+        log_line(format!("fog: cfg floats={floats:?}"));
+    }
     log_line(format!("setstate {key} {value}"));
     #[cfg(windows)]
     if gpu::setstate(key, value) {
