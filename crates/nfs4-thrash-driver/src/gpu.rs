@@ -33,7 +33,7 @@ struct Gpu {
     next_handle: u32,
     current_handle: u32,
     tex_log: u32,
-    movie_tex: Option<nfs4_gfx::TextureId>,
+    movie_tex: Option<Texture>,
     movie_size: (u32, u32),
 }
 
@@ -373,12 +373,11 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         for px in bgra.chunks_exact(4) {
             rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
         }
-        let renderer = gpu.driver.renderer_mut();
         if gpu.movie_size != (width, height) {
             gpu.movie_tex = None;
         }
         if gpu.movie_tex.is_none() {
-            match renderer.create_texture(width, height, &rgba) {
+            match gpu.driver.alloc_texture_empty(width, height) {
                 Ok(t) => {
                     gpu.movie_tex = Some(t);
                     gpu.movie_size = (width, height);
@@ -392,53 +391,78 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         let Some(tex) = gpu.movie_tex else {
             return false;
         };
-        if let Err(e) = renderer.update_texture(tex, width, height, &rgba) {
+        if let Err(e) = gpu.driver.update_texture(tex, width, height, &rgba) {
             crate::log_line(format!("gpu: movie texture update failed: {e:#}"));
+            gpu.movie_tex = None;
             return false;
         }
-        let ok = match renderer.begin_frame() {
-            Ok(v) => v,
-            Err(e) => {
-                crate::log_line(format!("gpu: movie begin_frame failed: {e:#}"));
-                return false;
-            }
-        };
-        if !ok {
+        // Present exactly like the menus do: engine-canvas coordinates through
+        // the layout viewport.  This path is known-good for framing, and every
+        // THRASH state we touch is snapshotted and restored so nothing leaks
+        // into the race frames that follow.
+        const SAVED: [u32; 5] = [2, 4, 57, 10, 36];
+        let saved: Vec<u32> = SAVED.iter().map(|k| gpu.driver.get_state(*k)).collect();
+        gpu.driver.set_clear_color(0);
+        gpu.driver.set_clip(None);
+        // Same order as the menu path: clear() lays out the viewport and then
+        // begins the frame, so the viewport/scissor match the vertices below.
+        gpu.clear();
+        if !gpu.frame_active {
             return false;
         }
-        let extent = renderer.extent();
-        renderer.set_logical_rect(0, 0, extent.width.max(1), extent.height.max(1));
-        let sa = width as f32 / height as f32;
-        let ca = extent.width as f32 / extent.height.max(1) as f32;
-        let (dw, dh) = if sa > ca {
-            (extent.width as f32, extent.width as f32 / sa)
-        } else {
-            (extent.height as f32 * sa, extent.height as f32)
-        };
-        let dx = (extent.width as f32 - dw) * 0.5;
-        let dy = (extent.height as f32 - dh) * 0.5;
-        static GEO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        if GEO.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
-            let (cw, ch) = crate::win32::client_size().unwrap_or((0, 0));
-            crate::log_line(format!(
-                "gpu: movie extent={}x{} client={cw}x{ch} tex={width}x{height} quad=({dx:.0},{dy:.0}) {dw:.0}x{dh:.0}",
-                extent.width, extent.height
-            ));
+        for k in SAVED {
+            gpu.driver.set_state(k, 0);
         }
+        gpu.driver.set_texture(Some(tex));
+        let (mw, mh) = (gpu.mode_w.max(1) as f32, gpu.mode_h.max(1) as f32);
         let verts = [
-            Rvx { x: dx, y: dy, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 0.0 },
-            Rvx { x: dx + dw, y: dy, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 0.0 },
-            Rvx { x: dx + dw, y: dy + dh, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 1.0 },
-            Rvx { x: dx, y: dy + dh, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 1.0 },
+            Rvx {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: mw,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: mw,
+                y: mh,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 1.0,
+            },
+            Rvx {
+                x: 0.0,
+                y: mh,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 1.0,
+            },
         ];
-        if let Err(e) = renderer.draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], true) {
-            crate::log_line(format!("gpu: movie draw failed: {e:#}"));
+        gpu.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3]);
+        gpu.driver.set_texture(None);
+        for (k, v) in SAVED.iter().zip(saved.iter()) {
+            gpu.driver.set_state(*k, *v);
         }
-        if let Err(e) = renderer.end_frame() {
-            crate::log_line(format!("gpu: movie end_frame failed: {e:#}"));
-        }
-        let (vx, vy, vw, vh, _, _) = layout(&gpu.driver, gpu.mode_w, gpu.mode_h);
-        gpu.driver.set_logical_rect(vx, vy, vw, vh);
+        gpu.present();
         true
     })
 }
