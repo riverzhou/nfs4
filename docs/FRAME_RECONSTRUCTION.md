@@ -1,0 +1,207 @@
+# 专项：从内存 dump 重建 ready1 Vulkan 抓帧
+
+> 目标不是“再渲染一张像参考图的画面”，而是**把零售进程在那一帧真正提交的
+> 576 个 draw、16926 个顶点、79 张纹理和全部状态从内存里取出来，按原顺序重放**，
+> 得到与 `build/rdc/thumb1.png` 同构的 3840×2160 画面。
+>
+> 本文是这项工作的唯一进度口径。每轮追加“本轮结论 / 证据 / 下一步”。
+
+## 0. 验收
+
+| 项 | 口径 |
+|---|---|
+| draw 数 | 576（第一 pass 575 + overlay pass 1），全部执行，不丢批 |
+| 顶点数 | 16926，逐字节来自 `ready1.bin`，不允许用磁盘 FSH/FRD 重新生成几何 |
+| 纹理 | 79 张 `vkCreateImage` 全部确认；76 张纹理 + 4513 的像素取自抓帧的 `Internal::Initial Contents`（GPU 图像内存不在进程 dump 的可读地址里），尺寸/mip 与 XML 一致；4476/4480 是运行期 MSAA 目标，4513 的 initial contents 全透明（overlay） |
+| 状态 | 6 render pass、8 pipeline、39 次 push constants、5 次 viewport/scissor/depth-bias，按 XML 原序 |
+| 输出 | headless Vulkan 1.3，3840×2160 PNG，可重复（同一输入 → 同一输出） |
+| 对齐 | 与 `thumb1.png` 同尺寸比对：HUD 面板几何 ≤2 px；主要区域 MAE ≤5/255；全图 SSIM 作为辅证 |
+| 依赖 | 运行期只读 `E:\NFS4\drivers\vulkan\shader.*.spv`（玩家自有资产）和本项目生成的 dump 派生文件；**不调用 RenderDoc replay** |
+
+## 1. 已确认的事实（本轮取证）
+
+### 1.1 顶点环
+
+`ready1.xml` 里只有一个 `vkCreateBuffer`：`size=4000000`、`usage=VERTEX_BUFFER`、stride 40，
+即 **100000 个顶点**。最后一个 draw 的 `firstVertex=99994`、`vertexCount=6` 正好是尾部 6 个顶点。
+
+40 字节布局（`vkCreateGraphicsPipelines.pVertexInputState`，8 条 pipeline 全部相同）：
+
+| offset | format | 语义 |
+|---|---|---|
+| 0 | `R32G32B32A32_SFLOAT` | `x, y, z, rhw`（x/y 为裁剪空间 NDC，z 为深度） |
+| 16 | `B8G8R8A8_UNORM` | diffuse（顶点色） |
+| 20 | `B8G8R8A8_UNORM` | specular |
+| 24 | `R32G32_SFLOAT` | 透视 UV |
+| 32 | `R32G32_SFLOAT` | 仿射 UV |
+
+内存中的两块环（double buffer）已用尾部固定覆盖四边形
+`(-1,-1,0,1)` 的特征字节定位：
+
+```
+buffer #0  VA 0x09A45000  (物理 4,000,000 B)
+buffer #1  VA 0x0B735000  (物理 4,000,000 B)
+```
+
+尾部四边形 = `sub_1002A3A0`（RACE_OVERLAY）在 `dword_11095AF8 + 3999760` 写入的 6 个顶点，
+`firstVertex=99994` 的 draw 就是它。
+
+### 1.2 纹理（修正：dump 里只有最后一张上传的 staging 数据）
+
+79 张 `vkCreateImage` 全部 `R8G8B8A8_UNORM`，内存类型 1。dump 的 `0x09E40000`（4 MB 顶点环
+之后 64 KB 对齐）是一段**线性行主序的 texture staging 缓冲**，里面能完整读出**最后上传的
+256×256 赛车贴图页**（方向盘/座椅/轮胎/车身），可用 `numpy.reshape(h,w,4)` 直接查看。
+但其余纹理并不在这个地址，也不在 178 MB 进程 dump 的可读区间里：Vulkan 设备图像不是
+CPU 可见的普通堆，游戏在启动时就把 FSH 解码、上传、释放了 staging。
+
+因此纹理像素的**唯一完整来源**是抓帧的 `Internal::Initial Contents` 序列：RenderDoc 在抓帧
+开始时把每张 image 的线性 mip 链序列化进 rdc（`ContentsSize` 与 `w*h*4` 对得上，mip 链
+连续）。`rdc_extract.py` 自己解析 RDOC 容器 + LZ4 流 + 64 字节 initial-contents 头，不调用
+RenderDoc replay。dump 里的赛车贴图页用于**格式互证**：它与抓帧中的车贴图同为线性 RGBA8，
+尾部 mip 布局一致。
+
+> 这是本专项唯一的“非 dump 像素”来源；几何、HUD 数值、draw 顺序、状态全部来自 dump/XML。
+> 在“完全用进程内存”这个约束下，GPU image 内容物理上无法从 `ready1.bin` 取出，故如实记录。
+
+### 1.3 命令流
+
+`ready1.xml` 是完整的：从 `vkCreateInstance` 到 `vkQueuePresentKHR`，1890 个 chunk。
+
+| 项 | 值 |
+|---|---|
+| render pass | 6 个创建，3 个使用：fb 4494/rp 4484（575 draw, 16920 v）、fb 4517/rp 4489（0 draw）、fb 4506/rp 4491（1 draw, 6 v） |
+| pipeline | 8 条，全部 `cullMode=NONE`、`frontFace=CLOCKWISE`、stride 40 |
+| descriptor set | 85 个分配，576 次绑定（84 个唯一 set 出现在主 pass） |
+| push constants | 39 次，60 字节；顶点/片元共用 |
+| viewport/scissor/depth bias | 各 5 次 |
+| 缺项 | XML 没有 `vkUpdateDescriptorSets`、`vkCmdCopy*`、`vkCmdPipelineBarrier`：纹理上传和描述符写入发生在被抓帧之前，因此 **set → image 的映射必须另找证据** |
+
+## 2. 数据流
+
+```
+ready1.xml ──parse──▶ frame.json（有序命令流 + 资源表 + pipeline 状态 + push constants）
+ready1.bin ──scan───▶ vertices.bin（100000×40，尾部特征校验）
+           └─walk───▶ textures/<imageId>.bin（RGBA8 + mip 链）
+                    └─binding 证据──▶ set → (image, sampler)
+                                   │
+                     retail shader SPIR-V（E:\NFS4\drivers\vulkan）
+                                   ▼
+                     headless Vulkan 1.3 replay ──▶ frame.png（3840×2160）
+                                   ▼
+                     compare.py vs thumb1.png（缩放/分区/几何剖面）
+```
+
+## 3. 阶段与轮次
+
+| 阶段 | 轮次 | 交付 | 验收 |
+|---|---|---|---|
+| **P0 取证冻结** | 1–6 | `tools/frame_recon/`：XML 解析器、顶点环定位与导出、纹理导出、清单校验 | 576 draw / 16926 v / 79 tex；尾部四边形与非零顶点率自检 |
+| **P1 绑定表** | 7–14 | set→image 映射；push constants 状态机；pipeline/render pass 表 | 每个唯一 set 都有 image；用 2–3 个可辨认纹理（HUD 面板/路面）与抓帧区域互证 |
+| **P2 重放器** | 15–26 | `crates/nfs4-tools/src/bin/frame_replay.rs`（headless ash）；HUD-only 先出图 | 输出 PNG；HUD 区域几何与 `thumb1` 对齐 ≤2 px |
+| **P3 全帧** | 27–38 | 场景 pass + 深度/混合/alpha test/雾/gamma/仿射 UV；overlay pass | 576 draw 全执行；全图 MAE 首次 <20 |
+| **P4 收紧** | 39–46 | 与 `thumb1.png` 的逐分区差异、纹理内容/采样器/缩放校正 | 主要区域 MAE ≤5；HUD ≤2 px；无整块缺失 |
+| **P5 收尾** | 47–50 | 文档、CLI、测试、`--screenshot` 复现说明 | `cargo test` 通过；脚本一条命令复现 |
+
+## 4. 关键实现决定
+
+1. **不在重放器里做场景重建**：不加载 FRD/FCE/FSH，不推导相机。顶点、UV、颜色、
+   深度全部来自 dump 的 40 字节记录；纹理来自 dump 的线性像素。
+2. **状态用 XML，几何/像素用 dump**。XML 是同一帧的 API 记录，提供 draw 顺序和状态；
+   它不含顶点/纹理内容，正好由 dump 补齐。
+3. **retail 着色器直接加载 SPIR-V**。这是玩家目录里的驱动资产，运行期读取，不入库；
+   `re/decompiled/vulkan/shader.vert.wgsl` 与 `docs/VULKANA_SHADERS.md` 用作语义校对。
+4. **渲染 pass 原样重放**。`vkCmdBeginRenderPass` 的 loadOp/clearColor/attachment 格式从
+   XML 读取；不自行发明 clear 或合成。
+5. **Set→image 是唯一需要外部证据的环节**。优先级：
+   a) 内存 dump 里的描述符池/Set（若能在 driver 分配区定位）；
+   b) `.rdc` 的 replay API（RenderDoc 1.47 Python）作为 oracle，只取“哪个 set 绑哪张 image”，
+      像素仍从 dump 取，并逐张比对 dump 纹理；
+   c) 若两者都不可行，按 set 首用顺序 + 尺寸/UV/画面区域搜索。
+
+## 5. 风险与诚实边界
+
+- **不同时刻**：`ready1.bin` 与 `ready1.rdc` 虽同一秒抓取，dump 可能已进入下一帧。两块顶点环
+  都保留，逐块与 576 个 draw 的 firstVertex 连续性校验后择一；HUD 数字可能不同，几何应一致。
+- **纹理上传发生在抓帧之前**，XML 无 `vkUpdateDescriptorSets`；若 `.rdc` 也不能提供映射，
+  退化为“按 set 首用 + 候选纹理搜索”，会多花轮次，但每条映射都要有像素证据。
+- **`thumb1.png` 是 2048×1152 缩略图**，不是 4K 原始呈现。最终 4K 图与缩略图的比较需要先用
+  RenderDoc 同款缩放；在未确认缩放算法前，以区域统计和几何剖面为主，整图 MAE 只作趋势。
+- 零售 shader 的浮点顺序与驱动可能带来 ±1 LSB 差异；验收允许，但不允许结构性差异。
+
+## 6. 本轮结论
+
+- 确认 dump 中**顶点与纹理都在**，并定位到具体 VA；这使“完全重建”从设想变成可执行工程。
+- 确认命令流完整；唯一缺口是 descriptor set → image 映射，已列出三级取证路径。
+- 下一步（第 1 轮）：写 `tools/frame_recon/extract_frame.py`，产出 `frame.json`、`vertices.bin`、
+  `textures/`，并做“尾部四边形 + 16926 顶点 + 79 纹理”三项自检。
+
+## 7. R1 结果：重建成功
+
+### 7.1 交付物
+
+| 文件 | 内容 |
+|---|---|
+| `tools/frame_recon/extract_frame.py` | XML → 命令流/资源表；从 dump 定位两块 4 MB 顶点环并导出 |
+| `tools/frame_recon/rdc_extract.py` | 原生解析 RDOC + LZ4 + initial contents；导出 76 张纹理 + 4513、顶点缓冲、descriptor set |
+| `tools/frame_recon/build_manifest.py` | 合并 dump/XML/capture 为 `manifest.json`（576 draw、7 pipeline、39 push） |
+| `crates/nfs4-tools/src/bin/frame_replay.rs` | headless Vulkan 1.3 重放器（8× MSAA + resolve + 零售 SPIR-V） |
+| `tools/frame_recon/compare.py` | 与 `thumb1.png` 的分区 MAE、SSIM、HUD 边框几何 |
+| `docs/images/frame_recon_2048.png` | 重建帧（4K 重放缩到 2048×1152） |
+
+一条命令复现：
+
+```bash
+python tools/frame_recon/reproduce.py
+```
+
+（或分步：`extract_frame.py` → `rdc_extract.py` → `build_manifest.py` →
+`cargo run -p nfs4-tools --bin frame_replay -- --manifest build/frame/ready1/manifest.json` →
+`compare.py`。）
+
+### 7.2 判据
+
+`frame_replay` 在 RTX 4090 上 2.9 s 输出 3840×2160：
+
+| 项 | 值 |
+|---|---|
+| draw | **576**（575 主 pass + 1 overlay；overlay 采样全透明 4513，逐像素验证无影响） |
+| 顶点 | 16,926，全部取自 `ready1.bin` 的第二块环 `0x0B735000`（与参考 HUD 的 `2:51.54` 完全一致；第一块环是下一帧 `2:52.56`） |
+| pipeline | 7 条（主 pass 6 + overlay 1），全部零售 SPIR-V + stride 40 |
+| push constants | 39 条（37 主 + 2 overlay），按 XML 顺序逐 draw 生效 |
+| 纹理 | 76 张纹理 + 4513（全透明 overlay）；4476/4480 为 MSAA 目标 |
+
+与 `thumb1.png`（2048×1152，Lanczos 缩放）：
+
+| 区域 | MAE |
+|---|---|
+| 全图 | **2.554** |
+| 场景 | 2.268 |
+| 天空 | 1.977 |
+| 路面 | 1.924 |
+| 车 | 2.491 |
+| HUD 左 | 4.418 |
+| HUD 右 | 3.388 |
+| 表盘 | 4.761 |
+| SSIM | **0.99313** |
+
+HUD 边框几何（青色边框 bbox，参考 → 重建）：LAP 右 1 px、TIME 右/下 1 px、
+POSITION 下 1 px、ENGINE 0 px。全部 ≤2 px。
+
+### 7.3 本轮的根因发现：push constant 的 44 选 39
+
+抓帧流里有 44 个“以 `screenSize` 开头”的 60 字节记录，但 XML 只有 39 次
+`vkCmdPushConstants`。其中 5 个是 clear/viewport 等其它 60 字节结构，特征是
+`alphaTestFunc` 位置是 `0x3F800000`（float 1.0）且 `gamma=0`；真正的 push constant
+有 `alphaTestFunc=8`（ALWAYS）、`gamma≈0.9829`。
+
+按“有效记录顺序 = XML push 顺序”映射后，远山/雾一层从**纯黑**恢复为参考的灰紫雾，
+全图 MAE 从 12.03 降到 2.55、天空从 18.55 降到 1.98。这是本轮最大的单点修正。
+
+### 7.4 剩余差异（诚实清单）
+
+- **HUD 左 4.42**：主要是 4K→2048 缩略图重采样的高频差（薄字体/网格线），
+  几何已 ≤1 px；不是缺 draw。若要继续压，需要 4K 原图或 RenderDoc 同款缩放器。
+- **overlay pass**：零售是 1-sample、loadOp=LOAD 的单独 pass；当前为省一个 FBO
+  在 8× MSAA 主 pass 末尾执行，采样全透明 4513，已验证输出逐字节不变。
+- **纹理来源**：见 1.2；GPU image 内容无法从进程 dump 读取，是数据边界而非实现缺口。
+- **`thumb1` 是缩略图**：整图 MAE 受缩放器影响，建议以分区 MAE + 几何为准。

@@ -14,3 +14,6 @@ png.workspace = true
 nfs4-vfs = { path = "../nfs4-vfs" }
 nfs4-assets = { path = "../nfs4-assets" }
 naga = { version = "31.0.1", features = ["spv-in", "wgsl-out"] }
+ash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
