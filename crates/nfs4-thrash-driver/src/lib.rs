@@ -717,6 +717,10 @@ pub unsafe fn about() -> *const Descriptor {
             .unwrap_or(0);
         let limit = if mailbox { 0 } else { fps_limit };
         nfs4_gfx::set_frame_limit_fps(limit);
+        let triple = retail_ini_bool("Misc", "TripleBuffer", false)
+            || retail_ini_bool("Graphics", "TripleBuffer", false);
+        nfs4_gfx::set_triple_buffer(triple);
+        log_line(format!("display: TripleBuffer={triple}"));
         log_line(format!("display: FPSLimit={fps_limit} applied={limit}"));
         #[cfg(all(windows, target_arch = "x86"))]
         patches::apply_widescreen();

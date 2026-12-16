@@ -267,6 +267,18 @@ fn frame_limit_fps() -> u32 {
     FRAME_LIMIT_FPS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+static TRIPLE_BUFFER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `[Misc] TripleBuffer` from vulkan.ini; retail logs its config as
+/// "TRIPLE_BUFFER enabled=%u minImages=2 requestedImages=3".
+pub fn set_triple_buffer(enabled: bool) {
+    TRIPLE_BUFFER.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn triple_buffer_enabled() -> bool {
+    TRIPLE_BUFFER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Renderer {
     #[cfg(feature = "sdl")]
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
@@ -474,7 +486,19 @@ impl Renderer {
         };
 
         let extent = choose_extent(&surface_caps, width, height);
-        let min_image_count = (surface_caps.min_image_count + 1).max(2);
+        // Retail: "[TRIPLE_BUFFER] minImages=2 requestedImages=3"; with the option
+        // off it stays at the surface minimum, with it on we ask for 3.
+        let min_image_count = if triple_buffer_enabled() {
+            (surface_caps.min_image_count + 1).max(3)
+        } else {
+            surface_caps.min_image_count.max(2)
+        };
+        log::info!(
+            "TRIPLE_BUFFER enabled={} minImages={} requestedImages={}",
+            triple_buffer_enabled() as u8,
+            surface_caps.min_image_count,
+            min_image_count
+        );
 
         let swapchain_fn = ash::khr::swapchain::Device::new(&instance, &device);
         let (swapchain, swapchain_images) = create_swapchain(
@@ -598,7 +622,8 @@ impl Renderer {
             &instance,
             &device,
             physical,
-            64 * 1024 * 1024,
+            // Retail: "Texture upload ring ready (8 slots x 2048 KiB)".
+            8 * 2048 * 1024,
             vk::BufferUsageFlags::TRANSFER_SRC,
             &mem_props,
         )?;
