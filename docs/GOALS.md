@@ -108,3 +108,13 @@
 - 新增 `tools/research/sendscan.py`（scancode + 0.35s 按住）用于可复现的
   前台按键测试。
 - 下一步：用 IDA 找 Start Race 触发；或先修单场比赛菜单选项的绘制/深度。
+
+## Round 7：菜单全屏 + 单场比赛入口
+
+- 按用户要求，前菜单也改成 **全窗口拉伸**（不再 4:3 pillarbox）；800x600 内容
+  填满 1920x1080，不再有左右黑边。
+- 仍然走 **Single Player Arcade**，不走 Career（避免买车流程）。
+- 输入仍是最大障碍：keybd_event 按住 0.5s 能进 game setup/跳过片头，但在
+  800x600 菜单里 Up/Down 会偶发落到 Credits/Career；需要 IDA 找 Start Race
+  触发，或真实前台键盘。
+- 下一步：直接调用/补丁 Start Race，进 Single Race 赛道。
