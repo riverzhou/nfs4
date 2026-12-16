@@ -153,10 +153,6 @@ def main(argv: list[str]) -> int:
         "push": push_valid,
         "overlay": overlay,
         "commands": commands,
-        "shaders": {
-            "vertex": "E:/NFS4/drivers/vulkan/shader.vert.spv",
-            "fragment": "E:/NFS4/drivers/vulkan/shader.frag.spv",
-        },
     }
     args.out.write_text(json.dumps(manifest, indent=1))
     print(json.dumps({

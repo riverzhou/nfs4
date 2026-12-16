@@ -16,7 +16,7 @@
 | 状态 | 6 render pass、8 pipeline、39 次 push constants、5 次 viewport/scissor/depth-bias，按 XML 原序 |
 | 输出 | headless Vulkan 1.3，3840×2160 PNG，可重复（同一输入 → 同一输出） |
 | 对齐 | 与 `thumb1.png` 同尺寸比对：HUD 面板几何 ≤2 px；主要区域 MAE ≤5/255；全图 SSIM 作为辅证 |
-| 依赖 | 运行期只读 `E:\NFS4\drivers\vulkan\shader.*.spv`（玩家自有资产）和本项目生成的 dump 派生文件；**不调用 RenderDoc replay** |
+| 依赖 | 只读本项目由 dump/抓帧派生的文件；着色器是仓库内的自写 WGSL，由 `build.rs` + `naga` 离线编译，**不读取零售驱动着色器，不调用 RenderDoc replay** |
 
 ## 1. 已确认的事实（本轮取证）
 
@@ -89,7 +89,7 @@ ready1.bin ──scan───▶ vertices.bin（100000×40，尾部特征校验
            └─walk───▶ textures/<imageId>.bin（RGBA8 + mip 链）
                     └─binding 证据──▶ set → (image, sampler)
                                    │
-                     retail shader SPIR-V（E:\NFS4\drivers\vulkan）
+                     own WGSL → build.rs/naga → SPIR-V
                                    ▼
                      headless Vulkan 1.3 replay ──▶ frame.png（3840×2160）
                                    ▼
@@ -110,11 +110,12 @@ ready1.bin ──scan───▶ vertices.bin（100000×40，尾部特征校验
 ## 4. 关键实现决定
 
 1. **不在重放器里做场景重建**：不加载 FRD/FCE/FSH，不推导相机。顶点、UV、颜色、
-   深度全部来自 dump 的 40 字节记录；纹理来自 dump 的线性像素。
-2. **状态用 XML，几何/像素用 dump**。XML 是同一帧的 API 记录，提供 draw 顺序和状态；
-   它不含顶点/纹理内容，正好由 dump 补齐。
-3. **retail 着色器直接加载 SPIR-V**。这是玩家目录里的驱动资产，运行期读取，不入库；
-   `re/decompiled/vulkan/shader.vert.wgsl` 与 `docs/VULKANA_SHADERS.md` 用作语义校对。
+   深度全部来自 dump 的 40 字节记录；纹理像素来自抓帧的 initial contents（§1.2）。
+2. **状态用 XML，几何用 dump，GPU 图像用抓帧快照**。XML 是同一帧的 API 记录，提供
+   draw 顺序和状态；它不含顶点/纹理内容，由 dump/initial contents 补齐。
+3. **着色器是自己的 WGSL**：按零售 SPIR-V 的反汇编语义重写（透视/仿射 UV、黑键、
+   alpha test、specular、fog 2/4/8、gamma），由 `build.rs` 的 naga 离线编译成 SPIR-V；
+   运行期不读取 `E:\NFS4\drivers\vulkan\shader.*.spv`。反汇编只用于核对语义。
 4. **渲染 pass 原样重放**。`vkCmdBeginRenderPass` 的 loadOp/clearColor/attachment 格式从
    XML 读取；不自行发明 clear 或合成。
 5. **Set→image 是唯一需要外部证据的环节**。优先级：
@@ -149,7 +150,7 @@ ready1.bin ──scan───▶ vertices.bin（100000×40，尾部特征校验
 | `tools/frame_recon/extract_frame.py` | XML → 命令流/资源表；从 dump 定位两块 4 MB 顶点环并导出 |
 | `tools/frame_recon/rdc_extract.py` | 原生解析 RDOC + LZ4 + initial contents；导出 76 张纹理 + 4513、顶点缓冲、descriptor set |
 | `tools/frame_recon/build_manifest.py` | 合并 dump/XML/capture 为 `manifest.json`（576 draw、7 pipeline、39 push） |
-| `crates/nfs4-tools/src/bin/frame_replay.rs` | headless Vulkan 1.3 重放器（8× MSAA + resolve + 零售 SPIR-V） |
+| `crates/nfs4-tools/src/bin/frame_replay.rs` | headless Vulkan 1.3 重放器（8× MSAA + resolve + 自写 WGSL/SPIR-V） |
 | `tools/frame_recon/compare.py` | 与 `thumb1.png` 的分区 MAE、SSIM、HUD 边框几何 |
 | `docs/images/frame_recon_2048.png` | 重建帧（4K 重放缩到 2048×1152） |
 
@@ -171,7 +172,7 @@ python tools/frame_recon/reproduce.py
 |---|---|
 | draw | **576**（575 主 pass + 1 overlay；overlay 采样全透明 4513，逐像素验证无影响） |
 | 顶点 | 16,926，全部取自 `ready1.bin` 的第二块环 `0x0B735000`（与参考 HUD 的 `2:51.54` 完全一致；第一块环是下一帧 `2:52.56`） |
-| pipeline | 7 条（主 pass 6 + overlay 1），全部零售 SPIR-V + stride 40 |
+| pipeline | 7 条（主 pass 6 + overlay 1），全部自写 WGSL（naga 离线编译）+ stride 40 |
 | push constants | 39 条（37 主 + 2 overlay），按 XML 顺序逐 draw 生效 |
 | 纹理 | 76 张纹理 + 4513（全透明 overlay）；4476/4480 为 MSAA 目标 |
 
@@ -228,3 +229,30 @@ POSITION 下 1 px、ENGINE 0 px。全部 ≤2 px。
 - `compare.py` 新增 `--filter {nearest,box,bilinear,bicubic,lanczos}`；默认 Lanczos，
   bilinear 时全图 2.494 / HUD 左 4.308 / SSIM 0.99359（仍是 PASS）。
 - dump staging 页与帧纹理的逐像素比对是**负结果**（§1.2）：它证明格式，不证明某张帧纹理。
+
+### 7.6 R3：去掉最后一个零售驱动依赖（着色器换成自己的）
+
+**问题**：前两版虽然用的是自己的 instance/device/render pass/pipeline/命令缓冲，但顶点/片元
+着色器直接加载了 `E:\NFS4\drivers\vulkan\shader.{vert,frag}.spv`。这仍是零售 `vulkana.dll`
+的产物，不是“自己的 Vulkan 实现”。
+
+**做法**：
+- 用 `spirv-dis` 把零售 SPIR-V 反汇编成可读语义（只作核对，不入库、不运行）。
+- 在 `crates/nfs4-tools/shaders/frame.wgsl` 重写自己的 WGSL：
+  - 顶点：`clip=(x, y, z + min(depthBiasRaw,16)/32768 - compatibilityDepthOffset, 1)`；
+    输出 color / uv_rhw.xy+rhw / flags / alphaFunc / alphaRef / uvAffine / specular。
+  - 片元：`flags & 4` 且 `|rhw|>1e-6` 时用透视 UV，否则仿射；`flags & 1` 黑键/透明丢弃；
+    `flags & 2` D3D alpha test；`flags & 8` 加 specular 并 min 1；`flags & 16` 强制 alpha=1；
+    `flags & 32` 丢弃 alpha==0；fog mode 2/4/8；`mix(fogColor, color, visibility)`；
+    gamma = `pow(clamp(rgb), 1/max(gamma,0.25))`。
+- `crates/nfs4-tools/build.rs` 用 naga 把 WGSL 编成 SPIR-V（`wgsl-in`+`spv-out`），
+  `frame_replay` 用 `include_bytes!(OUT_DIR/frame.spv)`；两个入口 `vs_main`/`fs_main`。
+- 零售 ABI 的 60 字节 push constants 改成 **dynamic UBO**（Naga 的 WGSL 没有
+  push-constant 地址空间）：每个 draw 一个 60 B 状态块，stride 取
+  `max(256, minUniformBufferOffsetAlignment)`；值与原 push constant 完全一致。
+- descriptor set 从 combined image sampler 改为 `SAMPLED_IMAGE` + `SAMPLER` + dynamic UBO。
+
+**验证**：
+- `frame_replay` 输出与“零售 SPIR-V 版”逐字节相同（3840×2160，MAE 0，max 0）。
+- 与 `thumb1.png` 的指标不变：全图 2.554、SSIM 0.99313、HUD 边框 ≤1 px。
+- `reproduce.py` 不再检查/读取 `E:\NFS4` 的着色器；`cargo build` 只依赖仓库内 WGSL。

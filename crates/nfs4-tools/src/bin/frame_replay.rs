@@ -3,12 +3,11 @@
 //! Input: `manifest.json` produced by `tools/frame_recon/build_manifest.py`.
 //! The manifest is the exact captured command stream restricted to the main
 //! render pass, plus the extracted 40-byte vertex ring, textures and the
-//! retail SPIR-V shaders.  Nothing here knows about NFS4 or FRD; this is a
-//! generic "replay a recorded Vulkan frame" tool.
+//! own WGSL shader (compiled offline by build.rs).  Nothing here knows about
+//! NFS4 or FRD; this is a generic "replay a recorded Vulkan frame" tool.
 
 #![allow(dead_code)]
 
-use std::ffi::CStr;
 use std::path::PathBuf;
 use std::ptr;
 
@@ -16,8 +15,6 @@ use anyhow::{anyhow, Context, Result};
 use ash::{vk, Device, Entry, Instance};
 use clap::Parser;
 use serde::Deserialize;
-
-const MAIN_ENTRY: &CStr = c"main";
 
 #[derive(Parser, Debug)]
 #[command(about = "Replay the reconstructed ready1 Vulkan frame headlessly")]
@@ -49,13 +46,6 @@ struct Manifest {
     #[serde(default)]
     overlay: Option<OverlayDef>,
     commands: Vec<Cmd>,
-    shaders: Shaders,
-}
-
-#[derive(Debug, Deserialize)]
-struct Shaders {
-    vertex: String,
-    fragment: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -771,20 +761,102 @@ unsafe fn run(
         samplers.insert(def.id, s);
     }
 
+    // ---- per-draw uniform state ------------------------------------------
+    // The shader's 60-byte state block is fed through a dynamic uniform buffer
+    // instead of vkCmdPushConstants.  This keeps the shader in WGSL (Naga has
+    // no push-constant address space) while preserving the captured values.
+    let mut states: Vec<[u8; 60]> = Vec::new();
+    let mut current_state = [0u8; 60];
+    for c in &m.commands {
+        match c {
+            Cmd::Push { raw, .. } => {
+                let b = hex(raw)?;
+                if b.len() != 60 {
+                    anyhow::bail!("push constant record has {} bytes", b.len());
+                }
+                current_state.copy_from_slice(&b);
+            }
+            Cmd::Draw { .. } => states.push(current_state),
+            _ => {}
+        }
+    }
+    if let Some(ov) = &m.overlay {
+        let b = hex(&ov.push)?;
+        if b.len() != 60 {
+            anyhow::bail!("overlay push constant has {} bytes", b.len());
+        }
+        current_state.copy_from_slice(&b);
+        states.push(current_state);
+    }
+    if states.len() != 576 {
+        anyhow::bail!("expected 576 draw states, got {}", states.len());
+    }
+    let ubo_align = gpu
+        .instance
+        .get_physical_device_properties(gpu.physical)
+        .limits
+        .min_uniform_buffer_offset_alignment;
+    let ubo_stride = if ubo_align > 256 { ubo_align } else { 256 };
+    let ubo_size = ubo_stride * states.len() as u64;
+    let ubo = device.create_buffer(
+        &vk::BufferCreateInfo::default()
+            .size(ubo_size)
+            .usage(vk::BufferUsageFlags::UNIFORM_BUFFER)
+            .sharing_mode(vk::SharingMode::EXCLUSIVE),
+        None,
+    )?;
+    let ubo_req = device.get_buffer_memory_requirements(ubo);
+    let ubo_idx = gpu.memory_type(
+        ubo_req.memory_type_bits,
+        vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+    )?;
+    let ubo_mem = device.allocate_memory(
+        &vk::MemoryAllocateInfo::default()
+            .allocation_size(ubo_req.size)
+            .memory_type_index(ubo_idx),
+        None,
+    )?;
+    device.bind_buffer_memory(ubo, ubo_mem, 0)?;
+    {
+        let ptr = device.map_memory(ubo_mem, 0, ubo_size, vk::MemoryMapFlags::empty())? as *mut u8;
+        for (i, state) in states.iter().enumerate() {
+            ptr::copy_nonoverlapping(state.as_ptr(), ptr.add(i * ubo_stride as usize), 60);
+        }
+        device.unmap_memory(ubo_mem);
+    }
+
     // ---- descriptors ------------------------------------------------------
     let set_layout = device.create_descriptor_set_layout(
         &vk::DescriptorSetLayoutCreateInfo::default().bindings(&[
             vk::DescriptorSetLayoutBinding::default()
                 .binding(0)
-                .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+                .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
                 .descriptor_count(1)
                 .stage_flags(vk::ShaderStageFlags::FRAGMENT),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(1)
+                .descriptor_type(vk::DescriptorType::SAMPLER)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::FRAGMENT),
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(2)
+                .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                .descriptor_count(1)
+                .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT),
         ]),
         None,
     )?;
-    let pool_sizes = [vk::DescriptorPoolSize::default()
-        .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-        .descriptor_count(m.sets.len() as u32 + 1)];
+    let pool_sizes = [
+        vk::DescriptorPoolSize::default()
+            .ty(vk::DescriptorType::SAMPLED_IMAGE)
+            .descriptor_count(m.sets.len() as u32 + 1),
+        vk::DescriptorPoolSize::default()
+            .ty(vk::DescriptorType::SAMPLER)
+            .descriptor_count(m.sets.len() as u32 + 1),
+        vk::DescriptorPoolSize::default()
+            .ty(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+            .descriptor_count(m.sets.len() as u32 + 1),
+    ];
     let desc_pool = device.create_descriptor_pool(
         &vk::DescriptorPoolCreateInfo::default()
             .max_sets(m.sets.len() as u32 + 1)
@@ -817,16 +889,32 @@ unsafe fn run(
                     .unwrap_or(vk::Sampler::null()),
             ),
         };
-        let info = [vk::DescriptorImageInfo::default()
+        let image_info = [vk::DescriptorImageInfo::default()
             .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-            .image_view(view)
-            .sampler(sampler)];
+            .image_view(view)];
+        let sampler_info = [vk::DescriptorImageInfo::default().sampler(sampler)];
+        let buffer_info = [vk::DescriptorBufferInfo::default()
+            .buffer(ubo)
+            .offset(0)
+            .range(60)];
         device.update_descriptor_sets(
-            &[vk::WriteDescriptorSet::default()
-                .dst_set(*set)
-                .dst_binding(0)
-                .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-                .image_info(&info)],
+            &[
+                vk::WriteDescriptorSet::default()
+                    .dst_set(*set)
+                    .dst_binding(0)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&image_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(*set)
+                    .dst_binding(1)
+                    .descriptor_type(vk::DescriptorType::SAMPLER)
+                    .image_info(&sampler_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(*set)
+                    .dst_binding(2)
+                    .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                    .buffer_info(&buffer_info),
+            ],
             &[],
         );
         set_map.insert(def.id, *set);
@@ -1017,16 +1105,32 @@ unsafe fn run(
                 .and_then(|id| samplers.get(&id).copied())
                 .or_else(|| samplers.values().next().copied())
                 .unwrap_or(vk::Sampler::null());
-            let info = [vk::DescriptorImageInfo::default()
+            let image_info = [vk::DescriptorImageInfo::default()
                 .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-                .image_view(overlay_tex.view)
-                .sampler(sampler)];
+                .image_view(overlay_tex.view)];
+            let sampler_info = [vk::DescriptorImageInfo::default().sampler(sampler)];
+            let buffer_info = [vk::DescriptorBufferInfo::default()
+                .buffer(ubo)
+                .offset(0)
+                .range(60)];
             device.update_descriptor_sets(
-                &[vk::WriteDescriptorSet::default()
-                    .dst_set(*set)
-                    .dst_binding(0)
-                    .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-                    .image_info(&info)],
+                &[
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(*set)
+                        .dst_binding(0)
+                        .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                        .image_info(&image_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(*set)
+                        .dst_binding(1)
+                        .descriptor_type(vk::DescriptorType::SAMPLER)
+                        .image_info(&sampler_info),
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(*set)
+                        .dst_binding(2)
+                        .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                        .buffer_info(&buffer_info),
+                ],
                 &[],
             );
         }
@@ -1074,36 +1178,26 @@ unsafe fn run(
     )?;
 
     // ---- shaders / pipelines ---------------------------------------------
-    let vert_bytes = std::fs::read(&m.shaders.vertex).context("reading retail vertex SPIR-V")?;
-    let frag_bytes =
-        std::fs::read(&m.shaders.fragment).context("reading retail fragment SPIR-V")?;
-    let make_module = |bytes: &[u8]| -> Result<vk::ShaderModule> {
-        Ok(device.create_shader_module(
-            &vk::ShaderModuleCreateInfo::default()
-                .code(ash::util::read_spv(&mut std::io::Cursor::new(bytes))?.as_slice()),
-            None,
-        )?)
-    };
-    let vert_module = make_module(&vert_bytes)?;
-    let frag_module = make_module(&frag_bytes)?;
+    // Our own WGSL, compiled to SPIR-V by build.rs.  No retail driver shader
+    // is read at build or run time.
+    let spv = include_bytes!(concat!(env!("OUT_DIR"), "/frame.spv"));
+    let module = device.create_shader_module(
+        &vk::ShaderModuleCreateInfo::default()
+            .code(ash::util::read_spv(&mut std::io::Cursor::new(spv))?.as_slice()),
+        None,
+    )?;
     let stages = [
         vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::VERTEX)
-            .module(vert_module)
-            .name(MAIN_ENTRY),
+            .module(module)
+            .name(c"vs_main"),
         vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::FRAGMENT)
-            .module(frag_module)
-            .name(MAIN_ENTRY),
+            .module(module)
+            .name(c"fs_main"),
     ];
-    let push_range = [vk::PushConstantRange::default()
-        .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)
-        .offset(0)
-        .size(60)];
     let pipeline_layout = device.create_pipeline_layout(
-        &vk::PipelineLayoutCreateInfo::default()
-            .set_layouts(&[set_layout])
-            .push_constant_ranges(&push_range),
+        &vk::PipelineLayoutCreateInfo::default().set_layouts(&[set_layout]),
         None,
     )?;
     let bindings = [vk::VertexInputBindingDescription::default()
@@ -1340,6 +1434,8 @@ unsafe fn run(
     device.cmd_bind_vertex_buffers(cmd, 0, &[vertex_buffer], &[0]);
 
     let mut draws = 0u32;
+    let mut state_index = 0usize;
+    let mut current_set: Option<vk::DescriptorSet> = None;
     for c in &m.commands {
         match c {
             Cmd::Begin { .. } => {}
@@ -1349,27 +1445,11 @@ unsafe fn run(
                 }
             }
             Cmd::Set { id } => {
-                if let Some(s) = set_map.get(id) {
-                    device.cmd_bind_descriptor_sets(
-                        cmd,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        pipeline_layout,
-                        0,
-                        &[*s],
-                        &[],
-                    );
-                }
+                current_set = set_map.get(id).copied();
             }
-            Cmd::Push { record, raw } => {
-                let bytes = hex(raw)?;
-                let _ = record;
-                device.cmd_push_constants(
-                    cmd,
-                    pipeline_layout,
-                    vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
-                    0,
-                    &bytes,
-                );
+            Cmd::Push { .. } => {
+                // The per-draw state is already in the dynamic UBO; the draw
+                // command binds the matching offset.
             }
             Cmd::DepthBias {
                 constant,
@@ -1382,8 +1462,20 @@ unsafe fn run(
                 if max_draws != 0 && draws >= max_draws {
                     break;
                 }
+                if let Some(set) = current_set.or_else(|| set_map.values().next().copied()) {
+                    let offset = state_index as u64 * ubo_stride;
+                    device.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        pipeline_layout,
+                        0,
+                        &[set],
+                        &[offset as u32],
+                    );
+                }
                 device.cmd_draw(cmd, *count, 1, *first, 0);
                 draws += 1;
+                state_index += 1;
             }
         }
     }
@@ -1458,23 +1550,16 @@ unsafe fn run(
             device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
         }
         if let Some(s) = set_map.get(&ov.set) {
+            let offset = (states.len() as u64 - 1) * ubo_stride;
             device.cmd_bind_descriptor_sets(
                 cmd,
                 vk::PipelineBindPoint::GRAPHICS,
                 pipeline_layout,
                 0,
                 &[*s],
-                &[],
+                &[offset as u32],
             );
         }
-        let bytes = hex(&ov.push)?;
-        device.cmd_push_constants(
-            cmd,
-            pipeline_layout,
-            vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
-            0,
-            &bytes,
-        );
         device.cmd_draw(cmd, ov.count, 1, ov.first, 0);
         draws += 1;
         device.cmd_end_render_pass(cmd);

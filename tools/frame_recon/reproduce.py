@@ -5,7 +5,7 @@
 
 Requires:
   build/rdc/ready1.xml, ready1.bin, ready1.bin.ranges.json, ready1.rdc,
-  thumb1.png, and E:/NFS4/drivers/vulkan/shader.{vert,frag}.spv.
+  thumb1.png.  The shaders are our own WGSL and are compiled by build.rs.
 
 The script never writes outside build/ (except nothing), never touches E:/NFS4,
 and never invokes RenderDoc replay.
@@ -46,11 +46,6 @@ def main(argv: list[str]) -> int:
         for p in missing:
             print("  ", p, file=sys.stderr)
         return 2
-    shaders = Path("E:/NFS4/drivers/vulkan/shader.vert.spv")
-    if not shaders.exists():
-        print("retail shaders not found at E:/NFS4/drivers/vulkan", file=sys.stderr)
-        return 2
-
     FRAME.mkdir(parents=True, exist_ok=True)
     RECON.mkdir(parents=True, exist_ok=True)
 

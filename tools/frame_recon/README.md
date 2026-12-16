@@ -28,7 +28,7 @@ python tools/frame_recon/reproduce.py
 |---|---|---|
 | 顶点、HUD 数值、draw 顺序、状态 | `ready1.bin` + `ready1.xml` | 第二块顶点环 `0x0B735000`；第一块是下一帧 |
 | 纹理像素 | `ready1.rdc` 的 `Internal::Initial Contents` | GPU image 不在进程 dump 的可读地址；见 `docs/FRAME_RECONSTRUCTION.md` §1.2 |
-| 着色器 | `E:\NFS4\drivers\vulkan\shader.*.spv` | 玩家自有资产，运行期读取，不入库 |
+| 着色器 | `crates/nfs4-tools/shaders/frame.wgsl` | 自己重写，`build.rs` + naga 离线编译成 SPIR-V；不读零售驱动着色器 |
 | 参考 | `build/rdc/thumb1.png` | 2048×1152 RenderDoc 缩略图 |
 
 ## 分步
@@ -45,7 +45,7 @@ python tools/frame_recon/compare.py
 
 `extract_frame.py` 会自检：576 draw、16926 顶点、firstVertex 连续、尾部覆盖四边形签名。
 `build_manifest.py` 会自检 39 条有效 push、7 条 pipeline、85 个 descriptor set。
-`frame_replay` 只读 manifest + SPIR-V，不含任何 NFS4 格式知识。
+`frame_replay` 只读 manifest + 仓库内自写 SPIR-V，不含任何 NFS4 格式知识，也不读零售驱动着色器。
 
 ## 已知差异
 
