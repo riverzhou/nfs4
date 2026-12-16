@@ -322,6 +322,10 @@ pub fn install() {
             &EXPECTED_STREAM_REFILL,
             &PATCH_STREAM_REFILL,
         );
+        if std::env::var_os("THRASH_MAD_NOHOOK").is_some() {
+            log_line("mad: presenter hook disabled (game path)");
+            return;
+        }
         let Some(tramp) = trampoline() else { return };
         // Hook the movie present *function* (0x544FC0) rather than one call
         // site: the intro sequence reaches it from more than one place (the
