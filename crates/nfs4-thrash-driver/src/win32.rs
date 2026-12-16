@@ -84,6 +84,26 @@ pub fn install_set_cursor_pos_hook() {
 static DINPUT_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static DINPUT_PATCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
+static CURSOR_MOUSE_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CURSOR_LAST_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(i32::MIN);
+static CURSOR_LAST_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(i32::MIN);
+
+fn cursor_moved() -> bool {
+    unsafe {
+        let mut p = Point::default();
+        if GetCursorPos(&mut p) == 0 {
+            return false;
+        }
+        let lx = CURSOR_LAST_X.load(std::sync::atomic::Ordering::Relaxed);
+        let ly = CURSOR_LAST_Y.load(std::sync::atomic::Ordering::Relaxed);
+        if p.x != lx || p.y != ly {
+            CURSOR_LAST_X.store(p.x, std::sync::atomic::Ordering::Relaxed);
+            CURSOR_LAST_Y.store(p.y, std::sync::atomic::Ordering::Relaxed);
+            return true;
+        }
+        false
+    }
+}
 
 extern "system" fn get_device_data_hook(
     this: *mut std::ffi::c_void,
@@ -102,15 +122,26 @@ extern "system" fn get_device_data_hook(
     if hr < 0 || !crate::gpu::menu_mode() || data.is_null() || inout.is_null() || cb_object_data < 16 {
         return hr;
     }
+    // Latch keyboard vs mouse ownership exactly like the game's own
+    // navigation: a menu key hands the native cursor to sub_4EC710 (keyboard
+    // selection); actual physical mouse motion hands it back.  Without this
+    // latch our absolute mapping would overwrite the keyboard-selected
+    // cursor every frame and lock the menu pointer.
     if menu_key_down() {
+        CURSOR_MOUSE_MODE.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+    if cursor_moved() {
+        CURSOR_MOUSE_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    if !CURSOR_MOUSE_MODE.load(std::sync::atomic::Ordering::Relaxed) {
         return hr;
     }
     // Keep button/wheel events, but replace the relative axis events with an
     // absolute cursor position derived from the real OS pointer.  The game's
     // native cursor is what sub_51C0E0 copies to dword_853B84/88 and what
     // sub_4D7D40 hit-tests; sub_46D730 outputs the globals after this hook, so
-    // writing them here makes both the MOUSE.FSH software cursor and clicks
-    // line up with the physical pointer.
+    // writing them here makes the MOUSE.FSH software cursor and clicks line up
+    // with the physical pointer.
     let count = unsafe { *inout } as usize;
     for i in 0..count {
         let event = unsafe { data.add(i * 16) };

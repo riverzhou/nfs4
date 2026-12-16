@@ -439,3 +439,5 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
 - 不再画任何额外箭头，也不再强改 `ShowCursor/SetCursor`；驱动只喂游戏自己的光标输入。游戏必须处于前台（先点一下游戏窗口）DirectInput 才会更新。
 
 - 追加：`physical_canvas_pos` 不再要求游戏已前台，只要游戏轮询 DirectInput 就按真实鼠标映射；叠加软件箭头已彻底移除（驱动只喂游戏自己的光标路径）。若菜单静止不变，先点一下游戏窗口让 DirectInput 获得前台。
+
+- 修正“键盘也不能动/坐标被锁死”：absolute mouse mapping 改为**输入所有权 latch**——按下菜单键即切换 keyboard 模式（透传，由 `sub_4EC710` 定位同一游戏光标）；检测到真实 OS 鼠标位移才切回 mouse 模式并写 native cursor。这样键盘选中项不会被下一帧的鼠标映射覆盖。
