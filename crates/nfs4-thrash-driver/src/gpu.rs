@@ -655,15 +655,20 @@ fn decode_texture(fmt: u32, w: u32, h: u32, pixels: *const u8, palette: *const u
                 let (r, g, b, a) = match fmt {
                     3 => {
                         let (r, g, b) = ((v >> 10) & 31, (v >> 5) & 31, v & 31);
-                        (expand5(r), expand5(g), expand5(b), 255)
+                        let a = if v & 0x8000 != 0 { 255 } else { 0 };
+                        (expand5(r), expand5(g), expand5(b), a)
                     }
                     4 => {
                         let (r, g, b) = ((v >> 11) & 31, (v >> 5) & 63, v & 31);
                         (expand5(r), expand6(g), expand5(b), 255)
                     }
                     7 => {
+                        // Retail upload path for format 7 replicates the high
+                        // nibble into alpha (A4R4G4B4); the 32x32 menu glow
+                        // strip is an alpha mask.
+                        let a = (v >> 12) & 15;
                         let (r, g, b) = ((v >> 8) & 15, (v >> 4) & 15, v & 15);
-                        (expand4(r), expand4(g), expand4(b), 255)
+                        (expand4(r), expand4(g), expand4(b), expand4(a))
                     }
                     _ => {
                         let a = if v & 0x8000 != 0 { 255 } else { 0 };

@@ -385,7 +385,11 @@ The alpha byte is the diffuse alpha used by alpha test/blend; the specular alpha
 | 4 | R5G6B5 | 18 | BUMPDUDV_1 | 28 | D24S8 |
 | 5 | R8G8B8 | 19 | BUMPDUDV_2 | 29 | D16L |
 | 6 | A8R8G8B8 | 20 | BUMPDUDV_3 | 30 | D32 |
-| 7 | R4G4B4 | 21 | (unused) | 31 | D15S1 |
+| 7 | A4R4G4B4 | 21 | (unused) | 31 | D15S1 |
+
+> 零售 `sub_10031E10` 的上传转换：format 3/5 使用 bit15 作为 alpha（A1R5G5B5）；
+> format 7 的高 4 位 nibble 复制为 alpha（A4R4G4B4）。表中 3 写作 R5G5B5、
+> 7 写作 R4G4B4 是历史命名，实际 alpha 以上述转换与源码为准。
 | 8 | A4L4 | 22 | (unused) | 32 | D24X8 |
 | 9 | A8P8 | | | 33 | D24X4S4 |
 | 10 | YUV2 | | | | |

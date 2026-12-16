@@ -404,3 +404,12 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   - 测试副本 `nfs4.ini` 的 `NoMovies=1` 是之前为跳过 MAD 手工设的；现在已恢复过 `NoMovies=0` 测试。
   - 补上了 16 MiB stream/backing 补丁（0x4E8EDA/0x4E8EFA），但引入 CPU GDI/GPU 修改后片头仍然花屏/黑屏，说明我们还没正确复刻零售 `sub_1001F340` 的 CPU frame presenter（YUV422 源 + 目标 surface 全局）。
   - **当前测试副本临时保留 NoMovies=1**，避免花屏；下一步按零售 `sub_555C10/sub_56070C` 的 YUV→RGB565 目标格式，把 MAD 帧上传到 GPU swapchain，再恢复 NoMovies=0。
+
+## Round 27：菜单贴图 alpha 结论（源码对照）
+
+零售 `vulkana.dll` 的 `sub_10031E10` 纹理上传转换给出了两个 THRASH 格式的真实 alpha 语义，之前文档/CPU 路径都漏了：
+
+- **format 3**（`sub_10031E10` case 3/5）：16 位字按 `R5G5B5` 解码，**bit15 进入 alpha**（等价 A1R5G5B5，而不是全不透明）。这解释了黑底块、菜单背景缺失和游戏软件光标不显示。
+- **format 7**（case 7）：高 4 位通过 nibble 复制进入 alpha，即 **A4R4G4B4**；菜单 32×32、横向拉伸到 384×32 的白色“呼吸”条就是 alpha 遮罩。按 R4G4B4 不透明渲染会变成硬白条。
+
+两项按 retail 转换路径实现后，菜单：蓝色背景/预览车恢复，选中项为柔和白色呼吸底纹，游戏自带光标可见，无需驱动 `ShowCursor` hack。已删除临时的 `ShowCursor/GetCursorInfo` 代码与逐帧 trace 代码。
