@@ -62,7 +62,12 @@ fn log_line(msg: impl AsRef<str>) {
         Mutex::new(f)
     });
     if let Ok(mut f) = file.lock() {
-        let _ = writeln!(f, "{}", msg.as_ref());
+        static START: OnceLock<std::time::Instant> = OnceLock::new();
+        let ms = START
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_millis();
+        let _ = writeln!(f, "[{ms:>7}] {}", msg.as_ref());
     }
 }
 
@@ -85,6 +90,9 @@ fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
         let _ = wr.finish();
     }
 }
+
+static FRAME_DRAWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static FRAME_TRIS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 fn log_draw(name: &str, count: u32) {
     let n = DRAW_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -819,6 +827,8 @@ pub unsafe fn clearwindow() -> u32 {
     let idx = s.current_window;
     s.shadows[idx].fill(0);
     s.depth.fill(1.0);
+    FRAME_DRAWS.store(0, std::sync::atomic::Ordering::Relaxed);
+    FRAME_TRIS.store(0, std::sync::atomic::Ordering::Relaxed);
     1
 }
 pub unsafe fn flushwindow() -> u32 {
@@ -850,7 +860,11 @@ pub unsafe fn pageflip() -> u32 {
         let data = &s.shadows[s.current_window];
         (s.width, s.height, data.iter().filter(|b| **b != 0).count())
     };
-    log_line(format!("pageflip {w}x{h} nonzero={nonzero}"));
+    let draws = FRAME_DRAWS.swap(0, std::sync::atomic::Ordering::Relaxed);
+    let tris = FRAME_TRIS.swap(0, std::sync::atomic::Ordering::Relaxed);
+    log_line(format!(
+        "pageflip {w}x{h} nonzero={nonzero} draws={draws} tris={tris}"
+    ));
     if nonzero > 0 {
         present_current();
     }
@@ -951,6 +965,8 @@ pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
 }
 pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("trimesh", count);
+    FRAME_DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    FRAME_TRIS.fetch_add(count, std::sync::atomic::Ordering::Relaxed);
     if verts == 0 || indices == 0 {
         return 1;
     }
