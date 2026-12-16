@@ -737,6 +737,13 @@ pub unsafe fn about() -> *const Descriptor {
             let car = retail_ini_bool("Display", "FixedCarLOD", true)
                 || retail_ini_bool("Misc", "FixedCarLOD", true);
             patches::apply_lod_fixes(track, car);
+            // Retail defaults SmoothMainLoopClock=1.
+            let smooth = retail_ini_bool("Performance", "SmoothMainLoopClock", true)
+                || retail_ini_bool("Misc", "SmoothMainLoopClock", true);
+            if smooth {
+                let ok = patches::install_smooth_clock();
+                log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
+            }
         }
         return descriptor();
     }
