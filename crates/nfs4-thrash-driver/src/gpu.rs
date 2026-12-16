@@ -350,53 +350,6 @@ pub fn window(_index: u32) -> u32 {
 /// progress bar and expects the previous frame (the frozen 3D cutscene) to stay
 /// on screen, exactly like retail which detects those call sites by their
 /// return address.
-/// While the game runs its load slide it draws only the progress bar; retail
-/// keeps the last presented image on screen and does not block on vsync, which
-/// is why a retail race load takes ~1 s.  We freeze presentation for that
-/// window instead of clearing to black and throttling at 60 fps.
-static LOAD_SLIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static LOAD_SLIDE_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-pub fn begin_load_slide() {
-    LOAD_SLIDE.store(true, std::sync::atomic::Ordering::Relaxed);
-    if let Ok(mut g) = LOAD_SLIDE_UNTIL.lock() {
-        *g = Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
-    }
-}
-
-pub fn in_load_slide() -> bool {
-    if !LOAD_SLIDE.load(std::sync::atomic::Ordering::Relaxed) {
-        return false;
-    }
-    let expired = LOAD_SLIDE_UNTIL
-        .lock()
-        .ok()
-        .and_then(|g| *g)
-        .map(|t| std::time::Instant::now() >= t)
-        .unwrap_or(true);
-    if expired {
-        LOAD_SLIDE.store(false, std::sync::atomic::Ordering::Relaxed);
-        return false;
-    }
-    true
-}
-
-pub fn clearwindow_keep() -> bool {
-    if !ensure() {
-        return false;
-    }
-    GPU.with(|g| {
-        if let Ok(mut guard) = g.try_borrow_mut() {
-            if let Some(gpu) = guard.as_mut() {
-                gpu.driver.renderer_mut().set_clear_enabled(false);
-                gpu.clear();
-                gpu.driver.renderer_mut().set_clear_enabled(true);
-            }
-        }
-    });
-    true
-}
-
 pub fn clearwindow() -> bool {
     if !ensure() {
         return false;
