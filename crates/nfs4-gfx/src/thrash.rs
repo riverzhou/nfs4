@@ -188,6 +188,13 @@ pub struct ThrashDriver {
     states: std::collections::HashMap<u32, StateValue>,
     pub state: ThrashState,
     pub clear_color: u32,
+    alpha_func: u32,
+    alpha_ref: f32,
+    fog_mode: u32,
+    fog_density: f32,
+    fog_near: f32,
+    fog_far: f32,
+    fog_color: [f32; 3],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -236,6 +243,13 @@ impl ThrashDriver {
             states: std::collections::HashMap::new(),
             state: ThrashState::default(),
             clear_color: 0,
+            alpha_func: 5, // D3DCMP_GREATER
+            alpha_ref: 0.0,
+            fog_mode: 0,
+            fog_density: 1.0,
+            fog_near: 0.0,
+            fog_far: 1000.0,
+            fog_color: [0.0, 0.0, 0.0],
         }
     }
 
@@ -444,23 +458,81 @@ impl ThrashDriver {
             state::ZWRITE => self.state.depth_write = value != 0,
             state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
             state::CULL => self.state.cull = value != 0,
-            state::FOG => self.state.fog = value != 0,
+            state::FOG => {
+                // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
+                self.fog_mode = match value {
+                    2 => 1,
+                    4 => 2,
+                    8 => 3,
+                    1 => 1,
+                    _ => 0,
+                };
+                self.state.fog = self.fog_mode != 0;
+                self.apply_fog();
+            }
+            14 => {
+                // SELECT_FOG_DENSITY: small integers are divisors, otherwise float bits.
+                self.fog_density = if (1..=0xFFFF).contains(&value) {
+                    1.0 / value as f32
+                } else {
+                    f32::from_bits(value)
+                };
+                self.apply_fog();
+            }
+            15 => {
+                let r = ((value >> 16) & 0xFF) as f32 / 255.0;
+                let g = ((value >> 8) & 0xFF) as f32 / 255.0;
+                let b = (value & 0xFF) as f32 / 255.0;
+                self.fog_color = [r, g, b];
+                self.apply_fog();
+            }
+            22 => {
+                self.fog_near = f32::from_bits(value);
+                self.apply_fog();
+            }
+            23 => {
+                self.fog_far = f32::from_bits(value);
+                self.apply_fog();
+            }
             state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
             state::GAMMA => self.renderer.set_gamma(f32::from_bits(value)),
             state::ALPHA_TEST => {
+                // SELECT_ALPHA_TEST_STATE: 0 disables, otherwise it is the reference (0..255).
                 self.state.alpha_test = value != 0;
-                let func = if value != 0 { 7 } else { 0 };
-                self.renderer
-                    .set_alpha_test(func, self.get_state_f32(state::ALPHA_FUNC));
+                self.alpha_ref = value as f32 / 255.0;
+                self.apply_alpha_test();
             }
             state::ALPHA_FUNC => {
-                let reference = self.get_state_f32(state::ALPHA_TEST);
-                self.renderer.set_alpha_test(value, reference);
+                // SELCT_ALPHA_FUNCTION: 0..7 D3DCMP, driver stores function 1..8.
+                self.alpha_func = (value.min(7) + 1).max(1);
+                self.apply_alpha_test();
             }
-            state::TEXTURE_FILTER => self.state.texture_filter_linear = value != 0,
+            state::TEXTURE_FILTER => {
+                self.state.texture_filter_linear = value != 0;
+                self.renderer.set_point_filter(!self.state.texture_filter_linear);
+            }
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
         }
         self.renderer.set_view_key(self.view_state_key());
+    }
+
+    fn apply_alpha_test(&mut self) {
+        let func = if self.state.alpha_test {
+            self.alpha_func.max(1)
+        } else {
+            0
+        };
+        self.renderer.set_alpha_test(func, self.alpha_ref);
+    }
+
+    fn apply_fog(&mut self) {
+        self.renderer.set_fog(
+            self.fog_mode,
+            self.fog_density,
+            self.fog_near,
+            self.fog_far,
+            self.fog_color,
+        );
     }
 
     /// `_THRASH_getstate@4`.

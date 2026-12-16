@@ -571,9 +571,11 @@ impl Renderer {
             .mag_filter(vk::Filter::LINEAR)
             .min_filter(vk::Filter::LINEAR)
             .mipmap_mode(vk::SamplerMipmapMode::LINEAR)
-            .address_mode_u(vk::SamplerAddressMode::REPEAT)
-            .address_mode_v(vk::SamplerAddressMode::REPEAT)
-            .address_mode_w(vk::SamplerAddressMode::REPEAT)
+            // D3D state 13 is almost always CLAMP in NFS4 (the game sends 0
+            // for menus/HUD); wrapping here makes atlas/cursor quads tile.
+            .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+            .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+            .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
             .anisotropy_enable(anisotropy)
             .max_anisotropy(if anisotropy {
                 // Highest visual standard: use the device's maximum anisotropy.

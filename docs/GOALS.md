@@ -376,3 +376,22 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   viewport=240,0 1440x1080`；菜单已经由 GPU 渲染（截图 build/recon/gpu_first.png）。
 - 下一步：GPU 状态/特性对齐（alpha test/fog/纹理 stage）、窗口/WindowMode、输入/光标、
   MAD；旧 CPU 光栅器最终删除。
+
+## Round 25：GPU 状态/贴图修正
+
+- GPU 后端已能渲染比赛（实测进入 Celtic Ruins，出现赛道/天空/城堡/计时 HUD），
+  但暴露两类问题：
+  1. 菜单/预览贴图平铺：默认 sampler 用了 REPEAT；游戏状态 13 基本都发 CLAMP。
+     已把默认 sampler 改 CLAMP_TO_EDGE，并把 state 7 接到 point sampler；
+  2. 比赛 HUD 缩放错误：零售 `sub_1001B4A0` 安装的 race UI viewport / HUD stage
+     viewport / HUD 4:3 reflow 四个 hook 尚未移植；native 16:9/4K 下 HUD 会按原生
+     4K 坐标显示，导致巨大/遮挡。
+- 已对齐 GPU alpha test / fog / texture filter 状态映射：
+  - state 36 = alpha test ref（0 关闭），state 64 = alpha function（0..7 映射 1..8）；
+  - state 14/15/21/22/23 = fog density/color/mode/near/far；
+  - state 7 = min/mag filter point/linear。
+- 鼠标光标：驱动不画光标；`GetCursorInfo.flags=0` 时是游戏自己隐藏系统光标。
+  GPU 后端会渲染游戏通过 THRASH 画的软光标（在 Graphics 菜单截图已看到箭头）；
+  当前不再有驱动的巨大箭头。
+- 下一步：移植零售 race UI/HUD viewport/reflow hooks；GPU cull/blend preset/address
+  state；MAD；DPI/WindowMode。

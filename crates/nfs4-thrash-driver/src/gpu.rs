@@ -140,6 +140,10 @@ impl Gpu {
         self.sx = sx;
         self.sy = sy;
         self.driver.set_logical_rect(x, y, w, h);
+        let (sw, sh) = self.driver.extent();
+        crate::log_line(format!(
+            "gpu: layout mode={mode_w}x{mode_h} surface={sw}x{sh} viewport={x},{y} {w}x{h} sx={sx:.4} sy={sy:.4}"
+        ));
     }
 
     fn ensure_frame(&mut self) {
