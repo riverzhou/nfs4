@@ -208,6 +208,12 @@ pub struct Renderer {
     viewport_dirty: bool,
     /// Whether `begin_frame` clears the colour/depth attachments.
     clear_enabled: bool,
+    /// Snapshot of the last presented frame, used as the background of the
+    /// load slide (the game draws only the progress bar there and retail keeps
+    /// the frozen 3D cutscene on screen).
+    freeze_tex: Option<TextureId>,
+    freeze_pending: bool,
+    last_presented: usize,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -731,6 +737,9 @@ impl Renderer {
             scissor: None,
             viewport_dirty: true,
             clear_enabled: true,
+            freeze_tex: None,
+            freeze_pending: false,
+            last_presented: usize::MAX,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1205,6 +1214,15 @@ impl Renderer {
     /// decides; the load slide presents without clearing).
     pub fn set_clear_enabled(&mut self, enabled: bool) {
         self.clear_enabled = enabled;
+    }
+
+    /// Ask the next frame to snapshot the previously presented image.
+    pub fn request_freeze(&mut self) {
+        self.freeze_pending = true;
+    }
+
+    pub fn freeze_texture(&self) -> Option<TextureId> {
+        self.freeze_tex
     }
 
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
@@ -1761,6 +1779,7 @@ impl Renderer {
                 }
             }
 
+            self.last_presented = self.current_image;
             let present = self.swapchain_fn.queue_present(
                 self.queue,
                 &vk::PresentInfoKHR::default()
