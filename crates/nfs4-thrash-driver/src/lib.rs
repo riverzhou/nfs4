@@ -571,9 +571,9 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
     }
     let mut s = state().lock().unwrap();
     s.format = m.format as i32;
-    // The retail frontend fills the whole output; keep the internal 800x600
-    // layout but stretch it to the swapchain.
-    s.stretch = true;
+    // Preserve aspect: 4:3 frontend is pillarboxed (full height, black sides);
+    // a 16:9 race mode stretches to the full output.
+    s.stretch = (m.width as u64 * 3) != (m.height as u64 * 4);
     s.resize(m.width, m.height);
     log_line(format!(
         "videomode {}x{} stretch={}",

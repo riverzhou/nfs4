@@ -118,3 +118,11 @@
   800x600 菜单里 Up/Down 会偶发落到 Credits/Career；需要 IDA 找 Start Race
   触发，或真实前台键盘。
 - 下一步：直接调用/补丁 Start Race，进 Single Race 赛道。
+
+## Round 8：显示策略按用户修正
+
+- 菜单/片头：**保持 4:3 长宽比**，缩放到**满高度**，左右留黑（pillarbox）；
+- 比赛：16:9 全宽；
+- 游戏窗口本身是 1920x1080 无边框（GetClientRect 1920x1080），黑边来自 pillarbox 而不是窗口；
+- 当前代码按 mode 宽高比自动选择：800x600/640x480 → pillarbox；1280x720/1920x1080
+  等 → 全宽。

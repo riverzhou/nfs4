@@ -233,7 +233,7 @@ unsafe fn present_dest(dest: usize, width: u32, height: u32, format: u32) {
             }
         }
     }
-    s.stretch = true;
+    s.stretch = false;
     drop(s);
     crate::present_current();
 }
