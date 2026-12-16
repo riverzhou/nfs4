@@ -93,6 +93,11 @@ fn fit(src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> (u32, u32, u32, u32) {
     }
 }
 
+fn fit_rect(sw: u32, sh: u32, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32) {
+    let (x, y, w, h) = fit(mode_w.max(1), mode_h.max(1), sw.max(1), sh.max(1));
+    (x, y, w, h)
+}
+
 fn layout(driver: &ThrashDriver, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32, f32, f32) {
     let (dw, dh) = driver.extent();
     let (x, y, w, h) = fit(mode_w.max(1), mode_h.max(1), dw.max(1), dh.max(1));
@@ -421,22 +426,54 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         if !ok {
             return false;
         }
-        let extent = renderer.extent();
-        renderer.set_logical_rect(0, 0, extent.width.max(1), extent.height.max(1));
-        let sa = width as f32 / height as f32;
-        let ca = extent.width as f32 / extent.height.max(1) as f32;
-        let (dw, dh) = if sa > ca {
-            (extent.width as f32, extent.width as f32 / sa)
-        } else {
-            (extent.height as f32 * sa, extent.height as f32)
-        };
-        let dx = (extent.width as f32 - dw) * 0.5;
-        let dy = (extent.height as f32 - dh) * 0.5;
+        // Vertex space == the logical viewport extent (the shader divides by
+        // it), so draw a quad of exactly that size inside the 4:3 viewport.
+        let (vw_all, vh_all) = (renderer.extent().width, renderer.extent().height);
+        let (vx, vy, vw, vh) = fit_rect(vw_all, vh_all, gpu.mode_w.max(1), gpu.mode_h.max(1));
+        renderer.set_logical_rect(vx, vy, vw.max(1), vh.max(1));
+        let (dw, dh) = (vw as f32, vh as f32);
+        let (dx, dy) = (0.0f32, 0.0f32);
         let verts = [
-            Rvx { x: dx, y: dy, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 0.0 },
-            Rvx { x: dx + dw, y: dy, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 0.0 },
-            Rvx { x: dx + dw, y: dy + dh, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 1.0 },
-            Rvx { x: dx, y: dy + dh, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 1.0 },
+            Rvx {
+                x: dx,
+                y: dy,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: dx + dw,
+                y: dy,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: dx + dw,
+                y: dy + dh,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 1.0,
+            },
+            Rvx {
+                x: dx,
+                y: dy + dh,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 1.0,
+            },
         ];
         if let Err(e) = renderer.draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false) {
             crate::log_line(format!("gpu: movie draw failed: {e:#}"));
@@ -444,8 +481,6 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         if let Err(e) = renderer.end_frame() {
             crate::log_line(format!("gpu: movie end_frame failed: {e:#}"));
         }
-        let (vx, vy, vw, vh, _, _) = layout(&gpu.driver, gpu.mode_w, gpu.mode_h);
-        gpu.driver.set_logical_rect(vx, vy, vw, vh);
         true
     })
 }
