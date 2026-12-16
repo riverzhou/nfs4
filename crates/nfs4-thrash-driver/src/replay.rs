@@ -448,14 +448,7 @@ pub fn render(manifest: &Path, out: &Path) -> Result<()> {
     unsafe { run(&gpu, &m, w, h, out, 0) }
 }
 
-unsafe fn run(
-    gpu: &Gpu,
-    m: &Manifest,
-    w: u32,
-    h: u32,
-    out: &Path,
-    max_draws: u32,
-) -> Result<()> {
+unsafe fn run(gpu: &Gpu, m: &Manifest, w: u32, h: u32, out: &Path, max_draws: u32) -> Result<()> {
     let device = &gpu.device;
 
     let pool = device.create_command_pool(

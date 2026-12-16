@@ -13,9 +13,58 @@
 
 #[allow(dead_code)]
 pub mod replay;
+#[cfg(windows)]
+pub mod win32;
 
 use std::collections::HashMap;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::sync::{Mutex, OnceLock};
+
+fn log_line(msg: impl AsRef<str>) {
+    static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
+    let file = FILE.get_or_init(|| {
+        let path = std::env::var("NFS4_THRASH_LOG")
+            .unwrap_or_else(|_| "D:/GitHub/nfs4/build/thrash_driver.log".to_string());
+        let f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .or_else(|_| OpenOptions::new().write(true).open("NUL"))
+            .expect("open thrash log");
+        Mutex::new(f)
+    });
+    if let Ok(mut f) = file.lock() {
+        let _ = writeln!(f, "{}", msg.as_ref());
+    }
+}
+
+static DRAW_LOG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn dump_bgra(path: &str, pixels: &[u8], w: u32, h: u32) {
+    let mut rgba = Vec::with_capacity(pixels.len());
+    for p in pixels.chunks_exact(4) {
+        rgba.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
+    }
+    let file = match std::fs::File::create(path) {
+        Ok(f) => f,
+        Err(_) => return,
+    };
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    if let Ok(mut wr) = enc.write_header() {
+        let _ = wr.write_image_data(&rgba);
+        let _ = wr.finish();
+    }
+}
+
+fn log_draw(name: &str, count: u32) {
+    let n = DRAW_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if n < 8 || n % 1000 == 0 {
+        log_line(format!("draw {name} #{n} count={count}"));
+    }
+}
 
 // ---------------------------------------------------------------------------
 // descriptor (RendererModuleDescriptor2, 208 bytes on 32-bit)
@@ -201,8 +250,146 @@ pub struct WindowLock {
 struct Texture {
     width: u32,
     height: u32,
-    _format: u32,
+    format: u32,
     pixels: Vec<u8>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Rvx {
+    x: f32,
+    y: f32,
+    z: f32,
+    rhw: f32,
+    color: u32,
+    specular: u32,
+    u: f32,
+    v: f32,
+}
+
+fn read_rvx(ptr: usize) -> Rvx {
+    unsafe { std::ptr::read_unaligned(ptr as *const Rvx) }
+}
+
+fn sample(tex: &Texture, u: f32, v: f32) -> [f32; 4] {
+    let w = tex.width.max(1);
+    let h = tex.height.max(1);
+    let mut x = (u * w as f32) as i32;
+    let mut y = (v * h as f32) as i32;
+    x = x.clamp(0, w as i32 - 1);
+    y = y.clamp(0, h as i32 - 1);
+    let off = ((y as u32 * w + x as u32) * 4) as usize;
+    let p = &tex.pixels[off..off + 4];
+    [
+        p[2] as f32 / 255.0,
+        p[1] as f32 / 255.0,
+        p[0] as f32 / 255.0,
+        p[3] as f32 / 255.0,
+    ]
+}
+
+fn raster_tri(
+    shadow: &mut [u8],
+    width: u32,
+    height: u32,
+    tex: Option<&Texture>,
+    a: Rvx,
+    b: Rvx,
+    c: Rvx,
+) {
+    let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+    if area.abs() < 0.0001 {
+        return;
+    }
+    let minx = a.x.min(b.x).min(c.x).floor().max(0.0) as i32;
+    let maxx = a.x.max(b.x).max(c.x).ceil().min(width as f32 - 1.0) as i32;
+    let miny = a.y.min(b.y).min(c.y).floor().max(0.0) as i32;
+    let maxy = a.y.max(b.y).max(c.y).ceil().min(height as f32 - 1.0) as i32;
+    if maxx < minx || maxy < miny {
+        return;
+    }
+    let ca = a.color;
+    let cb = b.color;
+    let cc = c.color;
+    for y in miny..=maxy {
+        for x in minx..=maxx {
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            let w0 = ((b.x - px) * (c.y - py) - (c.x - px) * (b.y - py)) / area;
+            let w1 = ((c.x - px) * (a.y - py) - (a.x - px) * (c.y - py)) / area;
+            let w2 = 1.0 - w0 - w1;
+            if w0 < -0.0001 || w1 < -0.0001 || w2 < -0.0001 {
+                continue;
+            }
+            let color = if ca == cb && cb == cc {
+                ca
+            } else {
+                let r = ((ca >> 16) & 255) as f32 * w0
+                    + ((cb >> 16) & 255) as f32 * w1
+                    + ((cc >> 16) & 255) as f32 * w2;
+                let g = ((ca >> 8) & 255) as f32 * w0
+                    + ((cb >> 8) & 255) as f32 * w1
+                    + ((cc >> 8) & 255) as f32 * w2;
+                let bl = (ca & 255) as f32 * w0 + (cb & 255) as f32 * w1 + (cc & 255) as f32 * w2;
+                let al = ((ca >> 24) & 255) as f32 * w0
+                    + ((cb >> 24) & 255) as f32 * w1
+                    + ((cc >> 24) & 255) as f32 * w2;
+                ((al as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (bl as u32)
+            };
+            let (mut tr, mut tg, mut tb, mut ta) = (1.0f32, 1.0f32, 1.0f32, 1.0f32);
+            if let Some(t) = tex {
+                let u = a.u * w0 + b.u * w1 + c.u * w2;
+                let v = a.v * w0 + b.v * w1 + c.v * w2;
+                let s = sample(t, u, v);
+                tr = s[0];
+                tg = s[1];
+                tb = s[2];
+                ta = s[3];
+            }
+            let cr = ((color >> 16) & 255) as f32 / 255.0;
+            let cg = ((color >> 8) & 255) as f32 / 255.0;
+            let cb2 = (color & 255) as f32 / 255.0;
+            let calpha = ((color >> 24) & 255) as f32 / 255.0;
+            let sr = tr * cr;
+            let sg = tg * cg;
+            let sb = tb * cb2;
+            let sa = ta * calpha;
+            let off = ((y as u32 * width + x as u32) * 4) as usize;
+            let dst = &mut shadow[off..off + 4];
+            let dr = dst[2] as f32 / 255.0;
+            let dg = dst[1] as f32 / 255.0;
+            let db = dst[0] as f32 / 255.0;
+            let out = [
+                ((sr * sa + dr * (1.0 - sa)) * 255.0) as u8,
+                ((sg * sa + dg * (1.0 - sa)) * 255.0) as u8,
+                ((sb * sa + db * (1.0 - sa)) * 255.0) as u8,
+                255,
+            ];
+            dst[0] = out[2];
+            dst[1] = out[1];
+            dst[2] = out[0];
+            dst[3] = 255;
+        }
+    }
+}
+
+fn draw_triangle(shadow: &mut [u8], w: u32, h: u32, tex: Option<&Texture>, a: Rvx, b: Rvx, c: Rvx) {
+    raster_tri(shadow, w, h, tex, a, b, c);
+}
+
+fn with_current_draw<R>(f: impl FnOnce(&mut [u8], u32, u32, Option<&Texture>) -> R) -> R {
+    let mut s = state().lock().unwrap();
+    let width = s.width;
+    let height = s.height;
+    // Split borrows: texture table and shadow are different fields.
+    let State {
+        shadow,
+        textures,
+        current_texture,
+        ..
+    } = &mut *s;
+    let t = textures.get(current_texture);
+    f(shadow, width, height, t)
 }
 
 struct State {
@@ -291,10 +478,12 @@ fn state() -> &'static Mutex<State> {
 // ---------------------------------------------------------------------------
 
 pub unsafe fn about() -> *const Descriptor {
+    log_line("about");
     descriptor()
 }
 
 pub unsafe fn init() -> u32 {
+    log_line("init");
     let mut s = state().lock().unwrap();
     s.initialized = true;
     1
@@ -305,15 +494,20 @@ pub unsafe fn is() -> u32 {
 }
 
 pub unsafe fn setstate(key: u32, value: u32) -> u32 {
+    log_line(format!("setstate {key} {value}"));
     let mut s = state().lock().unwrap();
     if key == 31 {
         s.version = value;
+    }
+    if key == 1 {
+        s.current_texture = value;
     }
     s.states.insert(key, value);
     1
 }
 
 pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
+    log_line(format!("setvideomode {mode} {_pending} {_depth}"));
     let d = &*descriptor();
     if mode == 0 || mode >= d.mode_count {
         return 0;
@@ -329,12 +523,14 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
 }
 
 pub unsafe fn window(index: u32) -> u32 {
+    log_line(format!("window {index}"));
     let mut s = state().lock().unwrap();
     s.window = index;
     1
 }
 
 pub unsafe fn selectdisplay(display: u32) -> u32 {
+    log_line(format!("selectdisplay {display}"));
     let mut s = state().lock().unwrap();
     s.display = display;
     1
@@ -342,14 +538,21 @@ pub unsafe fn selectdisplay(display: u32) -> u32 {
 
 pub unsafe fn lockwindow() -> *mut WindowLock {
     let mut s = state().lock().unwrap();
-    s.make_lock()
+    let lock = s.make_lock();
+    log_line(format!(
+        "lockwindow w={} h={} data={:#x}",
+        s.width, s.height, lock as usize
+    ));
+    lock
 }
 
-pub unsafe fn unlockwindow(_lock: usize) -> u32 {
+pub unsafe fn unlockwindow(lock: usize) -> u32 {
+    log_line(format!("unlockwindow {lock:#x}"));
     1
 }
 
 pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
+    log_line(format!("readrect {x},{y},{w},{h} {pixels:#x}"));
     if pixels == 0 {
         return 0;
     }
@@ -369,6 +572,7 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
 }
 
 pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
+    log_line(format!("writerect {x},{y},{w},{h} {pixels:#x}"));
     if pixels == 0 {
         return 0;
     }
@@ -388,6 +592,7 @@ pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
 }
 
 pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
+    log_line(format!("clip {x0},{y0},{x1},{y1}"));
     let mut s = state().lock().unwrap();
     s.clip = (x0, y0, x1, y1);
     1
@@ -402,14 +607,18 @@ pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state
         Texture {
             width,
             height,
-            _format: format,
+            format,
             pixels: vec![0u8; (width * height * 4) as usize],
         },
     );
+    log_line(format!("talloc {handle} {width}x{height} fmt={format}"));
     handle
 }
 
 pub unsafe fn tupdate(handle: u32, pixels: usize, _flags: u32) -> u32 {
+    log_line(format!(
+        "tupdate {handle} pixels={pixels:#x} flags={_flags}"
+    ));
     let mut s = state().lock().unwrap();
     let Some(tex) = s.textures.get_mut(&handle) else {
         return 0;
@@ -417,72 +626,228 @@ pub unsafe fn tupdate(handle: u32, pixels: usize, _flags: u32) -> u32 {
     if pixels == 0 {
         return 0;
     }
-    let n = (tex.width * tex.height * 4) as usize;
-    let src = std::slice::from_raw_parts(pixels as *const u8, n);
-    tex.pixels.copy_from_slice(src);
+    let w = tex.width as usize;
+    let h = tex.height as usize;
+    let fmt = tex.format;
+    let (bpp, convert): (usize, fn(&[u8], usize, &mut [u8])) = match fmt {
+        8 => (1, |src, n, dst| {
+            for i in 0..n {
+                let b = src[i];
+                let a = (b >> 4) * 17;
+                let l = (b & 0xF) * 17;
+                dst[i * 4] = l;
+                dst[i * 4 + 1] = l;
+                dst[i * 4 + 2] = l;
+                dst[i * 4 + 3] = a;
+            }
+        }),
+        4 => (2, |src, n, dst| {
+            for i in 0..n {
+                let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]);
+                let b = ((v & 0x1F) << 3) as u8;
+                let g = (((v >> 5) & 0x3F) << 2) as u8;
+                let r = (((v >> 11) & 0x1F) << 3) as u8;
+                dst[i * 4] = b;
+                dst[i * 4 + 1] = g;
+                dst[i * 4 + 2] = r;
+                dst[i * 4 + 3] = 255;
+            }
+        }),
+        7 => (2, |src, n, dst| {
+            for i in 0..n {
+                let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]);
+                dst[i * 4] = ((v & 0xF) * 17) as u8;
+                dst[i * 4 + 1] = (((v >> 4) & 0xF) * 17) as u8;
+                dst[i * 4 + 2] = (((v >> 8) & 0xF) * 17) as u8;
+                dst[i * 4 + 3] = (((v >> 12) & 0xF) * 17) as u8;
+            }
+        }),
+        11 => (2, |src, n, dst| {
+            for i in 0..n {
+                let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]);
+                dst[i * 4] = (((v & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 1] = ((((v >> 5) & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 2] = ((((v >> 10) & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 3] = if v & 0x8000 != 0 { 255 } else { 0 };
+            }
+        }),
+        5 => (3, |src, n, dst| {
+            for i in 0..n {
+                dst[i * 4] = src[i * 3];
+                dst[i * 4 + 1] = src[i * 3 + 1];
+                dst[i * 4 + 2] = src[i * 3 + 2];
+                dst[i * 4 + 3] = 255;
+            }
+        }),
+        _ => (4, |src, n, dst| dst[..n * 4].copy_from_slice(&src[..n * 4])),
+    };
+    let src = std::slice::from_raw_parts(pixels as *const u8, w * h * bpp);
+    convert(src, w * h, &mut tex.pixels);
+    {
+        static DUMPED: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+        let mut done = DUMPED.lock().unwrap();
+        if std::env::var("NFS4_DUMP_TEX").is_ok() && handle <= 6 && !done.contains(&handle) {
+            done.push(handle);
+            dump_bgra(
+                &format!("D:/GitHub/nfs4/build/recon/tex_{handle}.png"),
+                &tex.pixels,
+                w as u32,
+                h as u32,
+            );
+        }
+    }
     1
 }
 
 pub unsafe fn settexture(handle: u32) -> u32 {
+    log_line(format!("settexture {handle}"));
     let mut s = state().lock().unwrap();
     s.current_texture = handle;
     1
 }
 
 pub unsafe fn clearwindow() -> u32 {
+    log_line("clearwindow");
+    let mut s = state().lock().unwrap();
+    s.shadow.fill(0);
     1
 }
 pub unsafe fn flushwindow() -> u32 {
+    log_line("flushwindow");
     1
 }
 pub unsafe fn pageflip() -> u32 {
+    let (w, h, data) = {
+        let s = state().lock().unwrap();
+        (s.width, s.height, s.shadow.clone())
+    };
+    let nonzero = data.iter().filter(|b| **b != 0).count();
+    log_line(format!("pageflip {w}x{h} nonzero={nonzero}"));
+    {
+        static DUMPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if std::env::var("NFS4_DUMP_SHADOW").is_ok()
+            && nonzero > 0
+            && !DUMPED.swap(true, std::sync::atomic::Ordering::Relaxed)
+        {
+            dump_bgra("D:/GitHub/nfs4/build/recon/shadow_640.png", &data, w, h);
+        }
+    }
+    #[cfg(windows)]
+    {
+        crate::win32::present_shadow(&data, w, h);
+    }
     1
 }
 pub unsafe fn restore() -> u32 {
+    log_line("restore");
     1
 }
 pub unsafe fn treset() -> u32 {
+    log_line("treset");
     1
 }
-pub unsafe fn sync(_kind: u32) -> u32 {
+pub unsafe fn sync(kind: u32) -> u32 {
+    log_line(format!("sync {kind}"));
     1
 }
 
 // Draw entry points are accepted and counted; the Vulkan batching lands in D1+.
-pub unsafe fn draw_line(_count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_line(count: u32, _verts: usize) -> u32 {
+    log_draw("line", count);
     1
 }
-pub unsafe fn draw_linemesh(_count: u32, _verts: usize, _indices: usize) -> u32 {
+pub unsafe fn draw_linemesh(count: u32, _verts: usize, _indices: usize) -> u32 {
+    log_draw("linemesh", count);
     1
 }
-pub unsafe fn draw_linestrip(_count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_linestrip(count: u32, _verts: usize) -> u32 {
+    log_draw("linestrip", count);
     1
 }
 pub unsafe fn draw_point(_v: usize) -> u32 {
+    log_draw("point", 1);
     1
 }
-pub unsafe fn draw_pointstrip(_count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_pointstrip(count: u32, _verts: usize) -> u32 {
+    log_draw("pointstrip", count);
     1
 }
-pub unsafe fn draw_pointmesh(_count: u32, _verts: usize, _indices: usize) -> u32 {
+pub unsafe fn draw_pointmesh(count: u32, _verts: usize, _indices: usize) -> u32 {
+    log_draw("pointmesh", count);
     1
 }
-pub unsafe fn draw_quad(_a: usize, _b: usize, _c: usize, _d: usize) -> u32 {
+pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
+    log_draw("quad", 4);
+    let (va, vb, vc, vd) = (read_rvx(a), read_rvx(b), read_rvx(c), read_rvx(d));
+    with_current_draw(|s, w, h, t| {
+        draw_triangle(s, w, h, t, va, vb, vc);
+        draw_triangle(s, w, h, t, va, vc, vd);
+    });
     1
 }
-pub unsafe fn draw_quadmesh(_count: u32, _verts: usize, _indices: usize) -> u32 {
+pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
+    log_draw("quadmesh", count);
+    if verts == 0 || indices == 0 {
+        return 1;
+    }
+    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize);
+    with_current_draw(|s, w, h, t| {
+        for q in idx.chunks_exact(4) {
+            let v = |i: u32| read_rvx(verts + i as usize * 32);
+            draw_triangle(s, w, h, t, v(q[0]), v(q[1]), v(q[2]));
+            draw_triangle(s, w, h, t, v(q[0]), v(q[2]), v(q[3]));
+        }
+    });
     1
 }
-pub unsafe fn draw_tri(_a: usize, _b: usize, _c: usize) -> u32 {
+pub unsafe fn draw_tri(a: usize, b: usize, c: usize) -> u32 {
+    log_draw("tri", 3);
+    let (va, vb, vc) = (read_rvx(a), read_rvx(b), read_rvx(c));
+    with_current_draw(|s, w, h, t| draw_triangle(s, w, h, t, va, vb, vc));
     1
 }
-pub unsafe fn draw_trifan(_count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
+    log_draw("trifan", count);
+    if verts == 0 || count < 3 {
+        return 1;
+    }
+    let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize);
+    with_current_draw(|s, w, h, t| {
+        for i in 1..vs.len() - 1 {
+            draw_triangle(s, w, h, t, vs[0], vs[i], vs[i + 1]);
+        }
+    });
     1
 }
-pub unsafe fn draw_trimesh(_count: u32, _verts: usize, _indices: usize) -> u32 {
+pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
+    log_draw("trimesh", count);
+    if verts == 0 || indices == 0 {
+        return 1;
+    }
+    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize);
+    with_current_draw(|s, w, h, t| {
+        for tri in idx.chunks_exact(3) {
+            let v = |i: u32| read_rvx(verts + i as usize * 32);
+            draw_triangle(s, w, h, t, v(tri[0]), v(tri[1]), v(tri[2]));
+        }
+    });
     1
 }
-pub unsafe fn draw_tristrip(_count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_tristrip(count: u32, verts: usize) -> u32 {
+    log_draw("tristrip", count);
+    if verts == 0 || count < 3 {
+        return 1;
+    }
+    let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize);
+    with_current_draw(|s, w, h, t| {
+        for i in 0..vs.len() - 2 {
+            if i & 1 == 0 {
+                draw_triangle(s, w, h, t, vs[i], vs[i + 1], vs[i + 2]);
+            } else {
+                draw_triangle(s, w, h, t, vs[i], vs[i + 2], vs[i + 1]);
+            }
+        }
+    });
     1
 }
 
