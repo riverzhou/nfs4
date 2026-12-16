@@ -214,6 +214,7 @@ pub struct Renderer {
     freeze_auto: bool,
     freeze_best: u32,
     freeze_attempts: u32,
+    freeze_ready: bool,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -742,6 +743,7 @@ impl Renderer {
             freeze_auto: false,
             freeze_best: 0,
             freeze_attempts: 0,
+            freeze_ready: false,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -871,6 +873,100 @@ impl Renderer {
                 height,
             });
             log::debug!("uploaded texture {width}x{height} as id {}", id.0);
+            Ok(id)
+        }
+    }
+
+    /// Create a texture that will be filled by the GPU (no upload); used for
+    /// the load-slide snapshot.
+    fn create_target_texture(&mut self, width: u32, height: u32) -> Result<TextureId> {
+        unsafe {
+            let image_info = vk::ImageCreateInfo::default()
+                .image_type(vk::ImageType::TYPE_2D)
+                .format(vk::Format::R8G8B8A8_UNORM)
+                .extent(vk::Extent3D {
+                    width,
+                    height,
+                    depth: 1,
+                })
+                .mip_levels(1)
+                .array_layers(1)
+                .samples(vk::SampleCountFlags::TYPE_1)
+                .tiling(vk::ImageTiling::OPTIMAL)
+                .usage(
+                    vk::ImageUsageFlags::SAMPLED
+                        | vk::ImageUsageFlags::TRANSFER_DST
+                        | vk::ImageUsageFlags::TRANSFER_SRC,
+                )
+                .sharing_mode(vk::SharingMode::EXCLUSIVE)
+                .initial_layout(vk::ImageLayout::UNDEFINED);
+            let image = self.device.create_image(&image_info, None)?;
+            let req = self.device.get_image_memory_requirements(image);
+            let mem_props = self
+                .instance
+                .get_physical_device_memory_properties(self.physical);
+            let memory = allocate_memory(
+                &self.instance,
+                &self.device,
+                self.physical,
+                &req,
+                &mem_props,
+                vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            )?;
+            self.device.bind_image_memory(image, memory, 0)?;
+            let view_info = vk::ImageViewCreateInfo::default()
+                .image(image)
+                .view_type(vk::ImageViewType::TYPE_2D)
+                .format(vk::Format::R8G8B8A8_UNORM)
+                .subresource_range(
+                    vk::ImageSubresourceRange::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .base_mip_level(0)
+                        .level_count(1)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                );
+            let view = self.device.create_image_view(&view_info, None)?;
+            let set_layouts = [self.descriptor_layout];
+            let set_info = vk::DescriptorSetAllocateInfo::default()
+                .descriptor_pool(self.descriptor_pool)
+                .set_layouts(&set_layouts);
+            let descriptor = self.device.allocate_descriptor_sets(&set_info)?[0];
+            let image_info = [vk::DescriptorImageInfo::default()
+                .image_view(view)
+                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+            let sampler_info = [vk::DescriptorImageInfo::default().sampler(self.default_sampler)];
+            let buffer_info = [vk::DescriptorBufferInfo::default()
+                .buffer(self.uniform_buffer.buffer)
+                .offset(0)
+                .range(UNIFORM_DATA_SIZE)];
+            let writes = [
+                vk::WriteDescriptorSet::default()
+                    .dst_set(descriptor)
+                    .dst_binding(0)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&image_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(descriptor)
+                    .dst_binding(1)
+                    .descriptor_type(vk::DescriptorType::SAMPLER)
+                    .image_info(&sampler_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(descriptor)
+                    .dst_binding(2)
+                    .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC)
+                    .buffer_info(&buffer_info),
+            ];
+            self.device.update_descriptor_sets(&writes, &[]);
+            let id = TextureId(self.textures.len() as u32);
+            self.textures.push(Texture {
+                image,
+                memory,
+                view,
+                descriptor,
+                width,
+                height,
+            });
             Ok(id)
         }
     }
@@ -1682,8 +1778,110 @@ impl Renderer {
             if want_freeze {
                 self.freeze_best = self.draw_calls;
                 self.freeze_attempts += 1;
+                // GPU-side copy of the frame into the snapshot texture: no
+                // readback, which used to cost ~0.4 s per attempt.
+                unsafe {
+                    let range = vk::ImageSubresourceRange::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .level_count(1)
+                        .layer_count(1);
+                    let (w, h) = (self.extent.width, self.extent.height);
+                    let id = match self.freeze_tex {
+                        Some(id)
+                            if self.textures[id.0 as usize].width == w
+                                && self.textures[id.0 as usize].height == h =>
+                        {
+                            id
+                        }
+                        _ => {
+                            let id = self.create_target_texture(w, h)?;
+                            self.freeze_tex = Some(id);
+                            self.freeze_ready = false;
+                            id
+                        }
+                    };
+                    let dst = self.textures[id.0 as usize].image;
+                    let src = self.swapchain_images[self.current_image];
+                    transition_image(
+                        &self.device,
+                        cb,
+                        src,
+                        vk::ImageLayout::PRESENT_SRC_KHR,
+                        vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                        range,
+                    );
+                    transition_image(
+                        &self.device,
+                        cb,
+                        dst,
+                        if self.freeze_ready {
+                            vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
+                        } else {
+                            vk::ImageLayout::UNDEFINED
+                        },
+                        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                        range,
+                    );
+                    let blit = vk::ImageBlit::default()
+                        .src_subresource(
+                            vk::ImageSubresourceLayers::default()
+                                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                                .mip_level(0)
+                                .base_array_layer(0)
+                                .layer_count(1),
+                        )
+                        .src_offsets([
+                            vk::Offset3D { x: 0, y: 0, z: 0 },
+                            vk::Offset3D {
+                                x: w as i32,
+                                y: h as i32,
+                                z: 1,
+                            },
+                        ])
+                        .dst_subresource(
+                            vk::ImageSubresourceLayers::default()
+                                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                                .mip_level(0)
+                                .base_array_layer(0)
+                                .layer_count(1),
+                        )
+                        .dst_offsets([
+                            vk::Offset3D { x: 0, y: 0, z: 0 },
+                            vk::Offset3D {
+                                x: w as i32,
+                                y: h as i32,
+                                z: 1,
+                            },
+                        ]);
+                    self.device.cmd_blit_image(
+                        cb,
+                        src,
+                        vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                        dst,
+                        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                        &[blit],
+                        vk::Filter::NEAREST,
+                    );
+                    transition_image(
+                        &self.device,
+                        cb,
+                        dst,
+                        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                        range,
+                    );
+                    transition_image(
+                        &self.device,
+                        cb,
+                        src,
+                        vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                        vk::ImageLayout::PRESENT_SRC_KHR,
+                        range,
+                    );
+                    self.freeze_ready = true;
+                }
             }
-            let want_capture = self.capture_path.is_some() || self.readback || want_freeze;
+            let want_capture = self.capture_path.is_some() || self.readback;
             if want_capture {
                 let path = self.capture_path.take();
                 let extent = self.extent;
@@ -1753,7 +1951,7 @@ impl Renderer {
                     vk::ImageLayout::PRESENT_SRC_KHR,
                     range,
                 );
-                capture = Some((path, staging, memory, bytes, want_freeze));
+                capture = Some((path, staging, memory, bytes));
             }
 
             self.device.end_command_buffer(cb)?;
@@ -1770,7 +1968,7 @@ impl Renderer {
             self.device
                 .queue_submit(self.queue, &[submit], self.in_flight[self.frame])?;
 
-            if let Some((path, staging, memory, bytes, want_freeze)) = capture {
+            if let Some((path, staging, memory, bytes)) = capture {
                 self.device.queue_wait_idle(self.queue)?;
                 let ptr = self
                     .device
@@ -1798,14 +1996,7 @@ impl Renderer {
                     write_png(&path, self.extent.width, self.extent.height, &rgba)?;
                     log::info!("captured frame to {}", path.display());
                 }
-                if want_freeze {
-                    let (w, h) = (self.extent.width, self.extent.height);
-                    self.freeze_tex = None;
-                    match self.create_texture(w, h, &rgba) {
-                        Ok(t) => self.freeze_tex = Some(t),
-                        Err(e) => log::warn!("load-slide snapshot failed: {e:#}"),
-                    }
-                }
+
                 if want_freeze {
                     let (w, h) = (self.extent.width, self.extent.height);
                     self.freeze_tex = None;

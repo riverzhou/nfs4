@@ -872,5 +872,12 @@ states 8/14/22/23/24/75/76 and to pointers for states 19/20/25/29/32/33/38/44.
 3. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
    约 7 秒；`MailboxPresentation=1`（MAILBOX，不锁帧）→ 约 1.2 秒，与原版一致。
 
-对应实现：`crates/nfs4-thrash-driver/src/gpu.rs` 的
-`ensure_frame_no_clear()`（绘制路径）与 `ensure_frame()`（clearwindow 路径）。
+对应实现：
+
+- `crates/nfs4-thrash-driver/src/gpu.rs`：加载阶段（`set_videomode` 切到赛道模式后）
+  快照绘制量最大的那一帧，之后每帧在首次绘制前把快照整屏铺回，直到出现连续 9 帧
+  绘制量 > 120（判定比赛开始）为止；
+- `crates/nfs4-gfx/src/renderer.rs`：快照用 **GPU blit**（swapchain →
+  `create_target_texture` 生成的纹理），不回读主机内存。早期实现用整帧回读 +
+  重建纹理，每次约 0.4 s，把加载从 1 s 拖到 2.5 s；改成 blit 后实测
+  `setvideomode → 比赛开始` 约 **0.7 s**。
