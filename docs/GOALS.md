@@ -441,3 +441,14 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
 - 追加：`physical_canvas_pos` 不再要求游戏已前台，只要游戏轮询 DirectInput 就按真实鼠标映射；叠加软件箭头已彻底移除（驱动只喂游戏自己的光标路径）。若菜单静止不变，先点一下游戏窗口让 DirectInput 获得前台。
 
 - 修正“键盘也不能动/坐标被锁死”：absolute mouse mapping 改为**输入所有权 latch**——按下菜单键即切换 keyboard 模式（透传，由 `sub_4EC710` 定位同一游戏光标）；检测到真实 OS 鼠标位移才切回 mouse 模式并写 native cursor。这样键盘选中项不会被下一帧的鼠标映射覆盖。
+
+## Round 31：菜单鼠标根因 = 进程 DPI 感知
+
+- 现象：菜单里鼠标光标偶尔一闪、基本不显示；键盘可移动选择箭头。
+- 实测（驱动内探针，`THRASH_INPUT_DEBUG=1`）：
+  - 光标精灵每帧都在画：`dword_8ADBF4=0`、`dword_8ADC00=0`、`dword_8ADA84=1`、贴图句柄 4098 存在；
+  - 绘制位置 `dword_821B30/821B34` == native cursor，而 native 长期被钉在 `(640,480)`（画布右下角，屏幕外）→ “偶尔一闪”。
+  - `GetDeviceData` 返回的事件是**绝对客户区坐标**（`[ofs 0 = 320][ofs 4 = 240]`），而 `sub_46D730` 按**相对增量**累加并 clamp 到 640×480 → 一次即撞上限。
+- 根因：**进程不是 DPI 感知**。Windows 10+ 对 DPI-unaware 进程通过 DWM 缩放输入，DirectInput 鼠标因此报绝对坐标。零售 `vulkana.dll` 在 `THRASH_about`（`sub_1001DDB0` → `sub_1001DC20`）里就设置了 DPI（`SetProcessDpiAwarenessContext(-4)`，失败回退 -3/`SetProcessDPIAware`），早于游戏创建窗口。
+- 修复：Rust `about()` 里调用 `win32::ensure_dpi_aware()`（与零售同一时机、同一 API 顺序）。修复后 native cursor 恢复跟随（实测 `(184,291) → (240,2) → (270,95)`），MOUSE.FSH 光标出现在画面内并跟随鼠标。
+- 其它对齐：呈现模式回到零售默认 FIFO（`MailboxPresentation=0`）；前端输入保持纯透传（`sub_10005E30` 只在 race 条件装 hook）；并按 `sub_46EF20` case 17 的设备实例补做 `SetCooperativeLevel(DISCL_EXCLUSIVE|DISCL_FOREGROUND=5)` + `Acquire`。

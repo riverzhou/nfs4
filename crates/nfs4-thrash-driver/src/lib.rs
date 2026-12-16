@@ -565,6 +565,13 @@ fn state() -> &'static Mutex<State> {
 
 pub unsafe fn about() -> *const Descriptor {
     log_line("about");
+    // Retail sub_1001DC20 sets the process DPI mode from THRASH_about, i.e.
+    // before the game creates its window.  This matters for input: a
+    // DPI-unaware process receives absolute mouse coordinates from DirectInput
+    // on Windows 10+, which sub_46D730 then accumulates as if they were
+    // relative deltas.
+    #[cfg(windows)]
+    win32::ensure_dpi_aware();
     #[cfg(all(windows, target_arch = "x86"))]
     patches::apply_widescreen();
     descriptor()
