@@ -344,6 +344,11 @@ impl ThrashDriver {
         self.renderer.set_hud_fit(enabled);
     }
 
+    /// Experimental Hor+ world squeeze.
+    pub fn set_hor_plus(&mut self, enabled: bool) {
+        self.renderer.set_hor_plus(enabled);
+    }
+
     /// Screen-space clip rectangle (`THRASH_clip`).
     pub fn set_clip(&mut self, rect: Option<(i32, i32, i32, i32)>) {
         self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {

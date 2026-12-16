@@ -220,6 +220,7 @@ pub struct Renderer {
     /// the wide screen expands the world instead of stretching the UI
     /// (sub_100299E0 + sub_10029A90 + sub_10029DA0).
     hud_fit: bool,
+    hor_plus: bool,
     ui_viewport: bool,
     /// Whether `begin_frame` clears the colour/depth attachments.
     clear_enabled: bool,
@@ -799,6 +800,7 @@ impl Renderer {
             scissor: None,
             viewport_dirty: true,
             hud_fit: false,
+            hor_plus: false,
             ui_viewport: false,
             clear_enabled: true,
             freeze_tex: None,
@@ -1425,6 +1427,11 @@ impl Renderer {
     }
 
     /// Select the state-derived pipeline (vulkana d/z/c/b key).
+    /// Opt-in Hor+ world squeeze (experimental; see draw_range).
+    pub fn set_hor_plus(&mut self, enabled: bool) {
+        self.hor_plus = enabled;
+    }
+
     /// Enable retail's HUD 4:3 fitting (race widescreen).
     pub fn set_hud_fit(&mut self, enabled: bool) {
         self.hud_fit = enabled;
@@ -1777,9 +1784,25 @@ impl Renderer {
             data[68..72].copy_from_slice(&self.fog_density.to_le_bytes());
             data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
             data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
-            data[80..84].copy_from_slice(&self.flags.to_le_bytes());
-            data[84..88].copy_from_slice(&self.fog_depth_near.to_le_bytes());
-            data[88..92].copy_from_slice(&self.fog_depth_far.to_le_bytes());
+            // Hor+ factor for the world layer (see the vertex shader).
+            let lw = self.logical.extent.width.max(1) as f64;
+            let lh = self.logical.extent.height.max(1) as f64;
+            let wide = lw * 3.0 > lh * 4.0;
+            let hor_plus = if wide && !ui {
+                (lh * 4.0 / (lw * 3.0)) as f32
+            } else {
+                1.0
+            };
+            let mut flags = self.flags;
+            if wide && !ui {
+                flags |= 64;
+            } else {
+                flags &= !64;
+            }
+            data[80..84].copy_from_slice(&flags.to_le_bytes());
+            data[84..88].copy_from_slice(&hor_plus.to_le_bytes());
+            data[88..92].copy_from_slice(&self.fog_depth_near.to_le_bytes());
+            data[92..96].copy_from_slice(&self.fog_depth_far.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),
