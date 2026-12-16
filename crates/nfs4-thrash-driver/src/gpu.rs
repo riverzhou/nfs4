@@ -350,51 +350,105 @@ pub fn window(_index: u32) -> u32 {
 /// progress bar and expects the previous frame (the frozen 3D cutscene) to stay
 /// on screen, exactly like retail which detects those call sites by their
 /// return address.
-/// While the game runs its load slide it draws only the progress bar; retail
-/// keeps the last presented image on screen and does not block on vsync, which
-/// is why a retail race load takes ~1 s.  We freeze presentation for that
-/// window instead of clearing to black and throttling at 60 fps.
-static LOAD_SLIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static LOAD_SLIDE_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-pub fn begin_load_slide() {
-    LOAD_SLIDE.store(true, std::sync::atomic::Ordering::Relaxed);
-    if let Ok(mut g) = LOAD_SLIDE_UNTIL.lock() {
-        *g = Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
+/// Capture a load-slide frame from the renderer itself (bypasses window
+/// capture) when THRASH_CAPTURE_LOAD is set.
+pub fn capture_load_frame() {
+    if std::env::var_os("THRASH_CAPTURE_LOAD").is_none() {
+        return;
     }
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if n != 2 {
+        return;
+    }
+    GPU.with(|g| {
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.driver
+                    .renderer_mut()
+                    .request_capture("D:/GitHub/nfs4/build/recon/load_frame.png");
+            }
+        }
+    });
 }
 
-pub fn in_load_slide() -> bool {
-    if !LOAD_SLIDE.load(std::sync::atomic::Ordering::Relaxed) {
-        return false;
-    }
-    let expired = LOAD_SLIDE_UNTIL
-        .lock()
-        .ok()
-        .and_then(|g| *g)
-        .map(|t| std::time::Instant::now() >= t)
-        .unwrap_or(true);
-    if expired {
-        LOAD_SLIDE.store(false, std::sync::atomic::Ordering::Relaxed);
-        return false;
-    }
-    true
-}
-
+/// `THRASH_clearwindow` for the load-slide call sites: retail detects them by
+/// return address and returns without clearing, so the card drawn by the first
+/// frames stays on screen while only the progress bar is redrawn.
 pub fn clearwindow_keep() -> bool {
     if !ensure() {
         return false;
     }
     GPU.with(|g| {
-        if let Ok(mut guard) = g.try_borrow_mut() {
-            if let Some(gpu) = guard.as_mut() {
-                gpu.driver.renderer_mut().set_clear_enabled(false);
-                gpu.clear();
-                gpu.driver.renderer_mut().set_clear_enabled(true);
+        let Ok(mut guard) = g.try_borrow_mut() else {
+            return false;
+        };
+        let Some(gpu) = guard.as_mut() else {
+            return false;
+        };
+        let freeze = gpu.driver.renderer().freeze_texture();
+        if freeze.is_none() {
+            // No card captured yet: snapshot this frame (the game draws the
+            // card here) and use it as the background of the following frames.
+            gpu.driver.renderer_mut().request_freeze();
+        }
+        gpu.clear();
+        if let Some(tex) = freeze {
+            let (sw, sh) = gpu.driver.extent();
+            let (_, _, w, h) = fit_rect(sw, sh, gpu.mode_w.max(1), gpu.mode_h.max(1));
+            let (w, h) = (w as f32, h as f32);
+            let verts = [
+                Rvx {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                    rhw: 1.0,
+                    color: 0xffff_ffff,
+                    specular: 0xffff_ffff,
+                    u: 0.0,
+                    v: 0.0,
+                },
+                Rvx {
+                    x: w,
+                    y: 0.0,
+                    z: 0.0,
+                    rhw: 1.0,
+                    color: 0xffff_ffff,
+                    specular: 0xffff_ffff,
+                    u: 1.0,
+                    v: 0.0,
+                },
+                Rvx {
+                    x: w,
+                    y: h,
+                    z: 0.0,
+                    rhw: 1.0,
+                    color: 0xffff_ffff,
+                    specular: 0xffff_ffff,
+                    u: 1.0,
+                    v: 1.0,
+                },
+                Rvx {
+                    x: 0.0,
+                    y: h,
+                    z: 0.0,
+                    rhw: 1.0,
+                    color: 0xffff_ffff,
+                    specular: 0xffff_ffff,
+                    u: 0.0,
+                    v: 1.0,
+                },
+            ];
+            if let Err(e) =
+                gpu.driver
+                    .renderer_mut()
+                    .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
+            {
+                crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
             }
         }
-    });
-    true
+        true
+    })
 }
 
 pub fn clearwindow() -> bool {
