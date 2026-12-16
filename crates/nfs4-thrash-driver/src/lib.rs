@@ -982,7 +982,13 @@ pub unsafe fn clearwindow_impl(caller: Option<usize>) -> u32 {
             )
         })
         .unwrap_or(false);
-    if !load_slide {
+    if load_slide {
+        static HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n < 8 || n % 120 == 0 {
+            log_line(format!("clearwindow LOAD_SLIDE caller={caller:?} hit={n}"));
+        }
+    } else {
         log_line(format!("clearwindow caller={caller:?}"));
     }
     #[cfg(windows)]
