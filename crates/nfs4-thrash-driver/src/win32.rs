@@ -146,9 +146,6 @@ fn physical_canvas_pos() -> Option<(i32, i32)> {
         return None;
     }
     let hwnd = find_game_window()?;
-    if unsafe { GetForegroundWindow() } != hwnd {
-        return None;
-    }
     let mut p = Point::default();
     if unsafe { GetCursorPos(&mut p) } == 0 || unsafe { ScreenToClient(hwnd, &mut p) } == 0 {
         return None;

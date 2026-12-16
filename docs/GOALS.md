@@ -437,3 +437,5 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   - hook `SetCursorPos`（`0x58F7EC`）：菜单不再让游戏把 OS 指针拉回 640×480；
   - 竞速模式直接透传，后续再按零售 `sub_10006230` 做 race 映射。
 - 不再画任何额外箭头，也不再强改 `ShowCursor/SetCursor`；驱动只喂游戏自己的光标输入。游戏必须处于前台（先点一下游戏窗口）DirectInput 才会更新。
+
+- 追加：`physical_canvas_pos` 不再要求游戏已前台，只要游戏轮询 DirectInput 就按真实鼠标映射；叠加软件箭头已彻底移除（驱动只喂游戏自己的光标路径）。若菜单静止不变，先点一下游戏窗口让 DirectInput 获得前台。
