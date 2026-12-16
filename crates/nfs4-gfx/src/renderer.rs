@@ -1410,8 +1410,10 @@ impl Renderer {
     pub fn set_fog(&mut self, mode: u32, density: f32, near: f32, far: f32, color: [f32; 3]) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
+        // Retail takes near/far verbatim: a degenerate range (far <= near)
+        // simply disables linear fog instead of clamping to a narrow band.
         self.fog_near = near;
-        self.fog_far = far.max(near + 1.0);
+        self.fog_far = far;
         self.fog_color = color;
     }
 

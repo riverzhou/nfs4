@@ -488,11 +488,9 @@ impl ThrashDriver {
             state::CULL => self.state.cull = value.min(2) as u8,
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
+                // Keep retail's raw encoding: 2 linear, 4 exp, 8 exp2.
                 self.fog_mode = match value {
-                    2 => 1,
-                    4 => 2,
-                    8 => 3,
-                    1 => 1,
+                    2 | 4 | 8 => value,
                     _ => 0,
                 };
                 self.state.fog = self.fog_mode != 0;
@@ -500,11 +498,8 @@ impl ThrashDriver {
             }
             14 => {
                 // SELECT_FOG_DENSITY: small integers are divisors, otherwise float bits.
-                self.fog_density = if (1..=0xFFFF).contains(&value) {
-                    1.0 / value as f32
-                } else {
-                    f32::from_bits(value)
-                };
+                // Retail stores the state value as float bits verbatim.
+                self.fog_density = f32::from_bits(value);
                 self.apply_fog();
             }
             15 => {

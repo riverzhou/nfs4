@@ -130,34 +130,34 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         discard;
     }
 
-    // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).
+    // Fog, exactly as retail's fragment shader computes it.
+    //   coord = 1/|rhw| (rhw is 1/w, so this is the view depth),
+    //   optionally remapped by fogDepthNear/Far,
+    //   mode 2 = linear (needs far > near), 4 = exp, 8 = exp2.
     let fog_mode = u32(push.fog_params.x);
     if fog_mode != 0u {
-        // Retail: fogCoordinate = 1/|rhw|, then remapped by fogDepthNear/Far.
-        var d = 1.0 / max(abs(in.fog_w), 0.000001);
+        var coord = abs(in.fog_w);
         let near_depth = push.fog_depth.x;
         let far_depth = push.fog_depth.y;
         let depth_range = far_depth - near_depth;
         if ((near_depth != 0.0 || far_depth != 1.0) && depth_range > 0.0) {
-            d = (d - near_depth) / depth_range;
+            coord = (coord - near_depth) / depth_range;
         }
         let density = push.fog_params.y;
-        var vis = 0.0;
-        if fog_mode == 1u {
-            // Retail FogVisibility(): clamp((far - fogCoord) / (far - near)).
-            vis = 1.0
-                - clamp(
-                    (d - push.fog_params.z) / max(push.fog_params.w - push.fog_params.z, 1.0),
-                    0.0,
-                    1.0,
-                );
-        } else if fog_mode == 2u {
-            vis = 1.0 - exp(-density * d);
-        } else if fog_mode == 3u {
-            let x = density * d;
-            vis = 1.0 - exp(-x * x);
+        let near = push.fog_params.z;
+        let far = push.fog_params.w;
+        var visibility = 1.0;
+        if fog_mode == 2u {
+            if far > near {
+                visibility = clamp((far - coord) / (far - near), 0.0, 1.0);
+            }
+        } else if fog_mode == 4u {
+            visibility = exp(-max(density * coord, 0.0));
+        } else if fog_mode == 8u {
+            let x = density * coord;
+            visibility = exp(-x * x);
         }
-        rgb = mix(rgb, push.fog_color.rgb, clamp(vis, 0.0, 1.0));
+        rgb = mix(push.fog_color.rgb, rgb, visibility);
     }
 
     // Gamma (state 46, float bit pattern; 1.0 = off).  Retail applies the

@@ -820,6 +820,18 @@ pub unsafe fn about() -> *const Descriptor {
 
 pub unsafe fn init() -> u32 {
     log_line("init");
+    // Retail `THRASH_init` sets the game's FogSupport flag (0x8287D4) to 1 right
+    // after the display configuration.  With the flag at its ini default (0) the
+    // game disables its GRAPH_FOG / GRAPH_FOG_CASCADE nodes and never emits the
+    // FOG_* render states, so the track has no distance haze at all.
+    #[cfg(all(windows, target_arch = "x86"))]
+    {
+        let addr = patches::game_address(0x8287D4);
+        if !addr.is_null() {
+            std::ptr::write_volatile(addr as *mut u32, 1);
+            log_line("init: FogSupport = 1 (retail THRASH_init parity)");
+        }
+    }
     #[cfg(all(windows, target_arch = "x86"))]
     if std::env::var_os("THRASH_NO_MAD").is_none() {
         mad::install();
