@@ -1,9 +1,21 @@
-//! 64-bit host smoke test for the THRASH driver.
+//! 64/32-bit host for the THRASH driver.
 //!
-//! This proves the same core can be linked on x86_64 while the retail game
-//! uses the i686 cdylib.
+//! With no arguments it runs the ABI smoke test.  With `--replay MANIFEST OUT`
+//! it asks the driver core to render the reconstructed dump frame; the same
+//! binary built for i686 and x86_64 exercises both driver builds.
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() >= 4 && args[1] == "--replay" {
+        nfs4_thrash_driver::replay::render(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[3]),
+        )
+        .unwrap();
+        println!("replayed {} -> {}", args[2], args[3]);
+        return;
+    }
+
     unsafe {
         assert_eq!(nfs4_thrash_driver::init(), 1);
         assert_eq!(nfs4_thrash_driver::is(), 1);
@@ -24,9 +36,6 @@ fn main() {
             "lock: data={:#x} stride={} format={} {}x{}",
             lock.data, lock.stride, lock.format, lock.width, lock.height
         );
-        assert_eq!(
-            nfs4_thrash_driver::unlockwindow(lock as *const _ as usize),
-            1
-        );
+        assert_eq!(nfs4_thrash_driver::unlockwindow(lock as *const _ as usize), 1);
     }
 }

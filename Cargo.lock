@@ -580,8 +580,13 @@ dependencies = [
 name = "nfs4-thrash-driver"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "ash",
  "log",
  "naga",
+ "png",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

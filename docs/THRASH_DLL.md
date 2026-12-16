@@ -103,3 +103,34 @@ FSH (8-bit/paletted) --game decode--> RGBA 像素 --_THRASH_tupdate-->
   64 位 descriptor=240 B、64 位宿主调用 `about/init/setvideomode/lockwindow` 通过；
   32 位 PE 的 33 个导出名已用 `llvm-readobj` 核对。
 - 下一步：D1 的 Win32 surface/swapchain 与 clear/present；`THRASH_DRIVERNAME` 运行入口已就绪。
+
+## 7. 第一阶段结果：32/64 位驱动各显示一次 dump，三方比较
+
+实现：把精确的 dump 重放器放进 `nfs4-thrash-driver::replay`，由同一个 core 的
+32 位/64 位构建各编译一次；32 位用 i686 宿主、64 位用 x86_64 宿主，都通过
+`Renderer` 代码路径（`replay::render`）输出 3840×2160 PNG。
+
+```bash
+# 64 位驱动核心
+cargo run -p nfs4-thrash-host -- --replay build/frame/ready1/manifest.json build/recon/thrash64.png
+
+# 32 位驱动核心
+cargo build -p nfs4-thrash-host --target i686-pc-windows-msvc --release
+target/i686-pc-windows-msvc/release/nfs4-thrash-host.exe   --replay build/frame/ready1/manifest.json build/recon/thrash32.png
+```
+
+结果：
+
+| 比较 | 结果 |
+|---|---|
+| 32 位 vs 64 位 | **逐字节相同**（MAE 0，max 0） |
+| 32 位 vs `thumb1.png` | 全图 **2.554**，SSIM 0.99313，HUD 边框 ≤1 px |
+| 64 位 vs `thumb1.png` | 同上（2.554 / 0.99313） |
+| 差异热点 | 仅 HUD 细字/网格的 4K→2048 重采样边缘；无缺 draw/缺纹理 |
+
+三方对照图：`docs/images/thrash_dual_compare.jpg`（左上原版 thumb1、右上 32 位、左下 64 位、
+右下 32 位与原版的 4× 差异）。
+
+这一阶段验证的是**同一套驱动 core 的 32/64 位 Vulkan 路径**都能完整显示 dump 帧；
+零售 `nfs4.exe` 的窗口/交换链路径（D1）还未接入，因此现在还不要用 `THRASH_DRIVERNAME`
+进游戏，下一阶段再做。

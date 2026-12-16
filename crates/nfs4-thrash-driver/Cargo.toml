@@ -9,7 +9,12 @@ description = "Our THRASH display driver: 32-bit retail DLL and 64-bit library f
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+anyhow.workspace = true
+ash.workspace = true
 log.workspace = true
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [build-dependencies]
 naga = { version = "31.0.1", features = ["wgsl-in", "spv-out"] }

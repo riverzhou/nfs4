@@ -11,6 +11,9 @@
 
 #![allow(non_snake_case)]
 
+#[allow(dead_code)]
+pub mod replay;
+
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
