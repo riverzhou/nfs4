@@ -40,3 +40,11 @@
 2. 菜单 3D 背景/深度/纹理，鼠标软件光标；
 3. 进赛道，补齐 3D 状态；
 4. 达到可跑圈后，开始内存回放器的 dump 全量建模。
+
+## Round 1 进度（自动）
+
+- MAD patch 已移植并验证触发（`mad frame` 日志）；目的 surface 仍按错格式读，
+  出现竖条花屏，因此默认 **关闭 MAD overlay**（`NFS4_MAD_OVERLAY` 可打开调试），
+  先把菜单/赛道路径恢复。
+- 菜单鼠标：posix 系统光标 + 软件箭头已实现；在 MAD overlay 测试里箭头可见。
+- 下一步：钉死 CPU primary surface 的格式/pitch；修菜单 3D 背景；进赛道。

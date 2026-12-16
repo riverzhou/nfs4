@@ -159,7 +159,9 @@ pub extern "C" fn movie_helper(dest: usize) -> u32 {
                 "mad frame #{n} dest={dest:#x} {width}x{height} fmt={format}"
             ));
         }
-        present_dest(dest, width, height, format);
+        if std::env::var("NFS4_MAD_OVERLAY").is_ok() {
+            present_dest(dest, width, height, format);
+        }
     }
     0
 }

@@ -805,8 +805,10 @@ pub(crate) unsafe fn present_current() {
             s.stretch,
         )
     };
+    let mut data = data;
     #[cfg(windows)]
     {
+        crate::win32::draw_cursor(&mut data, w, h);
         crate::win32::present_shadow(&data, w, h, stretch);
         force_cursor();
     }

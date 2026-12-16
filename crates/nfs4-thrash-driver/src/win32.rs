@@ -27,6 +27,15 @@ extern "system" {
     fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
     fn IsWindowVisible(hwnd: HWND) -> i32;
     fn GetClientRect(hwnd: HWND, rect: *mut Rect) -> i32;
+    fn GetCursorPos(point: *mut Point) -> i32;
+    fn ScreenToClient(hwnd: HWND, point: *mut Point) -> i32;
+}
+
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+struct Point {
+    x: i32,
+    y: i32,
 }
 
 #[link(name = "kernel32")]
@@ -493,6 +502,67 @@ impl Presenter {
             .image_indices(&indices);
         let _ = self.swapchain_fn.queue_present(self.queue, &present);
         Ok(())
+    }
+}
+
+const CURSOR: [&[u8]; 16] = [
+    b"X..........",
+    b"XX.........",
+    b"X#X........",
+    b"X##X.......",
+    b"X###X......",
+    b"X####X.....",
+    b"X#####X....",
+    b"X######X...",
+    b"X#######X..",
+    b"X########X.",
+    b"X#####XXXXX",
+    b"X##X#X.....",
+    b"X#X.X#X....",
+    b"XX..X#X....",
+    b"X....X#X...",
+    b".....XX....",
+];
+
+/// Draw a software arrow so the menu never loses the pointer.
+pub fn draw_cursor(data: &mut [u8], width: u32, height: u32) {
+    let Some(hwnd) = find_game_window() else {
+        return;
+    };
+    unsafe {
+        let mut p = Point::default();
+        if GetCursorPos(&mut p) == 0 {
+            return;
+        }
+        if ScreenToClient(hwnd, &mut p) == 0 {
+            return;
+        }
+        let mut r = Rect::default();
+        if GetClientRect(hwnd, &mut r) == 0 {
+            return;
+        }
+        let cw = (r.right - r.left).max(1) as i64;
+        let ch = (r.bottom - r.top).max(1) as i64;
+        let x0 = p.x as i64 * width as i64 / cw;
+        let y0 = p.y as i64 * height as i64 / ch;
+        for (row, line) in CURSOR.iter().enumerate() {
+            for (col, ch) in line.iter().enumerate() {
+                if *ch == b'.' {
+                    continue;
+                }
+                let x = x0 + col as i64;
+                let y = y0 + row as i64;
+                if x < 0 || y < 0 || x >= width as i64 || y >= height as i64 {
+                    continue;
+                }
+                let off = ((y as u32 * width + x as u32) * 4) as usize;
+                let v = if *ch == b'X' { 0u8 } else { 255u8 };
+                data[off] = v;
+                data[off + 1] = v;
+                data[off + 2] = v;
+                data[off + 3] = 255;
+            }
+        }
     }
 }
 
