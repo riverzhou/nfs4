@@ -205,13 +205,26 @@ unsafe fn ensure_yuv_tables() {
 /// surface; we call the game's own YUV422 row converter (so the colours and the
 /// packed format match retail exactly) and hand the RGB565 result to the GPU.
 pub extern "C" fn present_movie(src: usize) {
+    // The presenter runs inside the game's movie loop; presenting may pump
+    // messages that could call back into us.  Never re-enter.
+    static IN_PRESENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if IN_PRESENT.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            IN_PRESENT.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let _guard = Guard;
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     unsafe {
         let width = game_u32(GAME_MOVIE_WIDTH) as usize;
         let height = game_u32(GAME_MOVIE_HEIGHT) as usize;
         let mode = game_u32(GAME_MOVIE_MODE);
-        if n < 8 || n % 240 == 0 {
+        if n < 4 || n % 1200 == 0 {
             log_line(format!(
                 "mad: frame #{n} src={src:#x} {width}x{height} mode={mode} fmt={}",
                 game_u32(GAME_MOVIE_FORMAT)
@@ -220,19 +233,13 @@ pub extern "C" fn present_movie(src: usize) {
         if src == 0 || width == 0 || height == 0 || width > 4096 || height > 4096 {
             return;
         }
-        if n < 12 || n % 120 == 0 {
-            let bytes = std::slice::from_raw_parts(src as *const u8, width * height * 2);
-            let nz = bytes.iter().filter(|b| **b != 0).count();
-            crate::log_line(format!(
-                "mad: src#{n} nonzero={nz}/{} head={:02x?}",
-                bytes.len(),
-                &bytes[..16]
-            ));
-        }
         ensure_yuv_tables();
         // YUV422: four source bytes per two pixels, so one row is width*2 bytes
         // and produces width RGB565 pixels (width*2 bytes).
-        let mut rgb = FRAME_RGB.lock().unwrap();
+        let mut rgb = match FRAME_RGB.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
         // sub_56070C writes one RGB565 *dword* per two pixels, so a row is
         // exactly width*2 bytes.  Allocating 4 bytes per pixel and indexing by
         // stride 4 squeezed the image into the left half of every row.

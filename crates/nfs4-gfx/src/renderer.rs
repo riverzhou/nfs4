@@ -1288,7 +1288,16 @@ impl Renderer {
     pub fn begin_frame(&mut self) -> Result<bool> {
         unsafe {
             let fence = self.in_flight[self.frame];
-            self.device.wait_for_fences(&[fence], true, u64::MAX)?;
+            // Bounded wait: a stalled GPU or a lost device must not freeze the
+            // game's thread forever.
+            match self.device.wait_for_fences(&[fence], true, 2_000_000_000) {
+                Ok(()) => {}
+                Err(vk::Result::TIMEOUT) => {
+                    log::warn!("fence wait timed out; skipping frame");
+                    return Ok(false);
+                }
+                Err(e) => return Err(e.into()),
+            }
 
             let acquire = self.swapchain_fn.acquire_next_image(
                 self.swapchain,

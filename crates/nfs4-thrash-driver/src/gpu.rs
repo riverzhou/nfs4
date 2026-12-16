@@ -21,7 +21,10 @@ struct TexInfo {
 }
 
 struct Gpu {
-    driver: ThrashDriver,
+    /// Leaked on purpose: destroying the Vulkan device from a thread-local
+    /// destructor during process exit races the game's own shutdown and
+    /// segfaults.  The OS reclaims everything when the process dies.
+    driver: std::mem::ManuallyDrop<ThrashDriver>,
     hwnd: isize,
     mode_w: u32,
     mode_h: u32,
@@ -121,7 +124,7 @@ fn ensure() -> bool {
         Ok(driver) => {
             let (x, y, w, h, sx, sy) = layout(&driver, mode_w, mode_h);
             let mut gpu = Gpu {
-                driver,
+                driver: std::mem::ManuallyDrop::new(driver),
                 hwnd,
                 mode_w,
                 mode_h,
@@ -331,8 +334,10 @@ pub fn clearwindow() -> bool {
     crate::win32::install_input_hooks();
     crate::win32::sample_native_cursor();
     GPU.with(|g| {
-        if let Some(gpu) = g.borrow_mut().as_mut() {
-            gpu.clear();
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.clear();
+            }
         }
     });
     true
@@ -343,8 +348,10 @@ pub fn pageflip() -> bool {
         return false;
     }
     GPU.with(|g| {
-        if let Some(gpu) = g.borrow_mut().as_mut() {
-            gpu.present();
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.present();
+            }
         }
     });
     true
@@ -362,7 +369,11 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         return false;
     }
     GPU.with(|g| {
-        let mut guard = g.borrow_mut();
+        // try_borrow: a panic here would unwind across the FFI boundary and
+        // abort the game, so bail out instead of asserting.
+        let Ok(mut guard) = g.try_borrow_mut() else {
+            return false;
+        };
         let Some(gpu) = guard.as_mut() else {
             return false;
         };
