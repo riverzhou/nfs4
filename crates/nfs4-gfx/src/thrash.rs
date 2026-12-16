@@ -513,7 +513,8 @@ impl ThrashDriver {
             }
             state::TEXTURE_FILTER => {
                 self.state.texture_filter_linear = value != 0;
-                self.renderer.set_point_filter(!self.state.texture_filter_linear);
+                self.renderer
+                    .set_point_filter(!self.state.texture_filter_linear);
             }
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
         }

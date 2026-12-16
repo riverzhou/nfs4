@@ -26,6 +26,7 @@ extern "system" {
     fn EnumWindows(cb: extern "system" fn(HWND, isize) -> i32, lparam: isize) -> i32;
     fn GetWindowThreadProcessId(hwnd: HWND, pid: *mut u32) -> u32;
     fn IsWindowVisible(hwnd: HWND) -> i32;
+    fn IsWindow(hwnd: HWND) -> i32;
     fn GetClientRect(hwnd: HWND, rect: *mut Rect) -> i32;
     fn GetCursorPos(point: *mut Point) -> i32;
     fn SetProcessDpiAwarenessContext(value: isize) -> i32;
@@ -193,6 +194,26 @@ extern "system" fn get_device_data_hook(
     let call_orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
     let hr = call_orig(this, cb_object_data, data, inout, flags);
+    if input_debug() && hr >= 0 && !data.is_null() && !inout.is_null() {
+        let cnt = unsafe { *inout };
+        if cnt > 0 {
+            let n = DI_EVENT_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 24 {
+                unsafe {
+                    let mut parts = String::new();
+                    for i in 0..(cnt.min(3) as usize) {
+                        let e = data.add(i * 16);
+                        parts.push_str(&format!(
+                            " [{}-{}]",
+                            *(e as *const u32),
+                            *(e.add(4) as *const i32)
+                        ));
+                    }
+                    crate::log_line(format!("input: EVENTS n={cnt}{parts}"));
+                }
+            }
+        }
+    }
     if hr < 0
         || data.is_null()
         || inout.is_null()
@@ -251,6 +272,34 @@ extern "system" fn mouse_callback_hook(
     call_orig(a1, a2, a3, a4, a5, a6)
 }
 
+static DI_EVENT_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static COOP_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static COOP_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static COOP_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Observation-only wrapper for IDirectInputDevice8::SetCooperativeLevel: logs
+/// what the game asks for (sub_46EF20 case 17 uses DISCL_EXCLUSIVE|FOREGROUND)
+/// and whether DirectInput accepts it.  It never changes the call.
+extern "system" fn set_coop_hook(this: *mut std::ffi::c_void, hwnd: HWND, flags: u32) -> i32 {
+    let orig = COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return -2147467259;
+    }
+    let call_orig: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
+        unsafe { std::mem::transmute(orig) };
+    let hr = call_orig(this, hwnd, flags);
+    let n = COOP_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if n < 8 {
+        let fg = unsafe { GetForegroundWindow() };
+        crate::log_line(format!(
+            "input: SetCooperativeLevel(hwnd={hwnd:#x}, flags={flags:#x}) -> {hr:#x} fg={fg:#x} hwnd_valid={}",
+            unsafe { IsWindow(hwnd) }
+        ));
+        COOP_HWND.store(hwnd as isize, std::sync::atomic::Ordering::Relaxed);
+    }
+    hr
+}
+
 unsafe fn patch_ptr(addr: *mut usize, value: usize) {
     if *addr == value {
         return;
@@ -271,6 +320,85 @@ pub fn install_input_hooks() {
     unsafe {
         let base = game_base();
         if base == 0 {
+            return;
+        }
+        if input_debug() {
+            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+            if device != 0 {
+                let vt = *(device as *const usize);
+                if vt != 0 {
+                    let slot = (vt + 52) as *mut usize;
+                    let hook = set_coop_hook as usize;
+                    if *slot != hook {
+                        COOP_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
+                        patch_ptr(slot, hook);
+                        crate::log_line("input: SetCooperativeLevel observer installed");
+                    }
+                }
+            }
+        }
+        if input_debug() {
+            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+            if device != 0 {
+                let vt = *(device as *const usize);
+                if vt != 0 {
+                    let slot = (vt + 40) as *mut usize;
+                    let hook = get_device_data_hook as usize;
+                    if *slot != hook {
+                        DEVICE_DATA_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
+                        patch_ptr(slot, hook);
+                        crate::log_line("input: GetDeviceData observer installed");
+                    }
+                }
+            }
+        }
+        // The game itself asks for DISCL_EXCLUSIVE|DISCL_FOREGROUND in
+        // sub_46EF20(case 17, edx=5) right after SetDataFormat.  That call is
+        // what makes DirectInput report *relative* mouse deltas; without it the
+        // device stays non-exclusive and reports absolute client coordinates
+        // (observed: events [ofs 0 -=320] [ofs 4 -=240]), which sub_46D730
+        // accumulates as if they were deltas and clamps to 640x480, pinning the
+        // menu cursor to the canvas corner.  Complete the state the game asked
+        // for once the window exists.
+        static COOP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !COOP_DONE.load(std::sync::atomic::Ordering::Relaxed) {
+            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+            let hwnd = find_game_window();
+            if device != 0 {
+                if let Some(hwnd) = hwnd {
+                    let vt = *(device as *const usize);
+                    if vt != 0 {
+                        COOP_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+                        let unacquire = *((vt + 32) as *const usize);
+                        if unacquire != 0 {
+                            let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                std::mem::transmute(unacquire);
+                            let _ = u(device as *mut std::ffi::c_void);
+                        }
+                        let set_coop = *((vt + 52) as *const usize);
+                        if set_coop != 0 {
+                            let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
+                                std::mem::transmute(set_coop);
+                            let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
+                            crate::log_line(format!(
+                                "input: SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
+                            ));
+                        }
+                        let acquire = *((vt + 28) as *const usize);
+                        if acquire != 0 {
+                            let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                std::mem::transmute(acquire);
+                            let hr = a(device as *mut std::ffi::c_void);
+                            crate::log_line(format!("input: DirectInput Acquire -> {hr:#x}"));
+                        }
+                    }
+                }
+            }
+        }
+        if !crate::gpu::race_mouse_mapping() {
+            // Retail sub_10005E30 only installs the DirectInput hooks while a
+            // race widescreen flag is set; the front end is left completely
+            // alone.  Nothing to do here until the race flags are ported.
             return;
         }
         let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
@@ -300,86 +428,6 @@ pub fn install_input_hooks() {
             patch_ptr(iat, hook);
             CUR_POS_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
             crate::log_line("input: SetCursorPos IAT hook installed");
-        }
-        if input_debug() {
-            // Read back DIPROP_BUFFERSIZE: 0 means the game's buffered mode
-            // never took effect, which would explain GetDeviceData always
-            // reporting zero events while GetDeviceState still moves.
-            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
-            if device != 0 {
-                let vt = *(device as *const usize);
-                if vt != 0 {
-                    let get_prop = *((vt + 20) as *const usize);
-                    if get_prop != 0 {
-                        let f: extern "system" fn(*mut std::ffi::c_void, u32, *mut u32) -> i32 =
-                            std::mem::transmute(get_prop);
-                        let mut prop = [20u32, 16, 0, 0, 0u32];
-                        let hr = f(device as *mut std::ffi::c_void, 1, prop.as_mut_ptr());
-                        crate::log_line(format!(
-                            "input: DIPROP_BUFFERSIZE hr={hr:#x} size={}",
-                            prop[4]
-                        ));
-                    }
-                }
-            }
-        }
-        // sub_46D4A0 calls SetCooperativeLevel(EXCLUSIVE|FOREGROUND = 5, see
-        // sub_46EF20(eax=0x11, edx=5)) while the window may not be active yet;
-        // when that call fails DirectInput stays non-exclusive and reports
-        // absolute cursor positions, which saturates the game's clamped cursor
-        // at 640x480 and makes the menu pointer stick.  Re-assert the same
-        // cooperative level once a window exists, then acquire.
-        static COOP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if !COOP_DONE.load(std::sync::atomic::Ordering::Relaxed) {
-            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
-            if device != 0 {
-                COOP_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
-                let vt = *(device as *const usize);
-                let hwnd = find_game_window();
-                if vt != 0 {
-                    if let Some(hwnd) = hwnd {
-                        let set_coop = *((vt + 52) as *const usize);
-                        if set_coop != 0 {
-                            let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
-                                std::mem::transmute(set_coop);
-                            let unacquire = *((vt + 32) as *const usize);
-                            if unacquire != 0 {
-                                let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                    std::mem::transmute(unacquire);
-                                let uhr = u(device as *mut std::ffi::c_void);
-                                crate::log_line(format!("input: Unacquire -> {uhr:#x}"));
-                            }
-                            let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
-                            crate::log_line(format!(
-                                "input: re-apply SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
-                            ));
-                            let acquire = *((vt + 28) as *const usize);
-                            if acquire != 0 {
-                                let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                    std::mem::transmute(acquire);
-                                let ahr = a(device as *mut std::ffi::c_void);
-                                crate::log_line(format!("input: Acquire -> {ahr:#x}"));
-                                if ahr == 0 {
-                                    // The failed cooperative level left the
-                                    // native cursor clamped to the canvas corner
-                                    // (absolute axis data was accumulated as if
-                                    // it were a delta).  Start from the middle so
-                                    // the pointer is immediately on screen.
-                                    let (mw, mh) = crate::gpu::mode_size();
-                                    if mw != 0 && mh != 0 {
-                                        let (cx, cy) = (mw as i32 / 2, mh as i32 / 2);
-                                        set_game_i32(GAME_NATIVE_X, cx);
-                                        set_game_i32(GAME_NATIVE_Y, cy);
-                                        crate::log_line(format!(
-                                            "input: native cursor reset to ({cx},{cy})"
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
         if INPUT_HOOKS.set(()).is_ok() {
             crate::log_line("input: retail input layer active (front end pass-through)");

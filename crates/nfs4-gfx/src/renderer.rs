@@ -416,10 +416,18 @@ impl Renderer {
             .copied()
             .ok_or_else(|| anyhow!("surface exposes no formats"))?;
 
-        let present_mode = if present_modes.contains(&vk::PresentModeKHR::MAILBOX) {
-            vk::PresentModeKHR::MAILBOX
-        } else {
+        // Retail vulkana defaults to FIFO ("Presentation mode: FIFO"; MAILBOX
+        // only when MailboxPresentation=1) and that pacing matters for input:
+        // the game warps the OS pointer to its native cursor on every mouse
+        // message, so an uncapped frame loop issues hundreds of warps per
+        // second and DirectInput never observes net pointer movement.
+        let present_mode = if present_modes.contains(&vk::PresentModeKHR::FIFO) {
             vk::PresentModeKHR::FIFO
+        } else {
+            present_modes
+                .first()
+                .copied()
+                .unwrap_or(vk::PresentModeKHR::FIFO)
         };
 
         let extent = choose_extent(&surface_caps, width, height);
@@ -2235,7 +2243,10 @@ fn create_pipelines(
                 2 => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE),
                 3 => (vk::BlendFactor::ZERO, vk::BlendFactor::ONE_MINUS_SRC_ALPHA),
                 4 => (vk::BlendFactor::DST_COLOR, vk::BlendFactor::ZERO),
-                _ => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE_MINUS_SRC_ALPHA),
+                _ => (
+                    vk::BlendFactor::SRC_ALPHA,
+                    vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
+                ),
             };
             let color_blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
                 .color_write_mask(vk::ColorComponentFlags::RGBA)
