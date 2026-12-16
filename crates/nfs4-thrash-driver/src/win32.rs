@@ -65,6 +65,8 @@ extern "system" fn set_cursor_pos_hook(x: i32, y: i32) -> i32 {
     // canvas coordinates, so the warp is unnecessary: keep the pointer under
     // the user's hand.
     if crate::gpu::menu_mode() {
+        // The driver feeds the native cursor from the real pointer, so the
+        // game must not drag the pointer into its 640x480 canvas box.
         return 0;
     }
     unsafe { SetCursorPos(x, y) }
@@ -212,18 +214,66 @@ extern "system" fn get_device_data_hook(
     }
     let orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
+    let in_before = if inout.is_null() {
+        u32::MAX
+    } else {
+        unsafe { *inout }
+    };
     let hr = orig(this, cb_object_data, data, inout, flags);
     if input_debug() {
         let n = DI_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 40 {
+        if n < 40 || n % 400 == 0 {
             let cnt = if inout.is_null() {
                 0
             } else {
                 unsafe { *inout }
             };
+            let first = if cnt > 0 && !data.is_null() {
+                unsafe { *(data as *const u32) }
+            } else {
+                u32::MAX
+            };
+            if cnt > 0 && !data.is_null() && n < 4000 {
+                unsafe {
+                    let mut parts = String::new();
+                    for i in 0..cnt.min(4) as usize {
+                        let e = data.add(i * 16);
+                        let ofs = *(e as *const u32);
+                        let val = *(e.add(4) as *const i32);
+                        parts.push_str(&format!(" [{ofs}:{val}]"));
+                    }
+                    crate::log_line(format!("input: EVENTS#{n} cnt={cnt}{parts}"));
+                }
+            }
             crate::log_line(format!(
-                "input: GetDeviceData hr={hr:#x} events={cnt} bufsize={cb_object_data}"
+                "input: GetDeviceData#{n} hr={hr:#x} events={cnt} requested={in_before} \
+                 flags={flags:#x} bufsize={cb_object_data} first_ofs={first} this={this:p}"
             ));
+            // Probe IDirectInputDevice8::GetDeviceState (+36) so we can tell a
+            // dead device from an empty event buffer.
+            if n % 800 == 0 {
+                unsafe {
+                    let vt = *(this as *const usize);
+                    if vt != 0 {
+                        let get_state = *((vt + 36) as *const usize);
+                        if get_state != 0 {
+                            let f: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8) -> i32 =
+                                std::mem::transmute(get_state);
+                            // DIMOUSESTATE is 16 bytes; any other cbData makes
+                            // DirectInput return E_INVALIDARG.
+                            let mut buf = [0u8; 16];
+                            let shr = f(this, 16, buf.as_mut_ptr());
+                            let lx = i32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
+                            let ly = i32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
+                            let lz = i32::from_le_bytes([buf[8], buf[9], buf[10], buf[11]]);
+                            let btn = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
+                            crate::log_line(format!(
+                                "input: GetDeviceState hr={shr:#x} l=({lx},{ly},{lz}) buttons={btn:#x}"
+                            ));
+                        }
+                    }
+                }
+            }
         }
     }
     if hr < 0
@@ -244,12 +294,10 @@ extern "system" fn get_device_data_hook(
     let Some((cx, cy)) = physical_canvas_pos() else {
         return hr;
     };
-    let key = ((cx as i64) << 32) | (cy as u32 as i64);
-    let last = POINTER_LAST.load(std::sync::atomic::Ordering::Relaxed);
-    if last != i64::MIN && last == key {
-        return hr;
-    }
-    POINTER_LAST.store(key, std::sync::atomic::Ordering::Relaxed);
+    POINTER_LAST.store(
+        ((cx as i64) << 32) | (cy as u32 as i64),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     // Mouse mode: drop the relative axis events and feed the game the same
     // absolute native cursor it would have accumulated (sub_46D730 clamps and
     // republishes dword_689510/514, and dword_829060 keeps sub_46CFD0 drawing

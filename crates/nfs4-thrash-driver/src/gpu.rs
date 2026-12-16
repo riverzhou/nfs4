@@ -127,9 +127,8 @@ fn ensure() -> bool {
             // Retail front end is a pure pass-through for input; see
             // docs/VULKANA_SOURCE_REPORT.md §5.2.  Hooks stay behind an opt-in
             // env var so the retail path is the default.
-            if std::env::var_os("THRASH_INPUT_RACE_HOOKS").is_some() {
-                crate::win32::install_dinput_hook();
-            }
+            crate::win32::install_dinput_hook();
+            crate::win32::install_set_cursor_pos_hook();
             crate::log_line(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
@@ -249,9 +248,6 @@ impl Gpu {
     }
 
     fn clear(&mut self) {
-        if std::env::var_os("THRASH_INPUT_RACE_HOOKS").is_some() {
-            crate::win32::install_dinput_hook();
-        }
         self.update_layout();
         self.ensure_frame();
     }
@@ -302,6 +298,10 @@ pub fn clearwindow() -> bool {
     if !ensure() {
         return false;
     }
+    // Cheap idempotent re-patch (no DirectInput calls), done outside the GPU
+    // borrow so a message pump triggered by the game cannot re-enter it.
+    crate::win32::install_dinput_hook();
+    crate::win32::install_set_cursor_pos_hook();
     GPU.with(|g| {
         if let Some(gpu) = g.borrow_mut().as_mut() {
             gpu.clear();

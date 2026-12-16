@@ -52,24 +52,43 @@ fn force_cursor() {
 
 fn log_line(msg: impl AsRef<str>) {
     static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
+    static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    const LIMIT: u64 = 32 * 1024 * 1024;
     let file = FILE.get_or_init(|| {
         let path = std::env::var("NFS4_THRASH_LOG")
             .unwrap_or_else(|_| "D:/GitHub/nfs4/build/thrash_driver.log".to_string());
-        let f = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .or_else(|_| OpenOptions::new().write(true).open("NUL"))
-            .expect("open thrash log");
+        // Truncate an oversized log instead of appending forever; an
+        // unbounded per-frame log reached >1 GiB and slowed the game down.
+        let existing = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let f = if existing > LIMIT {
+            OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&path)
+        } else {
+            OpenOptions::new().create(true).append(true).open(&path)
+        }
+        .or_else(|_| OpenOptions::new().write(true).open("NUL"))
+        .expect("open thrash log");
+        WRITTEN.store(
+            std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
+            std::sync::atomic::Ordering::Relaxed,
+        );
         Mutex::new(f)
     });
     if let Ok(mut f) = file.lock() {
+        if WRITTEN.load(std::sync::atomic::Ordering::Relaxed) > LIMIT {
+            return;
+        }
         static START: OnceLock<std::time::Instant> = OnceLock::new();
         let ms = START
             .get_or_init(std::time::Instant::now)
             .elapsed()
             .as_millis();
-        let _ = writeln!(f, "[{ms:>7}] {}", msg.as_ref());
+        if writeln!(f, "[{ms:>7}] {}", msg.as_ref()).is_ok() {
+            WRITTEN.fetch_add(24, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 }
 
