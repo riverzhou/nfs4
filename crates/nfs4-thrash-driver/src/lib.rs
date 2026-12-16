@@ -660,8 +660,13 @@ pub unsafe fn about() -> *const Descriptor {
     if CONFIGURED.set(()).is_ok() {
         #[cfg(windows)]
         win32::ensure_dpi_aware();
+        // Retail exposes the same switch through several keys: its own
+        // `MailboxPresentation`, plus `[Misc] UncappedFPS` (its log then says
+        // "Frame rate: uncapped").  Honour all of them.
         let mailbox = retail_ini_bool("Performance", "MailboxPresentation", false)
-            || retail_ini_bool("Misc", "MailboxPresentation", false);
+            || retail_ini_bool("Misc", "MailboxPresentation", false)
+            || retail_ini_bool("Misc", "UncappedFPS", false)
+            || retail_ini_bool("Graphics", "UncappedFPS", false);
         #[cfg(windows)]
         nfs4_gfx::set_present_mode_mailbox(mailbox);
         log_line(format!("display: MailboxPresentation={mailbox}"));
