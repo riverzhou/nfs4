@@ -193,6 +193,11 @@ extern "system" fn get_device_data_hook(
     }
     let call_orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
+    let nat_before = if input_debug() {
+        unsafe { (game_i32(GAME_NATIVE_X), game_i32(GAME_NATIVE_Y)) }
+    } else {
+        (0, 0)
+    };
     let hr = call_orig(this, cb_object_data, data, inout, flags);
     if input_debug() && hr >= 0 && !data.is_null() && !inout.is_null() {
         let cnt = unsafe { *inout };
@@ -209,7 +214,11 @@ extern "system" fn get_device_data_hook(
                             *(e.add(4) as *const i32)
                         ));
                     }
-                    crate::log_line(format!("input: EVENTS n={cnt}{parts}"));
+                    let after = unsafe { (game_i32(GAME_NATIVE_X), game_i32(GAME_NATIVE_Y)) };
+                    crate::log_line(format!(
+                        "input: EVENTS n={cnt}{parts} native({},{})->({},{})",
+                        nat_before.0, nat_before.1, after.0, after.1
+                    ));
                 }
             }
         }
@@ -291,7 +300,7 @@ extern "system" fn set_coop_hook(this: *mut std::ffi::c_void, hwnd: HWND, flags:
         unsafe { std::mem::transmute(orig) };
     let hr = call_orig(this, hwnd, flags);
     let n = COOP_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 8 {
+    if n < 60 {
         let fg = unsafe { GetForegroundWindow() };
         crate::log_line(format!(
             "input: SetCooperativeLevel(hwnd={hwnd:#x}, flags={flags:#x}) -> {hr:#x} fg={fg:#x} hwnd_valid={}",
@@ -299,6 +308,31 @@ extern "system" fn set_coop_hook(this: *mut std::ffi::c_void, hwnd: HWND, flags:
         ));
         COOP_HWND.store(hwnd as isize, std::sync::atomic::Ordering::Relaxed);
     }
+    hr
+}
+
+static ACQ_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static UNAQ_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+extern "system" fn acquire_hook(this: *mut std::ffi::c_void) -> i32 {
+    let orig = ACQ_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return -2147467259;
+    }
+    let f: extern "system" fn(*mut std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(orig) };
+    let hr = f(this);
+    crate::log_line(format!("input: game Acquire -> {hr:#x}"));
+    hr
+}
+
+extern "system" fn unacquire_hook(this: *mut std::ffi::c_void) -> i32 {
+    let orig = UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return -2147467259;
+    }
+    let f: extern "system" fn(*mut std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(orig) };
+    let hr = f(this);
+    crate::log_line(format!("input: game Unacquire -> {hr:#x}"));
     hr
 }
 
@@ -339,13 +373,53 @@ pub fn install_input_hooks() {
                     patch_ptr(slot, hook);
                     crate::log_line("input: DirectInput GetDeviceData hook installed");
                 }
-                if input_debug() {
-                    let coop = (vt + 52) as *mut usize;
-                    let hook = set_coop_hook as usize;
-                    if *coop != hook {
-                        COOP_ORIG.store(*coop, std::sync::atomic::Ordering::Relaxed);
-                        patch_ptr(coop, hook);
-                        crate::log_line("input: SetCooperativeLevel observer installed");
+                if true {
+                    // sub_46EF20(case 17) asks for DISCL_EXCLUSIVE|DISCL_FOREGROUND
+                    // (flags 5).  The device only behaves that way when the
+                    // request is applied after the game window exists, so apply
+                    // it once per device instance exactly as the game intends.
+                    static LAST_DEVICE: std::sync::atomic::AtomicUsize =
+                        std::sync::atomic::AtomicUsize::new(0);
+                    let last = LAST_DEVICE.load(std::sync::atomic::Ordering::Relaxed);
+                    if last != device {
+                        LAST_DEVICE.store(device, std::sync::atomic::Ordering::Relaxed);
+                        COOP_ORIG.store(
+                            *((vt + 52) as *const usize),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                        ACQ_ORIG.store(
+                            *((vt + 28) as *const usize),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                        UNAQ_ORIG.store(
+                            *((vt + 32) as *const usize),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                        if let Some(hwnd) = find_game_window() {
+                            if UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed) != 0 {
+                                let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                    std::mem::transmute(
+                                        UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed),
+                                    );
+                                let _ = u(device as *mut std::ffi::c_void);
+                            }
+                            if COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed) != 0 {
+                                let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
+                                    std::mem::transmute(
+                                        COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed),
+                                    );
+                                let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
+                                crate::log_line(format!(
+                                    "input: SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
+                                ));
+                            }
+                            let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                std::mem::transmute(
+                                    ACQ_ORIG.load(std::sync::atomic::Ordering::Relaxed),
+                                );
+                            let hr = a(device as *mut std::ffi::c_void);
+                            crate::log_line(format!("input: DirectInput Acquire -> {hr:#x}"));
+                        }
                     }
                 }
             }
