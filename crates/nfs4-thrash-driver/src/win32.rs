@@ -522,25 +522,13 @@ pub fn client_size() -> Option<(u32, u32)> {
 }
 
 fn find_game_window() -> Option<HWND> {
-    // EnumWindows walks every top-level window, and this used to be called
-    // several times per frame (clearwindow, cursor sampling, presenter).  Cache
-    // the handle and only re-scan when it stops being valid.
-    static CACHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let cached = CACHED.load(std::sync::atomic::Ordering::Relaxed);
-    if cached != 0 && unsafe { IsWindow(cached as isize) } != 0 {
-        return Some(cached as isize);
-    }
     let mut s = Search {
         pid: unsafe { GetCurrentProcessId() },
         best: 0,
         area: 0,
     };
     unsafe { EnumWindows(enum_cb, &mut s as *mut Search as isize) };
-    if s.best != 0 {
-        CACHED.store(s.best as usize, std::sync::atomic::Ordering::Relaxed);
-        return Some(s.best);
-    }
-    None
+    (s.best != 0).then_some(s.best)
 }
 
 struct Presenter {
