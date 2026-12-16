@@ -359,6 +359,22 @@ pub fn install_input_hooks() {
                                     std::mem::transmute(acquire);
                                 let ahr = a(device as *mut std::ffi::c_void);
                                 crate::log_line(format!("input: Acquire -> {ahr:#x}"));
+                                if ahr == 0 {
+                                    // The failed cooperative level left the
+                                    // native cursor clamped to the canvas corner
+                                    // (absolute axis data was accumulated as if
+                                    // it were a delta).  Start from the middle so
+                                    // the pointer is immediately on screen.
+                                    let (mw, mh) = crate::gpu::mode_size();
+                                    if mw != 0 && mh != 0 {
+                                        let (cx, cy) = (mw as i32 / 2, mh as i32 / 2);
+                                        set_game_i32(GAME_NATIVE_X, cx);
+                                        set_game_i32(GAME_NATIVE_Y, cy);
+                                        crate::log_line(format!(
+                                            "input: native cursor reset to ({cx},{cy})"
+                                        ));
+                                    }
+                                }
                             }
                         }
                     }
