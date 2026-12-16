@@ -137,3 +137,18 @@
 - 注意：游戏 Graphics 的 Screen Size 列表目前只列 4:3 模式；要真正 16:9
   比赛，需要让游戏选到 1920x1080/3840x2160（config 或 Wide Screen 逻辑），
   否则 4:3 模式只能 pillarbox，不能“无拉伸全屏”。
+
+## Round 10：16-bit 模式不能直接删（实测会 abort）
+
+按用户要求尝试去掉 16-bit 显示模式，三种方案都实测：
+
+1. 只保留 23 个 32-bit 模式 → 游戏 abort；
+2. 保留 44 槽但把 16-bit `is_active=0` → 游戏 abort；
+3. 44 槽全部换成 32-bit（无 16-bit）→ 游戏 abort。
+
+恢复**零售精确 44 模式表（含 16-bit）**后游戏稳定、pageflip 正常。结论：
+当前 nfs4.exe 的模式索引/选择逻辑依赖 16-bit 槽位，驱动不能单方面移除；
+要“UI 不显示 16-bit”必须改游戏侧逻辑或做菜单补丁，不能只改 descriptor。
+
+另外：进程级 `SetProcessDpiAwarenessContext` 也会让游戏 abort，已回退；4K 物理
+像素需要更早的 DPI 设置或线程级方案，后续再做。

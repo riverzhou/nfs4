@@ -6,6 +6,17 @@
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.len() >= 2 && args[1] == "--modes" {
+        unsafe {
+            let d = &*nfs4_thrash_driver::about();
+            let modes = d.modes as *const nfs4_thrash_driver::Mode;
+            for i in 0..d.mode_count as usize {
+                let m = &*modes.add(i);
+                println!("{i}: {}x{}x{} fmt={}", m.width, m.height, m.bits, m.format);
+            }
+        }
+        return;
+    }
     if args.len() >= 4 && args[1] == "--replay" {
         nfs4_thrash_driver::replay::render(
             std::path::Path::new(&args[2]),
@@ -36,6 +47,9 @@ fn main() {
             "lock: data={:#x} stride={} format={} {}x{}",
             lock.data, lock.stride, lock.format, lock.width, lock.height
         );
-        assert_eq!(nfs4_thrash_driver::unlockwindow(lock as *const _ as usize), 1);
+        assert_eq!(
+            nfs4_thrash_driver::unlockwindow(lock as *const _ as usize),
+            1
+        );
     }
 }

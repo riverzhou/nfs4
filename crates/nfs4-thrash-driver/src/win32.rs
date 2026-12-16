@@ -28,6 +28,8 @@ extern "system" {
     fn IsWindowVisible(hwnd: HWND) -> i32;
     fn GetClientRect(hwnd: HWND, rect: *mut Rect) -> i32;
     fn GetCursorPos(point: *mut Point) -> i32;
+    fn SetProcessDpiAwarenessContext(value: isize) -> i32;
+    fn SetProcessDPIAware() -> i32;
     fn ScreenToClient(hwnd: HWND, point: *mut Point) -> i32;
 }
 
@@ -67,6 +69,22 @@ extern "system" fn enum_cb(hwnd: HWND, lparam: isize) -> i32 {
             }
         }
         1
+    }
+}
+
+/// The game is DPI-unaware at 200% scaling, so GetClientRect reports 1920x1080
+/// while the monitor is 4K.  Switch the process to per-monitor v2 before the
+/// Vulkan surface is created so the swapchain uses physical pixels.
+pub fn ensure_dpi_aware() {
+    unsafe {
+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (HANDLE)-4
+        if SetProcessDpiAwarenessContext(-4isize) != 0 {
+            crate::log_line("win32: DPI per-monitor-v2 enabled");
+        } else if SetProcessDPIAware() != 0 {
+            crate::log_line("win32: DPI system-aware enabled (fallback)");
+        } else {
+            crate::log_line("win32: DPI awareness could not be enabled");
+        }
     }
 }
 
