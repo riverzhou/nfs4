@@ -794,6 +794,7 @@ pub unsafe fn about() -> *const Descriptor {
                 || retail_ini_bool("Misc", "CameraInterpolation", false)
             {
                 let ok = patches::install_camera_hook();
+                patches::enable_camera_sampling(ok);
                 log_line(format!("retail-patch: CameraInterpolation applied={ok}"));
             }
             // Retail default for SmoothInputQueueAlignment is 0 (off).
