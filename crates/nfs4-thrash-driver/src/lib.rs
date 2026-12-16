@@ -53,6 +53,12 @@ fn force_cursor() {
 /// Compact per-second counter dump for the load/cutscene phase, enabled with
 /// THRASH_LOAD_DEBUG=1.  Shows which presentation/state calls the game makes so
 /// a black loading screen can be traced to a specific transition.
+/// Draw counters for the GPU path (the CPU raster path has its own).
+pub(crate) fn bump_draw(triangles: u32) {
+    FRAME_DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    FRAME_TRIS.fetch_add(triangles, std::sync::atomic::Ordering::Relaxed);
+}
+
 static LOAD_DEBUG: OnceLock<bool> = OnceLock::new();
 static LOAD_COUNTERS: Mutex<[(u32, u32); 8]> = Mutex::new([(0, 0); 8]);
 pub(crate) fn load_phase(slot: usize, name: &str) {
@@ -74,7 +80,11 @@ pub(crate) fn load_phase(slot: usize, name: &str) {
         if n == 1 || n % 60 == 0 {
             let draws = FRAME_DRAWS.load(std::sync::atomic::Ordering::Relaxed);
             let tris = FRAME_TRIS.load(std::sync::atomic::Ordering::Relaxed);
-            log_line(format!("load: t={sec}s {name} x{n} draws={draws} tris={tris}"));
+            let (mw, mh) = gpu::mode_size();
+            let (cw, ch) = win32::client_size().unwrap_or((0, 0));
+            log_line(format!(
+                "load: t={sec}s {name} x{n} draws={draws} tris={tris} mode={mw}x{mh} client={cw}x{ch}"
+            ));
         }
     }
 }

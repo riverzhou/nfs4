@@ -213,6 +213,7 @@ impl Gpu {
             return;
         }
         let scaled = self.scaled(verts);
+        crate::bump_draw((indices.len() / 3) as u32);
         if let Err(e) = self.driver.draw_mesh(&scaled, indices, [1.0; 4]) {
             crate::log_line(format!("gpu: draw failed: {e:#}"));
         }
