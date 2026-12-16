@@ -78,11 +78,7 @@ fn fit(src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> (u32, u32, u32, u32) {
     }
 }
 
-fn layout(
-    driver: &ThrashDriver,
-    mode_w: u32,
-    mode_h: u32,
-) -> (u32, u32, u32, u32, f32, f32) {
+fn layout(driver: &ThrashDriver, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32, f32, f32) {
     let (dw, dh) = driver.extent();
     let (x, y, w, h) = fit(mode_w.max(1), mode_h.max(1), dw.max(1), dh.max(1));
     (
@@ -128,8 +124,12 @@ fn ensure() -> bool {
             gpu.driver.set_logical_rect(x, y, w, h);
             gpu.driver.set_clear_color(0);
             crate::win32::enable_alt_tab(hwnd);
-            crate::win32::install_dinput_hook();
-            crate::win32::install_set_cursor_pos_hook();
+            // Retail front end is a pure pass-through for input; see
+            // docs/VULKANA_SOURCE_REPORT.md §5.2.  Hooks stay behind an opt-in
+            // env var so the retail path is the default.
+            if std::env::var_os("THRASH_INPUT_RACE_HOOKS").is_some() {
+                crate::win32::install_dinput_hook();
+            }
             crate::log_line(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
@@ -249,8 +249,9 @@ impl Gpu {
     }
 
     fn clear(&mut self) {
-        crate::win32::install_dinput_hook();
-        crate::win32::install_set_cursor_pos_hook();
+        if std::env::var_os("THRASH_INPUT_RACE_HOOKS").is_some() {
+            crate::win32::install_dinput_hook();
+        }
         self.update_layout();
         self.ensure_frame();
     }
@@ -611,15 +612,9 @@ pub fn draw_linemesh(count: u32, verts: usize, indices: usize) -> bool {
                     let a = pair[0] as usize;
                     let b = pair[1] as usize;
                     if a < v.len() && b < v.len() {
-                        let _ = gpu.driver.draw_line(
-                            v[a].x,
-                            v[a].y,
-                            v[b].x,
-                            v[b].y,
-                            1.0,
-                            v[a].color,
-                            [1.0; 4],
-                        );
+                        let _ = gpu
+                            .driver
+                            .draw_line(v[a].x, v[a].y, v[b].x, v[b].y, 1.0, v[a].color, [1.0; 4]);
                     }
                 }
             }

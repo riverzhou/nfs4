@@ -31,8 +31,10 @@ extern "system" {
     fn SetProcessDpiAwarenessContext(value: isize) -> i32;
     fn SetProcessDPIAware() -> i32;
     fn ScreenToClient(hwnd: HWND, point: *mut Point) -> i32;
+    fn ClientToScreen(hwnd: HWND, point: *mut Point) -> i32;
     fn GetWindowLongW(hwnd: HWND, index: i32) -> i32;
     fn SetWindowLongW(hwnd: HWND, index: i32, value: i32) -> i32;
+    fn CallWindowProcW(prev: isize, hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
     fn GetForegroundWindow() -> HWND;
     fn GetAsyncKeyState(vk: i32) -> i16;
@@ -49,7 +51,19 @@ extern "system" {
 static SET_CURSOR_POS_HOOK: OnceLock<()> = OnceLock::new();
 const IAT_SET_CURSOR_POS: usize = 0x58F7EC;
 
+fn game_base() -> usize {
+    let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
+    unsafe { GetModuleHandleW(name.as_ptr()) as usize }
+}
+
 extern "system" fn set_cursor_pos_hook(x: i32, y: i32) -> i32 {
+    // The game warps the OS pointer to its native cursor (sub_54DCE0 via
+    // sub_55CAA0) so the pointer stays captured inside the engine canvas.
+    // Our canvas lives inside a bigger window, so that warp would park the
+    // pointer in the canvas corner and the game would read that corner back
+    // forever (frozen cursor).  The window subclass remaps WM mouse messages to
+    // canvas coordinates, so the warp is unnecessary: keep the pointer under
+    // the user's hand.
     if crate::gpu::menu_mode() {
         return 0;
     }
@@ -81,27 +95,107 @@ pub fn install_set_cursor_pos_hook() {
     }
 }
 
+static INPUT_DEBUG: OnceLock<bool> = OnceLock::new();
+static WM_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static DI_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+fn input_debug() -> bool {
+    *INPUT_DEBUG.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
+}
 static DINPUT_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static DINPUT_PATCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
-static CURSOR_MOUSE_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static CURSOR_LAST_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(i32::MIN);
-static CURSOR_LAST_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(i32::MIN);
+static MOUSE_HOOKS: OnceLock<Mutex<std::collections::HashMap<isize, isize>>> = OnceLock::new();
+static POINTER_LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
 
-fn cursor_moved() -> bool {
-    unsafe {
-        let mut p = Point::default();
-        if GetCursorPos(&mut p) == 0 {
-            return false;
+/// Client pixel -> engine canvas coordinate through the same aspect-fit the
+/// presenter uses.  The game stores WM mouse positions in dword_9EDAD4/AD0 and
+/// clamps them to 640x480; on our larger window that clamp would saturate at
+/// the canvas edge, so the window subclass feeds already-mapped coordinates.
+fn client_to_canvas(x: i32, y: i32) -> Option<(i32, i32)> {
+    let (mw, mh) = crate::gpu::mode_size();
+    if mw == 0 || mh == 0 {
+        return None;
+    }
+    let (cw, ch) = client_size()?;
+    let (cw, ch) = (cw as f64, ch as f64);
+    let ma = mw as f64 / mh as f64;
+    let ca = cw / ch;
+    let (vw, vh, ox, oy) = if ma > ca {
+        (cw, cw / ma, 0.0, (ch - cw / ma) / 2.0)
+    } else {
+        (ch * ma, ch, (cw - ch * ma) / 2.0, 0.0)
+    };
+    let cx = ((x as f64 - ox) * mw as f64 / vw).round() as i32;
+    let cy = ((y as f64 - oy) * mh as f64 / vh).round() as i32;
+    Some((cx.clamp(0, mw as i32 - 1), cy.clamp(0, mh as i32 - 1)))
+}
+
+fn is_mouse_message(msg: u32) -> bool {
+    matches!(
+        msg,
+        0x0200 | 0x0201 | 0x0202 | 0x0203 | 0x0204 | 0x0205 | 0x0206 | 0x0207 | 0x020A
+    )
+}
+
+extern "system" fn mouse_wndproc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
+    let old = MOUSE_HOOKS
+        .get()
+        .and_then(|m| m.lock().ok().and_then(|g| g.get(&hwnd).copied()));
+    let Some(old) = old else { return 0 };
+    let mut lp = lparam;
+    let raw_lp = lparam;
+    if crate::gpu::menu_mode() {
+        if is_mouse_message(msg) {
+            let x = (lparam as u32 & 0xffff) as i16 as i32;
+            let y = ((lparam as u32 >> 16) & 0xffff) as i16 as i32;
+            if let Some((cx, cy)) = client_to_canvas(x, y) {
+                lp = ((cy << 16) | (cx & 0xffff)) as isize;
+            }
+        } else if msg == 0x020A {
+            // WM_MOUSEWHEEL carries screen coordinates.
+            let x = (lparam as u32 & 0xffff) as i16 as i32;
+            let y = ((lparam as u32 >> 16) & 0xffff) as i16 as i32;
+            let mut p = Point { x, y };
+            unsafe {
+                if ScreenToClient(hwnd, &mut p) != 0 {
+                    if let Some((cx, cy)) = client_to_canvas(p.x, p.y) {
+                        lp = ((cy << 16) | (cx & 0xffff)) as isize;
+                    }
+                }
+            }
         }
-        let lx = CURSOR_LAST_X.load(std::sync::atomic::Ordering::Relaxed);
-        let ly = CURSOR_LAST_Y.load(std::sync::atomic::Ordering::Relaxed);
-        if p.x != lx || p.y != ly {
-            CURSOR_LAST_X.store(p.x, std::sync::atomic::Ordering::Relaxed);
-            CURSOR_LAST_Y.store(p.y, std::sync::atomic::Ordering::Relaxed);
-            return true;
+    }
+    if input_debug() && is_mouse_message(msg) {
+        let n = WM_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n < 40 && lp != raw_lp {
+            let rx = (raw_lp as u32 & 0xffff) as i16 as i32;
+            let ry = ((raw_lp as u32 >> 16) & 0xffff) as i16 as i32;
+            let mx = (lp as u32 & 0xffff) as i16 as i32;
+            let my = ((lp as u32 >> 16) & 0xffff) as i16 as i32;
+            crate::log_line(format!(
+                "input: msg={msg:#x} raw=({rx},{ry}) mapped=({mx},{my})"
+            ));
         }
-        false
+    }
+    unsafe { CallWindowProcW(old, hwnd, msg, wparam, lp) }
+}
+
+pub fn install_mouse_mapping(hwnd: HWND) {
+    let map = MOUSE_HOOKS.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    let mut guard = map.lock().unwrap();
+    if guard.contains_key(&hwnd) {
+        return;
+    }
+    let old = unsafe { SetWindowLongW(hwnd, -4, mouse_wndproc as usize as i32) };
+    if old != 0 {
+        guard.insert(hwnd, old as isize);
+        crate::log_line(format!("input: menu mouse message mapping hwnd={hwnd:#x}"));
+    }
+}
+
+pub fn sync_mouse_window() {
+    if let Some(hwnd) = find_game_window() {
+        install_mouse_mapping(hwnd);
     }
 }
 
@@ -119,29 +213,47 @@ extern "system" fn get_device_data_hook(
     let orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
     let hr = orig(this, cb_object_data, data, inout, flags);
-    if hr < 0 || !crate::gpu::menu_mode() || data.is_null() || inout.is_null() || cb_object_data < 16 {
+    if input_debug() {
+        let n = DI_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n < 40 {
+            let cnt = if inout.is_null() {
+                0
+            } else {
+                unsafe { *inout }
+            };
+            crate::log_line(format!(
+                "input: GetDeviceData hr={hr:#x} events={cnt} bufsize={cb_object_data}"
+            ));
+        }
+    }
+    if hr < 0
+        || !crate::gpu::menu_mode()
+        || data.is_null()
+        || inout.is_null()
+        || cb_object_data < 16
+    {
         return hr;
     }
-    // Latch keyboard vs mouse ownership exactly like the game's own
-    // navigation: a menu key hands the native cursor to sub_4EC710 (keyboard
-    // selection); actual physical mouse motion hands it back.  Without this
-    // latch our absolute mapping would overwrite the keyboard-selected
-    // cursor every frame and lock the menu pointer.
+    // Keyboard navigation (sub_4EC710) owns the native cursor until the user
+    // actually moves the mouse; otherwise our absolute feed would overwrite the
+    // selected item every frame and lock the menu pointer.
     if menu_key_down() {
-        CURSOR_MOUSE_MODE.store(false, std::sync::atomic::Ordering::Relaxed);
-    }
-    if cursor_moved() {
-        CURSOR_MOUSE_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    if !CURSOR_MOUSE_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        POINTER_LAST.store(i64::MIN, std::sync::atomic::Ordering::Relaxed);
         return hr;
     }
-    // Keep button/wheel events, but replace the relative axis events with an
-    // absolute cursor position derived from the real OS pointer.  The game's
-    // native cursor is what sub_51C0E0 copies to dword_853B84/88 and what
-    // sub_4D7D40 hit-tests; sub_46D730 outputs the globals after this hook, so
-    // writing them here makes the MOUSE.FSH software cursor and clicks line up
-    // with the physical pointer.
+    let Some((cx, cy)) = physical_canvas_pos() else {
+        return hr;
+    };
+    let key = ((cx as i64) << 32) | (cy as u32 as i64);
+    let last = POINTER_LAST.load(std::sync::atomic::Ordering::Relaxed);
+    if last != i64::MIN && last == key {
+        return hr;
+    }
+    POINTER_LAST.store(key, std::sync::atomic::Ordering::Relaxed);
+    // Mouse mode: drop the relative axis events and feed the game the same
+    // absolute native cursor it would have accumulated (sub_46D730 clamps and
+    // republishes dword_689510/514, and dword_829060 keeps sub_46CFD0 drawing
+    // the MOUSE.FSH sprite).  Button and wheel events stay intact.
     let count = unsafe { *inout } as usize;
     for i in 0..count {
         let event = unsafe { data.add(i * 16) };
@@ -150,49 +262,35 @@ extern "system" fn get_device_data_hook(
             unsafe { *(event.add(4) as *mut i32) = 0 };
         }
     }
-    let Some((tx, ty)) = physical_canvas_pos() else { return hr };
     let base = game_base();
     if base == 0 {
         return hr;
     }
     unsafe {
-        *((base + 0x289510) as *mut i32) = tx;
-        *((base + 0x289514) as *mut i32) = ty;
+        *((base + 0x289510) as *mut i32) = cx;
+        *((base + 0x289514) as *mut i32) = cy;
         let now = *((base + 0x5E6D54) as *const i32);
         *((base + 0x429060) as *mut i32) = now.saturating_add(640);
+        if input_debug() {
+            let n = DI_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 60 {
+                crate::log_line(format!("input: feed native=({cx},{cy}) now={now}"));
+            }
+        }
     }
     hr
 }
 
-fn game_base() -> usize {
-    let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
-    unsafe { GetModuleHandleW(name.as_ptr()) as usize }
-}
-
-/// Map the real OS pointer through the same aspect-fit viewport used by the
-/// GPU presenter, producing the game's 640x480 native cursor coordinate.
+/// Real OS pointer -> engine canvas coordinate.
 fn physical_canvas_pos() -> Option<(i32, i32)> {
-    let (mw, mh) = crate::gpu::mode_size();
-    if mw == 0 || mh == 0 {
-        return None;
-    }
     let hwnd = find_game_window()?;
     let mut p = Point::default();
-    if unsafe { GetCursorPos(&mut p) } == 0 || unsafe { ScreenToClient(hwnd, &mut p) } == 0 {
-        return None;
+    unsafe {
+        if GetCursorPos(&mut p) == 0 || ScreenToClient(hwnd, &mut p) == 0 {
+            return None;
+        }
     }
-    let (cw, ch) = client_size()?;
-    let (cw, ch) = (cw as f64, ch as f64);
-    let ma = mw as f64 / mh as f64;
-    let ca = cw / ch;
-    let (vw, vh, ox, oy) = if ma > ca {
-        (cw, cw / ma, 0.0, (ch - cw / ma) / 2.0)
-    } else {
-        (ch * ma, ch, (cw - ch * ma) / 2.0, 0.0)
-    };
-    let cx = ((p.x as f64 - ox) * mw as f64 / vw).round() as i32;
-    let cy = ((p.y as f64 - oy) * mh as f64 / vh).round() as i32;
-    Some((cx.clamp(0, mw as i32 - 1), cy.clamp(0, mh as i32 - 1)))
+    client_to_canvas(p.x, p.y)
 }
 
 fn menu_scale() -> Option<(f64, f64)> {
@@ -204,7 +302,11 @@ fn menu_scale() -> Option<(f64, f64)> {
     let (cw, ch) = (cw as f64, ch as f64);
     let ma = mw as f64 / mh as f64;
     let ca = cw / ch;
-    let (vw, vh) = if ma > ca { (cw, cw / ma) } else { (ch * ma, ch) };
+    let (vw, vh) = if ma > ca {
+        (cw, cw / ma)
+    } else {
+        (ch * ma, ch)
+    };
     if vw <= 0.0 || vh <= 0.0 {
         return None;
     }
@@ -219,9 +321,9 @@ fn menu_scale() -> Option<(f64, f64)> {
 pub fn install_dinput_hook() {
     #[cfg(target_arch = "x86")]
     unsafe {
-        if DINPUT_PATCHED.load(std::sync::atomic::Ordering::Relaxed) {
-            return;
-        }
+        // Re-checked every frame on purpose: the game destroys and recreates
+        // its DirectInput device when the video mode changes, and a one-shot
+        // patch silently disappeared with it.
         let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
         let base = GetModuleHandleW(name.as_ptr()) as usize;
         if base == 0 {
@@ -250,7 +352,9 @@ pub fn install_dinput_hook() {
         let mut ignored = 0u32;
         VirtualProtect(slot as *mut u8, 4, old_protect, &mut ignored);
         DINPUT_PATCHED.store(true, std::sync::atomic::Ordering::Relaxed);
-        crate::log_line(format!("input: DirectInput GetDeviceData hook installed old={old:#x}"));
+        crate::log_line(format!(
+            "input: DirectInput GetDeviceData hook installed old={old:#x}"
+        ));
     }
 }
 
@@ -866,7 +970,10 @@ fn presenter() -> &'static Mutex<Option<Presenter>> {
 /// WS_EX_APPWINDOW so Alt+Tab / taskbar / desktop switches work.
 pub fn menu_key_down() -> bool {
     const KEYS: [i32; 7] = [0x26, 0x28, 0x25, 0x27, 0x0D, 0x1B, 0x20];
-    unsafe { KEYS.iter().any(|&k| (GetAsyncKeyState(k) as u16 & 0x8000) != 0) }
+    unsafe {
+        KEYS.iter()
+            .any(|&k| (GetAsyncKeyState(k) as u16 & 0x8000) != 0)
+    }
 }
 
 pub fn enable_alt_tab(hwnd: HWND) {
