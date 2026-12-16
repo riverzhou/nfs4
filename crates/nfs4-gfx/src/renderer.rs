@@ -215,6 +215,7 @@ pub struct Renderer {
     freeze_best: u32,
     freeze_attempts: u32,
     freeze_ready: bool,
+    last_present: Option<std::time::Instant>,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -252,6 +253,18 @@ pub fn set_present_mode_mailbox(enabled: bool) {
 
 fn present_mode_preference() -> bool {
     PRESENT_MAILBOX.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static FRAME_LIMIT_FPS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `[Misc] FPSLimit` from vulkan.ini (retail logs "Frame rate: uncapped" when
+/// `UncappedFPS` is on, in which case the limit is ignored).
+pub fn set_frame_limit_fps(fps: u32) {
+    FRAME_LIMIT_FPS.store(fps, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn frame_limit_fps() -> u32 {
+    FRAME_LIMIT_FPS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Renderer {
@@ -476,17 +489,20 @@ impl Renderer {
         let swapchain_views = create_image_views(&device, &swapchain_images, format.format)?;
 
         let depth_format = pick_depth_format(&instance, physical);
+        // The depth attachment must use the SAME sample count as the render pass
+        // and the MSAA colour target; using a fixed constant here is what made
+        // 8x MSAA crash on the NVIDIA driver.
+        let sample_count = pick_sample_count(&instance, physical);
+        log::info!("MSAA samples: {}", sample_count.as_raw());
         let (depth_image, depth_memory, depth_view) = create_depth(
             &instance,
             &device,
             physical,
             extent,
             depth_format,
-            MSAA_SAMPLES,
+            sample_count,
         )?;
 
-        let sample_count = pick_sample_count(&instance, physical);
-        log::info!("MSAA samples: {}", sample_count.as_raw());
         let (msaa_image, msaa_memory, msaa_view) = create_color_target(
             &instance,
             &device,
@@ -744,6 +760,7 @@ impl Renderer {
             freeze_best: 0,
             freeze_attempts: 0,
             freeze_ready: false,
+            last_present: None,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -2083,6 +2100,16 @@ impl Renderer {
                 }
             }
 
+            if let Some(fps) = Some(frame_limit_fps()).filter(|f| *f > 0) {
+                let budget = std::time::Duration::from_micros(1_000_000 / fps as u64);
+                if let Some(last) = self.last_present {
+                    let elapsed = last.elapsed();
+                    if elapsed < budget {
+                        std::thread::sleep(budget - elapsed);
+                    }
+                }
+                self.last_present = Some(std::time::Instant::now());
+            }
             let present = self.swapchain_fn.queue_present(
                 self.queue,
                 &vk::PresentInfoKHR::default()
@@ -2271,9 +2298,13 @@ fn pick_sample_count(
 ) -> vk::SampleCountFlags {
     let props = unsafe { instance.get_physical_device_properties(physical) };
     let counts = props.limits.framebuffer_color_sample_counts;
-    // 8x crashed the NVIDIA driver with the current depth format, so the
-    // highest validated level is 4x.
-    for c in [vk::SampleCountFlags::TYPE_4, vk::SampleCountFlags::TYPE_2] {
+    // Retail renders with 8x MSAA ("[LOAD_SLIDE][PASS ...] msaa=8"); the earlier
+    // crash was a depth-image sample-count mismatch, not the format itself.
+    for c in [
+        vk::SampleCountFlags::TYPE_8,
+        vk::SampleCountFlags::TYPE_4,
+        vk::SampleCountFlags::TYPE_2,
+    ] {
         if counts.contains(c) {
             return c;
         }

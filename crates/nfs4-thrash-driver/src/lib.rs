@@ -605,6 +605,46 @@ fn state() -> &'static Mutex<State> {
 /// Read a boolean from the retail driver ini (`drivers/vulkan/vulkan.ini`,
 /// the same file vulkana.dll reads through sub_10001730).  Missing keys fall
 /// back to the retail defaults.
+fn retail_ini_u32(section: &str, key: &str, default: u32) -> Option<u32> {
+    static TEXT2: OnceLock<Option<String>> = OnceLock::new();
+    let text = TEXT2.get_or_init(|| {
+        let exe = std::env::current_exe().ok()?;
+        let dir = exe.parent()?;
+        std::fs::read_to_string(dir.join("drivers/vulkan/vulkan.ini")).ok()
+    });
+    let Some(text) = text else {
+        return None;
+    };
+    let mut in_section = false;
+    for line in text.lines() {
+        let line = line.split("//").next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix('[') {
+            in_section = rest
+                .split(']')
+                .next()
+                .map(|s| s.trim().eq_ignore_ascii_case(section))
+                .unwrap_or(false);
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        if k.trim().eq_ignore_ascii_case(key) {
+            if let Ok(n) = v.trim().parse::<u32>() {
+                return Some(n);
+            }
+        }
+    }
+    let _ = default;
+    None
+}
+
 fn retail_ini_bool(section: &str, key: &str, default: bool) -> bool {
     // The game calls THRASH_about more than a thousand times while loading a
     // race; reading and parsing vulkan.ini each time dominated the load.
@@ -670,6 +710,14 @@ pub unsafe fn about() -> *const Descriptor {
         #[cfg(windows)]
         nfs4_gfx::set_present_mode_mailbox(mailbox);
         log_line(format!("display: MailboxPresentation={mailbox}"));
+        // Retail also honours [Misc] FPSLimit; it is ignored when the frame rate
+        // is uncapped (its log then prints "Frame rate: uncapped").
+        let fps_limit = retail_ini_u32("Misc", "FPSLimit", 0)
+            .or_else(|| retail_ini_u32("Graphics", "FPSLimit", 0))
+            .unwrap_or(0);
+        let limit = if mailbox { 0 } else { fps_limit };
+        nfs4_gfx::set_frame_limit_fps(limit);
+        log_line(format!("display: FPSLimit={fps_limit} applied={limit}"));
         #[cfg(all(windows, target_arch = "x86"))]
         patches::apply_widescreen();
         return descriptor();
