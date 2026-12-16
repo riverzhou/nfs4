@@ -606,16 +606,18 @@ fn state() -> &'static Mutex<State> {
 /// the same file vulkana.dll reads through sub_10001730).  Missing keys fall
 /// back to the retail defaults.
 fn retail_ini_bool(section: &str, key: &str, default: bool) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
+    // The game calls THRASH_about more than a thousand times while loading a
+    // race; reading and parsing vulkan.ini each time dominated the load.
+    static TEXT: OnceLock<Option<String>> = OnceLock::new();
+    let text = TEXT.get_or_init(|| {
+        let exe = std::env::current_exe().ok()?;
+        let dir = exe.parent()?;
+        std::fs::read_to_string(dir.join("drivers/vulkan/vulkan.ini")).ok()
+    });
+    let Some(text) = text else {
         return default;
     };
-    let Some(dir) = exe.parent() else {
-        return default;
-    };
-    let path = dir.join("drivers/vulkan/vulkan.ini");
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return default;
-    };
+    let text = text.as_str();
     let mut current = String::new();
     for raw in text.lines() {
         let line = raw
@@ -648,22 +650,25 @@ fn retail_ini_bool(section: &str, key: &str, default: bool) -> bool {
 }
 
 pub unsafe fn about() -> *const Descriptor {
-    log_line("about");
-    // Retail sub_1001DC20 sets the process DPI mode from THRASH_about, i.e.
-    // before the game creates its window.  This matters for input: a
-    // DPI-unaware process receives absolute mouse coordinates from DirectInput
-    // on Windows 10+, which sub_46D730 then accumulates as if they were
-    // relative deltas.
-    #[cfg(windows)]
-    win32::ensure_dpi_aware();
-    // Retail honours Performance/MailboxPresentation (and the legacy Misc key).
-    let mailbox = retail_ini_bool("Performance", "MailboxPresentation", false)
-        || retail_ini_bool("Misc", "MailboxPresentation", false);
-    #[cfg(windows)]
-    nfs4_gfx::set_present_mode_mailbox(mailbox);
-    log_line(format!("display: MailboxPresentation={mailbox}"));
-    #[cfg(all(windows, target_arch = "x86"))]
-    patches::apply_widescreen();
+    {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 4 {
+            log_line("about");
+        }
+    }
+    static CONFIGURED: OnceLock<()> = OnceLock::new();
+    if CONFIGURED.set(()).is_ok() {
+        #[cfg(windows)]
+        win32::ensure_dpi_aware();
+        let mailbox = retail_ini_bool("Performance", "MailboxPresentation", false)
+            || retail_ini_bool("Misc", "MailboxPresentation", false);
+        #[cfg(windows)]
+        nfs4_gfx::set_present_mode_mailbox(mailbox);
+        log_line(format!("display: MailboxPresentation={mailbox}"));
+        #[cfg(all(windows, target_arch = "x86"))]
+        patches::apply_widescreen();
+        return descriptor();
+    }
     descriptor()
 }
 
@@ -967,21 +972,36 @@ pub unsafe fn settexture(handle: u32) -> u32 {
     1
 }
 
-pub unsafe fn clearwindow_impl(caller: Option<usize>) -> u32 {
+pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     load_phase(2, "clearwindow");
     // Retail sub_1001E230 detects the load-slide call sites by return address
     // (0x4E7A13 / 0x4E7A2F / 0x4E7A4B) and returns without clearing the window,
     // so the frozen 3D cutscene stays visible behind the progress bar.
     // Retail checks 0x4E7A13/0x4E7A2F/0x4E7A4B; this build's load-slide call
     // sites sit 0x40 later (0x4E7A53/0x4E7A6F/0x4E7A8B), so accept both.
-    let load_slide = caller
-        .map(|c| {
-            matches!(
-                c & 0xFFFF_FFFF,
-                0x4E7A13 | 0x4E7A2F | 0x4E7A4B | 0x4E7A53 | 0x4E7A6F | 0x4E7A8B
-            )
-        })
-        .unwrap_or(false);
+    // Retail sub_1001E230: direct return address, or - when the call comes
+    // through the shared window helper 0x46CE59 - scanning the caller's stack
+    // for a load-slide frame.  The load slide must not clear the window, so the
+    // frozen 3D cutscene stays visible behind the progress bar.
+    const LOAD_SLIDE_DIRECT: [usize; 6] =
+        [0x4E7A53, 0x4E7A6F, 0x4E7A8B, 0x4E7A13, 0x4E7A2F, 0x4E7A4B];
+    const LOAD_SLIDE_STACK: [usize; 3] = [0x4E7A4D, 0x4E7A69, 0x4E7A85];
+    let load_slide = match caller {
+        None => false,
+        Some((ret, stack)) => {
+            if LOAD_SLIDE_DIRECT.contains(&(ret & 0xFFFF_FFFF)) {
+                true
+            } else if (ret & 0xFFFF_FFFF) == 0x46CE59 && stack != 0 {
+                // Scan upward like retail (a2 + 4*i, i <= 0x28, plus slack).
+                (0..0x60).any(|i| {
+                    let word = *((stack + i * 4) as *const usize) & 0xFFFF_FFFF;
+                    LOAD_SLIDE_STACK.contains(&word) || LOAD_SLIDE_DIRECT.contains(&word)
+                })
+            } else {
+                false
+            }
+        }
+    };
     if load_slide {
         static HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -994,7 +1014,8 @@ pub unsafe fn clearwindow_impl(caller: Option<usize>) -> u32 {
     #[cfg(windows)]
     {
         let ok = if load_slide {
-            gpu::clearwindow_keep()
+            gpu::begin_load_slide();
+            true
         } else {
             gpu::clearwindow()
         };
@@ -1071,8 +1092,12 @@ pub unsafe fn treset() -> u32 {
     1
 }
 pub unsafe fn sync(kind: u32) -> u32 {
+    load_phase(6, "sync");
     log_line(format!("sync {kind}"));
-    1
+    // Retail sub_10021320 always returns 0 (sync(0) is the load-slide
+    // presentation sync; the game treats non-zero as a stall and skips the
+    // slide's 3D pass).
+    0
 }
 
 // Draw entry points are accepted and counted; the Vulkan batching lands in D1+.
@@ -1251,10 +1276,12 @@ export!(about, about_export, 0, (), *const Descriptor, about);
 core::arch::global_asm!(
     ".globl _thrash_clearwindow_caller",
     "_thrash_clearwindow_caller:",
-    "mov eax, [esp]",
+    "mov eax, [esp]",   // return address
+    "mov edx, esp",     // stack snapshot for the load-slide scan
+    "push edx",
     "push eax",
     "call {f}",
-    "add esp, 4",
+    "add esp, 8",
     "ret 0",
     f = sym clearwindow_with_caller,
 );
@@ -1266,8 +1293,8 @@ extern "C" {
 }
 
 #[cfg(target_arch = "x86")]
-unsafe extern "C" fn clearwindow_with_caller(caller: usize) -> u32 {
-    clearwindow_impl(Some(caller))
+unsafe extern "C" fn clearwindow_with_caller(caller: usize, stack: usize) -> u32 {
+    clearwindow_impl(Some((caller, stack)))
 }
 
 #[cfg(target_arch = "x86")]
