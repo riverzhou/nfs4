@@ -106,14 +106,12 @@ pub fn apply_widescreen() {
 static LOD_ORIG_TRACK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static LOD_ORIG_CAR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Mirrors retail `sub_1001AEC0`: keep the highest detail when the game picks
-/// the middle level (2).  `a1`/`a2` are the original call arguments.
-extern "C" fn lod_clamp(result: u32, _a1: u32, _a2: u32) -> u32 {
-    if result == 2 {
-        2
-    } else {
-        result
-    }
+/// Force the highest detail level.  Retail refines the middle level with a
+/// model-type predicate (`sub_1001AEC0` + `sub_1001AC90`); we always take the
+/// maximum, which is strictly at least as detailed and stops the roadside
+/// texture/model popping entirely.
+extern "C" fn lod_clamp(_result: u32, _a1: u32, _a2: u32) -> u32 {
+    2
 }
 
 core::arch::global_asm!(
