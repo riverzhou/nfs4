@@ -340,3 +340,20 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   - 不调用 ShowCursor/SetCursor，系统光标保持隐藏；
   - 软件箭头按 present 的同一 aspect-fit 映射到内容区（4:3 pillarbox / 16:9 / 4K）；
   - 屏幕尺寸约 32px，随 engine canvas 缩放。
+
+## Round 23：全面逆向报告（先读再做）
+
+- 已基于 `re/decompiled/vulkana/all/`（1525 个函数）和游戏侧反编译源码完成系统性
+  阅读，报告见 `docs/VULKANA_SOURCE_REPORT.md`。
+- 结论摘要：
+  - 零售是「Vulkan GPU 渲染器 + nfs4.exe 补丁/hook + 输入/窗口兼容 + 诊断」五层；
+  - 42 个导出中 NFS4 解析 33 个，当前 Rust 正好提供这 33 个；9 个额外导出 NFS4 不用；
+  - 模式表/descriptor/about 已按零售还原（mode1=640，4K=18，8K=20，16-bit 槽位保留）；
+  - 显示 patch：菜单/模式 4:3、VRAM 限制、Z/Headlights、配置分辨率 tie-breaker；
+  - 输入：驱动不画光标，只 hook DirectInput/race mouse/SetCursorPos；菜单光标由游戏
+    ShowCursor/SetCursor 管理；
+  - 当前 Rust 是 CPU 光栅器，不是零售 GPU 管线；这是比赛黑屏/4K/性能/逐帧兼容的
+    核心结构差异；
+  - MAD 只移植了 CPU primary surface 和 presenter，缺少 16 MiB stream/refill、
+    三个 stream guard、surface 全局读取。
+- 后续不再做局部盲改；先按报告 §11 分阶段对齐，再进入目标 2。
