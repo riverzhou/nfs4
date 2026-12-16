@@ -717,6 +717,9 @@ pub unsafe fn about() -> *const Descriptor {
             .unwrap_or(0);
         let limit = if mailbox { 0 } else { fps_limit };
         nfs4_gfx::set_frame_limit_fps(limit);
+        let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
+        gpu::set_frontend_stretch(frontend_stretch);
+        log_line(format!("display: FrontEndStretch={frontend_stretch}"));
         let triple = retail_ini_bool("Misc", "TripleBuffer", false)
             || retail_ini_bool("Graphics", "TripleBuffer", false);
         nfs4_gfx::set_triple_buffer(triple);

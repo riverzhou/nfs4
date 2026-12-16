@@ -126,9 +126,24 @@ fn fit_rect(sw: u32, sh: u32, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32) 
     (x, y, w, h)
 }
 
+/// `[Display] FrontEndStretch`: retail stretches the front end (its 640x480
+/// canvas) to the whole screen instead of keeping the 4:3 pillarbox.
+static FRONTEND_STRETCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_frontend_stretch(enabled: bool) {
+    FRONTEND_STRETCH.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
 fn layout(driver: &ThrashDriver, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32, f32, f32) {
     let (dw, dh) = driver.extent();
-    let (x, y, w, h) = fit(mode_w.max(1), mode_h.max(1), dw.max(1), dh.max(1));
+    let stretch = FRONTEND_STRETCH.load(std::sync::atomic::Ordering::Relaxed)
+        && mode_w <= 800
+        && mode_h <= 600;
+    let (x, y, w, h) = if stretch {
+        (0, 0, dw.max(1), dh.max(1))
+    } else {
+        fit(mode_w.max(1), mode_h.max(1), dw.max(1), dh.max(1))
+    };
     (
         x,
         y,
