@@ -96,3 +96,15 @@
 
 仍待：菜单 3D 背景黑、预览纹理拼接、MAD 片头格式、Start Race 触发（自动注入
 输入不稳定，需真实前台输入或 IDA 触发）。
+
+## Round 6 进度（800x600 后）
+
+- 精确零售 44-mode 表已生效：`setvideomode 1` = 800x600；菜单从“只显示 3 项”
+  变成完整 Career/Single/Split/Connect/Load/...。
+- 用 **按住 0.5s** 的 keybd_event 成功从 game setup 的 Career 按 Down 到
+  **one player - single race** 标题页；说明之前多数失败是按键太短 + 焦点。
+- 单场比赛菜单这一帧选项区仍是黑/未出现（可能还在过渡，或 depth/状态），
+  未看到 Start Race。
+- 新增 `tools/research/sendscan.py`（scancode + 0.35s 按住）用于可复现的
+  前台按键测试。
+- 下一步：用 IDA 找 Start Race 触发；或先修单场比赛菜单选项的绘制/深度。
