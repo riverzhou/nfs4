@@ -1046,6 +1046,16 @@ pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
 }
 
 pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state: u32) -> u32 {
+    if std::env::var_os("THRASH_TEX_TRACE").is_some() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        if n < 64 || n % 200 == 0 {
+            log_line(format!(
+                "talloc #{n}: {width}x{height} format={format:#x} palette={_palette:#x} state={_state:#x}"
+            ));
+        }
+    }
     #[cfg(windows)]
     if let Some(h) = gpu::talloc(width, height, format) {
         return h;
