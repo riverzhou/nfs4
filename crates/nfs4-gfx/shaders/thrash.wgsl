@@ -18,6 +18,8 @@ struct Push {
     fog_color: vec4<f32>,
     /// x = mode (0 linear, 1 exp, 2 exp2), y = density, z = near, w = far.
     fog_params: vec4<f32>,
+    /// Retail fragment flags; bit 1 alpha test, bit 2 perspective UV.
+    flags: u32,
 };
 
 @group(0) @binding(2) var<uniform> push: Push;
@@ -39,6 +41,7 @@ struct VsOut {
     @location(1) color: vec4<f32>,
     /// View-space distance (clip w) for GPU fog.
     @location(2) fog_w: f32,
+    @location(3) spec: vec3<f32>,
 };
 
 @vertex
@@ -57,6 +60,12 @@ fn vs_main(in: VsIn) -> VsOut {
     let g = f32((in.color >> 8u) & 255u) / 255.0;
     let b = f32(in.color & 255u) / 255.0;
     out.color = vec4<f32>(r, g, b, a);
+    let s = in.specular;
+    out.spec = vec3<f32>(
+        f32((s >> 16u) & 255u),
+        f32((s >> 8u) & 255u),
+        f32(s & 255u),
+    ) / 255.0;
     return out;
 }
 
@@ -79,14 +88,45 @@ fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let t = textureSample(tex, samp, in.uv);
+    let flags = push.flags;
+
+    // Retail flag bit 0: black/transparent colour key.
+    if (flags & 1u) != 0u {
+        let black = t.r <= 0.00196078443
+            || t.g <= 0.00196078443
+            || t.b <= 0.00196078443;
+        if t.a <= 0.001 || black {
+            discard;
+        }
+    }
+
+    // Retail flag bit 1: D3D alpha test on the texture alpha (not the
+    // vertex-modulated alpha).
+    if (flags & 2u) != 0u {
+        let func = u32(push.params.w);
+        if func != 0u && !alpha_pass(func, t.a, push.params.z) {
+            discard;
+        }
+    }
+
     let c = in.color * push.tint;
     var rgb = t.rgb * c.rgb;
-    let a = t.a * c.a;
-    // Alpha test (vulkana push constants alphaTestFunc/Reference).
-    let func = u32(push.params.w);
-    if func != 0u && !alpha_pass(func, a, push.params.z) {
+    var a = t.a * c.a;
+
+    // Retail flag bit 5: discard fully transparent fragments.
+    if (flags & 32u) != 0u && a == 0.0 {
         discard;
     }
+
+    // Retail flag bit 3: add per-vertex specular.
+    if (flags & 8u) != 0u {
+        rgb = min(rgb + in.spec, vec3<f32>(1.0));
+    }
+
+    if a < 0.005 && (rgb.r + rgb.g + rgb.b) < 0.005 {
+        discard;
+    }
+
     // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).
     let fog_mode = u32(push.fog_params.x);
     if fog_mode != 0u {
@@ -112,6 +152,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let gamma = push.params.y;
     if gamma != 1.0 && gamma > 0.0 {
         rgb = pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(gamma));
+    }
+    // Retail flag bit 4: force opaque output.
+    if (flags & 16u) != 0u {
+        a = 1.0;
     }
     return vec4<f32>(rgb, a);
 }

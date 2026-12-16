@@ -1,0 +1,15 @@
+[package]
+name = "nfs4-thrash-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Our THRASH display driver: 32-bit retail DLL and 64-bit library from one core"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+log.workspace = true
+
+[build-dependencies]
+naga = { version = "31.0.1", features = ["wgsl-in", "spv-out"] }

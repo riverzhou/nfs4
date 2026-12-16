@@ -28,7 +28,7 @@ const VERTEX_BUFFER_SIZE: u64 = 64 * 1024 * 1024;
 const INDEX_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
 /// 48 bytes: viewport.xy + pad + tint.rgba + params.xyzw (x = depth bias), delivered through a dynamically
 /// offset uniform buffer (WGSL has no push-constant address space).
-const UNIFORM_DATA_SIZE: u64 = 80;
+const UNIFORM_DATA_SIZE: u64 = 96;
 
 /// Highest visual standard: 4x MSAA on the scene pass.
 const MSAA_SAMPLES: vk::SampleCountFlags = vk::SampleCountFlags::TYPE_4;
@@ -205,6 +205,8 @@ pub struct Renderer {
     fog_near: f32,
     fog_far: f32,
     fog_color: [f32; 3],
+    /// Retail shader flag bits (perspective UV, alpha test, black key, ...).
+    flags: u32,
 }
 
 impl Renderer {
@@ -566,6 +568,7 @@ impl Renderer {
             fog_near: 0.0,
             fog_far: 1.0,
             fog_color: [0.0; 3],
+            flags: 2,
             _entry: entry,
             instance,
             surface,
@@ -1159,6 +1162,12 @@ impl Renderer {
     }
 
     /// Alpha test (THRASH states 36/64 + reference); func 0 disables it.
+    /// Retail fragment flags (bit 1 alpha test, bit 2 perspective UV,
+    /// bit 0 colour key, bit 3 specular, bit 4 opaque, bit 5 discard alpha 0).
+    pub fn set_flags(&mut self, flags: u32) {
+        self.flags = flags;
+    }
+
     pub fn set_alpha_test(&mut self, func: u32, reference: f32) {
         self.alpha_func = func;
         self.alpha_reference = reference.clamp(0.0, 1.0);
@@ -1386,6 +1395,7 @@ impl Renderer {
             data[68..72].copy_from_slice(&self.fog_density.to_le_bytes());
             data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
             data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
+            data[80..84].copy_from_slice(&self.flags.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),

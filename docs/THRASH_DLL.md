@@ -1,0 +1,105 @@
+# 专项：用我们自己的 32/64 位 THRASH 显示驱动替换零售 `vulkana.dll`
+
+> 目标：**一套核心代码，两套二进制**。
+> - 32 位：`vulkana.dll` 的替代品，导出零售 `nfs4.exe` 解析的 33 个
+>   `_THRASH_*@N`，通过 `THRASH_DRIVERNAME` 加载，进入赛道开圈。
+> - 64 位：同一套核心的 64 位库/驱动，供我们自己的 64 位引擎使用。
+
+## 0. 先定的简单目标（R1 验收）
+
+1. 两个目标都能编译：`i686-pc-windows-msvc` 与 `x86_64-pc-windows-msvc`。
+2. 32 位 PE 的导出表包含 33 个精确名字（含 `@N`）；64 位库导出同语义的 `THRASH_*`。
+3. 64 位宿主能调用 `about/init/setvideomode/lockwindow` 并读到合法 descriptor/lock。
+4. 32 位 DLL 能被零售 `nfs4.exe` 加载（至少不崩、日志可见），随后补 Vulkan 窗口/呈现。
+
+“能跑完一圈”是 R2/R3 的验收；100% 一致是后续逐项对齐，不在 R1 承诺。
+
+## 1. 运行方式（不改 `E:\NFS4`）
+
+零售加载器支持环境变量覆盖（`0x55A9A0`）：
+
+```bat
+set THRASH_DRIVERNAME=D:\GitHub\nfs4\build\thrash32\vulkana.dll
+E:\NFS4\nfs4.exe
+```
+
+`THRASH_DRIVERNAME` 直接给出 DLL 全路径，不需要改 `nfs4.ini`/`thrash.ini`。
+32 位 DLL 必须与游戏同位数；`vulkan-1.dll` 用系统的 32 位 loader。
+
+## 2. 双 ABI 策略
+
+| | 32 位（零售） | 64 位（我们） |
+|---|---|---|
+| 二进制 | `cdylib` `vulkana.dll` | `rlib` + `cdylib` |
+| 调用约定 | `extern "stdcall"` | `extern "C"`（x64 stdcall 同 C） |
+| 导出名 | `_THRASH_setstate@8` 精确 | `THRASH_setstate`（无 `@`） |
+| 指针/句柄 | `usize` = 4 B | `usize` = 8 B |
+| descriptor | 208 B，32 位指针字段（与零售同布局） | 64 位自然指针布局 |
+| 纹理句柄 | 小整数 opaque | 指针/整数 opaque |
+
+同一份 `lib.rs`/`core`/`vk`，用 `#[cfg(target_arch)]` 生成导出包装；业务函数是
+`pub unsafe fn ..._impl`，两套包装都调用它。64 位宿主也可以直接依赖 `rlib` 调 Rust API。
+
+## 3. 驱动架构
+
+```
+crates/nfs4-thrash-driver/
+  src/lib.rs       导出包装（32/64）、descriptor、全局状态
+  src/core.rs      THRASH 状态机：state、clip、纹理表、lock 影子缓冲、batching
+  src/vk.rs        Win32 HWND → VkSurfaceKHR → swapchain/pipeline/draw
+  src/abi.rs       32/64 共用的类型与常量
+  shaders/thrash.wgsl  与 nfs4-gfx 共用（32 B RVX、雾/alpha/gamma）
+  build.rs         naga 离线编译 SPIR-V
+```
+
+- 窗口：零售自己创建窗口；驱动用 `EnumWindows` + `GetWindowThreadProcessId` 找到游戏
+  HWND，`vkCreateWin32SurfaceKHR`；`window@4` 记录 index。
+- `lockwindow`：持久 32 位 BGRA 影子缓冲（`Data/Stride/Format=6/W/H`）；`unlockwindow`
+  上传到 swapchain image；`readrect/writerect` 直接在影子缓冲上拷贝。
+- 顶点：游戏提交 32 字节 RVX（像素空间 x/y/z/rhw/color/spec/u/v）；驱动把像素转 NDC，
+  用 `thrash.wgsl` 的路径绘制；同时保留 40 字节 Rvx 扩展接口。
+- 状态：`setstate/getstate` 与 `nfs4-gfx` 的 `ViewStateKey`/雾/alpha/gamma 对齐。
+- 纹理：`talloc` 返回 opaque handle；`tupdate` 创建/更新 VkImage；`settexture` 绑定。
+- 呈现：`pageflip` 提交并 present；`clearwindow/clip/sync/flushwindow` 按零售语义。
+
+## 4. 阶段
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| **D0** | 双目标 crate、33 个导出、descriptor、64 位宿主 | 两个 PE 构建成功；导出名/字节数正确 |
+| **D1** | Win32 窗口 + Vulkan instance/device/swapchain + clear/present | 零售能加载并显示清屏颜色，不崩 |
+| **D2** | lockwindow 影子缓冲、clip/clear、read/write、pageflip | 菜单/HUD 2D 能出现 |
+| **D3** | 纹理 talloc/tupdate/settexture、状态机 | 赛道/车贴图出现 |
+| **D4** | 全部 draw 路径（trimesh/quadmesh/tri/quad/strip/fan） | 3D 画面正确，能进赛道 |
+| **D5** | 时序/呈现/输入、跑圈 | 用户开完至少一圈 |
+| **D6** | 与零售逐帧对照 | 100% 一致 |
+
+## 5. 纹理是怎么提交给 GPU 的（为什么 dump 里不是每张都线性）
+
+零售 `vulkana.dll` 的路径：
+
+```
+FSH (8-bit/paletted) --game decode--> RGBA 像素 --_THRASH_tupdate-->
+  CPU staging (mapped) --vkCmdCopyBufferToImage--> VkImage (OPTIMAL, device memory)
+  --settexture / vkCmdBindDescriptorSets--> shader sample
+```
+
+- `sub_10031E10`（`re/decompiled/vulkana/all/10031E10_sub_10031E10.c`）每次 `tupdate`
+  都 `vkCreateBuffer` 一个临时 staging、`vkMapMemory`、逐行写入、`vkCmdCopyBufferToImage`
+  到 `tiling=OPTIMAL` 的 VkImage，然后释放 staging。
+- VkImage 在显存里按驱动 tiling 排布，**不是**行主序 RGBA；进程 dump 即使包含这块内存，
+  也不能按行匹配。
+- 抓帧 XML 只有一个 `vkCreateBuffer`（4 MB 顶点环），纹理上传的 staging 很可能复用
+  这块映射内存/驱动内部 staging；上传完成后内容被下一张覆盖。
+- 因此 `ready1.bin` 里能按线性 RGBA 找到的是**仍驻留在 CPU 侧的纹理缓存**：
+  1131（MAE 0.2）、1579（0.0）、7049（0.0），以及 `0x9E40000` 最后上传的 256×256
+  staging 页；其余 64×64/128×128 在 dump 时不是线性 RGBA（tiled/已释放/仍在 FSH 源）。
+- 这不是“内存里没有纹理”，而是“**没有全部纹理的线性 RGBA 副本**”；驱动在运行时从
+  `tupdate` 直接拿像素，不依赖 dump 里的纹理副本。
+
+## 6. 当前状态
+
+- R1 已完成：双目标 crate、33 个精确 `_THRASH_*@N` 导出、32 位 descriptor=208 B、
+  64 位 descriptor=240 B、64 位宿主调用 `about/init/setvideomode/lockwindow` 通过；
+  32 位 PE 的 33 个导出名已用 `llvm-readobj` 核对。
+- 下一步：D1 的 Win32 surface/swapchain 与 clear/present；`THRASH_DRIVERNAME` 运行入口已就绪。

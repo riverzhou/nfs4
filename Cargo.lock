@@ -577,6 +577,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfs4-thrash-driver"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "naga",
+]
+
+[[package]]
+name = "nfs4-thrash-host"
+version = "0.1.0"
+dependencies = [
+ "nfs4-thrash-driver",
+]
+
+[[package]]
 name = "nfs4-tools"
 version = "0.1.0"
 dependencies = [

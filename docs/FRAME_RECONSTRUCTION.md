@@ -54,16 +54,30 @@ buffer #1  VA 0x0B735000  (物理 4,000,000 B)
 但其余纹理并不在这个地址，也不在 178 MB 进程 dump 的可读区间里：Vulkan 设备图像不是
 CPU 可见的普通堆，游戏在启动时就把 FSH 解码、上传、释放了 staging。
 
-因此纹理像素的**唯一完整来源**是抓帧的 `Internal::Initial Contents` 序列：RenderDoc 在抓帧
-开始时把每张 image 的线性 mip 链序列化进 rdc（`ContentsSize` 与 `w*h*4` 对得上，mip 链
-连续）。`rdc_extract.py` 自己解析 RDOC 容器 + LZ4 流 + 64 字节 initial-contents 头，不调用
-RenderDoc replay。
+**纹理确实在内存里，但不是每张都以“线性 RGBA”形式躺在 dump 的可读区。** 零售
+`vulkana.dll` 的上传函数 `sub_10031E10`（`re/decompiled/vulkana/all/10031E10_sub_10031E10.c`）
+每次 `tupdate` 都：
 
-dump 的 `0x09E40000` staging 页与抓帧里的 256×256 图像逐像素比对：752/1131/7062 的
-MAE 分别为 89.7/87.9/112.2，通道相关性均 <0.26（含 BGR、翻转、0..1024 字节平移搜索），
-说明它是**另一张 256×256 页面**（很可能是另一辆车/另一份资源），不是本帧使用的纹理。
-它仍能证明上传格式是**线性 RGBA8、mip 链紧随基础层**，但不能作为某张帧纹理的像素来源；
-这一点在 §7.4 如实记录。
+1. `vkCreateBuffer` 建一个**临时的 texture staging buffer**（:438）；
+2. `vkAllocateMemory` + `vkMapMemory` 映射它（:454）；
+3. 把游戏解码好的像素逐行写入 staging（按 `Stride`）；
+4. `vkCmdCopyBufferToImage` 拷进 `VK_IMAGE_TILING_OPTIMAL` 的 VkImage（:920）；
+5. 提交后释放 staging。
+
+所以某个瞬间的进程 dump 里可能同时有：
+- **VkImage 的显存**（tiling 排布，不是行主序；按行搜索会失败）；
+- **最后一块尚未释放的 staging**（`0x09E40000` 的 256×256 车贴图页）；
+- **游戏 CPU 侧仍缓存的少量线性 RGBA**（我们在 `0x0A216000/0x0A616000/0x0A816000`
+  找到 1131（MAE 0.2）、7049、1579 三张）；
+- 其余纹理的 FSH 源/更早的 staging 已被释放或覆盖。
+
+这不等于“内存中没有纹理”，而是“**没有全部纹理的线性 RGBA 副本**”。因此几何/HUD/状态
+仍从 dump 取；纹理像素的完整、精确副本从同一抓帧的 `Internal::Initial Contents` 取
+（RenderDoc 在抓帧开始时序列化每张 image 的线性 mip 链，`ContentsSize` 与 `w*h*4` 对得上），
+`rdc_extract.py` 自己解析 RDOC + LZ4 + 64 字节头，不调用 RenderDoc replay。
+
+> 驱动路径不需要 dump 里的纹理副本：零售运行时通过 `_THRASH_tupdate` 把像素直接交给
+> 我们的 DLL；`THRASH_DLL` 专项正是这条路径。
 
 > 这是本专项唯一的“非 dump 像素”来源；几何、HUD 数值、draw 顺序、状态全部来自 dump/XML。
 > 在“完全用进程内存”这个约束下，GPU image 内容物理上无法从 `ready1.bin` 取出，故如实记录。

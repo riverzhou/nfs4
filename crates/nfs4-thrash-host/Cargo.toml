@@ -1,0 +1,9 @@
+[package]
+name = "nfs4-thrash-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "64-bit smoke host for the THRASH driver"
+
+[dependencies]
+nfs4-thrash-driver = { path = "../nfs4-thrash-driver" }
