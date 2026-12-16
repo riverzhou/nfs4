@@ -1034,10 +1034,10 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
 pub unsafe fn flushwindow() -> u32 {
     load_phase(3, "flushwindow");
     log_line("flushwindow");
-    #[cfg(windows)]
-    if gpu::in_load_phase_public() {
-        gpu::load_frame_present();
-    }
+    // NOTE: no present here.  Retail's load slide presents through
+    // THRASH_pageflip (its log shows ~850 PAGEFLIP_BEGIN per load, i.e. one per
+    // frame); presenting here as well would add a second vsync wait per
+    // iteration and make the load take ~3x longer.
     1
 }
 pub(crate) unsafe fn present_current() {

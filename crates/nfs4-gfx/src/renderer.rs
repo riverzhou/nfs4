@@ -774,7 +774,9 @@ impl Renderer {
             ));
         }
         unsafe {
-            let levels = 1u32;
+            // Retail generates a full mip chain (its log reports "mips=9" for a
+            // 256x256 upload), so keep the blit chain here as well.
+            let levels = 32 - width.max(height).leading_zeros();
             let image_info = vk::ImageCreateInfo::default()
                 .image_type(vk::ImageType::TYPE_2D)
                 .format(vk::Format::R8G8B8A8_UNORM)
@@ -1047,13 +1049,89 @@ impl Renderer {
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
             &[region],
         );
-        transition_image(
+        // Generate the mip chain with linear blits (retail reports a full chain
+        // too: "[LOAD_SLIDE][UPLOAD ...] mips=9" for a 256x256 texture).
+        let levels = 32 - width.max(height).leading_zeros();
+        transition_range(
             &self.device,
             cb,
             image,
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            0,
+            1,
+        );
+        let mut mip = 1u32;
+        while mip < levels {
+            transition_range(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::UNDEFINED,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                mip,
+                1,
+            );
+            let sw = (width >> (mip - 1)).max(1) as i32;
+            let sh = (height >> (mip - 1)).max(1) as i32;
+            let dw = (width >> mip).max(1) as i32;
+            let dh = (height >> mip).max(1) as i32;
+            let blit = vk::ImageBlit::default()
+                .src_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .mip_level(mip - 1)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .src_offsets([
+                    vk::Offset3D { x: 0, y: 0, z: 0 },
+                    vk::Offset3D { x: sw, y: sh, z: 1 },
+                ])
+                .dst_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .mip_level(mip)
+                        .base_array_layer(0)
+                        .layer_count(1),
+                )
+                .dst_offsets([
+                    vk::Offset3D { x: 0, y: 0, z: 0 },
+                    vk::Offset3D { x: dw, y: dh, z: 1 },
+                ]);
+            self.device.cmd_blit_image(
+                cb,
+                image,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                &[blit],
+                vk::Filter::LINEAR,
+            );
+            transition_range(
+                &self.device,
+                cb,
+                image,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                mip,
+                1,
+            );
+            mip += 1;
+        }
+        let all_levels = vk::ImageSubresourceRange::default()
+            .aspect_mask(vk::ImageAspectFlags::COLOR)
+            .base_mip_level(0)
+            .level_count(levels)
+            .base_array_layer(0)
+            .layer_count(1);
+        transition_image(
+            &self.device,
+            cb,
+            image,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
             vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
-            range,
+            all_levels,
         );
         Ok(())
     }
