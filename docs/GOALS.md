@@ -426,3 +426,14 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
 - 之前把驱动绘制的额外小箭头叠加上去是错的，已经删除（撤销 e9457cd 的光标 overlay）。
 - 物理鼠标消失的源码原因是 `sub_54E920/sub_54EAD0` 隐藏系统光标，且 `sub_54DCE0/sub_55CAA0` 通过 SetCursorPos 把系统指针拉回被 clamp 的 640×480 坐标。
 - 现在驱动在 4:3 菜单只做三个 IAT 兼容 hook：ShowCursor 强制显示、SetCursor 恢复 IDC_ARROW、SetCursorPos 忽略游戏的全屏菜单拉回；竞速模式全部透传。这样键盘选择箭头仍由游戏画，物理鼠标使用独立、可见且可自由移动的 Windows 光标，不会再多出一个箭头。
+
+## Round 30：按零售输入链路修菜单鼠标
+
+- 源码确认菜单里的浅蓝箭头是游戏自己的光标绘制（MOUSE.FSH / `sub_5384D0` / `sub_46CFD0`）；早期驱动叠加箭头是错的。
+- 物理鼠标链路：DirectInput `GetDeviceData`（vtable +40，`sub_10005D30`/`sub_10005900`）→ `sub_46D730` 累加 `dword_689510/514` → `sub_511270` 设 `dword_829060` → `sub_46CFD0`/`sub_5384D0` 绘制；`sub_4EC710` 把键盘选择映射为同一光标坐标。
+- 零售的关键不是画箭头，而是把 DirectInput 的相对轴数据映射到引擎画布。当前 Rust 已移植：
+  - hook `0x689440` DirectInput 设备 vtable+40（`GetDeviceData`）；
+  - 菜单模式下保留按键/滚轮事件，把 X/Y 轴事件清零并用真实 OS 鼠标经同一 aspect-fit viewport 计算绝对 native cursor，写入 `dword_689510/514`、`dword_829060`；
+  - hook `SetCursorPos`（`0x58F7EC`）：菜单不再让游戏把 OS 指针拉回 640×480；
+  - 竞速模式直接透传，后续再按零售 `sub_10006230` 做 race 映射。
+- 不再画任何额外箭头，也不再强改 `ShowCursor/SetCursor`；驱动只喂游戏自己的光标输入。游戏必须处于前台（先点一下游戏窗口）DirectInput 才会更新。

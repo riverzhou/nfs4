@@ -47,6 +47,10 @@ pub fn menu_mode() -> bool {
     })
 }
 
+pub fn mode_size() -> (u32, u32) {
+    MODE.with(|m| m.get())
+}
+
 pub fn set_mode(width: u32, height: u32) {
     MODE.with(|m| m.set((width, height)));
     GPU.with(|g| {
@@ -124,7 +128,8 @@ fn ensure() -> bool {
             gpu.driver.set_logical_rect(x, y, w, h);
             gpu.driver.set_clear_color(0);
             crate::win32::enable_alt_tab(hwnd);
-            crate::win32::install_cursor_hooks();
+            crate::win32::install_dinput_hook();
+            crate::win32::install_set_cursor_pos_hook();
             crate::log_line(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
@@ -244,6 +249,8 @@ impl Gpu {
     }
 
     fn clear(&mut self) {
+        crate::win32::install_dinput_hook();
+        crate::win32::install_set_cursor_pos_hook();
         self.update_layout();
         self.ensure_frame();
     }
