@@ -1009,9 +1009,29 @@ uint fogColor; float fogDepthNear; float fogDepthFar; float gamma;
 | p95 | 30–33 ms | **20.2–21.4 ms** |
 | 超过 33 ms 的帧 | 8–53 | **0** |
 
-### 11.7 仍未移植
+### 11.7 模拟输入对齐（SmoothInputQueueAlignment，默认 0）
 
-- `SmoothInputQueueAlignment`（`0x51C9FF` → `sub_1001A840`，目标函数未导出）
-- `CameraInterpolation` / `VehicleInterpolation` 等相机与车辆插值 hook
-- `RaceWidescreenMode` / HUD 4:3 reflow / race viewport 相关 hook
-- `PresentWait`、`PhasePacedUncapped` 等呈现节流键
+零售把 `0x51C9FF` 的 `call sub_521520`（32Hz 模拟输入槽消费）重定向到
+`sub_1001A840`（跳板）→ `sub_1001A760`：
+
+```c
+v1 = slot & 0x7F;
+if (MEM[0x7C4BEC] > 1 || MEM[0x7C4D48] != 1
+    || MEM[4*v1 + 0x8564D0] != 0 || v1 != (MEM[0x8574D4] & 0x7F))
+    return slot & 0x7F;
+++counter;
+return (MEM[0x8574D4] - 1) & 0x7F;   // 回退到已写入的槽
+```
+
+我们按同构实现（`pushfd/pushad → call Rust → 写回 EAX 槽 → popad/popfd → ret`），
+由 `[Performance]/[Misc] SmoothInputQueueAlignment` 控制，**默认 0（与零售一致）**。
+实测开启时日志出现 `input-align: adjusted slot #n`，说明逻辑被真实触发。
+
+### 11.8 仍未移植
+
+- `CameraInterpolation` / `VehicleInterpolation` 等相机与车辆插值 hook（零售在
+  `sub_1001B4A0` 只设置开关 `byte_110984B4`/`byte_110A517B`，实际 hook 站点尚未定位）
+- `RaceWidescreenMode` 的 race HUD/输入缩放 hook（`sub_100042B0` 只解析配置与设标志，
+  真正缩放逻辑在别处）
+- `PresentWait`、`PhasePacedUncapped`、`CameraTickMultiplier` 等呈现/相机节流键
+- `FrontEndStretch`（前端拉伸）
