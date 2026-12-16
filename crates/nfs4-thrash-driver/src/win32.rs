@@ -417,14 +417,23 @@ impl Presenter {
                 .subresource_range(range)
                 .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)],
         );
-        // Frontend/intro: 4:3 pillarbox; race: full 16:9 stretch.
-        let dh = self.extent.height;
-        let (dw, dx) = if stretch {
-            (self.extent.width, 0u32)
+        // Never distort: fit the source aspect into the swapchain and center it.
+        // A 4:3 frontend gets pillarbox; a 16:9 race fills the whole window.
+        let src_aspect = w as f32 / h as f32;
+        let dst_aspect = self.extent.width as f32 / self.extent.height as f32;
+        let (dw, dh) = if src_aspect > dst_aspect {
+            (
+                self.extent.width,
+                (self.extent.width as f32 / src_aspect) as u32,
+            )
         } else {
-            let dw = (dh * 4 / 3).min(self.extent.width);
-            (dw, (self.extent.width - dw) / 2)
+            (
+                (self.extent.height as f32 * src_aspect) as u32,
+                self.extent.height,
+            )
         };
+        let dx = (self.extent.width - dw) / 2;
+        let dy = (self.extent.height - dh) / 2;
         self.device.cmd_blit_image(
             self.cmd,
             self.shadow,
@@ -455,12 +464,12 @@ impl Presenter {
                 .dst_offsets([
                     vk::Offset3D {
                         x: dx as i32,
-                        y: 0,
+                        y: dy as i32,
                         z: 0,
                     },
                     vk::Offset3D {
                         x: (dx + dw) as i32,
-                        y: dh as i32,
+                        y: (dy + dh) as i32,
                         z: 1,
                     },
                 ])],
@@ -579,6 +588,15 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bo
         return false;
     }
     let mut guard = presenter().lock().unwrap();
+    if let Some(p) = guard.as_ref() {
+        if p.shadow_w != width || p.shadow_h != height {
+            crate::log_line(format!(
+                "win32: resolution change {}x{} -> {}x{}; recreating swapchain",
+                p.shadow_w, p.shadow_h, width, height
+            ));
+            *guard = None;
+        }
+    }
     if guard.is_none() {
         let Some(hwnd) = find_game_window() else {
             crate::log_line("win32: game window not found");

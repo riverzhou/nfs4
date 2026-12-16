@@ -153,10 +153,10 @@ const _: [(); 208] = [(); std::mem::size_of::<Descriptor>()];
 fn descriptor() -> *const Descriptor {
     static PTR: OnceLock<usize> = OnceLock::new();
     let addr = *PTR.get_or_init(|| {
-        let mut modes = vec![Mode::zero(); 44];
+        let mut modes = vec![Mode::zero(); 46];
         // Exact retail vulkana mode table (vulkana.dll data at VA 0x1008F548):
         // mode 0 = 640x480, mode 1 = 800x600, ...; the game calls mode 1.
-        const SPECS: [(u32, u32, u32, u32); 44] = [
+        const SPECS: [(u32, u32, u32, u32); 46] = [
             (640, 480, 32, 6),
             (800, 600, 32, 6),
             (1024, 768, 32, 6),
@@ -201,6 +201,8 @@ fn descriptor() -> *const Descriptor {
             (5120, 1440, 32, 6),
             (3840, 1080, 16, 4),
             (5120, 1440, 16, 4),
+            (2880, 2160, 32, 6),
+            (2880, 2160, 16, 4),
         ];
         for (i, (w, h, bits, format)) in SPECS.iter().enumerate() {
             modes[i] = Mode {
@@ -233,7 +235,7 @@ fn descriptor() -> *const Descriptor {
             texture_formats: formats.as_ptr() as usize,
             unknown_count: 10,
             unknowns: unknowns.as_ptr() as usize,
-            mode_count: 44,
+            mode_count: 46,
             modes: modes.as_ptr() as usize,
             max_simultaneous_textures: 8,
             unk7: 0,
