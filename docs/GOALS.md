@@ -252,3 +252,18 @@
   会 abort：菜单对象/引擎上下文不能从外部线程裸切换。
 - 全局按钮表里有 racenow，但裸调 `sub_4ACA70` 也会 abort。
 - 结论：必须让前端引擎自己处理 nextmenu/racenow 返回码；外部直接调用不安全。
+
+## Round 19：自动输入不可行，需人工按一次
+
+- DirectInput 忽略注入键/鼠标；`PostMessage` 只改变 hover 预览，不激活按钮；
+- 直接调用前端菜单引擎（`sub_4920F0`、`sub_4ACA70`）会 abort；
+- 因此“自动从菜单进 Single Race”在当前约束下不可实现，需要真人用键盘/鼠标操作一次。
+
+人工验证步骤（测试副本，不改原版）：
+1. `set THRASH_DRIVERNAME=D:\GitHub\nfs4\target\i686-pc-windows-msvc\release\nfs4_thrash_driver.dll`
+2. 运行 `build\game_test\nfs4.exe`（NoMovies=1，直接进菜单）；
+3. 真键盘：Down 到 **Single Player Arcade**，Enter；选车/赛道后按 Race Now/Enter；
+4. 如果崩溃/黑屏，把 `build/thrash_driver.log` 最后 50 行发给驱动侧。
+
+驱动侧已完成的：33 导出、Win32 swapchain、800x600/4K mode 表、4:3 宽高比、
+MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
