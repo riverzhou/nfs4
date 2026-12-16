@@ -134,6 +134,15 @@ fn allocate_memory(
     Ok(unsafe { device.allocate_memory(&info, None) }?)
 }
 
+/// One queued texture upload; recorded at the start of the next frame.
+struct PendingUpload {
+    image: vk::Image,
+    offset: u64,
+    width: u32,
+    height: u32,
+    first_use: bool,
+}
+
 pub struct Renderer {
     _entry: ash::Entry,
     pub instance: ash::Instance,
@@ -177,7 +186,8 @@ pub struct Renderer {
     index_cursor: u64,
     /// Batched texture uploads: one command buffer + one submit per batch
     /// instead of a full queue sync per texture (race loading did thousands).
-    upload_cmd: Option<(vk::CommandPool, vk::CommandBuffer)>,
+    pending_uploads: Vec<PendingUpload>,
+    uploaded_images: std::collections::HashSet<vk::Image>,
     upload_buffer: Buffer,
     upload_cursor: u64,
     descriptor_pool: vk::DescriptorPool,
@@ -755,7 +765,8 @@ impl Renderer {
             index_buffers,
             vertex_cursor: 0,
             index_cursor: 0,
-            upload_cmd: None,
+            pending_uploads: Vec::new(),
+            uploaded_images: std::collections::HashSet::new(),
             upload_buffer,
             upload_cursor: 0,
             descriptor_pool,
@@ -1032,7 +1043,9 @@ impl Renderer {
             return Err(anyhow!("texture too large for the upload staging buffer"));
         }
         if self.upload_cursor + size > self.upload_buffer.size {
-            self.flush_uploads()?;
+            // The ring is reused only after the frame that consumed it finished,
+            // which begin_frame's fence wait guarantees.
+            self.upload_cursor = 0;
         }
         let offset = self.upload_cursor;
         std::ptr::copy_nonoverlapping(
@@ -1041,165 +1054,156 @@ impl Renderer {
             rgba.len(),
         );
         self.upload_cursor += size;
-
-        if self.upload_cmd.is_none() {
-            let pool = create_command_pool(&self.device, self.queue_family)?;
-            let cb = self.device.allocate_command_buffers(
-                &vk::CommandBufferAllocateInfo::default()
-                    .command_pool(pool)
-                    .level(vk::CommandBufferLevel::PRIMARY)
-                    .command_buffer_count(1),
-            )?[0];
-            self.device.begin_command_buffer(
-                cb,
-                &vk::CommandBufferBeginInfo::default()
-                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
-            )?;
-            self.upload_cmd = Some((pool, cb));
+        let first_use = !self.uploaded_images.contains(&image);
+        if first_use {
+            self.uploaded_images.insert(image);
         }
-        let (_, cb) = self.upload_cmd.unwrap();
+        let _ = from_layout;
+        self.pending_uploads.push(PendingUpload {
+            image,
+            offset,
+            width,
+            height,
+            first_use,
+        });
+        Ok(())
+    }
 
-        let range = vk::ImageSubresourceRange::default()
-            .aspect_mask(vk::ImageAspectFlags::COLOR)
-            .level_count(1)
-            .layer_count(1);
-        transition_image(
-            &self.device,
-            cb,
-            image,
-            from_layout,
-            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-            range,
-        );
-        let region = vk::BufferImageCopy::default()
-            .buffer_offset(offset)
-            .buffer_row_length(0)
-            .buffer_image_height(0)
-            .image_subresource(
-                vk::ImageSubresourceLayers::default()
-                    .aspect_mask(vk::ImageAspectFlags::COLOR)
-                    .mip_level(0)
-                    .base_array_layer(0)
-                    .layer_count(1),
-            )
-            .image_offset(vk::Offset3D { x: 0, y: 0, z: 0 })
-            .image_extent(vk::Extent3D {
-                width,
-                height,
-                depth: 1,
-            });
-        self.device.cmd_copy_buffer_to_image(
-            cb,
-            self.upload_buffer.buffer,
-            image,
-            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-            &[region],
-        );
-        // Generate the mip chain with linear blits (retail reports a full chain
-        // too: "[LOAD_SLIDE][UPLOAD ...] mips=9" for a 256x256 texture).
-        let levels = 32 - width.max(height).leading_zeros();
-        transition_range(
-            &self.device,
-            cb,
-            image,
-            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-            0,
-            1,
-        );
-        let mut mip = 1u32;
-        while mip < levels {
-            transition_range(
+    /// Record every queued upload into `cb`; must run before the render pass.
+    unsafe fn record_pending_uploads(&mut self, cb: vk::CommandBuffer) -> Result<()> {
+        if self.pending_uploads.is_empty() {
+            return Ok(());
+        }
+        let jobs = std::mem::take(&mut self.pending_uploads);
+        for job in jobs {
+            let range = vk::ImageSubresourceRange::default()
+                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                .level_count(1)
+                .layer_count(1);
+            transition_image(
                 &self.device,
                 cb,
-                image,
-                vk::ImageLayout::UNDEFINED,
+                job.image,
+                if job.first_use {
+                    vk::ImageLayout::UNDEFINED
+                } else {
+                    vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
+                },
                 vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                mip,
-                1,
+                range,
             );
-            let sw = (width >> (mip - 1)).max(1) as i32;
-            let sh = (height >> (mip - 1)).max(1) as i32;
-            let dw = (width >> mip).max(1) as i32;
-            let dh = (height >> mip).max(1) as i32;
-            let blit = vk::ImageBlit::default()
-                .src_subresource(
+            let region = vk::BufferImageCopy::default()
+                .buffer_offset(job.offset)
+                .buffer_row_length(0)
+                .buffer_image_height(0)
+                .image_subresource(
                     vk::ImageSubresourceLayers::default()
                         .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .mip_level(mip - 1)
+                        .mip_level(0)
                         .base_array_layer(0)
                         .layer_count(1),
                 )
-                .src_offsets([
-                    vk::Offset3D { x: 0, y: 0, z: 0 },
-                    vk::Offset3D { x: sw, y: sh, z: 1 },
-                ])
-                .dst_subresource(
-                    vk::ImageSubresourceLayers::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .mip_level(mip)
-                        .base_array_layer(0)
-                        .layer_count(1),
-                )
-                .dst_offsets([
-                    vk::Offset3D { x: 0, y: 0, z: 0 },
-                    vk::Offset3D { x: dw, y: dh, z: 1 },
-                ]);
-            self.device.cmd_blit_image(
+                .image_offset(vk::Offset3D { x: 0, y: 0, z: 0 })
+                .image_extent(vk::Extent3D {
+                    width: job.width,
+                    height: job.height,
+                    depth: 1,
+                });
+            self.device.cmd_copy_buffer_to_image(
                 cb,
-                image,
-                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-                image,
+                self.upload_buffer.buffer,
+                job.image,
                 vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                &[blit],
-                vk::Filter::LINEAR,
+                &[region],
             );
+            let levels = 32 - job.width.max(job.height).leading_zeros();
             transition_range(
                 &self.device,
                 cb,
-                image,
+                job.image,
                 vk::ImageLayout::TRANSFER_DST_OPTIMAL,
                 vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-                mip,
+                0,
                 1,
             );
-            mip += 1;
+            let mut mip = 1u32;
+            while mip < levels {
+                transition_range(
+                    &self.device,
+                    cb,
+                    job.image,
+                    vk::ImageLayout::UNDEFINED,
+                    vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                    mip,
+                    1,
+                );
+                let sw = (job.width >> (mip - 1)).max(1) as i32;
+                let sh = (job.height >> (mip - 1)).max(1) as i32;
+                let dw = (job.width >> mip).max(1) as i32;
+                let dh = (job.height >> mip).max(1) as i32;
+                let blit = vk::ImageBlit::default()
+                    .src_subresource(
+                        vk::ImageSubresourceLayers::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .mip_level(mip - 1)
+                            .base_array_layer(0)
+                            .layer_count(1),
+                    )
+                    .src_offsets([
+                        vk::Offset3D { x: 0, y: 0, z: 0 },
+                        vk::Offset3D { x: sw, y: sh, z: 1 },
+                    ])
+                    .dst_subresource(
+                        vk::ImageSubresourceLayers::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .mip_level(mip)
+                            .base_array_layer(0)
+                            .layer_count(1),
+                    )
+                    .dst_offsets([
+                        vk::Offset3D { x: 0, y: 0, z: 0 },
+                        vk::Offset3D { x: dw, y: dh, z: 1 },
+                    ]);
+                self.device.cmd_blit_image(
+                    cb,
+                    job.image,
+                    vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                    job.image,
+                    vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                    &[blit],
+                    vk::Filter::LINEAR,
+                );
+                transition_range(
+                    &self.device,
+                    cb,
+                    job.image,
+                    vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                    vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                    mip,
+                    1,
+                );
+                mip += 1;
+            }
+            let all_levels = vk::ImageSubresourceRange::default()
+                .aspect_mask(vk::ImageAspectFlags::COLOR)
+                .base_mip_level(0)
+                .level_count(levels)
+                .base_array_layer(0)
+                .layer_count(1);
+            transition_image(
+                &self.device,
+                cb,
+                job.image,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                all_levels,
+            );
         }
-        let all_levels = vk::ImageSubresourceRange::default()
-            .aspect_mask(vk::ImageAspectFlags::COLOR)
-            .base_mip_level(0)
-            .level_count(levels)
-            .base_array_layer(0)
-            .layer_count(1);
-        transition_image(
-            &self.device,
-            cb,
-            image,
-            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-            vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
-            all_levels,
-        );
         Ok(())
     }
 
     /// Submit every texture upload recorded so far.  Called before the first
     /// draw that could sample them and at frame boundaries.
-    fn flush_uploads(&mut self) -> Result<()> {
-        let Some((pool, cb)) = self.upload_cmd.take() else {
-            return Ok(());
-        };
-        unsafe {
-            let _ = self.device.end_command_buffer(cb);
-            let cbs = [cb];
-            let submit = vk::SubmitInfo::default().command_buffers(&cbs);
-            self.device
-                .queue_submit(self.queue, &[submit], vk::Fence::null())?;
-            self.device.queue_wait_idle(self.queue)?;
-            self.device.destroy_command_pool(pool, None);
-        }
-        self.upload_cursor = 0;
-        Ok(())
-    }
 
     pub fn texture_size(&self, id: TextureId) -> Option<(u32, u32)> {
         self.textures
@@ -1553,6 +1557,10 @@ impl Renderer {
                     extent: self.extent,
                 })
                 .clear_values(&clear_values);
+            if let Err(e) = self.record_pending_uploads(cb) {
+                log::warn!("texture uploads dropped: {e:#}");
+                self.pending_uploads.clear();
+            }
             self.device
                 .cmd_begin_render_pass(cb, &rp, vk::SubpassContents::INLINE);
 
@@ -1680,7 +1688,6 @@ impl Renderer {
             DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         unsafe {
-            let _ = self.flush_uploads();
             let cb = self.command_buffers[self.frame];
             log::trace!("draw_range: pipeline");
             let key = if ui {
@@ -1890,7 +1897,6 @@ impl Renderer {
     }
 
     pub fn end_frame(&mut self) -> Result<()> {
-        self.flush_uploads()?;
         if std::env::var("NFS4_DRAW_COUNT").is_ok() {
             let n = DRAWS.swap(0, std::sync::atomic::Ordering::Relaxed);
             log::info!("draws this frame: {n}");
