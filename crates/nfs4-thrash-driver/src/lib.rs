@@ -827,7 +827,7 @@ pub unsafe fn init() -> u32 {
     #[cfg(all(windows, target_arch = "x86"))]
     {
         let addr = patches::game_address(0x8287D4);
-        if !addr.is_null() {
+        if !addr.is_null() && std::env::var_os("THRASH_NO_FOGSUPPORT").is_none() {
             std::ptr::write_volatile(addr as *mut u32, 1);
             log_line("init: FogSupport = 1 (retail THRASH_init parity)");
         }
