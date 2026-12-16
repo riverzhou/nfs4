@@ -499,7 +499,8 @@ impl ThrashDriver {
             state::TEXTURE_ADDRESS => {
                 // Retail sub_100337D0 keeps two sampler variants and selects by
                 // this state: 1 = tiling (REPEAT), anything else = clamp.
-                self.renderer.set_wrap_mode(value == 1);
+                let force = std::env::var_os("THRASH_FORCE_WRAP").is_some();
+                self.renderer.set_wrap_mode(force || value != 1);
             }
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.

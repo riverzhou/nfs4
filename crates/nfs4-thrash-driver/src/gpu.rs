@@ -350,6 +350,21 @@ impl Gpu {
     }
 
     fn draw_mesh(&mut self, verts: &[Rvx], indices: &[u32]) {
+        if std::env::var_os("THRASH_DRAW_TRACE2").is_some() {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static F: AtomicU32 = AtomicU32::new(0);
+            let f = F.fetch_add(1, Ordering::Relaxed);
+            if (2000..2200).contains(&f) {
+                let (x0, y0) = verts.first().map(|v| (v.x, v.y)).unwrap_or((0.0, 0.0));
+                crate::log_line(format!(
+                    "draw2 #{f}: tris={} tex={} first=({:.1},{:.1})",
+                    indices.len() / 3,
+                    self.current_handle,
+                    x0,
+                    y0
+                ));
+            }
+        }
         if verts.is_empty() || indices.is_empty() {
             return;
         }
@@ -447,6 +462,46 @@ impl Gpu {
                     info.height,
                     rgba.len()
                 ));
+            }
+        }
+        // Dump uploaded textures as PPM so a specific image (e.g. the minimap
+        // background) can be inspected offline: THRASH_TEX_DUMP=1.
+        if std::env::var_os("THRASH_TEX_DUMP").is_some() && info.width >= 64 && info.height >= 64 {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static D: AtomicU32 = AtomicU32::new(0);
+            static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<u32>>> =
+                std::sync::OnceLock::new();
+            let seen = SEEN.get_or_init(|| std::sync::Mutex::new(Default::default()));
+            let first = {
+                let mut guard = match seen.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
+                guard.insert(handle)
+            };
+            let n = D.fetch_add(1, Ordering::Relaxed);
+            if first && n < 400 {
+                let _ = std::fs::create_dir_all("build/recon/texdump");
+                let path = format!(
+                    "build/recon/texdump/{handle}_{w}x{h}_fmt{fmt}.ppm",
+                    w = info.width,
+                    h = info.height,
+                    fmt = info.format
+                );
+                let mut out = format!(
+                    "P6
+{} {}
+255
+",
+                    info.width, info.height
+                )
+                .into_bytes();
+                for px in rgba.as_chunks::<4>().0 {
+                    out.extend_from_slice(&px[..3]);
+                }
+                if std::fs::write(&path, out).is_ok() {
+                    crate::log_line(format!("texdump #{n}: {path}"));
+                }
             }
         }
         if let Err(e) = self
