@@ -638,8 +638,8 @@ impl Renderer {
             view_key: crate::thrash::ViewStateKey {
                 depth: true,
                 zwrite: true,
-                cull: false,
-                blend: true,
+                cull: 0,
+                blend: 1,
             },
             depth_image,
             depth_memory,
@@ -1398,8 +1398,8 @@ impl Renderer {
                 crate::thrash::ViewStateKey {
                     depth: false,
                     zwrite: false,
-                    cull: false,
-                    blend: true,
+                    cull: 0,
+                    blend: 1,
                 }
             } else {
                 self.view_key
@@ -1407,8 +1407,8 @@ impl Renderer {
             let fallback = crate::thrash::ViewStateKey {
                 depth: true,
                 zwrite: true,
-                cull: false,
-                blend: true,
+                cull: 0,
+                blend: 1,
             };
             let p = *self
                 .pipelines
@@ -2218,19 +2218,30 @@ fn create_pipelines(
                 .depth_clamp_enable(false)
                 .rasterizer_discard_enable(false)
                 .polygon_mode(vk::PolygonMode::FILL)
-                .cull_mode(if key.cull {
+                .cull_mode(if key.cull != 0 {
                     vk::CullModeFlags::BACK
                 } else {
                     vk::CullModeFlags::NONE
                 })
-                .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+                // State 2: 1 culls CCW (front faces CW), 2 culls CW.
+                .front_face(if key.cull == 1 {
+                    vk::FrontFace::CLOCKWISE
+                } else {
+                    vk::FrontFace::COUNTER_CLOCKWISE
+                })
                 .depth_bias_enable(false)
                 .line_width(1.0);
+            let (src, dst) = match key.blend {
+                2 => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE),
+                3 => (vk::BlendFactor::ZERO, vk::BlendFactor::ONE_MINUS_SRC_ALPHA),
+                4 => (vk::BlendFactor::DST_COLOR, vk::BlendFactor::ZERO),
+                _ => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE_MINUS_SRC_ALPHA),
+            };
             let color_blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
                 .color_write_mask(vk::ColorComponentFlags::RGBA)
-                .blend_enable(key.blend)
-                .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
-                .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .blend_enable(key.blend != 0)
+                .src_color_blend_factor(src)
+                .dst_color_blend_factor(dst)
                 .color_blend_op(vk::BlendOp::ADD)
                 .src_alpha_blend_factor(vk::BlendFactor::ONE)
                 .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
@@ -2272,8 +2283,8 @@ fn create_pipelines(
         let mut map = std::collections::HashMap::new();
         for depth in [true, false] {
             for zwrite in [true, false] {
-                for cull in [false, true] {
-                    for blend in [true, false] {
+                for cull in 0u8..=2 {
+                    for blend in 0u8..=4 {
                         let key = ViewStateKey {
                             depth,
                             zwrite,

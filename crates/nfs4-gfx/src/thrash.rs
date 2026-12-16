@@ -150,8 +150,10 @@ impl From<*mut core::ffi::c_void> for StateValue {
 pub struct ViewStateKey {
     pub depth: bool,
     pub zwrite: bool,
-    pub cull: bool,
-    pub blend: bool,
+    /// 0 = off, 1 = cull CCW, 2 = cull CW.
+    pub cull: u8,
+    /// 0 = blending off, 1 = alpha, 2 = additive, 3 = darken, 4 = multiply.
+    pub blend: u8,
 }
 
 pub mod state {
@@ -202,10 +204,11 @@ pub struct ThrashState {
     pub depth_test: bool,
     pub depth_write: bool,
     pub alpha_blend: bool,
-    pub cull: bool,
+    pub cull: u8,
     pub fog: bool,
     pub texture_filter_linear: bool,
     pub alpha_test: bool,
+    pub blend_mode: u8,
 }
 
 impl Default for ThrashState {
@@ -214,10 +217,11 @@ impl Default for ThrashState {
             depth_test: true,
             depth_write: true,
             alpha_blend: true,
-            cull: false,
+            cull: 0,
             fog: false,
             texture_filter_linear: true,
             alpha_test: false,
+            blend_mode: 1,
         }
     }
 }
@@ -457,7 +461,7 @@ impl ThrashDriver {
             state::ZBUFFER => self.state.depth_test = value != 0,
             state::ZWRITE => self.state.depth_write = value != 0,
             state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
-            state::CULL => self.state.cull = value != 0,
+            state::CULL => self.state.cull = value.min(2) as u8,
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
                 self.fog_mode = match value {
@@ -570,10 +574,12 @@ impl ThrashDriver {
         ViewStateKey {
             depth: self.state.depth_test,
             zwrite: self.state.depth_write,
-            // NFS4 winding is not consistent; keep culling off like the original
-            // single-pipeline backend did.
-            cull: false,
-            blend: self.state.alpha_blend,
+            cull: self.state.cull,
+            blend: if self.state.alpha_blend {
+                self.state.blend_mode
+            } else {
+                0
+            },
         }
     }
 

@@ -395,3 +395,12 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   当前不再有驱动的巨大箭头。
 - 下一步：移植零售 race UI/HUD viewport/reflow hooks；GPU cull/blend preset/address
   state；MAD；DPI/WindowMode。
+
+## Round 26：菜单贴图/混合，MAD 诊断
+
+- 复现并回退了一个回归：把 THRASH format 7 当成 A4R4G4B4（高 4 位 alpha）会让菜单高亮呼吸底纹、游戏光标全部消失；按 `docs/THRASH_API.md` 恢复为 R4G4B4（alpha=255）后，菜单高亮/光标重新出现。
+- 启用 GPU cull（state 2：1=cull CCW，2=cull CW）和 blend preset（state 56/104）、depth write 别名（57/106）；这些是零售 pipeline 状态组合的一部分。
+- 片头诊断：
+  - 测试副本 `nfs4.ini` 的 `NoMovies=1` 是之前为跳过 MAD 手工设的；现在已恢复过 `NoMovies=0` 测试。
+  - 补上了 16 MiB stream/backing 补丁（0x4E8EDA/0x4E8EFA），但引入 CPU GDI/GPU 修改后片头仍然花屏/黑屏，说明我们还没正确复刻零售 `sub_1001F340` 的 CPU frame presenter（YUV422 源 + 目标 surface 全局）。
+  - **当前测试副本临时保留 NoMovies=1**，避免花屏；下一步按零售 `sub_555C10/sub_56070C` 的 YUV→RGB565 目标格式，把 MAD 帧上传到 GPU swapchain，再恢复 NoMovies=0。
