@@ -875,6 +875,24 @@ pub unsafe fn is() -> u32 {
 }
 
 pub unsafe fn setstate(key: u32, value: u32) -> u32 {
+    // Fog tracing: log the raw values the game pushes for the fog states so the
+    // shader inputs can be compared with retail's fragment shader expectations.
+    if std::env::var_os("THRASH_FOG_TRACE").is_some()
+        && matches!(
+            key,
+            0x0E | 0x0F | 0x14 | 0x15 | 0x16 | 0x17 | 0x4B | 0x4C | 0x69
+        )
+    {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        if n < 24 || n % 400 == 0 {
+            log_line(format!(
+                "fog-state[{key:#04x}] #{n}: raw={value:#010x} as_f32={} as_u32={value}",
+                f32::from_bits(value)
+            ));
+        }
+    }
     // Diagnostic: THRASH state 0x13 is FOG_CONFIG, a pointer to the game's fog
     // configuration block.  Retail reads its fields; log them so the layout can
     // be reconstructed.

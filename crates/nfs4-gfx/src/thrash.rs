@@ -508,8 +508,13 @@ impl ThrashDriver {
             }
             14 => {
                 // SELECT_FOG_DENSITY: small integers are divisors, otherwise float bits.
-                // Retail stores the state value as float bits verbatim.
-                self.fog_density = f32::from_bits(value);
+                // Retail sub_10020490 case 0x0E: a small integer is a divisor
+                // (density = 1/value), anything else is float bits.
+                self.fog_density = if (1..=0xFFFF).contains(&value) {
+                    1.0 / value as f32
+                } else {
+                    f32::from_bits(value)
+                };
                 self.apply_fog();
             }
             15 => {
@@ -569,7 +574,32 @@ impl ThrashDriver {
         self.renderer.set_alpha_test(func, self.alpha_ref);
     }
 
+    /// Diagnostic: log the fog parameters actually pushed to the shader.
+    fn log_fog(&self, why: &str) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        if std::env::var_os("THRASH_FOG_TRACE").is_none() {
+            return;
+        }
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        if n < 12 || n % 600 == 0 {
+            log::info!(
+                "fog[{why}] #{n}: mode={} density={:.6} near={:.3} far={:.3} color=({:.3},{:.3},{:.3}) depthNear={:.3} depthFar={:.3}",
+                self.fog_mode,
+                self.fog_density,
+                self.fog_near,
+                self.fog_far,
+                self.fog_color[0],
+                self.fog_color[1],
+                self.fog_color[2],
+                self.fog_depth_near,
+                self.fog_depth_far,
+            );
+        }
+    }
+
     fn apply_fog(&mut self) {
+        self.log_fog("apply");
         self.renderer.set_fog(
             self.fog_mode,
             self.fog_density,
