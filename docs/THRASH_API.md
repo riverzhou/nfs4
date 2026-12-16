@@ -851,3 +851,26 @@ states 8/14/22/23/24/75/76 and to pointers for states 19/20/25/29/32/33/38/44.
 | Texture semantics | `Module.cxx:2436-2670`; `AllocateRendererTexture`/`UpdateRendererTexture` |
 | 48 exports / `@N` | `tools/research/vulkana_exports.json`; `vulkana.dll` EAT |
 | Vulkan behavior | `tools/research/out/vulkana_ida/pseudocode/` |
+
+## 10. 加载画面（load slide）的帧语义
+
+零售 `_THRASH_clearwindow@0`（`sub_1001E230`）只负责**开始**一帧：其末尾调用
+`sub_10034F40`（`vkAcquireNextImageKHR` → `vkBeginCommandBuffer` →
+`vkCmdBeginRenderPass` → 设置 viewport/scissor）。真正的提交与呈现发生在
+`_THRASH_pageflip@0`（`sub_1001FFB0` 调用 `sub_10004190` / `sub_10003960` /
+`sub_1003D590` 等完成 end/submit/present）。
+
+加载赛道时游戏进入约 60 Hz 的 `window(2) → flushwindow() → sync(0)` 循环，
+**不再调用 clearwindow/pageflip**；这期间它只重画底部进度条，赛道卡片（如
+"celtic ruins"）是循环开始前那一帧的内容。因此：
+
+1. **由绘制触发的帧开始不能清屏**。只有 `THRASH_clearwindow` 允许清屏；否则循环里
+   一次 `drawquad` 就会把卡片清成黑色（现象：纯黑 + 进度条）。
+2. 零售在 `clearwindow` 里按返回地址识别 load-slide 调用点（`[LOAD_SLIDE][CLEAR]`，
+   `sub_1001E110` 的 0x4E7A53/0x4E7A6F/0x4E7A8B）并跳过清屏；`sync(0)` 同理只置位
+   `byte_110CF76F` / `byte_110D7DDE` 等呈现标志，不做清除。
+3. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
+   约 7 秒；`MailboxPresentation=1`（MAILBOX，不锁帧）→ 约 1.2 秒，与原版一致。
+
+对应实现：`crates/nfs4-thrash-driver/src/gpu.rs` 的
+`ensure_frame_no_clear()`（绘制路径）与 `ensure_frame()`（clearwindow 路径）。
