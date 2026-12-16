@@ -40,34 +40,8 @@ struct Gpu {
     movie_size: (u32, u32),
 }
 
-use std::sync::{Mutex, OnceLock};
-
-/// The game issues THRASH calls from more than one thread (the loader and the
-/// front-end message pump); a thread-local renderer would create a second
-/// Vulkan swapchain on the same window and the last presenter would win.  One
-/// global, mutex-guarded renderer keeps a single swapchain.
-struct GpuCell(Mutex<RefCell<Option<Gpu>>>);
-
-// SAFETY: every access goes through the mutex, so the renderer is only ever
-// touched by one thread at a time even though its handles are raw pointers.
-unsafe impl Send for GpuCell {}
-unsafe impl Sync for GpuCell {}
-
-static GPU_SLOT: OnceLock<GpuCell> = OnceLock::new();
-
-struct GpuHandle;
-
-impl GpuHandle {
-    fn with<R>(&self, f: impl FnOnce(&RefCell<Option<Gpu>>) -> R) -> R {
-        let cell = GPU_SLOT.get_or_init(|| GpuCell(Mutex::new(RefCell::new(None))));
-        let guard = cell.0.lock().unwrap_or_else(|e| e.into_inner());
-        f(&guard)
-    }
-}
-
-static GPU: GpuHandle = GpuHandle;
-
 thread_local! {
+    static GPU: RefCell<Option<Gpu>> = const { RefCell::new(None) };
     static MODE: Cell<(u32, u32)> = const { Cell::new((640, 480)) };
     static GPU_FAILED: Cell<bool> = const { Cell::new(false) };
 }
@@ -240,10 +214,6 @@ impl Gpu {
         }
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
-        FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if indices.len() / 3 > 200 && LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
-            leave_load_phase(self);
-        }
         if let Err(e) = self.driver.draw_mesh(&scaled, indices, [1.0; 4]) {
             crate::log_line(format!("gpu: draw failed: {e:#}"));
         }
@@ -309,7 +279,7 @@ impl Gpu {
         if std::env::var_os("THRASH_LOAD_DEBUG").is_some() {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 6 || n % 240 == 0 || info.width >= 128 {
+            if n < 6 || n % 240 == 0 {
                 let nz = rgba.iter().filter(|b| **b != 0).count();
                 let head: Vec<u8> = rgba.iter().take(12).copied().collect();
                 crate::log_line(format!(
@@ -332,68 +302,6 @@ impl Gpu {
     fn clear(&mut self) {
         self.update_layout();
         self.ensure_frame();
-    }
-
-    /// Repaint the snapshot of the load-slide card as the frame background.
-    fn draw_load_card(&mut self) {
-        if !LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
-            return;
-        }
-        let Some(tex) = self.driver.renderer().freeze_texture() else {
-            return;
-        };
-        let (sw, sh) = self.driver.extent();
-        let (_, _, w, h) = fit_rect(sw, sh, self.mode_w.max(1), self.mode_h.max(1));
-        let (w, h) = (w as f32, h as f32);
-        let verts = [
-            Rvx {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-                rhw: 1.0,
-                color: 0xffff_ffff,
-                specular: 0xffff_ffff,
-                u: 0.0,
-                v: 0.0,
-            },
-            Rvx {
-                x: w,
-                y: 0.0,
-                z: 0.0,
-                rhw: 1.0,
-                color: 0xffff_ffff,
-                specular: 0xffff_ffff,
-                u: 1.0,
-                v: 0.0,
-            },
-            Rvx {
-                x: w,
-                y: h,
-                z: 0.0,
-                rhw: 1.0,
-                color: 0xffff_ffff,
-                specular: 0xffff_ffff,
-                u: 1.0,
-                v: 1.0,
-            },
-            Rvx {
-                x: 0.0,
-                y: h,
-                z: 0.0,
-                rhw: 1.0,
-                color: 0xffff_ffff,
-                specular: 0xffff_ffff,
-                u: 0.0,
-                v: 1.0,
-            },
-        ];
-        if let Err(e) =
-            self.driver
-                .renderer_mut()
-                .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
-        {
-            crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
-        }
     }
 
     fn present(&mut self) {
@@ -442,53 +350,35 @@ pub fn window(_index: u32) -> u32 {
 /// progress bar and expects the previous frame (the frozen 3D cutscene) to stay
 /// on screen, exactly like retail which detects those call sites by their
 /// return address.
-/// Capture a load-slide frame from the renderer itself (bypasses window
-/// capture) when THRASH_CAPTURE_LOAD is set.
-pub fn capture_load_frame() {
-    if std::env::var_os("THRASH_CAPTURE_LOAD").is_none() {
-        return;
+/// While the game runs its load slide it draws only the progress bar; retail
+/// keeps the last presented image on screen and does not block on vsync, which
+/// is why a retail race load takes ~1 s.  We freeze presentation for that
+/// window instead of clearing to black and throttling at 60 fps.
+static LOAD_SLIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LOAD_SLIDE_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+pub fn begin_load_slide() {
+    LOAD_SLIDE.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Ok(mut g) = LOAD_SLIDE_UNTIL.lock() {
+        *g = Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
     }
-    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n != 5 {
-        return;
+}
+
+pub fn in_load_slide() -> bool {
+    if !LOAD_SLIDE.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
     }
-    GPU.with(|g| {
-        if let Ok(mut guard) = g.try_borrow_mut() {
-            if let Some(gpu) = guard.as_mut() {
-                gpu.driver
-                    .renderer_mut()
-                    .request_capture("D:/GitHub/nfs4/build/recon/load_frame.png");
-            }
-        }
-    });
-}
-
-/// `THRASH_clearwindow` for the load-slide call sites: retail detects them by
-/// return address and returns without clearing, so the card drawn by the first
-/// frames stays on screen while only the progress bar is redrawn.
-/// Set once the game enters its load slide; every clearwindow until the race
-/// starts must preserve the card, no matter which helper thread issued it.
-static LOAD_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn enter_load_phase() {
-    LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
-    GPU.with(|g| {
-        if let Ok(mut guard) = g.try_borrow_mut() {
-            if let Some(gpu) = guard.as_mut() {
-                gpu.driver.renderer_mut().set_freeze_auto(true);
-            }
-        }
-    });
-}
-
-fn leave_load_phase(gpu: &mut Gpu) {
-    LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
-    gpu.driver.renderer_mut().set_freeze_auto(false);
-}
-
-fn in_load_phase() -> bool {
-    LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed)
+    let expired = LOAD_SLIDE_UNTIL
+        .lock()
+        .ok()
+        .and_then(|g| *g)
+        .map(|t| std::time::Instant::now() >= t)
+        .unwrap_or(true);
+    if expired {
+        LOAD_SLIDE.store(false, std::sync::atomic::Ordering::Relaxed);
+        return false;
+    }
+    true
 }
 
 pub fn clearwindow_keep() -> bool {
@@ -496,27 +386,20 @@ pub fn clearwindow_keep() -> bool {
         return false;
     }
     GPU.with(|g| {
-        let Ok(mut guard) = g.try_borrow_mut() else {
-            return false;
-        };
-        let Some(gpu) = guard.as_mut() else {
-            return false;
-        };
-        if gpu.frame_active {
-            return true;
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.driver.renderer_mut().set_clear_enabled(false);
+                gpu.clear();
+                gpu.driver.renderer_mut().set_clear_enabled(true);
+            }
         }
-        gpu.clear();
-        gpu.draw_load_card();
-        true
-    })
+    });
+    true
 }
 
 pub fn clearwindow() -> bool {
     if !ensure() {
         return false;
-    }
-    if in_load_phase() {
-        return clearwindow_keep();
     }
     // Cheap idempotent re-patch (no DirectInput calls), done outside the GPU
     // borrow so a message pump triggered by the game cannot re-enter it.
@@ -532,9 +415,6 @@ pub fn clearwindow() -> bool {
     true
 }
 
-static FRAME_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static PRESENT_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
 pub fn pageflip() -> bool {
     if !ensure() {
         return false;
@@ -542,16 +422,6 @@ pub fn pageflip() -> bool {
     GPU.with(|g| {
         if let Ok(mut guard) = g.try_borrow_mut() {
             if let Some(gpu) = guard.as_mut() {
-                let draws = FRAME_N.swap(0, std::sync::atomic::Ordering::Relaxed);
-                let active = gpu.frame_active;
-                let n = PRESENT_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if std::env::var_os("THRASH_LOAD_DEBUG").is_some()
-                    && (n < 8 || n % 60 == 0 || draws == 0)
-                {
-                    crate::log_line(format!(
-                        "gpu: present #{n} draws={draws} frame_active={active}"
-                    ));
-                }
                 gpu.present();
             }
         }
@@ -683,11 +553,6 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
 }
 
 pub fn set_videomode(w: u32, h: u32) {
-    // The race mode is selected right before the load slide; the front-end's
-    // 640x480 mode is smaller, so a mode change upwards marks the transition.
-    if w * h > 640 * 480 {
-        enter_load_phase();
-    }
     set_mode(w, h);
     if !is_active() {
         ensure();

@@ -208,12 +208,12 @@ pub struct Renderer {
     viewport_dirty: bool,
     /// Whether `begin_frame` clears the colour/depth attachments.
     clear_enabled: bool,
-    /// Snapshot of a frame the game wants kept on screen (the load-slide card).
+    /// Snapshot of the last presented frame, used as the background of the
+    /// load slide (the game draws only the progress bar there and retail keeps
+    /// the frozen 3D cutscene on screen).
     freeze_tex: Option<TextureId>,
-    freeze_request: bool,
-    /// While set, keep snapshotting the busiest frame (the load-slide card).
-    freeze_auto: bool,
-    freeze_best: u32,
+    freeze_pending: bool,
+    last_presented: usize,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -738,9 +738,8 @@ impl Renderer {
             viewport_dirty: true,
             clear_enabled: true,
             freeze_tex: None,
-            freeze_request: false,
-            freeze_auto: false,
-            freeze_best: 0,
+            freeze_pending: false,
+            last_presented: usize::MAX,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1217,21 +1216,13 @@ impl Renderer {
         self.clear_enabled = enabled;
     }
 
-    /// Snapshot the current frame into a texture at the next end_frame.
+    /// Ask the next frame to snapshot the previously presented image.
     pub fn request_freeze(&mut self) {
-        self.freeze_request = true;
+        self.freeze_pending = true;
     }
 
     pub fn freeze_texture(&self) -> Option<TextureId> {
         self.freeze_tex
-    }
-
-    /// Snapshot the busiest frames while the load slide is running.
-    pub fn set_freeze_auto(&mut self, enabled: bool) {
-        if !enabled {
-            self.freeze_best = 0;
-        }
-        self.freeze_auto = enabled;
     }
 
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
@@ -1671,12 +1662,7 @@ impl Renderer {
             // Optional frame capture: copy the presented image into a host
             // visible buffer before handing it to the presentation engine.
             let mut capture = None;
-            let want_freeze = self.freeze_request
-                || (self.freeze_auto && self.draw_calls > self.freeze_best && self.draw_calls > 8);
-            if want_freeze {
-                self.freeze_best = self.draw_calls;
-            }
-            let want_capture = self.capture_path.is_some() || self.readback || want_freeze;
+            let want_capture = self.capture_path.is_some() || self.readback;
             if want_capture {
                 let path = self.capture_path.take();
                 let extent = self.extent;
@@ -1746,7 +1732,7 @@ impl Renderer {
                     vk::ImageLayout::PRESENT_SRC_KHR,
                     range,
                 );
-                capture = Some((path, staging, memory, bytes, want_freeze));
+                capture = Some((path, staging, memory, bytes));
             }
 
             self.device.end_command_buffer(cb)?;
@@ -1763,7 +1749,7 @@ impl Renderer {
             self.device
                 .queue_submit(self.queue, &[submit], self.in_flight[self.frame])?;
 
-            if let Some((path, staging, memory, bytes, want_freeze)) = capture {
+            if let Some((path, staging, memory, bytes)) = capture {
                 self.device.queue_wait_idle(self.queue)?;
                 let ptr = self
                     .device
@@ -1791,14 +1777,9 @@ impl Renderer {
                     write_png(&path, self.extent.width, self.extent.height, &rgba)?;
                     log::info!("captured frame to {}", path.display());
                 }
-                if want_freeze {
-                    let (w, h) = (self.extent.width, self.extent.height);
-                    self.freeze_tex = None;
-                    self.freeze_tex = Some(self.create_texture(w, h, &rgba)?);
-                    self.freeze_request = false;
-                }
             }
 
+            self.last_presented = self.current_image;
             let present = self.swapchain_fn.queue_present(
                 self.queue,
                 &vk::PresentInfoKHR::default()

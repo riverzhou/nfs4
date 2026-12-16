@@ -1014,7 +1014,7 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     #[cfg(windows)]
     {
         let ok = if load_slide {
-            gpu::capture_load_frame();
+            gpu::begin_load_slide();
             true
         } else {
             gpu::clearwindow()
