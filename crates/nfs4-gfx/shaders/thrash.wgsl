@@ -20,6 +20,9 @@ struct Push {
     fog_params: vec4<f32>,
     /// Retail fragment flags; bit 1 alpha test, bit 2 perspective UV.
     flags: u32,
+    /// x = fogDepthNear, y = fogDepthFar (retail remaps the fog coordinate with
+    /// these before applying the distance curve).
+    fog_depth: vec2<f32>,
 };
 
 @group(0) @binding(2) var<uniform> push: Push;
@@ -75,10 +78,10 @@ fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
     switch func {
         case 1u: { return false; }
         case 2u: { return a < reference; }
-        case 3u: { return abs(a - reference) < 0.0001; }
+        case 3u: { return abs(a - reference) <= 0.00196; }
         case 4u: { return a <= reference; }
         case 5u: { return a > reference; }
-        case 6u: { return abs(a - reference) >= 0.0001; }
+        case 6u: { return abs(a - reference) > 0.00196; }
         case 7u: { return a >= reference; }
         case 8u: { return true; }
         default: { return true; }
@@ -130,7 +133,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).
     let fog_mode = u32(push.fog_params.x);
     if fog_mode != 0u {
-        let d = in.fog_w;
+        // Retail: fogCoordinate = 1/|rhw|, then remapped by fogDepthNear/Far.
+        var d = 1.0 / max(abs(in.fog_w), 0.000001);
+        let near_depth = push.fog_depth.x;
+        let far_depth = push.fog_depth.y;
+        let depth_range = far_depth - near_depth;
+        if ((near_depth != 0.0 || far_depth != 1.0) && depth_range > 0.0) {
+            d = (d - near_depth) / depth_range;
+        }
         let density = push.fog_params.y;
         var vis = 0.0;
         if fog_mode == 1u {

@@ -228,6 +228,8 @@ pub struct Renderer {
     fog_density: f32,
     fog_near: f32,
     fog_far: f32,
+    fog_depth_near: f32,
+    fog_depth_far: f32,
     fog_color: [f32; 3],
     /// Retail shader flag bits (perspective UV, alpha test, black key, ...).
     flags: u32,
@@ -707,6 +709,8 @@ impl Renderer {
             fog_density: 0.0,
             fog_near: 0.0,
             fog_far: 1.0,
+            fog_depth_near: 0.0,
+            fog_depth_far: 1.0,
             fog_color: [0.0; 3],
             flags: 2,
             _entry: entry,
@@ -1393,6 +1397,12 @@ impl Renderer {
     }
 
     /// GPU fog: mode 0 off, 1 linear, 2 exp, 3 exp2 (see shader).
+    /// Retail `[0x4B] FOG_DEPTH_NEAR` / `[0x4C] FOG_DEPTH_FAR`.
+    pub fn set_fog_depth(&mut self, near: f32, far: f32) {
+        self.fog_depth_near = near;
+        self.fog_depth_far = far;
+    }
+
     pub fn set_fog(&mut self, mode: u32, density: f32, near: f32, far: f32, color: [f32; 3]) {
         self.fog_mode = mode;
         self.fog_density = density.max(0.0);
@@ -1724,6 +1734,8 @@ impl Renderer {
             data[72..76].copy_from_slice(&self.fog_near.to_le_bytes());
             data[76..80].copy_from_slice(&self.fog_far.to_le_bytes());
             data[80..84].copy_from_slice(&self.flags.to_le_bytes());
+            data[84..88].copy_from_slice(&self.fog_depth_near.to_le_bytes());
+            data[88..92].copy_from_slice(&self.fog_depth_far.to_le_bytes());
             std::ptr::copy_nonoverlapping(
                 data.as_ptr(),
                 self.uniform_buffer.mapped.add(self.uniform_cursor as usize),

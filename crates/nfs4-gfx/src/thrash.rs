@@ -203,6 +203,8 @@ pub struct ThrashDriver {
     fog_density: f32,
     fog_near: f32,
     fog_far: f32,
+    fog_depth_near: f32,
+    fog_depth_far: f32,
     fog_color: [f32; 3],
 }
 
@@ -261,6 +263,8 @@ impl ThrashDriver {
             fog_density: 1.0,
             fog_near: 0.0,
             fog_far: 1000.0,
+            fog_depth_near: 0.0,
+            fog_depth_far: 1.0,
             fog_color: [0.0, 0.0, 0.0],
         }
     }
@@ -508,6 +512,16 @@ impl ThrashDriver {
             }
             state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
             state::GAMMA => self.renderer.set_gamma(f32::from_bits(value)),
+            0x4B => {
+                self.fog_depth_near = f32::from_bits(value);
+                self.renderer
+                    .set_fog_depth(self.fog_depth_near, self.fog_depth_far);
+            }
+            0x4C => {
+                self.fog_depth_far = f32::from_bits(value);
+                self.renderer
+                    .set_fog_depth(self.fog_depth_near, self.fog_depth_far);
+            }
             state::ALPHA_TEST => {
                 // SELECT_ALPHA_TEST_STATE: 0 disables, otherwise it is the reference (0..255).
                 self.state.alpha_test = value != 0;
