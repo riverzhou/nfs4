@@ -164,3 +164,16 @@
 - 结论：进赛道仍受输入/DirectInput/menu 状态阻塞；测试副本已恢复为
   DATA junction + 原 MENUS，避免破坏。
 - 下一步：用 IDA 找 SETUP/Main menu 的激活逻辑，或直接调用 racenow。
+
+## Round 12：autorace / 直接触发 racenow
+
+- 用 IDA 找到菜单动作：
+  - `sub_47EE80(menu, "racenow")` 返回 Race Now 按钮；
+  - `sub_4ACA70(button, 13, 13)` 是菜单 Enter 处理，racenow 分支会设置
+    `dword_7C4D3C` 或调用 `sub_516730`。
+- 在 DLL 里加了测试用 `NFS4_AUTORACE=1` 线程，用内联汇编按 usercall
+  寄存器调用这两个函数，轮询当前菜单。
+- 实测线程能启动，但没有找到 `racenow` 按钮；尝试直接写 `dword_661A0C`
+  切换到 `dword_7C4B94` 菜单状态也没有可见效果（说明菜单对象/状态不是简单
+  换指针）。
+- 没有改动默认行为（只有 NFS4_AUTORACE 时启用）。

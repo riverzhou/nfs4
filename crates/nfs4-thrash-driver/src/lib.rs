@@ -12,6 +12,8 @@
 #![allow(non_snake_case)]
 
 #[cfg(all(windows, target_arch = "x86"))]
+pub mod autorace;
+#[cfg(all(windows, target_arch = "x86"))]
 pub mod mad;
 #[allow(dead_code)]
 pub mod replay;
@@ -537,6 +539,10 @@ pub unsafe fn init() -> u32 {
     log_line("init");
     #[cfg(all(windows, target_arch = "x86"))]
     mad::install();
+    #[cfg(all(windows, target_arch = "x86"))]
+    if std::env::var("NFS4_AUTORACE").is_ok() {
+        autorace::start();
+    }
     force_cursor();
     let mut s = state().lock().unwrap();
     s.initialized = true;
