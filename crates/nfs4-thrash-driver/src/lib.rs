@@ -11,6 +11,8 @@
 
 #![allow(non_snake_case)]
 
+#[cfg(all(windows, target_arch = "x86"))]
+pub mod mad;
 #[allow(dead_code)]
 pub mod replay;
 #[cfg(windows)]
@@ -20,6 +22,27 @@ use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn ShowCursor(show: i32) -> i32;
+    fn SetCursor(cursor: isize) -> isize;
+    fn LoadCursorW(instance: isize, name: *const u16) -> isize;
+}
+
+fn force_cursor() {
+    #[cfg(windows)]
+    unsafe {
+        // The game hides the system cursor for its own software cursor; our
+        // Vulkan path does not draw that cursor (yet), so keep the arrow.
+        ShowCursor(1);
+        let arrow = LoadCursorW(0, 32512usize as *const u16);
+        if arrow != 0 {
+            SetCursor(arrow);
+        }
+    }
+}
 
 fn log_line(msg: impl AsRef<str>) {
     static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
@@ -497,6 +520,9 @@ pub unsafe fn about() -> *const Descriptor {
 
 pub unsafe fn init() -> u32 {
     log_line("init");
+    #[cfg(all(windows, target_arch = "x86"))]
+    mad::install();
+    force_cursor();
     let mut s = state().lock().unwrap();
     s.initialized = true;
     1
@@ -769,7 +795,7 @@ pub unsafe fn flushwindow() -> u32 {
     log_line("flushwindow");
     1
 }
-unsafe fn present_current() {
+pub(crate) unsafe fn present_current() {
     let (w, h, data, stretch) = {
         let s = state().lock().unwrap();
         (
@@ -782,6 +808,7 @@ unsafe fn present_current() {
     #[cfg(windows)]
     {
         crate::win32::present_shadow(&data, w, h, stretch);
+        force_cursor();
     }
 }
 

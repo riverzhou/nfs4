@@ -224,3 +224,23 @@ patch，所以片头电影保持黑屏，游戏随后进入菜单。它不是 `d
 - 只有 shadow 非零时才 present，避免用黑帧盖住游戏自己的 2D/电影表面。
 
 当前：菜单文字完整、4:3 显示；比赛 16:9 路径已接，但还没有稳定跑进赛道验证。
+
+## 11. MAD patch 已移植（片头开始出帧，但仍有花屏）
+
+按零售 `vulkana.dll` 的补丁移植：
+
+- `0x4E8117`：`xor eax,eax; mov [0x81EB44],eax`（选择 CPU primary surface）；
+- `0x4E8A9D`：把 `call 0x544FC0` 换成一段 trampoline：
+  - `push eax` 保存调用方传入的目的 surface；
+  - 调用原 `0x544FC0`；
+  - `pushfd/pushad` 后调用我们的 `movie_helper(dest)`；
+  - `popad/popfd`、`add esp,4`、`ret`。
+- 回调已实际触发：日志 `mad frame #n dest=... 320x240 fmt=3`，片头不再全黑。
+
+仍不对：我们从 `dest` 按 **640x480 16-bit** 读取，画面是条带/花屏。说明
+CPU primary surface 的 **pitch/format** 还不是这个；`sub_555C10` 的
+`a3/a5/a6` 与目的 surface 的关系需要继续用 IDA 核对（下一步）。
+
+另：菜单的鼠标光标被游戏隐藏，驱动在 `init`/每帧调用 `ShowCursor(1)` +
+`SetCursor(IDC_ARROW)`，先让系统箭头可见；菜单背景仍是 3D 场景，CPU
+光栅器还没有正确深度/状态，所以黑色背景/预览拼接仍未解决。
