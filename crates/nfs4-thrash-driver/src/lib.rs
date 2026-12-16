@@ -50,6 +50,35 @@ fn force_cursor() {
     }
 }
 
+/// Compact per-second counter dump for the load/cutscene phase, enabled with
+/// THRASH_LOAD_DEBUG=1.  Shows which presentation/state calls the game makes so
+/// a black loading screen can be traced to a specific transition.
+static LOAD_DEBUG: OnceLock<bool> = OnceLock::new();
+static LOAD_COUNTERS: Mutex<[(u32, u32); 8]> = Mutex::new([(0, 0); 8]);
+pub(crate) fn load_phase(slot: usize, name: &str) {
+    let enabled = *LOAD_DEBUG.get_or_init(|| std::env::var_os("THRASH_LOAD_DEBUG").is_some());
+    if !enabled {
+        return;
+    }
+    let now = std::time::Instant::now();
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    let t0 = START.get_or_init(|| now);
+    let sec = now.duration_since(*t0).as_secs() as u32;
+    if let Ok(mut c) = LOAD_COUNTERS.lock() {
+        let cur = c[slot].1;
+        if cur != sec {
+            c[slot] = (0, sec);
+        }
+        c[slot].0 += 1;
+        let n = c[slot].0;
+        if n == 1 || n % 60 == 0 {
+            let draws = FRAME_DRAWS.load(std::sync::atomic::Ordering::Relaxed);
+            let tris = FRAME_TRIS.load(std::sync::atomic::Ordering::Relaxed);
+            log_line(format!("load: t={sec}s {name} x{n} draws={draws} tris={tris}"));
+        }
+    }
+}
+
 fn log_line(msg: impl AsRef<str>) {
     static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
     static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -692,6 +721,7 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
 
 pub unsafe fn window(index: u32) -> u32 {
     log_line(format!("window {index}"));
+    load_phase(0, "window");
     #[cfg(windows)]
     let _ = gpu::window(index);
     // Retail THRASH_window(HWND) ignores small IDs (the game passes 0/1/2 as
@@ -711,6 +741,7 @@ pub unsafe fn selectdisplay(display: u32) -> u32 {
 }
 
 pub unsafe fn lockwindow() -> *mut WindowLock {
+    load_phase(1, "lockwindow");
     let mut s = state().lock().unwrap();
     let lock = s.make_lock();
     log_line(format!(
@@ -927,6 +958,7 @@ pub unsafe fn settexture(handle: u32) -> u32 {
 }
 
 pub unsafe fn clearwindow() -> u32 {
+    load_phase(2, "clearwindow");
     log_line("clearwindow");
     #[cfg(windows)]
     if gpu::clearwindow() {
@@ -941,6 +973,7 @@ pub unsafe fn clearwindow() -> u32 {
     1
 }
 pub unsafe fn flushwindow() -> u32 {
+    load_phase(3, "flushwindow");
     log_line("flushwindow");
     1
 }
@@ -966,6 +999,7 @@ pub(crate) unsafe fn present_current() {
 }
 
 pub unsafe fn pageflip() -> u32 {
+    load_phase(4, "pageflip");
     #[cfg(windows)]
     if gpu::pageflip() {
         return 1;
@@ -990,6 +1024,7 @@ pub unsafe fn restore() -> u32 {
     1
 }
 pub unsafe fn treset() -> u32 {
+    load_phase(5, "treset");
     log_line("treset");
     #[cfg(windows)]
     if gpu::treset() {
