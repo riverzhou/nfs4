@@ -1034,6 +1034,10 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
 pub unsafe fn flushwindow() -> u32 {
     load_phase(3, "flushwindow");
     log_line("flushwindow");
+    #[cfg(windows)]
+    if gpu::in_load_phase_public() {
+        gpu::load_frame_present();
+    }
     1
 }
 pub(crate) unsafe fn present_current() {

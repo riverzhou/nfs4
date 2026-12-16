@@ -885,7 +885,23 @@ states 8/14/22/23/24/75/76 and to pointers for states 19/20/25/29/32/33/38/44.
    行为与零售一致（卡片可见、进度条更新、比赛不受影响），但机制不同：零售依赖
    相位状态机与交换链内容，我们依赖显式快照，因此不受交换链图像轮转影响。
 
-5. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
+5. **零售运行日志实测**（把 `vulkana.dll` 复制到 `build/tmp/` 后打两个补丁：
+   `0x10021EDE` 的 `83 FE 01` → `39 F6 90`、`0x10021E00` 的入口 → `B0 01 C3 90`，
+   并在 DLL 旁放一份 `LogLevel=2` 的 `vulkan.ini`）：
+
+   ```
+   [INFO] [LOAD_SLIDE] persistent backdrop mode=msaa transferDst=1.
+   [INFO] [LOAD_SLIDE][PAGEFLIP_BEGIN 1..8, 64, 128, ...] frame-boundary.
+   ```
+
+   即零售在加载期维护一张**常驻背景（persistent backdrop）**并**每帧呈现**
+   （一次加载约 850 次 `PAGEFLIP_BEGIN`）。这与本实现“快照卡片 + 每帧合成 +
+   每帧呈现”的结构一致；日志存档见 `build/recon/retail_load_verbose.log`。
+
+6. 进度条看起来不走，是游戏自身在这个阶段只提交约 2 次绘制（驱动侧实测：20 秒
+   窗口内 `draw=2`、`tupdate=501`），与呈现频率无关。
+
+7. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
    约 7 秒；`MailboxPresentation=1`（MAILBOX，不锁帧）→ 约 1.2 秒，与原版一致。
 
 对应实现：

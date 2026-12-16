@@ -487,6 +487,35 @@ fn in_load_phase() -> bool {
     LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+pub fn in_load_phase_public() -> bool {
+    in_load_phase()
+}
+
+/// Present the current load frame and open the next one with the card backdrop
+/// already painted, mirroring retail's per-frame `[LOAD_SLIDE][PAGEFLIP_*]`
+/// (retail presents ~60 times per second during the load slide and composites
+/// its "persistent backdrop" every frame).
+pub fn load_frame_present() -> bool {
+    if !ensure() {
+        return false;
+    }
+    GPU.with(|g| {
+        let Ok(mut guard) = g.try_borrow_mut() else {
+            return false;
+        };
+        let Some(gpu) = guard.as_mut() else {
+            return false;
+        };
+        if gpu.frame_active {
+            gpu.present();
+        }
+        gpu.clear();
+        gpu.paint_load_card();
+        true
+    });
+    true
+}
+
 pub fn clearwindow_keep() -> bool {
     if !ensure() {
         return false;
