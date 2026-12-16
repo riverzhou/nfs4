@@ -563,6 +563,51 @@ fn state() -> &'static Mutex<State> {
 // Rust API (also used by the 64-bit host)
 // ---------------------------------------------------------------------------
 
+/// Read a boolean from the retail driver ini (`drivers/vulkan/vulkan.ini`,
+/// the same file vulkana.dll reads through sub_10001730).  Missing keys fall
+/// back to the retail defaults.
+fn retail_ini_bool(section: &str, key: &str, default: bool) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return default;
+    };
+    let Some(dir) = exe.parent() else {
+        return default;
+    };
+    let path = dir.join("drivers/vulkan/vulkan.ini");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return default;
+    };
+    let mut current = String::new();
+    for raw in text.lines() {
+        let line = raw
+            .split("//")
+            .next()
+            .unwrap_or("")
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            current = name.trim().to_ascii_lowercase();
+            continue;
+        }
+        if current != section.to_ascii_lowercase() {
+            continue;
+        }
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
+        if k.trim().eq_ignore_ascii_case(key) {
+            let v = v.trim();
+            return v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("on");
+        }
+    }
+    default
+}
+
 pub unsafe fn about() -> *const Descriptor {
     log_line("about");
     // Retail sub_1001DC20 sets the process DPI mode from THRASH_about, i.e.
@@ -572,6 +617,12 @@ pub unsafe fn about() -> *const Descriptor {
     // relative deltas.
     #[cfg(windows)]
     win32::ensure_dpi_aware();
+    // Retail honours Performance/MailboxPresentation (and the legacy Misc key).
+    let mailbox = retail_ini_bool("Performance", "MailboxPresentation", false)
+        || retail_ini_bool("Misc", "MailboxPresentation", false);
+    #[cfg(windows)]
+    nfs4_gfx::set_present_mode_mailbox(mailbox);
+    log_line(format!("display: MailboxPresentation={mailbox}"));
     #[cfg(all(windows, target_arch = "x86"))]
     patches::apply_widescreen();
     descriptor()

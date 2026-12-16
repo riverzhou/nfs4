@@ -225,6 +225,18 @@ enum SurfaceSource<'a> {
     _Marker(std::marker::PhantomData<&'a ()>),
 }
 
+static PRESENT_MAILBOX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `Performance/MailboxPresentation` from vulkan.ini: retail only switches to
+/// MAILBOX when the user asks for it.
+pub fn set_present_mode_mailbox(enabled: bool) {
+    PRESENT_MAILBOX.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn present_mode_preference() -> bool {
+    PRESENT_MAILBOX.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Renderer {
     #[cfg(feature = "sdl")]
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
@@ -416,12 +428,13 @@ impl Renderer {
             .copied()
             .ok_or_else(|| anyhow!("surface exposes no formats"))?;
 
-        // Retail vulkana defaults to FIFO ("Presentation mode: FIFO"; MAILBOX
-        // only when MailboxPresentation=1) and that pacing matters for input:
-        // the game warps the OS pointer to its native cursor on every mouse
-        // message, so an uncapped frame loop issues hundreds of warps per
-        // second and DirectInput never observes net pointer movement.
-        let present_mode = if present_modes.contains(&vk::PresentModeKHR::FIFO) {
+        // Retail defaults to FIFO ("Presentation mode: FIFO") and only uses
+        // MAILBOX when Performance/MailboxPresentation=1.  The preference is
+        // set by the host before the swapchain is created.
+        let want_mailbox = present_mode_preference();
+        let present_mode = if want_mailbox && present_modes.contains(&vk::PresentModeKHR::MAILBOX) {
+            vk::PresentModeKHR::MAILBOX
+        } else if present_modes.contains(&vk::PresentModeKHR::FIFO) {
             vk::PresentModeKHR::FIFO
         } else {
             present_modes
@@ -1848,10 +1861,6 @@ impl Renderer {
         Ok(())
     }
 }
-
-// The fields below are only used by the frame recording code; keeping them in
-// the struct lets `begin_frame`/`end_frame` stay simple.
-impl Renderer {}
 
 fn choose_extent(caps: &vk::SurfaceCapabilitiesKHR, w: u32, h: u32) -> vk::Extent2D {
     if caps.current_extent.width != u32::MAX {

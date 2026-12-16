@@ -7,5 +7,5 @@
 pub mod renderer;
 pub mod thrash;
 
-pub use renderer::{Renderer, TextureId};
+pub use renderer::{set_present_mode_mailbox, Renderer, TextureId};
 pub use thrash::{d3dcolor, Rvx, Texture, ThrashDriver};
