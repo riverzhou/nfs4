@@ -780,6 +780,7 @@ pub unsafe fn about() -> *const Descriptor {
                 || retail_ini_bool("Misc", "FixedTrackLOD", true);
             let car = retail_ini_bool("Display", "FixedCarLOD", true)
                 || retail_ini_bool("Misc", "FixedCarLOD", true);
+            patches::set_lod_debug(std::env::var_os("THRASH_LOD_DEBUG").is_some());
             patches::apply_lod_fixes(track, car);
             // Retail defaults SmoothMainLoopClock=1.
             let smooth = retail_ini_bool("Performance", "SmoothMainLoopClock", true)
@@ -1014,6 +1015,14 @@ pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state
 }
 
 pub unsafe fn tupdate(handle: u32, pixels: usize, palette: u32) -> u32 {
+    if std::env::var_os("THRASH_UPLOAD_DEBUG").is_some() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        if n < 64 || n % 240 == 0 {
+            log_line(format!("tupdate #{n}: handle={handle} pixels={pixels:#x}"));
+        }
+    }
     log_line(format!(
         "tupdate {handle} pixels={pixels:#x} palette={palette:#x}"
     ));

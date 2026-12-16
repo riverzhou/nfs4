@@ -187,6 +187,9 @@ pub struct Renderer {
     /// Batched texture uploads: one command buffer + one submit per batch
     /// instead of a full queue sync per texture (race loading did thousands).
     pending_uploads: Vec<PendingUpload>,
+    /// Framebuffer/render area of the currently open render pass, so uploads can
+    /// suspend and resume it.
+    open_pass: Option<(vk::Framebuffer, vk::Rect2D)>,
     uploaded_images: std::collections::HashSet<vk::Image>,
     upload_buffer: Buffer,
     upload_cursor: u64,
@@ -766,6 +769,7 @@ impl Renderer {
             vertex_cursor: 0,
             index_cursor: 0,
             pending_uploads: Vec::new(),
+            open_pass: None,
             uploaded_images: std::collections::HashSet::new(),
             upload_buffer,
             upload_cursor: 0,
@@ -1563,6 +1567,13 @@ impl Renderer {
             }
             self.device
                 .cmd_begin_render_pass(cb, &rp, vk::SubpassContents::INLINE);
+            self.open_pass = Some((
+                self.framebuffers[image_index as usize],
+                vk::Rect2D {
+                    offset: vk::Offset2D { x: 0, y: 0 },
+                    extent: self.extent,
+                },
+            ));
 
             if self.clear_enabled {
                 let color = vk::ClearAttachment::default()
@@ -1681,6 +1692,54 @@ impl Renderer {
     ) -> Result<()> {
         if index_count == 0 {
             return Ok(());
+        }
+        // A texture the game just refreshed must be visible in this frame, so the
+        // queued upload is recorded now: end the pass, copy, resume with LOAD.
+        if !self.pending_uploads.is_empty() {
+            if let Some((fb, area)) = self.open_pass {
+                unsafe {
+                    let cb = self.command_buffers[self.frame];
+                    self.device.cmd_end_render_pass(cb);
+                    if let Err(e) = self.record_pending_uploads(cb) {
+                        log::warn!("texture uploads dropped: {e:#}");
+                        self.pending_uploads.clear();
+                    }
+                    let clear_values = [
+                        vk::ClearValue {
+                            color: vk::ClearColorValue {
+                                float32: self.clear_color,
+                            },
+                        },
+                        vk::ClearValue {
+                            depth_stencil: vk::ClearDepthStencilValue {
+                                depth: 1.0,
+                                stencil: 0,
+                            },
+                        },
+                    ];
+                    let rp = vk::RenderPassBeginInfo::default()
+                        .render_pass(self.render_pass)
+                        .framebuffer(fb)
+                        .render_area(area)
+                        .clear_values(&clear_values);
+                    self.device
+                        .cmd_begin_render_pass(cb, &rp, vk::SubpassContents::INLINE);
+                    let viewport = vk::Viewport {
+                        x: self.logical.offset.x as f32,
+                        y: self.logical.offset.y as f32,
+                        width: self.logical.extent.width as f32,
+                        height: self.logical.extent.height as f32,
+                        min_depth: 0.0,
+                        max_depth: 1.0,
+                    };
+                    let scissor = vk::Rect2D {
+                        offset: self.logical.offset,
+                        extent: self.logical.extent,
+                    };
+                    self.device.cmd_set_viewport(cb, 0, &[viewport]);
+                    self.device.cmd_set_scissor(cb, 0, &[scissor]);
+                }
+            }
         }
         // The reference capture carries 576 draws in its frame; counting ours makes
         // the two comparable without a frame debugger.
@@ -2663,12 +2722,31 @@ fn create_pipelines(
                 })
                 .depth_bias_enable(false)
                 .line_width(1.0);
-            let (src, dst) = match key.blend {
-                2 => (vk::BlendFactor::SRC_ALPHA, vk::BlendFactor::ONE),
-                3 => (vk::BlendFactor::ZERO, vk::BlendFactor::ONE_MINUS_SRC_ALPHA),
-                4 => (vk::BlendFactor::DST_COLOR, vk::BlendFactor::ZERO),
+            // Factor sets match retail's four presets (see sub_1002F820's
+            // pipeline variants / xmmword_1007D900..980).
+            let (src, dst, srca, dsta) = match key.blend {
+                2 => (
+                    vk::BlendFactor::SRC_ALPHA,
+                    vk::BlendFactor::ONE,
+                    vk::BlendFactor::ONE,
+                    vk::BlendFactor::ONE,
+                ),
+                3 => (
+                    vk::BlendFactor::ZERO,
+                    vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
+                    vk::BlendFactor::ZERO,
+                    vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
+                ),
+                4 => (
+                    vk::BlendFactor::DST_COLOR,
+                    vk::BlendFactor::ZERO,
+                    vk::BlendFactor::DST_ALPHA,
+                    vk::BlendFactor::ZERO,
+                ),
                 _ => (
                     vk::BlendFactor::SRC_ALPHA,
+                    vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
+                    vk::BlendFactor::ONE,
                     vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
                 ),
             };
@@ -2678,8 +2756,8 @@ fn create_pipelines(
                 .src_color_blend_factor(src)
                 .dst_color_blend_factor(dst)
                 .color_blend_op(vk::BlendOp::ADD)
-                .src_alpha_blend_factor(vk::BlendFactor::ONE)
-                .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .src_alpha_blend_factor(srca)
+                .dst_alpha_blend_factor(dsta)
                 .alpha_blend_op(vk::BlendOp::ADD)];
             let color_blend = vk::PipelineColorBlendStateCreateInfo::default()
                 .attachments(&color_blend_attachment);

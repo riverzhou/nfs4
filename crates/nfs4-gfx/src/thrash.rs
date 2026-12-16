@@ -472,7 +472,19 @@ impl ThrashDriver {
         match key {
             state::ZBUFFER => self.state.depth_test = value != 0,
             state::ZWRITE | state::ZWRITE_ALT => self.state.depth_write = value != 0,
-            state::ALPHA_BLEND | state::ALPHA_BLEND_PRESET => self.state.alpha_blend = value != 0,
+            state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
+            state::ALPHA_BLEND_PRESET => {
+                // Retail (sub_100346D0 + pipeline table): the preset picks the
+                // blend factors, it does NOT enable/disable blending.  The game
+                // sends 0 for normal alpha blending most of the time, so treating
+                // 0 as "off" turned smoke and the sky haze opaque.
+                self.state.blend_mode = match value {
+                    1 => 2, // SRC_ALPHA / ONE            (additive)
+                    2 => 4, // DST_COLOR / ZERO            (modulate)
+                    3 => 3, // ZERO / ONE_MINUS_SRC_ALPHA  (darken)
+                    _ => 1, // SRC_ALPHA / ONE_MINUS_SRC_ALPHA (alpha)
+                };
+            }
             state::CULL => self.state.cull = value.min(2) as u8,
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
