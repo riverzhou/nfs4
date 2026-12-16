@@ -233,17 +233,20 @@ pub extern "C" fn present_movie(src: usize) {
         // YUV422: four source bytes per two pixels, so one row is width*2 bytes
         // and produces width RGB565 pixels (width*2 bytes).
         let mut rgb = FRAME_RGB.lock().unwrap();
-        rgb.resize(width * height * 4, 0);
+        // sub_56070C writes one RGB565 *dword* per two pixels, so a row is
+        // exactly width*2 bytes.  Allocating 4 bytes per pixel and indexing by
+        // stride 4 squeezed the image into the left half of every row.
+        rgb.resize(width * height * 2, 0);
         let row_bytes = width * 2;
         for y in 0..height {
             let src_row = (src + y * row_bytes) as *const u8;
-            let dst_row = rgb.as_mut_ptr().add(y * width * 4) as *mut u32;
+            let dst_row = rgb.as_mut_ptr().add(y * row_bytes) as *mut u32;
             call_yuv_row(src_row, dst_row, (width / 2) as u32);
         }
         // RGB565 pairs -> BGRA for the GPU upload.
         let mut bgra = vec![0u8; width * height * 4];
         for i in 0..width * height {
-            let v = *(rgb.as_ptr().add(i * 4) as *const u16);
+            let v = *(rgb.as_ptr().add(i * 2) as *const u16);
             let r = ((v >> 11) & 0x1F) as u8;
             let g = ((v >> 5) & 0x3F) as u8;
             let b = (v & 0x1F) as u8;

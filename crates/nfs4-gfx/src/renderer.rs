@@ -1256,6 +1256,16 @@ impl Renderer {
     }
 
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
+    /// Current logical viewport (physics: what the shader divides by).
+    pub fn logical_rect(&self) -> (u32, u32, u32, u32) {
+        (
+            self.logical.offset.x as u32,
+            self.logical.offset.y as u32,
+            self.logical.extent.width,
+            self.logical.extent.height,
+        )
+    }
+
     pub fn set_logical_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
         if width == 0 || height == 0 {
             return;

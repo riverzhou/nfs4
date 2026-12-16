@@ -457,6 +457,15 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 v: 1.0,
             },
         ];
+        static MV: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if MV.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
+            let (lx, ly, lw, lh) = gpu.driver.renderer().logical_rect();
+            let (sw, sh) = gpu.driver.extent();
+            crate::log_line(format!(
+                "gpu: movie draw verts=0..{mw}x{mh} sx={} sy={} logical={lx},{ly} {lw}x{lh} extent={sw}x{sh}",
+                gpu.sx, gpu.sy
+            ));
+        }
         gpu.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3]);
         gpu.driver.set_texture(None);
         for (k, v) in SAVED.iter().zip(saved.iter()) {
