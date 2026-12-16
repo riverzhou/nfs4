@@ -1034,6 +1034,15 @@ return (MEM[0x8574D4] - 1) & 0x7F;   // 回退到已写入的槽
   `sub_1000F650`（QPC 插值 `sub_1000EB60`）、`sub_10018DA0`（渲染回调
   `sub_10007FF0` 前的相机插值）与游戏相机结构（`sub_1000C9E0`/`sub_10008E80`）。
   **默认配置下我们与零售一致**；只有用户显式打开这两个键时才会缺少该增强。
+
+  已定位的零售站点（供后续移植）：
+
+  | 站点 | 说明 |
+  |---|---|
+  | `0x51CB5A`（5 字节 `E8` 补丁，名称 "sample completed pause camera"） | 跳到 `sub_1000F800`：先调原函数 `[0x441A00]`，再 `sub_1000F650()` 采样并插值 |
+  | `sub_1000F650` | `sub_1000C9E0(&pose,&id)` 取相机结构（`id==23`），`sub_10008E80` 采样，`sub_1000EB60` 写入 12 帧插值环 |
+  | `sub_10018DA0` | 渲染回调 `sub_10007FF0` 前的另一条相机插值路径 |
+  | 开关 | `byte_110A5178`（CentralRenderPoseSampling）、`byte_110984B4`（CameraInterpolation） |
 - `RaceWidescreenMode` 的 race HUD/输入缩放 hook（`sub_100042B0` 只解析配置与设标志，
   真正缩放逻辑在别处）
 - `PresentWait`、`PhasePacedUncapped`、`CameraTickMultiplier` 等呈现/相机节流键
