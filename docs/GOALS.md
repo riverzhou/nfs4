@@ -202,3 +202,12 @@
   说明当前菜单指针不是这个全局，或菜单还没写入它。autorace 仍只在
   `NFS4_AUTORACE=1` 时启用，默认无影响。
 - 比赛仍未进入。
+
+## Round 15：前端菜单不是 661A0C 层
+
+- 鼠标 `WM_MOUSEMOVE`/`WM_LBUTTONDOWN` PostMessage 能改变右侧预览（hover 被处理），
+  但不能激活按钮；游戏按钮的点击/键盘状态走 DirectInput，注入键/鼠标不触发。
+- autorace 轮询的 `dword_661A0C` 在游戏 setup 阶段是 0，说明这组
+  `sub_443FE0/sub_4ACA70/racenow` 是**比赛内/pause 菜单**层，不是前端 SETUP 层。
+- 前端 SETUP 菜单使用另一套状态/输入处理；下一步应从 `kMenuSETUPGameSetu` /
+  `SETUP.MNU` 的 text/codelink xref 找到前端按钮处理函数，而不是继续改 661A0C。
