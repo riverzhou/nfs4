@@ -788,6 +788,14 @@ pub unsafe fn about() -> *const Descriptor {
                 let ok = patches::install_smooth_clock();
                 log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }
+            // Retail default for CameraInterpolation is 0 (off).  The hook is a
+            // pass-through scaffold for now (calls the original game function).
+            if retail_ini_bool("Performance", "CameraInterpolation", false)
+                || retail_ini_bool("Misc", "CameraInterpolation", false)
+            {
+                let ok = patches::install_camera_hook();
+                log_line(format!("retail-patch: CameraInterpolation applied={ok}"));
+            }
             // Retail default for SmoothInputQueueAlignment is 0 (off).
             if retail_ini_bool("Performance", "SmoothInputQueueAlignment", false)
                 || retail_ini_bool("Misc", "SmoothInputQueueAlignment", false)
