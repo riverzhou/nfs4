@@ -346,15 +346,51 @@ impl Gpu {
         let (_, _, w, h) = fit_rect(sw, sh, self.mode_w.max(1), self.mode_h.max(1));
         let (w, h) = (w as f32, h as f32);
         let verts = [
-            Rvx { x: 0.0, y: 0.0, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 0.0 },
-            Rvx { x: w, y: 0.0, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 0.0 },
-            Rvx { x: w, y: h, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 1.0 },
-            Rvx { x: 0.0, y: h, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 1.0 },
+            Rvx {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 1.0,
+            },
+            Rvx {
+                x: 0.0,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 1.0,
+            },
         ];
-        if let Err(e) = self
-            .driver
-            .renderer_mut()
-            .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
+        if let Err(e) =
+            self.driver
+                .renderer_mut()
+                .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
         {
             crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
         }
