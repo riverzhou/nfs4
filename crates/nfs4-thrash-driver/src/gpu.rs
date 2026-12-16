@@ -276,6 +276,21 @@ impl Gpu {
             pixels as *const u8,
             palette as *const u32,
         );
+        if std::env::var_os("THRASH_LOAD_DEBUG").is_some() {
+            static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 6 || n % 240 == 0 {
+                let nz = rgba.iter().filter(|b| **b != 0).count();
+                let head: Vec<u8> = rgba.iter().take(12).copied().collect();
+                crate::log_line(format!(
+                    "gpu: tupdate#{n} h={handle} fmt={} {}x{} pal={palette:#x} nz={nz}/{} head={head:02x?}",
+                    info.format,
+                    info.width,
+                    info.height,
+                    rgba.len()
+                ));
+            }
+        }
         if let Err(e) = self
             .driver
             .update_texture(info.tex, info.width, info.height, &rgba)
@@ -329,6 +344,26 @@ fn indices_for_indexed(ptr: usize, count: usize, verts: usize) -> Option<(Vec<Rv
 pub fn window(_index: u32) -> u32 {
     ensure();
     1
+}
+
+/// `THRASH_clearwindow` for the load-slide call sites: the game draws only the
+/// progress bar and expects the previous frame (the frozen 3D cutscene) to stay
+/// on screen, exactly like retail which detects those call sites by their
+/// return address.
+pub fn clearwindow_keep() -> bool {
+    if !ensure() {
+        return false;
+    }
+    GPU.with(|g| {
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.driver.renderer_mut().set_clear_enabled(false);
+                gpu.clear();
+                gpu.driver.renderer_mut().set_clear_enabled(true);
+            }
+        }
+    });
+    true
 }
 
 pub fn clearwindow() -> bool {
@@ -595,6 +630,18 @@ pub fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> bool {
     }
     GPU.with(|g| {
         if let Some(gpu) = g.borrow_mut().as_mut() {
+            if std::env::var_os("THRASH_LOAD_DEBUG").is_some() {
+                static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if n < 12 || n % 300 == 0 {
+                    let pts: Vec<(f32, f32, f32, f32)> =
+                        v.iter().map(|p| (p.x, p.y, p.z, p.rhw)).collect();
+                    crate::log_line(format!(
+                        "gpu: quad#{n} tex={} mode={}x{} pts={pts:?}",
+                        gpu.current_handle, gpu.mode_w, gpu.mode_h
+                    ));
+                }
+            }
             gpu.draw_mesh(&v, &[0, 1, 2, 0, 2, 3]);
         }
     });

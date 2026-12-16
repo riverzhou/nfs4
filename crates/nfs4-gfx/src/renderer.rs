@@ -201,6 +201,8 @@ pub struct Renderer {
     scissor: Option<vk::Rect2D>,
     logical: vk::Rect2D,
     viewport_dirty: bool,
+    /// Whether `begin_frame` clears the colour/depth attachments.
+    clear_enabled: bool,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -712,6 +714,7 @@ impl Renderer {
             last_frame_size: (0, 0),
             scissor: None,
             viewport_dirty: true,
+            clear_enabled: true,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1255,6 +1258,12 @@ impl Renderer {
         self.depth_bias = bias;
     }
 
+    /// Enable/disable the per-frame colour+depth clear (`THRASH_clearwindow`
+    /// decides; the load slide presents without clearing).
+    pub fn set_clear_enabled(&mut self, enabled: bool) {
+        self.clear_enabled = enabled;
+    }
+
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
     /// Current logical viewport (physics: what the shader divides by).
     pub fn logical_rect(&self) -> (u32, u32, u32, u32) {
@@ -1347,6 +1356,35 @@ impl Renderer {
                 .clear_values(&clear_values);
             self.device
                 .cmd_begin_render_pass(cb, &rp, vk::SubpassContents::INLINE);
+
+            if self.clear_enabled {
+                let color = vk::ClearAttachment::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .color_attachment(0)
+                    .clear_value(vk::ClearValue {
+                        color: vk::ClearColorValue {
+                            float32: self.clear_color,
+                        },
+                    });
+                let depth = vk::ClearAttachment::default()
+                    .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                    .color_attachment(1)
+                    .clear_value(vk::ClearValue {
+                        depth_stencil: vk::ClearDepthStencilValue {
+                            depth: 1.0,
+                            stencil: 0,
+                        },
+                    });
+                let rect = vk::ClearRect::default()
+                    .rect(vk::Rect2D {
+                        offset: vk::Offset2D { x: 0, y: 0 },
+                        extent: self.extent,
+                    })
+                    .base_array_layer(0)
+                    .layer_count(1);
+                self.device
+                    .cmd_clear_attachments(cb, &[color, depth], &[rect]);
+            }
 
             let viewport = vk::Viewport {
                 x: self.logical.offset.x as f32,
@@ -2111,7 +2149,10 @@ fn create_render_pass(
         vk::AttachmentDescription::default()
             .format(color_format)
             .samples(samples)
-            .load_op(vk::AttachmentLoadOp::CLEAR)
+            // Contents are preserved; the driver clears explicitly when the
+            // game asks for it (the load slide draws sparsely on purpose and
+            // expects the previous frame to stay on screen).
+            .load_op(vk::AttachmentLoadOp::LOAD)
             .store_op(vk::AttachmentStoreOp::DONT_CARE)
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
             .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
@@ -2121,7 +2162,7 @@ fn create_render_pass(
         vk::AttachmentDescription::default()
             .format(depth_format)
             .samples(samples)
-            .load_op(vk::AttachmentLoadOp::CLEAR)
+            .load_op(vk::AttachmentLoadOp::LOAD)
             .store_op(vk::AttachmentStoreOp::DONT_CARE)
             .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
             .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)

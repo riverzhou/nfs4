@@ -967,12 +967,34 @@ pub unsafe fn settexture(handle: u32) -> u32 {
     1
 }
 
-pub unsafe fn clearwindow() -> u32 {
+pub unsafe fn clearwindow_impl(caller: Option<usize>) -> u32 {
     load_phase(2, "clearwindow");
-    log_line("clearwindow");
+    // Retail sub_1001E230 detects the load-slide call sites by return address
+    // (0x4E7A13 / 0x4E7A2F / 0x4E7A4B) and returns without clearing the window,
+    // so the frozen 3D cutscene stays visible behind the progress bar.
+    // Retail checks 0x4E7A13/0x4E7A2F/0x4E7A4B; this build's load-slide call
+    // sites sit 0x40 later (0x4E7A53/0x4E7A6F/0x4E7A8B), so accept both.
+    let load_slide = caller
+        .map(|c| {
+            matches!(
+                c & 0xFFFF_FFFF,
+                0x4E7A13 | 0x4E7A2F | 0x4E7A4B | 0x4E7A53 | 0x4E7A6F | 0x4E7A8B
+            )
+        })
+        .unwrap_or(false);
+    if !load_slide {
+        log_line(format!("clearwindow caller={caller:?}"));
+    }
     #[cfg(windows)]
-    if gpu::clearwindow() {
-        return 1;
+    {
+        let ok = if load_slide {
+            gpu::clearwindow_keep()
+        } else {
+            gpu::clearwindow()
+        };
+        if ok {
+            return 1;
+        }
     }
     let mut s = state().lock().unwrap();
     let idx = s.current_window;
@@ -1219,7 +1241,40 @@ macro_rules! export {
 }
 
 export!(about, about_export, 0, (), *const Descriptor, about);
-export!(clearwindow, clearwindow_export, 0, (), u32, clearwindow);
+#[cfg(target_arch = "x86")]
+core::arch::global_asm!(
+    ".globl _thrash_clearwindow_caller",
+    "_thrash_clearwindow_caller:",
+    "mov eax, [esp]",
+    "push eax",
+    "call {f}",
+    "add esp, 4",
+    "ret 0",
+    f = sym clearwindow_with_caller,
+);
+
+#[cfg(target_arch = "x86")]
+extern "C" {
+    #[link_name = "thrash_clearwindow_caller"]
+    fn clearwindow_caller_entry() -> u32;
+}
+
+#[cfg(target_arch = "x86")]
+unsafe extern "C" fn clearwindow_with_caller(caller: usize) -> u32 {
+    clearwindow_impl(Some(caller))
+}
+
+#[cfg(target_arch = "x86")]
+#[export_name = "_THRASH_clearwindow@0"]
+pub unsafe extern "stdcall" fn clearwindow_export() -> u32 {
+    clearwindow_caller_entry()
+}
+
+#[cfg(target_arch = "x86_64")]
+#[export_name = "THRASH_clearwindow"]
+pub unsafe extern "C" fn clearwindow_export() -> u32 {
+    clearwindow_impl(None)
+}
 export!(clip, clip_export, 16, (x0: u32, y0: u32, x1: u32, y1: u32), u32, clip);
 export!(drawline, drawline_export, 8, (a: usize, b: usize), u32, draw_line);
 export!(drawlinemesh, drawlinemesh_export, 12, (count: u32, verts: usize, indices: usize), u32, draw_linemesh);
