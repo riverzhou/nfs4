@@ -801,6 +801,10 @@ pub unsafe fn about() -> *const Descriptor {
             patches::set_input_queue_gate(gate);
             log_line(format!("display: SmoothInputQueueGate={gate}"));
             if smooth {
+                let stage = patches::install_stage_hooks();
+                log_line(format!(
+                    "retail-patch: race stage markers applied={stage}/2"
+                ));
                 let ok = patches::install_smooth_clock();
                 log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }

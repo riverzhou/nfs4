@@ -684,13 +684,16 @@ impl ThrashDriver {
         let Some(first_index) = self.renderer.push_indices(indices) else {
             return Ok(());
         };
+        // Prefer the game's own stage markers (retail hooks the same calls);
+        // fall back to the depth-test heuristic when they are unavailable.
+        let ui = crate::ui_stage_hint().unwrap_or(!self.state.depth_test);
         self.renderer.draw_range(
             first_vertex,
             first_index,
             indices.len() as u32,
             tex,
             tint,
-            !self.state.depth_test,
+            ui,
         )
     }
 
@@ -699,8 +702,8 @@ impl ThrashDriver {
             .current_texture
             .and_then(|t| self.texture_slots.get(t.0 as usize).copied().flatten())
             .unwrap_or_else(|| self.renderer.white_texture());
-        self.renderer
-            .draw(vertices, indices, tex, tint, !self.state.depth_test)
+        let ui = crate::ui_stage_hint().unwrap_or(!self.state.depth_test);
+        self.renderer.draw(vertices, indices, tex, tint, ui)
     }
 
     pub fn draw_triangles(&mut self, vertices: &[Rvx], tint: [f32; 4]) -> Result<()> {

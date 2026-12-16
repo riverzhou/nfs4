@@ -134,6 +134,16 @@ static FRONTEND_STRETCH: std::sync::atomic::AtomicBool = std::sync::atomic::Atom
 /// area so the widescreen view expands the world instead of stretching the UI.
 static HUD_FIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
+/// Mirror the game's stage markers into the graphics layer.
+pub fn sync_stage_hint() {
+    let stage = if !crate::patches::stage_markers_active() {
+        None
+    } else {
+        Some(crate::patches::stage_is_ui())
+    };
+    nfs4_gfx::set_ui_stage_hint(stage);
+}
+
 pub fn set_hud_fit(enabled: bool) {
     HUD_FIT.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }
@@ -235,6 +245,7 @@ impl Gpu {
     }
 
     fn ensure_frame(&mut self) {
+        crate::patches::reset_stage();
         if self.frame_active {
             return;
         }
@@ -334,6 +345,7 @@ impl Gpu {
             self.paint_load_card();
         }
         self.frame_draws += 1;
+        sync_stage_hint();
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
         FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
