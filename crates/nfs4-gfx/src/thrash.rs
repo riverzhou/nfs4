@@ -165,6 +165,9 @@ pub mod state {
     pub const SHADE: u32 = 6;
     pub const TEXTURE_FILTER: u32 = 7;
     pub const ALPHA_BLEND: u32 = 10;
+    /// Retail accepts both 0x0A and 0x68 ("ALPHA_BLEND_PRESET") for blending;
+    /// the game uses 0x68 for every in-race toggle.
+    pub const ALPHA_BLEND_PRESET: u32 = 0x68;
     pub const TEXTURE_ADDRESS: u32 = 13;
     pub const FOG: u32 = 21;
     /// Gamma modifier, float bit pattern (AZHS `SELECT_GAMMA_CONTROL_STATE`).
@@ -177,6 +180,9 @@ pub mod state {
     pub const ALPHA_FUNC: u32 = 64;
     pub const ALPHA_TEST: u32 = 36;
     pub const ZWRITE: u32 = 57;
+    /// Retail accepts both 0x39 and 0x6A ("Z_WRITE_ENABLE"); the game uses
+    /// 0x6A for every in-race toggle.
+    pub const ZWRITE_ALT: u32 = 0x6A;
     /// Queried by the game for guard-band tuning.
     pub const GUARD_BAND: u32 = 63;
 }
@@ -461,8 +467,8 @@ impl ThrashDriver {
         let value = value.as_u32();
         match key {
             state::ZBUFFER => self.state.depth_test = value != 0,
-            state::ZWRITE => self.state.depth_write = value != 0,
-            state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
+            state::ZWRITE | state::ZWRITE_ALT => self.state.depth_write = value != 0,
+            state::ALPHA_BLEND | state::ALPHA_BLEND_PRESET => self.state.alpha_blend = value != 0,
             state::CULL => self.state.cull = value.min(2) as u8,
             state::FOG => {
                 // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
