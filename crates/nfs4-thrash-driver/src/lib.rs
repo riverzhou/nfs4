@@ -724,6 +724,41 @@ pub unsafe fn about() -> *const Descriptor {
             || retail_ini_bool("Graphics", "TripleBuffer", false);
         nfs4_gfx::set_triple_buffer(triple);
         log_line(format!("display: TripleBuffer={triple}"));
+        // Report the retail keys we understand so a copied retail ini is
+        // diagnosable: "honoured" keys change behaviour, "n/a" keys are already
+        // satisfied by this driver's architecture.
+        for (section, key, state) in [
+            ("Performance", "UncappedFPS", "honoured"),
+            ("Performance", "FPSLimit", "honoured"),
+            ("Performance", "SmoothMainLoopClock", "honoured"),
+            ("Performance", "SmoothInputQueueAlignment", "honoured"),
+            (
+                "Performance",
+                "PresentWait",
+                "n/a (present already waits on the frame fence)",
+            ),
+            (
+                "Performance",
+                "PhasePacedUncapped",
+                "n/a (present pacing is driver-side)",
+            ),
+            ("Performance", "PhasePacedFPS", "n/a"),
+            ("Performance", "CameraInterpolation", "not ported"),
+            ("Performance", "VehicleInterpolation", "not ported"),
+            ("Performance", "CameraTickMultiplier", "not ported"),
+            ("Performance", "SimulationTiming", "not ported"),
+            ("Display", "FrontEndStretch", "honoured"),
+            ("Display", "FixedTrackLOD", "honoured"),
+            ("Display", "FixedCarLOD", "honoured"),
+            ("Misc", "FixedTrackLOD", "honoured"),
+            ("Misc", "FixedCarLOD", "honoured"),
+            ("Misc", "TripleBuffer", "honoured"),
+            ("Misc", "UncappedFPS", "honoured"),
+        ] {
+            if retail_ini_bool(section, key, false) || retail_ini_u32(section, key, 0).is_some() {
+                log_line(format!("config: [{section}] {key} = {state}"));
+            }
+        }
         log_line(format!("display: FPSLimit={fps_limit} applied={limit}"));
         #[cfg(all(windows, target_arch = "x86"))]
         patches::apply_widescreen();

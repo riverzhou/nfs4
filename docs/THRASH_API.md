@@ -1029,8 +1029,11 @@ return (MEM[0x8574D4] - 1) & 0x7F;   // 回退到已写入的槽
 
 ### 11.8 仍未移植
 
-- `CameraInterpolation` / `VehicleInterpolation` 等相机与车辆插值 hook（零售在
-  `sub_1001B4A0` 只设置开关 `byte_110984B4`/`byte_110A517B`，实际 hook 站点尚未定位）
+- `CameraInterpolation` / `VehicleInterpolation`：零售**默认均为 0（关闭）**，
+  开关在 `sub_1001B4A0`（`byte_110984B4`/`byte_110A517B`），实现在
+  `sub_1000F650`（QPC 插值 `sub_1000EB60`）、`sub_10018DA0`（渲染回调
+  `sub_10007FF0` 前的相机插值）与游戏相机结构（`sub_1000C9E0`/`sub_10008E80`）。
+  **默认配置下我们与零售一致**；只有用户显式打开这两个键时才会缺少该增强。
 - `RaceWidescreenMode` 的 race HUD/输入缩放 hook（`sub_100042B0` 只解析配置与设标志，
   真正缩放逻辑在别处）
 - `PresentWait`、`PhasePacedUncapped`、`CameraTickMultiplier` 等呈现/相机节流键
