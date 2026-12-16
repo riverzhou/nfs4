@@ -732,13 +732,11 @@ pub unsafe fn about() -> *const Descriptor {
             // refines the level with a model predicate (`sub_1001AEC0` +
             // `sub_1001AC90`) that still has to be ported before this can be
             // enabled by default.
-            if std::env::var_os("THRASH_LOD_FIX").is_some() {
-                let track = retail_ini_bool("Display", "FixedTrackLOD", true)
-                    || retail_ini_bool("Misc", "FixedTrackLOD", true);
-                let car = retail_ini_bool("Display", "FixedCarLOD", true)
-                    || retail_ini_bool("Misc", "FixedCarLOD", true);
-                patches::apply_lod_fixes(track, car);
-            }
+            let track = retail_ini_bool("Display", "FixedTrackLOD", true)
+                || retail_ini_bool("Misc", "FixedTrackLOD", true);
+            let car = retail_ini_bool("Display", "FixedCarLOD", true)
+                || retail_ini_bool("Misc", "FixedCarLOD", true);
+            patches::apply_lod_fixes(track, car);
         }
         return descriptor();
     }
