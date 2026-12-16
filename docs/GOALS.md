@@ -177,3 +177,16 @@
   切换到 `dword_7C4B94` 菜单状态也没有可见效果（说明菜单对象/状态不是简单
   换指针）。
 - 没有改动默认行为（只有 NFS4_AUTORACE 时启用）。
+
+## Round 13：菜单状态机
+
+- 找到菜单切换核心：
+  - `dword_661A08` = 当前菜单 id（1/2/3 = 单人/双人/网络，4 = 前端）；
+  - `sub_443FE0` 根据 id 设置 `dword_661A0C = &dword_7C4B40` 或 `&dword_7C4B94`，
+    并调用 `sub_443E20` 配置 `racenow`/Car Select 按钮；
+  - `sub_444190(a1)` 是入口：`a1` 是菜单对象，内部调用 `sub_443FE0`。
+- 但 `sub_443FE0` **只配置按钮**，不加载 MNU 文件；要真正切到 single race 菜单，
+  还需菜单加载器把 MAIN.MNU 的按钮加载进全局表。
+- 直接写 `dword_661A0C`/`dword_661A08` 不够；需要找到 nextmenu 的 MNU 加载路径
+  （`sub_4ACA70` 返回码 → 引擎加载 nextmenu）。
+- 比赛仍未进入。
