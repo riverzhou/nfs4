@@ -186,6 +186,7 @@ pub struct ThrashDriver {
     texture_slots: Vec<Option<TextureId>>,
     current_texture: Option<Texture>,
     scratch: Option<(Texture, u32, u32)>,
+    upload_failed: bool,
     lock_pending: Option<Vec<u8>>,
     states: std::collections::HashMap<u32, StateValue>,
     pub state: ThrashState,
@@ -243,6 +244,7 @@ impl ThrashDriver {
             texture_slots: Vec::new(),
             current_texture: None,
             scratch: None,
+            upload_failed: false,
             lock_pending: None,
             states: std::collections::HashMap::new(),
             state: ThrashState::default(),
@@ -604,6 +606,7 @@ impl ThrashDriver {
     }
 
     pub fn begin_frame(&mut self) -> Result<bool> {
+        self.upload_failed = false;
         self.renderer.begin_frame()
     }
 
@@ -622,7 +625,13 @@ impl ThrashDriver {
 
     /// Upload a block of transformed vertices once (returns the first vertex).
     pub fn upload_vertices(&mut self, vertices: &[Rvx]) -> u32 {
-        self.renderer.push_vertices(vertices)
+        match self.renderer.push_vertices(vertices) {
+            Some(first) => first,
+            None => {
+                self.upload_failed = true;
+                0
+            }
+        }
     }
 
     /// Draw indices against previously uploaded vertices, with the currently
@@ -633,14 +642,16 @@ impl ThrashDriver {
         indices: &[u32],
         tint: [f32; 4],
     ) -> Result<()> {
-        if indices.is_empty() {
+        if self.upload_failed || indices.is_empty() {
             return Ok(());
         }
         let tex = self
             .current_texture
             .and_then(|t| self.texture_slots.get(t.0 as usize).copied().flatten())
             .unwrap_or_else(|| self.renderer.white_texture());
-        let first_index = self.renderer.push_indices(indices);
+        let Some(first_index) = self.renderer.push_indices(indices) else {
+            return Ok(());
+        };
         self.renderer.draw_range(
             first_vertex,
             first_index,

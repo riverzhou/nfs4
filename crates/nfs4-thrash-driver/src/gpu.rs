@@ -33,6 +33,8 @@ struct Gpu {
     next_handle: u32,
     current_handle: u32,
     tex_log: u32,
+    movie_tex: Option<Texture>,
+    movie_size: (u32, u32),
 }
 
 thread_local! {
@@ -131,6 +133,8 @@ fn ensure() -> bool {
                 next_handle: 4096,
                 current_handle: 0,
                 tex_log: 0,
+                movie_tex: None,
+                movie_size: (0, 0),
             };
             gpu.driver.set_logical_rect(x, y, w, h);
             gpu.driver.set_clear_color(0);
@@ -344,6 +348,114 @@ pub fn pageflip() -> bool {
         }
     });
     true
+}
+
+/// Present a CPU surface (movie frame) through the GPU path.
+///
+/// Retail replaces the game's movie present with sub_1001F340 -> sub_10029270,
+/// which uploads the locked primary surface as a texture and draws it.  We do
+/// the same: upload the BGRA shadow and draw one full-canvas quad.
+pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
+    if !ensure() {
+        return false;
+    }
+    GPU.with(|g| {
+        let mut guard = g.borrow_mut();
+        let Some(gpu) = guard.as_mut() else {
+            return false;
+        };
+        if width == 0 || height == 0 || bgra.len() < (width * height * 4) as usize {
+            return false;
+        }
+        if gpu.movie_size != (width, height) {
+            // Texture objects are owned by the renderer's pool; dropping the
+            // handle is enough (it dies with the next reset_textures()).
+            if gpu.movie_tex.take().is_some() {
+                gpu.driver.set_texture(None);
+            }
+        }
+        if gpu.movie_tex.is_none() {
+            match gpu.driver.alloc_texture_empty(width, height) {
+                Ok(t) => {
+                    gpu.movie_tex = Some(t);
+                    gpu.movie_size = (width, height);
+                }
+                Err(e) => {
+                    crate::log_line(format!("gpu: movie texture alloc failed: {e:#}"));
+                    return false;
+                }
+            }
+        }
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for px in bgra.chunks_exact(4) {
+            rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
+        }
+        let Some(tex) = gpu.movie_tex else {
+            return false;
+        };
+        if let Err(e) = gpu.driver.update_texture(tex, width, height, &rgba) {
+            crate::log_line(format!("gpu: movie texture update failed: {e:#}"));
+            return false;
+        }
+        gpu.ensure_frame();
+        if !gpu.frame_active {
+            return false;
+        }
+        gpu.driver.set_logical_rect(0, 0, width, height);
+        gpu.driver.set_state(2, 0);
+        gpu.driver.set_state(4, 0);
+        gpu.driver.set_state(10, 2);
+        gpu.driver.set_texture(Some(tex));
+        let (w, h) = (width as f32, height as f32);
+        let verts = [
+            Rvx {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 1.0,
+            },
+            Rvx {
+                x: 0.0,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 1.0,
+            },
+        ];
+        let _ = gpu.driver.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4]);
+        gpu.driver.set_texture(None);
+        let (vx, vy, vw, vh, _, _) = layout(&gpu.driver, gpu.mode_w, gpu.mode_h);
+        gpu.driver.set_logical_rect(vx, vy, vw, vh);
+        gpu.present();
+        true
+    })
 }
 
 pub fn set_videomode(w: u32, h: u32) {

@@ -82,21 +82,16 @@ unsafe fn trampoline() -> Option<usize> {
     if let Some(a) = TRAMP.get() {
         return Some(*a);
     }
-    // push eax
-    // call original
-    // pushfd
-    // pushad
-    // mov eax, [esp+0x24]   ; saved destination
-    // push eax
-    // call helper
-    // add esp, 4
-    // popad
-    // popfd
-    // add esp, 4            ; drop saved destination
-    // ret
-    let mut code = vec![0x50u8, 0xE8, 0, 0, 0, 0, 0x9C, 0x60];
-    code.extend_from_slice(&[0x8B, 0x44, 0x24, 0x24, 0x50, 0xE8, 0, 0, 0, 0]);
-    code.extend_from_slice(&[0x83, 0xC4, 0x04, 0x61, 0x9D, 0x83, 0xC4, 0x04, 0xC3]);
+    // Retail replaces the game's movie present (call 0x544FC0 at 0x4E8A9D)
+    // with its own CPU-surface presenter (sub_1001F340 -> sub_10029270):
+    // the game has already converted the frame into the locked primary
+    // surface, so the driver only has to present that surface.
+    //
+    //   pushad
+    //   call present_movie_shadow
+    //   popad
+    //   ret
+    let mut code = vec![0x60u8, 0xE8, 0, 0, 0, 0, 0x61, 0xC3];
     let mem = VirtualAlloc(
         std::ptr::null_mut(),
         0x1000,
@@ -107,18 +102,47 @@ unsafe fn trampoline() -> Option<usize> {
         log_line("mad: VirtualAlloc trampoline failed");
         return None;
     }
-    // call original at code[1]
-    let call_orig = (ORIGINAL_PRESENT - IMAGE_BASE) as i64 + game_base() as i64;
-    let rel = (call_orig - (mem as i64 + 1 + 5)) as i32;
+    let helper_site = mem as i64 + 6; // next instruction after E8
+    let rel = (present_movie_shadow as usize as i64 - helper_site) as i32;
     code[2..6].copy_from_slice(&rel.to_le_bytes());
-    // call helper: E8 at offset 13, next instruction at 18
-    let helper_site = mem as i64 + 18;
-    let rel = (movie_helper as usize as i64 - helper_site) as i32;
-    code[14..18].copy_from_slice(&rel.to_le_bytes());
     std::ptr::copy_nonoverlapping(code.as_ptr(), mem, code.len());
     FlushInstructionCache(GetCurrentProcess(), mem, code.len());
     let _ = TRAMP.set(mem as usize);
     Some(mem as usize)
+}
+
+/// Replacement for the game's movie present: present the CPU primary surface
+/// the game just finished writing, exactly like retail sub_1001F340.
+pub extern "C" fn present_movie_shadow() {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if n < 8 || n % 240 == 0 {
+        let (w, h, nonzero, first) = {
+            let s = state().lock().unwrap();
+            let d = &s.shadows[s.current_window];
+            let nz = d.iter().filter(|b| **b != 0).count();
+            let sample: Vec<u8> = d.iter().take(16).copied().collect();
+            (s.width, s.height, nz, sample)
+        };
+        log_line(format!(
+            "mad: present frame #{n} {w}x{h} nonzero={nonzero} head={first:02x?}"
+        ));
+    }
+    unsafe {
+        let (w, h, data) = {
+            let mut s = state().lock().unwrap();
+            s.stretch = false;
+            (s.width, s.height, s.shadows[s.current_window].clone())
+        };
+        if !crate::gpu::present_cpu_surface(w, h, &data) {
+            let s = state().lock().unwrap();
+            let idx = s.current_window;
+            let shadow = s.shadows[idx].clone();
+            let (w, h, stretch) = (s.width, s.height, s.stretch);
+            drop(s);
+            crate::win32::present_shadow(&shadow, w, h, stretch);
+        }
+    }
 }
 
 pub fn install() {

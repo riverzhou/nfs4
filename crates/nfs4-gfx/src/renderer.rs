@@ -168,8 +168,11 @@ pub struct Renderer {
     in_flight: Vec<vk::Fence>,
     frame: usize,
     pub frame_index: u64,
-    vertex_buffer: Buffer,
-    index_buffer: Buffer,
+    /// One vertex/index buffer per frame in flight: the GPU may still be
+    /// reading the previous frame's buffer, so sharing a single buffer would
+    /// overwrite in-use vertices and show up as stray triangles.
+    vertex_buffers: Vec<Buffer>,
+    index_buffers: Vec<Buffer>,
     vertex_cursor: u64,
     index_cursor: u64,
     descriptor_pool: vk::DescriptorPool,
@@ -541,22 +544,26 @@ impl Renderer {
 
         // ------------------------------------------------------------- buffers
         let mem_props = instance.get_physical_device_memory_properties(physical);
-        let vertex_buffer = Buffer::new(
-            &instance,
-            &device,
-            physical,
-            VERTEX_BUFFER_SIZE,
-            vk::BufferUsageFlags::VERTEX_BUFFER,
-            &mem_props,
-        )?;
-        let index_buffer = Buffer::new(
-            &instance,
-            &device,
-            physical,
-            INDEX_BUFFER_SIZE,
-            vk::BufferUsageFlags::INDEX_BUFFER,
-            &mem_props,
-        )?;
+        let mut vertex_buffers = Vec::with_capacity(MAX_FRAMES_IN_FLIGHT);
+        let mut index_buffers = Vec::with_capacity(MAX_FRAMES_IN_FLIGHT);
+        for _ in 0..MAX_FRAMES_IN_FLIGHT {
+            vertex_buffers.push(Buffer::new(
+                &instance,
+                &device,
+                physical,
+                VERTEX_BUFFER_SIZE,
+                vk::BufferUsageFlags::VERTEX_BUFFER,
+                &mem_props,
+            )?);
+            index_buffers.push(Buffer::new(
+                &instance,
+                &device,
+                physical,
+                INDEX_BUFFER_SIZE,
+                vk::BufferUsageFlags::INDEX_BUFFER,
+                &mem_props,
+            )?);
+        }
         let limits = instance.get_physical_device_properties(physical).limits;
         let uniform_stride = (limits.min_uniform_buffer_offset_alignment as u64).max(256);
         let uniform_buffer = Buffer::new(
@@ -677,8 +684,8 @@ impl Renderer {
             in_flight,
             frame: 0,
             frame_index: 0,
-            vertex_buffer,
-            index_buffer,
+            vertex_buffers,
+            index_buffers,
             vertex_cursor: 0,
             index_cursor: 0,
             descriptor_pool,
@@ -1334,11 +1341,11 @@ impl Renderer {
             self.device.cmd_set_scissor(cb, 0, &[self.logical]);
             self.scissor = None;
 
-            let vb = [self.vertex_buffer.buffer];
+            let vb = [self.vertex_buffers[self.frame].buffer];
             self.device.cmd_bind_vertex_buffers(cb, 0, &vb, &[0]);
             self.device.cmd_bind_index_buffer(
                 cb,
-                self.index_buffer.buffer,
+                self.index_buffers[self.frame].buffer,
                 0,
                 vk::IndexType::UINT32,
             );
@@ -1356,42 +1363,46 @@ impl Renderer {
 
     /// Append vertices to the per-frame vertex buffer; returns the index of
     /// the first vertex (relative to the buffer start).
-    pub fn push_vertices(&mut self, vertices: &[Rvx]) -> u32 {
+    pub fn push_vertices(&mut self, vertices: &[Rvx]) -> Option<u32> {
         let bytes = bytemuck::cast_slice::<Rvx, u8>(vertices);
-        if self.vertex_cursor + bytes.len() as u64 > self.vertex_buffer.size {
-            log::warn!("THRASH vertex buffer exhausted; dropping vertices");
-            return 0;
+        let buffer = &self.vertex_buffers[self.frame];
+        if self.vertex_cursor + bytes.len() as u64 > buffer.size {
+            // Never fall back to offset 0: that draws stale vertices from the
+            // start of the frame buffer and shows up as stray triangles.
+            log::warn!("THRASH vertex buffer exhausted; dropping draw");
+            return None;
         }
         let first = (self.vertex_cursor / size_of::<Rvx>() as u64) as u32;
         unsafe {
             std::ptr::copy_nonoverlapping(
                 bytes.as_ptr(),
-                self.vertex_buffer.mapped.add(self.vertex_cursor as usize),
+                buffer.mapped.add(self.vertex_cursor as usize),
                 bytes.len(),
             );
         }
         self.vertex_cursor += bytes.len() as u64;
-        first
+        Some(first)
     }
 
     /// Append indices to the per-frame index buffer; returns the index of the
     /// first element.
-    pub fn push_indices(&mut self, indices: &[u32]) -> u32 {
+    pub fn push_indices(&mut self, indices: &[u32]) -> Option<u32> {
         let bytes = bytemuck::cast_slice::<u32, u8>(indices);
-        if self.index_cursor + bytes.len() as u64 > self.index_buffer.size {
-            log::warn!("THRASH index buffer exhausted; dropping indices");
-            return 0;
+        let buffer = &self.index_buffers[self.frame];
+        if self.index_cursor + bytes.len() as u64 > buffer.size {
+            log::warn!("THRASH index buffer exhausted; dropping draw");
+            return None;
         }
         let first = (self.index_cursor / size_of::<u32>() as u64) as u32;
         unsafe {
             std::ptr::copy_nonoverlapping(
                 bytes.as_ptr(),
-                self.index_buffer.mapped.add(self.index_cursor as usize),
+                buffer.mapped.add(self.index_cursor as usize),
                 bytes.len(),
             );
         }
         self.index_cursor += bytes.len() as u64;
-        first
+        Some(first)
     }
 
     /// Draw previously pushed vertices/indices with one texture.
@@ -1522,8 +1533,11 @@ impl Renderer {
         tint: [f32; 4],
         ui: bool,
     ) -> Result<()> {
-        let first_vertex = self.push_vertices(vertices);
-        let first_index = self.push_indices(indices);
+        let (Some(first_vertex), Some(first_index)) =
+            (self.push_vertices(vertices), self.push_indices(indices))
+        else {
+            return Ok(());
+        };
         self.draw_range(
             first_vertex,
             first_index,
@@ -2481,8 +2495,12 @@ impl Drop for Renderer {
             self.device
                 .destroy_descriptor_set_layout(self.descriptor_layout, None);
             self.device.destroy_sampler(self.default_sampler, None);
-            self.vertex_buffer.destroy(&self.device);
-            self.index_buffer.destroy(&self.device);
+            for b in &self.vertex_buffers {
+                b.destroy(&self.device);
+            }
+            for b in &self.index_buffers {
+                b.destroy(&self.device);
+            }
             self.uniform_buffer.destroy(&self.device);
             for s in &self.image_available {
                 self.device.destroy_semaphore(*s, None);
