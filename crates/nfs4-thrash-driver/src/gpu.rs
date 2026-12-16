@@ -214,6 +214,19 @@ impl Gpu {
         }
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
+        if std::env::var_os("THRASH_DRAW_TRACE").is_some() {
+            let n = TRACE_COUNTER
+                .get_or_init(|| std::sync::atomic::AtomicU32::new(0))
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 400 {
+                let (x0, y0) = verts.first().map(|v| (v.x, v.y)).unwrap_or((0.0, 0.0));
+                let (x1, y1) = verts.get(2).map(|v| (v.x, v.y)).unwrap_or((0.0, 0.0));
+                crate::log_line(format!(
+                    "draw-trace #{n} tex={} mode={}x{} ({x0:.0},{y0:.0})-({x1:.0},{y1:.0})",
+                    self.current_handle, self.mode_w, self.mode_h
+                ));
+            }
+        }
         if let Err(e) = self.driver.draw_mesh(&scaled, indices, [1.0; 4]) {
             crate::log_line(format!("gpu: draw failed: {e:#}"));
         }
@@ -552,7 +565,15 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
     })
 }
 
+static TRACE_COUNTER: std::sync::OnceLock<std::sync::atomic::AtomicU32> =
+    std::sync::OnceLock::new();
+
 pub fn set_videomode(w: u32, h: u32) {
+    if std::env::var_os("THRASH_DRAW_TRACE").is_some() {
+        if let Some(c) = TRACE_COUNTER.get() {
+            c.store(0, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
     set_mode(w, h);
     if !is_active() {
         ensure();
@@ -958,10 +979,13 @@ fn decode_texture(fmt: u32, w: u32, h: u32, pixels: *const u8, palette: *const u
             }
         }
         8 => {
+            // A4L4 (retail sub_10031E10 case 8): the LOW nibble is alpha and the
+            // HIGH nibble is luminance, expanded as nibble*17.  Swapping them
+            // made the load-slide card textures fully transparent (black screen).
             for i in 0..n {
                 let v = unsafe { *pixels.add(i) };
-                let a = (v >> 4) * 17;
-                let l = (v & 15) * 17;
+                let a = (v & 0x0F) * 17;
+                let l = (v >> 4) * 17;
                 out[i * 4] = l;
                 out[i * 4 + 1] = l;
                 out[i * 4 + 2] = l;
