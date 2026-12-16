@@ -211,6 +211,9 @@ pub struct Renderer {
     /// Snapshot of a frame the game wants kept on screen (the load-slide card).
     freeze_tex: Option<TextureId>,
     freeze_request: bool,
+    freeze_auto: bool,
+    freeze_best: u32,
+    freeze_attempts: u32,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -736,6 +739,9 @@ impl Renderer {
             clear_enabled: true,
             freeze_tex: None,
             freeze_request: false,
+            freeze_auto: false,
+            freeze_best: 0,
+            freeze_attempts: 0,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1221,6 +1227,16 @@ impl Renderer {
         self.freeze_tex
     }
 
+    /// Snapshot the busiest frame of the load slide (at most three tries); the
+    /// busiest frame is the one that carries the track card.
+    pub fn set_freeze_auto(&mut self, enabled: bool) {
+        if !enabled {
+            self.freeze_best = 0;
+            self.freeze_attempts = 0;
+        }
+        self.freeze_auto = enabled;
+    }
+
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
     /// Current logical viewport (physics: what the shader divides by).
     pub fn logical_rect(&self) -> (u32, u32, u32, u32) {
@@ -1658,7 +1674,15 @@ impl Renderer {
             // Optional frame capture: copy the presented image into a host
             // visible buffer before handing it to the presentation engine.
             let mut capture = None;
-            let want_freeze = self.freeze_request;
+            let want_freeze = self.freeze_request
+                || (self.freeze_auto
+                    && self.freeze_attempts < 3
+                    && self.draw_calls > self.freeze_best
+                    && self.draw_calls > 8);
+            if want_freeze {
+                self.freeze_best = self.draw_calls;
+                self.freeze_attempts += 1;
+            }
             let want_capture = self.capture_path.is_some() || self.readback || want_freeze;
             if want_capture {
                 let path = self.capture_path.take();
@@ -1773,6 +1797,14 @@ impl Renderer {
                 if let Some(path) = path {
                     write_png(&path, self.extent.width, self.extent.height, &rgba)?;
                     log::info!("captured frame to {}", path.display());
+                }
+                if want_freeze {
+                    let (w, h) = (self.extent.width, self.extent.height);
+                    self.freeze_tex = None;
+                    match self.create_texture(w, h, &rgba) {
+                        Ok(t) => self.freeze_tex = Some(t),
+                        Err(e) => log::warn!("load-slide snapshot failed: {e:#}"),
+                    }
                 }
                 if want_freeze {
                     let (w, h) = (self.extent.width, self.extent.height);

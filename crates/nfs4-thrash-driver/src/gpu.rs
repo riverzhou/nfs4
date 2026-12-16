@@ -21,6 +21,8 @@ struct TexInfo {
 }
 
 struct Gpu {
+    /// Draws issued in the current frame (used to paint the load card once).
+    frame_draws: u32,
     /// Leaked on purpose: destroying the Vulkan device from a thread-local
     /// destructor during process exit races the game's own shutdown and
     /// segfaults.  The OS reclaims everything when the process dies.
@@ -155,6 +157,7 @@ fn ensure() -> bool {
         Ok(driver) => {
             let (x, y, w, h, sx, sy) = layout(&driver, mode_w, mode_h);
             let mut gpu = Gpu {
+                frame_draws: 0,
                 driver: std::mem::ManuallyDrop::new(driver),
                 hwnd,
                 mode_w,
@@ -207,27 +210,13 @@ impl Gpu {
     }
 
     fn ensure_frame(&mut self) {
-        self.ensure_frame_inner(true);
-    }
-
-    /// Begin a frame without clearing the colour buffer.  Retail only clears in
-    /// THRASH_clearwindow; a frame started lazily by a draw must keep whatever
-    /// the swapchain image already holds (that is what keeps the load card on
-    /// screen while the game only redraws the progress bar).
-    fn ensure_frame_no_clear(&mut self) {
-        self.ensure_frame_inner(false);
-    }
-
-    fn ensure_frame_inner(&mut self, clear: bool) {
         if self.frame_active {
             return;
         }
+        self.frame_draws = 0;
         self.driver.set_clear_color(self.material);
         self.driver.clear_window();
-        self.driver.renderer_mut().set_clear_enabled(clear);
-        let result = self.driver.begin_frame();
-        self.driver.renderer_mut().set_clear_enabled(true);
-        match result {
+        match self.driver.begin_frame() {
             Ok(true) => self.frame_active = true,
             Ok(false) => {}
             Err(e) => crate::log_line(format!("gpu: begin_frame failed: {e:#}")),
@@ -245,14 +234,81 @@ impl Gpu {
             .collect()
     }
 
+    /// Repaint the snapshotted load-slide card as the frame background.
+    fn paint_load_card(&mut self) {
+        let Some(tex) = self.driver.renderer().freeze_texture() else {
+            return;
+        };
+        let (sw, sh) = self.driver.extent();
+        let (_, _, w, h) = fit_rect(sw, sh, self.mode_w.max(1), self.mode_h.max(1));
+        let (w, h) = (w as f32, h as f32);
+        let verts = [
+            Rvx {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: 0.0,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 0.0,
+            },
+            Rvx {
+                x: w,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 1.0,
+                v: 1.0,
+            },
+            Rvx {
+                x: 0.0,
+                y: h,
+                z: 0.0,
+                rhw: 1.0,
+                color: 0xffff_ffff,
+                specular: 0xffff_ffff,
+                u: 0.0,
+                v: 1.0,
+            },
+        ];
+        if let Err(e) =
+            self.driver
+                .renderer_mut()
+                .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
+        {
+            crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
+        }
+    }
+
     fn draw_mesh(&mut self, verts: &[Rvx], indices: &[u32]) {
         if verts.is_empty() || indices.is_empty() {
             return;
         }
-        self.ensure_frame_no_clear();
+        self.ensure_frame();
         if !self.frame_active {
             return;
         }
+        if LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed)
+            && !SCENE_SEEN.load(std::sync::atomic::Ordering::Relaxed)
+            && self.frame_draws == 0
+            && indices.len() / 3 < 200
+        {
+            self.paint_load_card();
+        }
+        self.frame_draws += 1;
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
         FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -422,7 +478,6 @@ pub fn capture_load_frame() {
 /// frames stays on screen while only the progress bar is redrawn.
 /// Set once the game enters its load slide; every clearwindow until the race
 /// starts must preserve the card, no matter which helper thread issued it.
-static LOAD_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn enter_load_phase() {
     LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -546,6 +601,25 @@ pub fn pageflip() -> bool {
         if let Ok(mut guard) = g.try_borrow_mut() {
             if let Some(gpu) = guard.as_mut() {
                 let draws = FRAME_N.swap(0, std::sync::atomic::Ordering::Relaxed);
+                // The load slide draws a single progress-bar primitive per
+                // frame; a sustained run of content-rich frames means the race
+                // has started (the card frame itself is only a short burst).
+                if LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
+                    static BIG_RUN: std::sync::atomic::AtomicU32 =
+                        std::sync::atomic::AtomicU32::new(0);
+                    let run = if draws > 120 {
+                        BIG_RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+                    } else {
+                        BIG_RUN.store(0, std::sync::atomic::Ordering::Relaxed);
+                        0
+                    };
+                    if run > 8 {
+                        LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
+                        SCENE_SEEN.store(true, std::sync::atomic::Ordering::Relaxed);
+                        gpu.driver.renderer_mut().set_freeze_auto(false);
+                        crate::log_line("gpu: load phase end (scene)");
+                    }
+                }
                 let active = gpu.frame_active;
                 let n = PRESENT_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if std::env::var_os("THRASH_LOAD_DEBUG").is_some()
@@ -685,7 +759,25 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
     })
 }
 
+/// Load slide: the card the game draws before the load loop must stay visible
+/// while only the progress bar is redrawn.  We snapshot that frame and repaint
+/// it as the background of every load frame until a real scene is presented.
+static LOAD_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SCENE_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn set_videomode(w: u32, h: u32) {
+    if w * h > 640 * 480 {
+        crate::log_line(format!("gpu: load phase begin ({w}x{h})"));
+        LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
+        SCENE_SEEN.store(false, std::sync::atomic::Ordering::Relaxed);
+        GPU.with(|g| {
+            if let Ok(mut guard) = g.try_borrow_mut() {
+                if let Some(gpu) = guard.as_mut() {
+                    gpu.driver.renderer_mut().set_freeze_auto(true);
+                }
+            }
+        });
+    }
     set_mode(w, h);
     if !is_active() {
         ensure();
