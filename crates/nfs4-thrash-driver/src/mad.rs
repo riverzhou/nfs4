@@ -159,6 +159,21 @@ pub extern "C" fn movie_helper(dest: usize) -> u32 {
                 "mad frame #{n} dest={dest:#x} {width}x{height} fmt={format}"
             ));
         }
+        if n == 0 && std::env::var("NFS4_MAD_DEBUG").is_ok() {
+            let table = base + 0x81EB58 - IMAGE_BASE;
+            for i in 0..16usize {
+                let entry = *((table + i * 8) as *const u32);
+                let extra = *((table + i * 8 + 4) as *const u32);
+                if entry == dest as u32 {
+                    log_line(format!("mad table[{i}] dest={entry:#x} extra={extra:#x}"));
+                }
+            }
+            for off in [-8i32, -4, 4, 8, 12, 16, 20, 24] {
+                let addr = (dest as i64 + off as i64) as usize;
+                let v = *(addr as *const u32);
+                log_line(format!("mad dest{off:+} {v:#x}"));
+            }
+        }
         if std::env::var("NFS4_MAD_OVERLAY").is_ok() {
             present_dest(dest, width, height, format);
         }

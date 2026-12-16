@@ -48,3 +48,12 @@
   先把菜单/赛道路径恢复。
 - 菜单鼠标：posix 系统光标 + 软件箭头已实现；在 MAD overlay 测试里箭头可见。
 - 下一步：钉死 CPU primary surface 的格式/pitch；修菜单 3D 背景；进赛道。
+
+## Round 2 发现（MAD surface）
+
+- 目的 surface 指针在表 `0x81EB58 + i*8`，i=1，额外 dword = 0x42；
+- 目的像素是 **16-bit RGB565**：第一帧 `0x4040` 解出来正好是暗红色，和截图一致；
+- 因此 320x240/stride 640 的读法本身是对的；后续帧的“竖条”更可能是
+  **菜单过渡/其他 surface**，不是简单格式错。overlay 仍默认关闭，先用
+  `NFS4_MAD_DEBUG` 查表、`NFS4_MAD_OVERLAY` 看帧。
+- 下一步用零售同帧参照确认“竖条”是否是过渡特效，再决定是否打开 overlay。
