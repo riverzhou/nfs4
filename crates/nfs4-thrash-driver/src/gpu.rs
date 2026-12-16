@@ -622,9 +622,53 @@ pub fn clearwindow() -> bool {
 static FRAME_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static PRESENT_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+/// Frame-time statistics for diagnosing stutter (THRASH_FRAME_STATS=1).
+fn record_frame_time() {
+    use std::sync::Mutex;
+    use std::sync::OnceLock;
+    static LAST: OnceLock<Mutex<std::time::Instant>> = OnceLock::new();
+    static SAMPLES: OnceLock<Mutex<Vec<u32>>> = OnceLock::new();
+    let last = LAST.get_or_init(|| Mutex::new(std::time::Instant::now()));
+    let samples = SAMPLES.get_or_init(|| Mutex::new(Vec::with_capacity(256)));
+    let mut last = match last.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let now = std::time::Instant::now();
+    let dt_us = now.duration_since(*last).as_micros() as u32;
+    *last = now;
+    drop(last);
+    let mut buf = match samples.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if dt_us < 5_000 {
+        buf.push(dt_us);
+    }
+    if buf.len() >= 240 {
+        let mut v = buf.clone();
+        buf.clear();
+        drop(buf);
+        v.sort_unstable();
+        let pct = |p: f64| v[((v.len() as f64 - 1.0) * p) as usize];
+        let avg = v.iter().map(|x| *x as u64).sum::<u64>() / v.len() as u64;
+        crate::log_line(format!(
+            "stats: frames={} avg={:.2}ms p50={:.2}ms p95={:.2}ms max={:.2}ms",
+            v.len(),
+            avg as f64 / 1000.0,
+            pct(0.5) as f64 / 1000.0,
+            pct(0.95) as f64 / 1000.0,
+            v[v.len() - 1] as f64 / 1000.0
+        ));
+    }
+}
+
 pub fn pageflip() -> bool {
     if !ensure() {
         return false;
+    }
+    if std::env::var_os("THRASH_FRAME_STATS").is_some() {
+        record_frame_time();
     }
     GPU.with(|g| {
         if let Ok(mut guard) = g.try_borrow_mut() {
