@@ -672,7 +672,7 @@ width/pitch/format，调用 `sub_10029270` 做 CPU 帧呈现；`sub_1001F3F0` �
 | DPI | 无窗口时才设置 | 未按条件实现 | 4K 物理分辨率/鼠标坐标基础 |
 | 输入 | DirectInput/GetDeviceData/race/SetCursorPos hooks | 无 | 鼠标/比赛坐标不兼容 |
 | 光标 | 不画；游戏/OS 管理 | 画了错误的软件箭头 | 大箭头/不动；应删除并按 §9 重做 |
-| 渲染 | Vulkan GPU：shader/pipeline/state/纹理 | CPU 光栅器 + blit | 性能/4K/逐像素兼容不可能靠 CPU 补齐 |
+| 渲染 | Vulkan GPU：shader/pipeline/state/纹理 | 已开始切换到 ash GPU 后端（`nfs4-gfx` Renderer，Win32 surface；`gpu.rs`），旧 CPU 代码仍在但 GPU 渲染时不再使用 | 仍需补零售状态/输入/MAD/窗口；GPU 基础已跑通菜单 |
 | 状态机 | 0x400 cache + GPU pipeline | HashMap + 局部 CPU 状态 | 语义/默认值/探测返回值差异 |
 | 纹理 | 格式/调色板/staging/mip | 部分转换；P8 占位 | 菜单黑/预览花 |
 | Present | swapchain/独占/呈现定时/readrect | 简化 blit | 4K/全屏/帧节奏 |

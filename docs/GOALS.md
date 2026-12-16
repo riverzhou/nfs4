@@ -357,3 +357,22 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   - MAD 只移植了 CPU primary surface 和 presenter，缺少 16 MiB stream/refill、
     三个 stream guard、surface 全局读取。
 - 后续不再做局部盲改；先按报告 §11 分阶段对齐，再进入目标 2。
+
+## Round 24：按逆向源码切到 ash GPU 后端
+
+- 用户要求：按 `docs/VULKANA_SOURCE_REPORT.md` 彻底重做，Vulkan 必须走 GPU 硬件/特性，
+  继续用 `ash` 封装。
+- 已将 `nfs4-gfx` 的 ash Renderer 接出 Win32 原生 HWND surface：
+  - `nfs4-gfx` 增加 feature `sdl`（默认），驱动依赖时关闭 SDL3；
+  - `Renderer::new_win32(hwnd, w, h)` / `ThrashDriver::new_win32`；
+- 新增 `crates/nfs4-thrash-driver/src/gpu.rs`：
+  - 用 `VK_KHR_win32_surface` 创建真实 swapchain；
+  - 视频模式作为逻辑画布，按窗口 client 做居中 aspect-fit（4:3 菜单 pillarbox，16:9 铺满）；
+  - 顶点 x/y 缩放到逻辑 viewport；clear/draw/texture/state 走 GPU；
+  - 纹理按 P8/R5G6B5/R5G5B5/R4G4B4/A1R5G5B5/R8G8B8/A8R8G8B8/A4L4 转 RGBA 后上传 GPU；
+  - THRASH 的 clearwindow/pageflip/setstate/settexture/talloc/tupdate/treset/draw* 已在
+    GPU 后端接管；CPU 代码保留为未初始化时的 fallback。
+- 零售 32 位游戏实测：`gpu: Vulkan renderer ready ... surface=1920x1080 mode=640x480
+  viewport=240,0 1440x1080`；菜单已经由 GPU 渲染（截图 build/recon/gpu_first.png）。
+- 下一步：GPU 状态/特性对齐（alpha test/fog/纹理 stage）、窗口/WindowMode、输入/光标、
+  MAD；旧 CPU 光栅器最终删除。
