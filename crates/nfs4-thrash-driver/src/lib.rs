@@ -723,6 +723,14 @@ pub unsafe fn about() -> *const Descriptor {
             .unwrap_or(0);
         let limit = if mailbox { 0 } else { fps_limit };
         nfs4_gfx::set_frame_limit_fps(limit);
+        // Retail `[Display] Widescreen` is the master switch for the race
+        // viewport / HUD fitting.
+        // The exact HUD vertex-fit formula from retail (sub_10029A90 /
+        // sub_100298D0) is not reproduced yet; a centred 4:3 fit moves the HUD
+        // panels inward, so the feature stays off until the maths is verified.
+        let widescreen = retail_ini_bool("Display", "Widescreen", false);
+        gpu::set_hud_fit(widescreen);
+        log_line(format!("display: Widescreen(hud fit)={widescreen}"));
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
         gpu::set_frontend_stretch(frontend_stretch);
         log_line(format!("display: FrontEndStretch={frontend_stretch}"));

@@ -130,6 +130,14 @@ fn fit_rect(sw: u32, sh: u32, mode_w: u32, mode_h: u32) -> (u32, u32, u32, u32) 
 /// canvas) to the whole screen instead of keeping the 4:3 pillarbox.
 static FRONTEND_STRETCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Retail `[Display] Widescreen`: when on, the HUD/2D layer is fitted into a 4:3
+/// area so the widescreen view expands the world instead of stretching the UI.
+static HUD_FIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_hud_fit(enabled: bool) {
+    HUD_FIT.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn set_frontend_stretch(enabled: bool) {
     FRONTEND_STRETCH.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }
@@ -189,6 +197,8 @@ fn ensure() -> bool {
                 movie_size: (0, 0),
             };
             gpu.driver.set_logical_rect(x, y, w, h);
+            gpu.driver
+                .set_hud_fit(HUD_FIT.load(std::sync::atomic::Ordering::Relaxed));
             gpu.driver.set_clear_color(0);
             crate::win32::enable_alt_tab(hwnd);
             // Retail front end is a pure pass-through for input; see

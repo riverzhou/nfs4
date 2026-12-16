@@ -216,6 +216,11 @@ pub struct Renderer {
     scissor: Option<vk::Rect2D>,
     logical: vk::Rect2D,
     viewport_dirty: bool,
+    /// Retail `RaceWidescreenMode=2`: HUD/2D draws are fitted into a 4:3 area so
+    /// the wide screen expands the world instead of stretching the UI
+    /// (sub_100299E0 + sub_10029A90 + sub_10029DA0).
+    hud_fit: bool,
+    ui_viewport: bool,
     /// Whether `begin_frame` clears the colour/depth attachments.
     clear_enabled: bool,
     /// Snapshot of a frame the game wants kept on screen (the load-slide card).
@@ -793,6 +798,8 @@ impl Renderer {
             last_frame_size: (0, 0),
             scissor: None,
             viewport_dirty: true,
+            hud_fit: false,
+            ui_viewport: false,
             clear_enabled: true,
             freeze_tex: None,
             freeze_request: false,
@@ -1418,6 +1425,34 @@ impl Renderer {
     }
 
     /// Select the state-derived pipeline (vulkana d/z/c/b key).
+    /// Enable retail's HUD 4:3 fitting (race widescreen).
+    pub fn set_hud_fit(&mut self, enabled: bool) {
+        self.hud_fit = enabled;
+        self.viewport_dirty = true;
+    }
+
+    /// The 4:3 area the HUD is fitted into, inside the logical rect.
+    fn hud_rect(&self) -> vk::Rect2D {
+        let l = self.logical;
+        let (lw, lh) = (l.extent.width.max(1), l.extent.height.max(1));
+        // Retail: fit only when the surface is wider than 4:3.
+        if (lw as u64) * 3 <= (lh as u64) * 4 {
+            return l;
+        }
+        let w = (lh as f32 * 4.0 / 3.0).round() as u32;
+        let w = w.min(lw);
+        vk::Rect2D {
+            offset: vk::Offset2D {
+                x: l.offset.x + ((lw - w) / 2) as i32,
+                y: l.offset.y,
+            },
+            extent: vk::Extent2D {
+                width: w,
+                height: lh,
+            },
+        }
+    }
+
     pub fn set_view_key(&mut self, key: crate::thrash::ViewStateKey) {
         self.view_key = key;
     }
@@ -1765,22 +1800,27 @@ impl Renderer {
                 &[descriptor],
                 &[dynamic_offset],
             );
-            if self.viewport_dirty {
+            let want_ui = ui && self.hud_fit;
+            if self.viewport_dirty || want_ui != self.ui_viewport {
+                let rect = if want_ui {
+                    self.hud_rect()
+                } else {
+                    self.logical
+                };
                 let vp = vk::Viewport {
-                    x: self.logical.offset.x as f32,
-                    y: self.logical.offset.y as f32,
-                    width: self.logical.extent.width as f32,
-                    height: self.logical.extent.height as f32,
+                    x: rect.offset.x as f32,
+                    y: rect.offset.y as f32,
+                    width: rect.extent.width as f32,
+                    height: rect.extent.height as f32,
                     min_depth: 0.0,
                     max_depth: 1.0,
                 };
                 self.device.cmd_set_viewport(cb, 0, &[vp]);
-                self.viewport_dirty = false;
-            }
-            if let Some(rect) = self.scissor {
                 self.device.cmd_set_scissor(cb, 0, &[rect]);
-            } else {
-                self.device.cmd_set_scissor(cb, 0, &[self.logical]);
+                self.viewport_dirty = false;
+                self.ui_viewport = want_ui;
+            } else if let Some(rect) = self.scissor {
+                self.device.cmd_set_scissor(cb, 0, &[rect]);
             }
             log::trace!("draw_range: draw {index_count} idx at {first_index}/{first_vertex}");
             self.device

@@ -339,6 +339,11 @@ impl ThrashDriver {
         self.renderer.set_logical_rect(x, y, width, height);
     }
 
+    /// Retail race widescreen: HUD/2D draws are fitted into a 4:3 area.
+    pub fn set_hud_fit(&mut self, enabled: bool) {
+        self.renderer.set_hud_fit(enabled);
+    }
+
     /// Screen-space clip rectangle (`THRASH_clip`).
     pub fn set_clip(&mut self, rect: Option<(i32, i32, i32, i32)>) {
         self.renderer.set_scissor(rect.map(|(x0, y0, x1, y1)| {
