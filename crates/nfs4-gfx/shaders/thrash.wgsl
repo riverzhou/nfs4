@@ -134,11 +134,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let density = push.fog_params.y;
         var vis = 0.0;
         if fog_mode == 1u {
-            vis = clamp(
-                (d - push.fog_params.z) / max(push.fog_params.w - push.fog_params.z, 1.0),
-                0.0,
-                1.0,
-            );
+            // Retail FogVisibility(): clamp((far - fogCoord) / (far - near)).
+            vis = 1.0
+                - clamp(
+                    (d - push.fog_params.z) / max(push.fog_params.w - push.fog_params.z, 1.0),
+                    0.0,
+                    1.0,
+                );
         } else if fog_mode == 2u {
             vis = 1.0 - exp(-density * d);
         } else if fog_mode == 3u {
@@ -148,10 +150,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         rgb = mix(rgb, push.fog_color.rgb, clamp(vis, 0.0, 1.0));
     }
 
-    // Gamma (state 46, float bit pattern; 1.0 = off).
+    // Gamma (state 46, float bit pattern; 1.0 = off).  Retail applies the
+    // INVERSE exponent: pow(rgb, 1 / max(gamma, 0.25)).
     let gamma = push.params.y;
     if gamma != 1.0 && gamma > 0.0 {
-        rgb = pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(gamma));
+        rgb = pow(
+            clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
+            vec3<f32>(1.0 / max(gamma, 0.25)),
+        );
     }
     // Retail flag bit 4: force opaque output.
     if (flags & 16u) != 0u {
