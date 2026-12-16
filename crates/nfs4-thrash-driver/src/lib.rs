@@ -714,6 +714,12 @@ pub unsafe fn about() -> *const Descriptor {
         // is uncapped (its log then prints "Frame rate: uncapped").
         let fps_limit = retail_ini_u32("Misc", "FPSLimit", 0)
             .or_else(|| retail_ini_u32("Graphics", "FPSLimit", 0))
+            .or_else(|| retail_ini_u32("Performance", "FPSLimit", 0))
+            .or_else(|| {
+                // Retail's PhasePacedFPS sets the paced target (valid 30..1000).
+                retail_ini_u32("Performance", "PhasePacedFPS", 0)
+                    .filter(|v| (30..=1000).contains(v))
+            })
             .unwrap_or(0);
         let limit = if mailbox { 0 } else { fps_limit };
         nfs4_gfx::set_frame_limit_fps(limit);
