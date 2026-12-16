@@ -134,6 +134,10 @@ const GAME_MOVIE_HEIGHT: usize = 0x8C_197C;
 const GAME_MOVIE_FORMAT: usize = 0x8C_1980;
 const GAME_MOVIE_MODE: usize = 0x8C_1984;
 const GAME_YUV_ROW: usize = 0x56070C;
+/// sub_5559A0: builds the YUV->RGB565 lookup tables used by sub_56070C.
+const GAME_YUV_INIT: usize = 0x5559A0;
+/// Source bit depth the movie decoder reports (checked by sub_555C10).
+const GAME_YUV_DEPTH: usize = 0x5C_448C;
 
 unsafe fn game_u32(offset: usize) -> u32 {
     *((game_base() + offset - IMAGE_BASE) as *const u32)
@@ -166,6 +170,34 @@ unsafe fn call_yuv_row(src: *const u8, dst: *mut u32, count: u32) {
 
 static FRAME_RGB: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
 
+/// The game's converter needs the lookup tables built by sub_5559A0; the call
+/// that used to do it lives inside the presenter we replaced, so initialise
+/// them once ourselves with the same bit depth the game checks (15/16 bpp).
+unsafe fn ensure_yuv_tables() {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let depth = *((game_base() + GAME_YUV_DEPTH - IMAGE_BASE) as *const u8);
+    let f = (game_base() + GAME_YUV_INIT - IMAGE_BASE) as usize;
+    log_line(format!("mad: init YUV tables depth={depth}"));
+    std::arch::asm!(
+        "push ebx",
+        "push ebp",
+        "push esi",
+        "push edi",
+        "call {f}",
+        "pop edi",
+        "pop esi",
+        "pop ebp",
+        "pop ebx",
+        inout("eax") depth as usize => _,
+        f = in(reg) f,
+        out("ecx") _,
+        out("edx") _,
+    );
+}
+
 /// Replacement for the game's movie present (call 0x544FC0 at 0x4E8A9D).
 ///
 /// `src` is the frame the movie decoder just produced.  Retail converts it into
@@ -197,6 +229,7 @@ pub extern "C" fn present_movie(src: usize) {
                 &bytes[..16]
             ));
         }
+        ensure_yuv_tables();
         // YUV422: four source bytes per two pixels, so one row is width*2 bytes
         // and produces width RGB565 pixels (width*2 bytes).
         let mut rgb = FRAME_RGB.lock().unwrap();
