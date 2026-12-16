@@ -49,7 +49,8 @@ python tools/frame_recon/compare.py
 
 ## 已知差异
 
-- HUD 左 MAE 4.42，主要是 4K→2048 缩略图重采样；边框几何 ≤1 px。
+- HUD 左 MAE 4.42（Lanczos）/ 4.31（bilinear），主要是 4K→2048 缩略图重采样；
+  边框几何 ≤1 px。全 nearest 采样反而升到 5.42，当前 linear 是对的。
 - overlay pass 已按零售结构做成单独 1-sample pass（loadOp=LOAD，采样全透明 4513），
   576 draw 全执行；输出与仅主 pass 的 575 draw 逐字节相同。
 - `thumb1.png` 是缩略图；整图 MAE 只作趋势，分区 MAE 与几何是主判据。

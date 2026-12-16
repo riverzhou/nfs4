@@ -413,11 +413,60 @@ impl Gpu {
     }
 }
 
+fn validate_manifest(m: &Manifest) -> Result<()> {
+    let mut main_draws = 0u32;
+    let mut main_vertices = 0u32;
+    for c in &m.commands {
+        if let Cmd::Draw { count, .. } = c {
+            main_draws += 1;
+            main_vertices += *count;
+        }
+    }
+    let overlay_draws = u32::from(m.overlay.is_some());
+    let overlay_vertices = m.overlay.as_ref().map(|o| o.count).unwrap_or(0);
+    let draws = main_draws + overlay_draws;
+    let vertices = main_vertices + overlay_vertices;
+    if draws != 576 || vertices != 16_926 {
+        anyhow::bail!(
+            "manifest mismatch: {draws} draws / {vertices} vertices (expected 576 / 16926)"
+        );
+    }
+    if m.images.len() != 77 || m.sets.len() != 85 || m.pipelines.len() != 7 || m.push.len() != 39 {
+        anyhow::bail!(
+            "manifest mismatch: {} images / {} sets / {} pipelines / {} push (expected 77/85/7/39)",
+            m.images.len(),
+            m.sets.len(),
+            m.pipelines.len(),
+            m.push.len()
+        );
+    }
+    let meta =
+        std::fs::metadata(&m.vertices).with_context(|| format!("vertex ring {}", m.vertices))?;
+    let expected_bytes = m.vertex_count as u64 * m.stride;
+    if meta.len() != expected_bytes {
+        anyhow::bail!(
+            "vertex ring {} has {} bytes, expected {}",
+            m.vertices,
+            meta.len(),
+            expected_bytes
+        );
+    }
+    println!(
+        "manifest: {draws} draws / {vertices} vertices / {} images / {} sets / {} pipelines / {} push",
+        m.images.len(),
+        m.sets.len(),
+        m.pipelines.len(),
+        m.push.len()
+    );
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let manifest_text = std::fs::read_to_string(&args.manifest)
         .with_context(|| format!("reading {}", args.manifest.display()))?;
     let m: Manifest = serde_json::from_str(&manifest_text)?;
+    validate_manifest(&m)?;
     let out = args
         .out
         .clone()

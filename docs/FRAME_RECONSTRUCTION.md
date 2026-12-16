@@ -57,8 +57,13 @@ CPU 可见的普通堆，游戏在启动时就把 FSH 解码、上传、释放�
 因此纹理像素的**唯一完整来源**是抓帧的 `Internal::Initial Contents` 序列：RenderDoc 在抓帧
 开始时把每张 image 的线性 mip 链序列化进 rdc（`ContentsSize` 与 `w*h*4` 对得上，mip 链
 连续）。`rdc_extract.py` 自己解析 RDOC 容器 + LZ4 流 + 64 字节 initial-contents 头，不调用
-RenderDoc replay。dump 里的赛车贴图页用于**格式互证**：它与抓帧中的车贴图同为线性 RGBA8，
-尾部 mip 布局一致。
+RenderDoc replay。
+
+dump 的 `0x09E40000` staging 页与抓帧里的 256×256 图像逐像素比对：752/1131/7062 的
+MAE 分别为 89.7/87.9/112.2，通道相关性均 <0.26（含 BGR、翻转、0..1024 字节平移搜索），
+说明它是**另一张 256×256 页面**（很可能是另一辆车/另一份资源），不是本帧使用的纹理。
+它仍能证明上传格式是**线性 RGBA8、mip 链紧随基础层**，但不能作为某张帧纹理的像素来源；
+这一点在 §7.4 如实记录。
 
 > 这是本专项唯一的“非 dump 像素”来源；几何、HUD 数值、draw 顺序、状态全部来自 dump/XML。
 > 在“完全用进程内存”这个约束下，GPU image 内容物理上无法从 `ready1.bin` 取出，故如实记录。
@@ -199,10 +204,27 @@ POSITION 下 1 px、ENGINE 0 px。全部 ≤2 px。
 
 ### 7.4 剩余差异（诚实清单）
 
-- **HUD 左 4.42**：主要是 4K→2048 缩略图重采样的高频差（薄字体/网格线），
-  几何已 ≤1 px；不是缺 draw。若要继续压，需要 4K 原图或 RenderDoc 同款缩放器。
+- **HUD 左 4.42（Lanczos）/ 4.31（bilinear）**：主要是 4K→2048 缩略图重采样的高频差
+  （薄字体/网格线），几何已 ≤1 px；不是缺 draw。缩略图滤波器实测：nearest 4.60、
+  box 4.58、bilinear **4.31**、bicubic 4.35、lanczos 4.42，全图对应 2.67/2.63/2.49/2.52/2.55。
+  采样器实测：全 linear 时 HUD 左 4.42；全 nearest 反而升到 5.42，说明零售 HUD **不是**
+  点采样，当前 linear 是对的；各向异性 1 vs 16 无差别（HUD 是放大，不走各向异性）。
+  若要继续压，需要 4K 原图或 RenderDoc 同款缩放器。
 - **overlay pass**：已按零售结构实现为**单独的 1-sample pass**（loadOp=LOAD，采样一张
   3840×2160 全透明 4513，最终布局 TRANSFER_SRC）；576 draw 全执行，输出与 575-draw
   主 pass 逐字节相同。
 - **纹理来源**：见 1.2；GPU image 内容无法从进程 dump 读取，是数据边界而非实现缺口。
 - **`thumb1` 是缩略图**：整图 MAE 受缩放器影响，建议以分区 MAE + 几何为准。
+
+### 7.5 R2 增量：overlay 精确化 + 自校验
+
+- overlay 从“8× MSAA 主 pass 末尾的 no-op”改为零售同构的**单独 1-sample pass**：
+  `loadOp=LOAD`、1 个 B8G8R8A8 attachment、独立 framebuffer、pipeline 563（samples=1）、
+  set 569、最后一条 push；先清一张 3840×2160 全透明 4513，再画 6 个顶点。
+  与旧 575-draw 主 pass 输出**逐字节相同**（MAE 0，max 0），576 draw 全在各自 pass 执行。
+- `frame_replay` 现在在创建 Vulkan 设备前自校验 manifest：576 draw / 16,926 顶点 /
+  77 image / 85 set / 7 pipeline / 39 push / 顶点环 4,000,000 B；不匹配直接失败。
+  这防止以后改工具时静默丢 draw 或换错缓冲。
+- `compare.py` 新增 `--filter {nearest,box,bilinear,bicubic,lanczos}`；默认 Lanczos，
+  bilinear 时全图 2.494 / HUD 左 4.308 / SSIM 0.99359（仍是 PASS）。
+- dump staging 页与帧纹理的逐像素比对是**负结果**（§1.2）：它证明格式，不证明某张帧纹理。

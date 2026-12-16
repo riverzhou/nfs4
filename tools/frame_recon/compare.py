@@ -66,10 +66,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--ref", type=Path, default=Path("build/rdc/thumb1.png"))
     ap.add_argument("--replay", type=Path, default=Path("build/recon/frame_576.png"))
     ap.add_argument("--out", type=Path, default=Path("build/recon/frame_2048.png"))
+    ap.add_argument("--filter", choices=["nearest", "box", "bilinear", "bicubic", "lanczos"], default="lanczos")
     args = ap.parse_args(argv[1:])
 
     ref = np.asarray(Image.open(args.ref).convert("RGB"), dtype=np.int16)
-    replay_img = Image.open(args.replay).convert("RGB").resize((2048, 1152), Image.LANCZOS)
+    filters = {
+        "nearest": Image.NEAREST,
+        "box": Image.BOX,
+        "bilinear": Image.BILINEAR,
+        "bicubic": Image.BICUBIC,
+        "lanczos": Image.LANCZOS,
+    }
+    replay_img = Image.open(args.replay).convert("RGB").resize((2048, 1152), filters[args.filter])
     replay_img.save(args.out)
     rep = np.asarray(replay_img, dtype=np.int16)
 
