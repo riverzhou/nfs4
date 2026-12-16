@@ -724,6 +724,15 @@ pub unsafe fn about() -> *const Descriptor {
         log_line(format!("display: FPSLimit={fps_limit} applied={limit}"));
         #[cfg(all(windows, target_arch = "x86"))]
         patches::apply_widescreen();
+        #[cfg(all(windows, target_arch = "x86"))]
+        {
+            // Retail defaults: FixedCarLOD=1, FixedTrackLOD=1 ([Misc] or [Display]).
+            let track = retail_ini_bool("Display", "FixedTrackLOD", true)
+                || retail_ini_bool("Misc", "FixedTrackLOD", true);
+            let car = retail_ini_bool("Display", "FixedCarLOD", true)
+                || retail_ini_bool("Misc", "FixedCarLOD", true);
+            patches::apply_lod_fixes(track, car);
+        }
         return descriptor();
     }
     descriptor()
