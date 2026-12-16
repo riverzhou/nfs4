@@ -267,3 +267,49 @@
 
 驱动侧已完成的：33 导出、Win32 swapchain、800x600/4K mode 表、4:3 宽高比、
 MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
+
+## Round 20：逆向零售 vulkana.dll，修复 mode 表与 4K 列表
+
+`vulkana.dll.i64`（base 0x10000000）确认的事实，与之前的假设不同：
+
+### 1. 模式表（0x1008F120，stride 40）
+- `THRASH_about` 构造 descriptor：mode_count=44，modes=&0x1008F120，
+  caps=289，texture_formats=34，unknown=10，max_simultaneous=8。
+- 44 项真实布局：
+  - mode 0 全零；
+  - mode 1=640x480 32，mode 2=800x600 32，…，mode 18=3840x2160 32，
+    mode 20=7680x4320 32；
+  - mode 21..40 是同一尺寸的 16-bit；
+  - mode 41=3840x1080 32，42=5120x1440 32，43=3840x1080 16。
+- `THRASH_about` 还会强制 mode1=640x480，并把所有模式 entry 的
+  dword6 从 2 改成 3。
+- **含 16-bit 项与“游戏只显示 32-bit”不矛盾**：零售 descriptor 里确实有
+  16-bit 槽位，游戏的 Screen Size UI 自己滤掉 16-bit、只列 32-bit。
+- 之前 `cd9409f` 提交把表整体右移了一格（mode0=640、mode1=800、4K 在 17），
+  这就是“4K 消失、菜单从 640 4:3 变成 800”的根因。现已恢复零售真实表，
+  mode1=640x480（菜单 4:3），3840x2160 回到 mode18。
+
+### 2. 零售驱动会改 nfs4.exe（sub_1001D960）
+`vulkan.ini [Display] Widescreen=1` 时零售驱动改三条指令：
+- 0x51A4AF：菜单下拉 4:3 检查，`0F 84 ...` → `E9 ... 90`（总是 jmp）；
+- 0x51A677：模式查找 4:3 检查，同样改 jmp；
+- 0x51A4DA：VRAM 分辨率上限，`0F 8F ...` → 6 个 NOP。
+这就是 16:9/4K 进入 Screen Size 列表的入口；我们的驱动之前没移植。
+现已移植到 `patches.rs`，启动日志可见 3 条 retail-patch applied。
+- 零售还清 Z-buffer/Headlights 的 disabled 位，并给配置分辨率查找装
+  tie-breaker（`sub_10001510` 包装 `sub_51A530`），尚未移植。
+
+### 3. 显示策略（sub_100042B0 / THRASH_setvideomode）
+- 读 `vulkan.ini [Display] Widescreen=1、FrontEndStretch=0`；
+- 默认主菜单 4:3，race 用原生宽屏（不是拉伸）；
+- `THRASH_setvideomode` 用 mode 表 index，并对 `a1==2/4/20` 或
+  width*3 > height*4 走 native wide，`FrontEndStretch` 仅在 mode1=640x480
+  时启用；我们的 present 目前只是按源宽高比 fit，需要后续按这套状态对齐。
+- `THRASH_init` 的 `sub_10021E40` 实际是日志初始化，不是 DPI 设置；
+  DPI/4K 物理窗口还需继续找。
+
+### 4. 键盘时间
+- keylog 有秒级时间戳与前台 PID/窗口标题；游戏 focused 按键记录到
+  PID 11368/17224（如 273.605 Left、274.795 Down、276.483 Enter 等）。
+- 之前看的是聊天的 PID 14704，误以为没录到；后续按 PID 过滤，
+  并在驱动日志加时间戳，按“等菜单就绪再发键”的方式复现。

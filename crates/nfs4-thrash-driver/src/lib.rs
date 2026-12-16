@@ -15,6 +15,8 @@
 pub mod autorace;
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod mad;
+#[cfg(all(windows, target_arch = "x86"))]
+pub mod patches;
 #[allow(dead_code)]
 pub mod replay;
 #[cfg(windows)]
@@ -156,10 +158,12 @@ fn descriptor() -> *const Descriptor {
     static PTR: OnceLock<usize> = OnceLock::new();
     let addr = *PTR.get_or_init(|| {
         let mut modes = vec![Mode::zero(); 44];
-        // Exact retail vulkana 44-mode table; mode 1 = 800x600.
-        // Exact retail 44-mode table (mode 1 = 800x600).  The game aborts if
-        // the 16-bit slots are removed/disabled, so they must stay for now.
+        // Exact retail vulkana.dll mode table (VA 0x1008F120, stride 40):
+        // mode 0 is zero; mode 1 = 640x480 32-bit; mode 2 = 800x600 32-bit;
+        // 32-bit modes 1..20; matching 16-bit modes 21..40; ultrawide 41..43.
+        // The game's own UI filters out the 16-bit entries.
         const SPECS: [(u32, u32, u32, u32); 44] = [
+            (0, 0, 0, 0),
             (640, 480, 32, 6),
             (800, 600, 32, 6),
             (1024, 768, 32, 6),
@@ -203,7 +207,6 @@ fn descriptor() -> *const Descriptor {
             (3840, 1080, 32, 6),
             (5120, 1440, 32, 6),
             (3840, 1080, 16, 4),
-            (5120, 1440, 16, 4),
         ];
         for (i, (w, h, bits, format)) in SPECS.iter().enumerate() {
             modes[i] = Mode {
@@ -212,7 +215,8 @@ fn descriptor() -> *const Descriptor {
                 bits: *bits,
                 format: *format,
                 is_active: 1,
-                unk: [3, 2, 0, 0, 0],
+                // Retail THRASH_about() sets dword6=3 for all 44 entries.
+                unk: [3, 3, 0, 0, 0],
             };
         }
         let modes = Box::leak(modes.into_boxed_slice());
@@ -532,6 +536,8 @@ fn state() -> &'static Mutex<State> {
 
 pub unsafe fn about() -> *const Descriptor {
     log_line("about");
+    #[cfg(all(windows, target_arch = "x86"))]
+    patches::apply_widescreen();
     descriptor()
 }
 
