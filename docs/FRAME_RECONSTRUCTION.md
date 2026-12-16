@@ -201,7 +201,8 @@ POSITION 下 1 px、ENGINE 0 px。全部 ≤2 px。
 
 - **HUD 左 4.42**：主要是 4K→2048 缩略图重采样的高频差（薄字体/网格线），
   几何已 ≤1 px；不是缺 draw。若要继续压，需要 4K 原图或 RenderDoc 同款缩放器。
-- **overlay pass**：零售是 1-sample、loadOp=LOAD 的单独 pass；当前为省一个 FBO
-  在 8× MSAA 主 pass 末尾执行，采样全透明 4513，已验证输出逐字节不变。
+- **overlay pass**：已按零售结构实现为**单独的 1-sample pass**（loadOp=LOAD，采样一张
+  3840×2160 全透明 4513，最终布局 TRANSFER_SRC）；576 draw 全执行，输出与 575-draw
+  主 pass 逐字节相同。
 - **纹理来源**：见 1.2；GPU image 内容无法从进程 dump 读取，是数据边界而非实现缺口。
 - **`thumb1` 是缩略图**：整图 MAE 受缩放器影响，建议以分区 MAE + 几何为准。

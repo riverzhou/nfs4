@@ -782,7 +782,6 @@ unsafe fn run(
         );
         set_map.insert(def.id, *set);
     }
-
     // ---- render targets / pass -------------------------------------------
     let msaa_color = gpu.create_image(
         w,
@@ -882,6 +881,149 @@ unsafe fn run(
         None,
     )?;
 
+    // Retail image 4513: the 1-sample overlay source.  Its captured initial
+    // contents are all zero, and pass 1 clears it to transparent black; a
+    // cleared 1-sample image is therefore the exact input of the overlay draw.
+    let overlay_tex = gpu.create_image(
+        w,
+        h,
+        1,
+        vk::Format::B8G8R8A8_UNORM,
+        vk::SampleCountFlags::TYPE_1,
+        vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST,
+    )?;
+    {
+        let clear_cmd = device.allocate_command_buffers(
+            &vk::CommandBufferAllocateInfo::default()
+                .command_pool(pool)
+                .level(vk::CommandBufferLevel::PRIMARY)
+                .command_buffer_count(1),
+        )?[0];
+        device.begin_command_buffer(
+            clear_cmd,
+            &vk::CommandBufferBeginInfo::default()
+                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+        )?;
+        let range = vk::ImageSubresourceRange {
+            aspect_mask: vk::ImageAspectFlags::COLOR,
+            base_mip_level: 0,
+            level_count: 1,
+            base_array_layer: 0,
+            layer_count: 1,
+        };
+        device.cmd_pipeline_barrier(
+            clear_cmd,
+            vk::PipelineStageFlags::TOP_OF_PIPE,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &[vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::UNDEFINED)
+                .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+                .image(overlay_tex.image)
+                .subresource_range(range)
+                .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)],
+        );
+        device.cmd_clear_color_image(
+            clear_cmd,
+            overlay_tex.image,
+            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+            &vk::ClearColorValue { float32: [0.0; 4] },
+            &[range],
+        );
+        device.cmd_pipeline_barrier(
+            clear_cmd,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::FRAGMENT_SHADER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &[vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+                .image(overlay_tex.image)
+                .subresource_range(range)
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                .dst_access_mask(vk::AccessFlags::SHADER_READ)],
+        );
+        device.end_command_buffer(clear_cmd)?;
+        let fence = device.create_fence(&vk::FenceCreateInfo::default(), None)?;
+        device.queue_submit(
+            gpu.queue,
+            &[vk::SubmitInfo::default().command_buffers(&[clear_cmd])],
+            fence,
+        )?;
+        device.wait_for_fences(&[fence], true, u64::MAX)?;
+        device.destroy_fence(fence, None);
+    }
+
+    if let Some(ov) = &m.overlay {
+        if let Some(set) = set_map.get(&ov.set) {
+            let sampler = m
+                .sets
+                .iter()
+                .find(|s| s.id == ov.set)
+                .and_then(|s| s.sampler)
+                .and_then(|id| samplers.get(&id).copied())
+                .or_else(|| samplers.values().next().copied())
+                .unwrap_or(vk::Sampler::null());
+            let info = [vk::DescriptorImageInfo::default()
+                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+                .image_view(overlay_tex.view)
+                .sampler(sampler)];
+            device.update_descriptor_sets(
+                &[vk::WriteDescriptorSet::default()
+                    .dst_set(*set)
+                    .dst_binding(0)
+                    .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+                    .image_info(&info)],
+                &[],
+            );
+        }
+    }
+
+    // The overlay pass is the retail pass 2: one 1-sample color attachment,
+    // loadOp=LOAD, and a single full-screen draw sampling 4513.
+    let overlay_attachments = [vk::AttachmentDescription::default()
+        .format(vk::Format::B8G8R8A8_UNORM)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        .load_op(vk::AttachmentLoadOp::LOAD)
+        .store_op(vk::AttachmentStoreOp::STORE)
+        .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
+        .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
+        .initial_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+        .final_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)];
+    let overlay_color_ref = [vk::AttachmentReference::default()
+        .attachment(0)
+        .layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
+    let overlay_subpass = vk::SubpassDescription::default()
+        .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
+        .color_attachments(&overlay_color_ref);
+    let overlay_dep = [vk::SubpassDependency::default()
+        .src_subpass(vk::SUBPASS_EXTERNAL)
+        .dst_subpass(0)
+        .src_stage_mask(vk::PipelineStageFlags::TOP_OF_PIPE)
+        .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
+        .src_access_mask(vk::AccessFlags::empty())
+        .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+    let overlay_pass = device.create_render_pass(
+        &vk::RenderPassCreateInfo::default()
+            .attachments(&overlay_attachments)
+            .subpasses(&[overlay_subpass])
+            .dependencies(&overlay_dep),
+        None,
+    )?;
+    let overlay_fb = device.create_framebuffer(
+        &vk::FramebufferCreateInfo::default()
+            .render_pass(overlay_pass)
+            .attachments(&[resolve.view])
+            .width(w)
+            .height(h)
+            .layers(1),
+        None,
+    )?;
+
     // ---- shaders / pipelines ---------------------------------------------
     let vert_bytes = std::fs::read(&m.shaders.vertex).context("reading retail vertex SPIR-V")?;
     let frag_bytes =
@@ -965,6 +1107,21 @@ unsafe fn run(
     let mut pipelines: std::collections::HashMap<u32, vk::Pipeline> =
         std::collections::HashMap::new();
     for p in &m.pipelines {
+        let is_overlay = m
+            .overlay
+            .as_ref()
+            .map(|o| o.pipeline == p.id)
+            .unwrap_or(false);
+        let pass = if is_overlay {
+            overlay_pass
+        } else {
+            render_pass
+        };
+        let sample_count = if p.samples == 1 {
+            vk::SampleCountFlags::TYPE_1
+        } else {
+            vk::SampleCountFlags::TYPE_8
+        };
         let raster = vk::PipelineRasterizationStateCreateInfo::default()
             .depth_clamp_enable(false)
             .rasterizer_discard_enable(false)
@@ -977,7 +1134,7 @@ unsafe fn run(
             .depth_bias_slope_factor(0.0)
             .line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
-            .rasterization_samples(vk::SampleCountFlags::TYPE_8)
+            .rasterization_samples(sample_count)
             .sample_shading_enable(false);
         let depth = vk::PipelineDepthStencilStateCreateInfo::default()
             .depth_test_enable(p.depth_test)
@@ -1033,7 +1190,7 @@ unsafe fn run(
             .color_blend_state(&color_blend)
             .dynamic_state(&dynamic)
             .layout(pipeline_layout)
-            .render_pass(render_pass)
+            .render_pass(pass)
             .subpass(0);
         let created = device
             .create_graphics_pipelines(vk::PipelineCache::null(), &[info], None)
@@ -1181,7 +1338,73 @@ unsafe fn run(
             }
         }
     }
+    device.cmd_end_render_pass(cmd);
+
+    // Retail pass 2: load the resolved image, run the full-screen overlay draw
+    // (sampling the cleared 4513), then leave it ready for the readback.
     if let Some(ov) = &m.overlay {
+        device.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &[vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
+                .new_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+                .image(resolve.image)
+                .subresource_range(vk::ImageSubresourceRange {
+                    aspect_mask: vk::ImageAspectFlags::COLOR,
+                    base_mip_level: 0,
+                    level_count: 1,
+                    base_array_layer: 0,
+                    layer_count: 1,
+                })
+                .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
+                .dst_access_mask(
+                    vk::AccessFlags::COLOR_ATTACHMENT_READ
+                        | vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
+                )],
+        );
+        device.cmd_begin_render_pass(
+            cmd,
+            &vk::RenderPassBeginInfo::default()
+                .render_pass(overlay_pass)
+                .framebuffer(overlay_fb)
+                .render_area(vk::Rect2D {
+                    offset: vk::Offset2D { x: 0, y: 0 },
+                    extent: vk::Extent2D {
+                        width: w,
+                        height: h,
+                    },
+                }),
+            vk::SubpassContents::INLINE,
+        );
+        device.cmd_set_viewport(
+            cmd,
+            0,
+            &[vk::Viewport {
+                x: 0.0,
+                y: 0.0,
+                width: w as f32,
+                height: h as f32,
+                min_depth: 0.0,
+                max_depth: 1.0,
+            }],
+        );
+        device.cmd_set_scissor(
+            cmd,
+            0,
+            &[vk::Rect2D {
+                offset: vk::Offset2D { x: 0, y: 0 },
+                extent: vk::Extent2D {
+                    width: w,
+                    height: h,
+                },
+            }],
+        );
+        device.cmd_bind_vertex_buffers(cmd, 0, &[vertex_buffer], &[0]);
         if let Some(p) = pipelines.get(&ov.pipeline) {
             device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *p);
         }
@@ -1205,9 +1428,8 @@ unsafe fn run(
         );
         device.cmd_draw(cmd, ov.count, 1, ov.first, 0);
         draws += 1;
+        device.cmd_end_render_pass(cmd);
     }
-
-    device.cmd_end_render_pass(cmd);
 
     // readback
     let readback_size = (w as u64) * (h as u64) * 4;
