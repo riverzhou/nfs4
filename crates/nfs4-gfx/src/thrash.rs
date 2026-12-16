@@ -216,9 +216,18 @@ impl Default for ThrashState {
 }
 
 impl ThrashDriver {
+    #[cfg(feature = "sdl")]
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
-        let renderer = Renderer::new(window, width, height)?;
-        Ok(Self {
+        Ok(Self::wrap(Renderer::new(window, width, height)?))
+    }
+
+    #[cfg(windows)]
+    pub fn new_win32(hwnd: isize, width: u32, height: u32) -> Result<Self> {
+        Ok(Self::wrap(Renderer::new_win32(hwnd, width, height)?))
+    }
+
+    fn wrap(renderer: Renderer) -> Self {
+        Self {
             renderer,
             texture_slots: Vec::new(),
             current_texture: None,
@@ -227,7 +236,7 @@ impl ThrashDriver {
             states: std::collections::HashMap::new(),
             state: ThrashState::default(),
             clear_color: 0,
-        })
+        }
     }
 
     pub fn renderer(&self) -> &Renderer {

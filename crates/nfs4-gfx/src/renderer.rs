@@ -17,6 +17,12 @@ use std::mem::size_of;
 use std::path::PathBuf;
 
 use anyhow::{anyhow, Context, Result};
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetModuleHandleW(name: *const u16) -> isize;
+}
 use ash::vk;
 
 use crate::thrash::Rvx;
@@ -209,21 +215,46 @@ pub struct Renderer {
     flags: u32,
 }
 
+#[derive(Clone, Copy)]
+enum SurfaceSource<'a> {
+    #[cfg(feature = "sdl")]
+    Sdl(&'a sdl3::video::Window),
+    #[cfg(windows)]
+    Win32(isize),
+    #[cfg(not(feature = "sdl"))]
+    _Marker(std::marker::PhantomData<&'a ()>),
+}
+
 impl Renderer {
+    #[cfg(feature = "sdl")]
     pub fn new(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
-        unsafe { Self::new_inner(window, width, height) }
+        unsafe { Self::new_inner(SurfaceSource::Sdl(window), width, height) }
     }
 
-    unsafe fn new_inner(window: &sdl3::video::Window, width: u32, height: u32) -> Result<Self> {
+    #[cfg(windows)]
+    pub fn new_win32(hwnd: isize, width: u32, height: u32) -> Result<Self> {
+        unsafe { Self::new_inner(SurfaceSource::Win32(hwnd), width, height) }
+    }
+
+    unsafe fn new_inner(source: SurfaceSource<'_>, width: u32, height: u32) -> Result<Self> {
         let entry = load_vulkan_entry()?;
 
-        #[allow(unused_mut)]
-        let mut extension_names: Vec<CString> = window
-            .vulkan_instance_extensions()
-            .context("SDL_Vulkan_GetInstanceExtensions")?
-            .iter()
-            .map(|s| CString::new(s.as_str()).unwrap())
-            .collect();
+        let mut extension_names: Vec<CString> = match source {
+            #[cfg(feature = "sdl")]
+            SurfaceSource::Sdl(window) => window
+                .vulkan_instance_extensions()
+                .context("SDL_Vulkan_GetInstanceExtensions")?
+                .iter()
+                .map(|s| CString::new(s.as_str()).unwrap())
+                .collect(),
+            #[cfg(windows)]
+            SurfaceSource::Win32(_) => vec![
+                CString::new("VK_KHR_surface").unwrap(),
+                CString::new("VK_KHR_win32_surface").unwrap(),
+            ],
+            #[cfg(not(feature = "sdl"))]
+            SurfaceSource::_Marker(_) => unreachable!(),
+        };
 
         #[allow(unused_mut)]
         let mut instance_flags = vk::InstanceCreateFlags::empty();
@@ -262,9 +293,25 @@ impl Renderer {
             .create_instance(&instance_info, None)
             .context("vkCreateInstance")?;
 
-        let surface = window
-            .vulkan_create_surface(instance.handle())
-            .map_err(|e| anyhow!("SDL_Vulkan_CreateSurface: {e}"))?;
+        let surface = match source {
+            #[cfg(feature = "sdl")]
+            SurfaceSource::Sdl(window) => window
+                .vulkan_create_surface(instance.handle())
+                .map_err(|e| anyhow!("SDL_Vulkan_CreateSurface: {e}"))?,
+            #[cfg(windows)]
+            SurfaceSource::Win32(hwnd) => {
+                let win32_fn = ash::khr::win32_surface::Instance::new(&entry, &instance);
+                let hinstance = GetModuleHandleW(std::ptr::null());
+                let info = vk::Win32SurfaceCreateInfoKHR::default()
+                    .hinstance(hinstance)
+                    .hwnd(hwnd);
+                win32_fn
+                    .create_win32_surface(&info, None)
+                    .context("vkCreateWin32SurfaceKHR")?
+            }
+            #[cfg(not(feature = "sdl"))]
+            SurfaceSource::_Marker(_) => unreachable!(),
+        };
         let surface_fn = ash::khr::surface::Instance::new(&entry, &instance);
 
         // ---------------------------------------------------- physical device

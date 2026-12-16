@@ -584,6 +584,7 @@ dependencies = [
  "ash",
  "log",
  "naga",
+ "nfs4-gfx",
  "png",
  "serde",
  "serde_json",

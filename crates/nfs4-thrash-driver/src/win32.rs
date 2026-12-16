@@ -91,6 +91,27 @@ pub fn ensure_dpi_aware() {
     }
 }
 
+pub fn game_hwnd() -> Option<HWND> {
+    find_game_window()
+}
+
+pub fn client_size() -> Option<(u32, u32)> {
+    let hwnd = find_game_window()?;
+    unsafe {
+        let mut r = Rect::default();
+        if GetClientRect(hwnd, &mut r) == 0 {
+            return None;
+        }
+        let w = (r.right - r.left).max(0) as u32;
+        let h = (r.bottom - r.top).max(0) as u32;
+        if w == 0 || h == 0 {
+            None
+        } else {
+            Some((w, h))
+        }
+    }
+}
+
 fn find_game_window() -> Option<HWND> {
     let mut s = Search {
         pid: unsafe { GetCurrentProcessId() },

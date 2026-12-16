@@ -13,6 +13,8 @@
 
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod autorace;
+#[cfg(windows)]
+pub mod gpu;
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod mad;
 #[cfg(all(windows, target_arch = "x86"))]
@@ -557,17 +559,24 @@ pub unsafe fn init() -> u32 {
     if std::env::var("NFS4_AUTORACE").is_ok() {
         autorace::start();
     }
+    // Create the GPU renderer as soon as the game window exists.
+    #[cfg(windows)]
+    let _ = gpu::window(0);
     let mut s = state().lock().unwrap();
     s.initialized = true;
     1
 }
 
 pub unsafe fn is() -> u32 {
-    1
+    100
 }
 
 pub unsafe fn setstate(key: u32, value: u32) -> u32 {
     log_line(format!("setstate {key} {value}"));
+    #[cfg(windows)]
+    if gpu::setstate(key, value) {
+        return 1;
+    }
     let mut s = state().lock().unwrap();
     if key == 31 {
         s.version = value;
@@ -589,10 +598,10 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
     if m.width == 0 || m.height == 0 {
         return 0;
     }
+    #[cfg(windows)]
+    gpu::set_videomode(m.width, m.height);
     let mut s = state().lock().unwrap();
     s.format = m.format as i32;
-    // Preserve aspect: 4:3 frontend is pillarboxed (full height, black sides);
-    // a 16:9 race mode stretches to the full output.
     s.stretch = (m.width as u64 * 3) != (m.height as u64 * 4);
     s.resize(m.width, m.height);
     log_line(format!(
@@ -604,6 +613,8 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
 
 pub unsafe fn window(index: u32) -> u32 {
     log_line(format!("window {index}"));
+    #[cfg(windows)]
+    let _ = gpu::window(index);
     // Retail THRASH_window(HWND) ignores small IDs (the game passes 0/1/2 as
     // buffer hints); keep the single visible backbuffer.
     if index > 0x1000 {
@@ -689,12 +700,20 @@ pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
 
 pub unsafe fn clip(x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {
     log_line(format!("clip {x0},{y0},{x1},{y1}"));
+    #[cfg(windows)]
+    if gpu::is_active() {
+        return 1;
+    }
     let mut s = state().lock().unwrap();
     s.clip = (x0, y0, x1, y1);
     1
 }
 
 pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state: u32) -> u32 {
+    #[cfg(windows)]
+    if let Some(h) = gpu::talloc(width, height, format) {
+        return h;
+    }
     let mut s = state().lock().unwrap();
     let handle = s.next_texture;
     s.next_texture = s.next_texture.wrapping_add(1).max(1);
@@ -711,10 +730,14 @@ pub unsafe fn talloc(width: u32, height: u32, format: u32, _palette: u32, _state
     handle
 }
 
-pub unsafe fn tupdate(handle: u32, pixels: usize, _flags: u32) -> u32 {
+pub unsafe fn tupdate(handle: u32, pixels: usize, palette: u32) -> u32 {
     log_line(format!(
-        "tupdate {handle} pixels={pixels:#x} flags={_flags}"
+        "tupdate {handle} pixels={pixels:#x} palette={palette:#x}"
     ));
+    #[cfg(windows)]
+    if gpu::tupdate(handle, pixels, palette as usize) {
+        return 1;
+    }
     let mut s = state().lock().unwrap();
     let Some(tex) = s.textures.get_mut(&handle) else {
         return 0;
@@ -815,6 +838,10 @@ pub unsafe fn tupdate(handle: u32, pixels: usize, _flags: u32) -> u32 {
 
 pub unsafe fn settexture(handle: u32) -> u32 {
     log_line(format!("settexture {handle}"));
+    #[cfg(windows)]
+    if gpu::settexture(handle) {
+        return 1;
+    }
     let mut s = state().lock().unwrap();
     s.current_texture = handle;
     1
@@ -822,6 +849,10 @@ pub unsafe fn settexture(handle: u32) -> u32 {
 
 pub unsafe fn clearwindow() -> u32 {
     log_line("clearwindow");
+    #[cfg(windows)]
+    if gpu::clearwindow() {
+        return 1;
+    }
     let mut s = state().lock().unwrap();
     let idx = s.current_window;
     s.shadows[idx].fill(0);
@@ -856,6 +887,10 @@ pub(crate) unsafe fn present_current() {
 }
 
 pub unsafe fn pageflip() -> u32 {
+    #[cfg(windows)]
+    if gpu::pageflip() {
+        return 1;
+    }
     let (w, h, nonzero) = {
         let s = state().lock().unwrap();
         let data = &s.shadows[s.current_window];
@@ -877,6 +912,10 @@ pub unsafe fn restore() -> u32 {
 }
 pub unsafe fn treset() -> u32 {
     log_line("treset");
+    #[cfg(windows)]
+    if gpu::treset() {
+        return 1;
+    }
     1
 }
 pub unsafe fn sync(kind: u32) -> u32 {
@@ -885,16 +924,28 @@ pub unsafe fn sync(kind: u32) -> u32 {
 }
 
 // Draw entry points are accepted and counted; the Vulkan batching lands in D1+.
-pub unsafe fn draw_line(count: u32, _verts: usize) -> u32 {
-    log_draw("line", count);
+pub unsafe fn draw_line(a: usize, b: usize) -> u32 {
+    log_draw("line", 1);
+    #[cfg(windows)]
+    if gpu::draw_line(a, b) {
+        return 1;
+    }
     1
 }
-pub unsafe fn draw_linemesh(count: u32, _verts: usize, _indices: usize) -> u32 {
+pub unsafe fn draw_linemesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("linemesh", count);
+    #[cfg(windows)]
+    if gpu::draw_linemesh(count, verts, indices) {
+        return 1;
+    }
     1
 }
-pub unsafe fn draw_linestrip(count: u32, _verts: usize) -> u32 {
+pub unsafe fn draw_linestrip(count: u32, verts: usize) -> u32 {
     log_draw("linestrip", count);
+    #[cfg(windows)]
+    if gpu::draw_linestrip(count, verts) {
+        return 1;
+    }
     1
 }
 pub unsafe fn draw_point(_v: usize) -> u32 {
@@ -911,6 +962,10 @@ pub unsafe fn draw_pointmesh(count: u32, _verts: usize, _indices: usize) -> u32 
 }
 pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
     log_draw("quad", 4);
+    #[cfg(windows)]
+    if gpu::draw_quad(a, b, c, d) {
+        return 1;
+    }
     let (va, vb, vc, vd) = (read_rvx(a), read_rvx(b), read_rvx(c), read_rvx(d));
     static QN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let qn = QN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -931,6 +986,10 @@ pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
 }
 pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("quadmesh", count);
+    #[cfg(windows)]
+    if gpu::draw_quadmesh(count, verts, indices) {
+        return 1;
+    }
     if verts == 0 || indices == 0 {
         return 1;
     }
@@ -947,12 +1006,20 @@ pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
 }
 pub unsafe fn draw_tri(a: usize, b: usize, c: usize) -> u32 {
     log_draw("tri", 3);
+    #[cfg(windows)]
+    if gpu::draw_tri(a, b, c) {
+        return 1;
+    }
     let (va, vb, vc) = (read_rvx(a), read_rvx(b), read_rvx(c));
     with_current_draw(|s, d, w, h, t| draw_triangle(s, d, w, h, t, va, vb, vc));
     1
 }
 pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
     log_draw("trifan", count);
+    #[cfg(windows)]
+    if gpu::draw_trifan(count, verts) {
+        return 1;
+    }
     if verts == 0 || count < 3 {
         return 1;
     }
@@ -966,6 +1033,10 @@ pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
 }
 pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
     log_draw("trimesh", count);
+    #[cfg(windows)]
+    if gpu::draw_trimesh(count, verts, indices) {
+        return 1;
+    }
     FRAME_DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     FRAME_TRIS.fetch_add(count, std::sync::atomic::Ordering::Relaxed);
     if verts == 0 || indices == 0 {
@@ -983,6 +1054,10 @@ pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
 }
 pub unsafe fn draw_tristrip(count: u32, verts: usize) -> u32 {
     log_draw("tristrip", count);
+    #[cfg(windows)]
+    if gpu::draw_tristrip(count, verts) {
+        return 1;
+    }
     if verts == 0 || count < 3 {
         return 1;
     }
@@ -1022,7 +1097,7 @@ macro_rules! export {
 export!(about, about_export, 0, (), *const Descriptor, about);
 export!(clearwindow, clearwindow_export, 0, (), u32, clearwindow);
 export!(clip, clip_export, 16, (x0: u32, y0: u32, x1: u32, y1: u32), u32, clip);
-export!(drawline, drawline_export, 8, (count: u32, verts: usize), u32, draw_line);
+export!(drawline, drawline_export, 8, (a: usize, b: usize), u32, draw_line);
 export!(drawlinemesh, drawlinemesh_export, 12, (count: u32, verts: usize, indices: usize), u32, draw_linemesh);
 export!(drawlinestrip, drawlinestrip_export, 8, (count: u32, verts: usize), u32, draw_linestrip);
 export!(drawpoint, drawpoint_export, 4, (v: usize), u32, draw_point);

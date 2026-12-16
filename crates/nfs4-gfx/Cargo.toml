@@ -5,13 +5,17 @@ edition.workspace = true
 license.workspace = true
 description = "NFS4 Vulkan Thrash Driver: THRASH-compatible graphics interface on Vulkan"
 
+[features]
+default = ["sdl"]
+sdl = ["dep:sdl3"]
+
 [dependencies]
 anyhow.workspace = true
 log.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 ash.workspace = true
-sdl3.workspace = true
+sdl3 = { workspace = true, optional = true }
 png.workspace = true
 
 [build-dependencies]
