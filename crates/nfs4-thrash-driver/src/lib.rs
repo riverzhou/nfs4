@@ -731,8 +731,12 @@ pub unsafe fn about() -> *const Descriptor {
         // catches world layers, so the fitted viewport squeezes them too.
         // Gate it behind its own key until the split is verified.
         let hud_fit = retail_ini_bool("Display", "HudFit", false);
-        gpu::set_hud_fit(hud_fit);
-        log_line(format!("display: HudFit={hud_fit}"));
+        // Two independent mechanisms: the game-constant reflow (retail
+        // sub_10004B30) and the driver-side 4:3 viewport.  Only the former is
+        // verified so far; the viewport needs its own switch.
+        gpu::set_hud_fit(false);
+        gpu::set_hud_reflow_enabled(hud_fit);
+        log_line(format!("display: HudFit(reflow)={hud_fit}"));
         let frontend_stretch = retail_ini_bool("Display", "FrontEndStretch", false);
         gpu::set_frontend_stretch(frontend_stretch);
         log_line(format!("display: FrontEndStretch={frontend_stretch}"));
@@ -801,7 +805,11 @@ pub unsafe fn about() -> *const Descriptor {
             patches::set_input_queue_gate(gate);
             log_line(format!("display: SmoothInputQueueGate={gate}"));
             if smooth {
-                let stage = patches::install_stage_hooks();
+                let stage = if std::env::var_os("THRASH_NO_STAGE_MARKERS").is_some() {
+                    0
+                } else {
+                    patches::install_stage_hooks()
+                };
                 log_line(format!(
                     "retail-patch: race stage markers applied={stage}/2"
                 ));
@@ -1167,6 +1175,11 @@ pub unsafe fn settexture(handle: u32) -> u32 {
 
 pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     load_phase(2, "clearwindow");
+    // Retail HUD reflow: keep 4:3 HUD geometry on wide targets.
+    {
+        let (mw, mh) = gpu::mode_size();
+        gpu::update_hud_reflow(mw, mh);
+    }
     // Retail sub_1001E230 detects the load-slide call sites by return address
     // (0x4E7A13 / 0x4E7A2F / 0x4E7A4B) and returns without clearing the window,
     // so the frozen 3D cutscene stays visible behind the progress bar.

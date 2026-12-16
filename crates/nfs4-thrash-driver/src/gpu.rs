@@ -144,6 +144,26 @@ pub fn sync_stage_hint() {
     nfs4_gfx::set_ui_stage_hint(stage);
 }
 
+/// Retail HUD reflow: patch the game's 1/640 layout constant on wide targets.
+static HUD_REFLOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_hud_reflow_enabled(enabled: bool) {
+    HUD_REFLOW.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn update_hud_reflow(width: u32, height: u32) {
+    if !HUD_REFLOW.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let (w, h) = (width.max(1) as f64, height.max(1) as f64);
+    let ratio = if w * 3.0 > h * 4.0 {
+        (h * 4.0) / (w * 3.0)
+    } else {
+        1.0
+    };
+    crate::patches::set_hud_reflow(ratio as f32);
+}
+
 pub fn set_hud_fit(enabled: bool) {
     HUD_FIT.store(enabled, std::sync::atomic::Ordering::Relaxed);
 }

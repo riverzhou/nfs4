@@ -1844,6 +1844,8 @@ impl Renderer {
                 self.ui_viewport = want_ui;
             } else if let Some(rect) = self.scissor {
                 self.device.cmd_set_scissor(cb, 0, &[rect]);
+            } else {
+                self.device.cmd_set_scissor(cb, 0, &[self.logical]);
             }
             log::trace!("draw_range: draw {index_count} idx at {first_index}/{first_vertex}");
             self.device
