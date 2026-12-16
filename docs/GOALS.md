@@ -152,3 +152,15 @@
 
 另外：进程级 `SetProcessDpiAwarenessContext` 也会让游戏 abort，已回退；4K 物理
 像素需要更早的 DPI 设置或线程级方案，后续再做。
+
+## Round 11：菜单/比赛入口测试
+
+- 建立了可写测试副本（DATA junction，SAVEDATA 可写，`NoMovies=1`），
+  游戏能稳定跳过 MAD、进入 800x600 菜单。
+- 尝试用本地 MENUS 覆盖 + 修改 SETUP.MNU 直接进 Single：
+  - 全量 MENUS 副本可加载；
+  - 把第一个按钮 `nextmenu` 改成 main 或用最小 SETUP 菜单，游戏仍停在按钮页，
+    Enter 不触发（menu 状态/默认焦点不完整），暂不采用。
+- 结论：进赛道仍受输入/DirectInput/menu 状态阻塞；测试副本已恢复为
+  DATA junction + 原 MENUS，避免破坏。
+- 下一步：用 IDA 找 SETUP/Main menu 的激活逻辑，或直接调用 racenow。
