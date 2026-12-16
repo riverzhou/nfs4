@@ -214,12 +214,12 @@ extern "system" fn get_device_data_hook(
             }
         }
     }
-    if hr < 0
-        || data.is_null()
-        || inout.is_null()
-        || cb_object_data < 16
-        || !crate::gpu::race_mouse_mapping()
-    {
+    if hr < 0 || data.is_null() || inout.is_null() || cb_object_data < 16 {
+        return hr;
+    }
+    if !crate::gpu::race_mouse_mapping() {
+        // Front end: retail performs no remapping here; keep the stream as the
+        // device delivered it.
         return hr;
     }
     let Some((_ox, _oy, cw, ch)) = content_rect() else {
@@ -272,6 +272,8 @@ extern "system" fn mouse_callback_hook(
     call_orig(a1, a2, a3, a4, a5, a6)
 }
 
+static REWRITE_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static POINTER_LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
 static DI_EVENT_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static COOP_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static COOP_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -322,85 +324,10 @@ pub fn install_input_hooks() {
         if base == 0 {
             return;
         }
-        if input_debug() {
-            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
-            if device != 0 {
-                let vt = *(device as *const usize);
-                if vt != 0 {
-                    let slot = (vt + 52) as *mut usize;
-                    let hook = set_coop_hook as usize;
-                    if *slot != hook {
-                        COOP_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
-                        patch_ptr(slot, hook);
-                        crate::log_line("input: SetCooperativeLevel observer installed");
-                    }
-                }
-            }
-        }
-        if input_debug() {
-            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
-            if device != 0 {
-                let vt = *(device as *const usize);
-                if vt != 0 {
-                    let slot = (vt + 40) as *mut usize;
-                    let hook = get_device_data_hook as usize;
-                    if *slot != hook {
-                        DEVICE_DATA_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
-                        patch_ptr(slot, hook);
-                        crate::log_line("input: GetDeviceData observer installed");
-                    }
-                }
-            }
-        }
-        // The game itself asks for DISCL_EXCLUSIVE|DISCL_FOREGROUND in
-        // sub_46EF20(case 17, edx=5) right after SetDataFormat.  That call is
-        // what makes DirectInput report *relative* mouse deltas; without it the
-        // device stays non-exclusive and reports absolute client coordinates
-        // (observed: events [ofs 0 -=320] [ofs 4 -=240]), which sub_46D730
-        // accumulates as if they were deltas and clamps to 640x480, pinning the
-        // menu cursor to the canvas corner.  Complete the state the game asked
-        // for once the window exists.
-        static COOP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if !COOP_DONE.load(std::sync::atomic::Ordering::Relaxed) {
-            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
-            let hwnd = find_game_window();
-            if device != 0 {
-                if let Some(hwnd) = hwnd {
-                    let vt = *(device as *const usize);
-                    if vt != 0 {
-                        COOP_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
-                        let unacquire = *((vt + 32) as *const usize);
-                        if unacquire != 0 {
-                            let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                std::mem::transmute(unacquire);
-                            let _ = u(device as *mut std::ffi::c_void);
-                        }
-                        let set_coop = *((vt + 52) as *const usize);
-                        if set_coop != 0 {
-                            let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
-                                std::mem::transmute(set_coop);
-                            let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
-                            crate::log_line(format!(
-                                "input: SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
-                            ));
-                        }
-                        let acquire = *((vt + 28) as *const usize);
-                        if acquire != 0 {
-                            let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                std::mem::transmute(acquire);
-                            let hr = a(device as *mut std::ffi::c_void);
-                            crate::log_line(format!("input: DirectInput Acquire -> {hr:#x}"));
-                        }
-                    }
-                }
-            }
-        }
-        if !crate::gpu::race_mouse_mapping() {
-            // Retail sub_10005E30 only installs the DirectInput hooks while a
-            // race widescreen flag is set; the front end is left completely
-            // alone.  Nothing to do here until the race flags are ported.
-            return;
-        }
+        // DirectInput device GetDeviceData (vtable +40).  Retail installs this
+        // from sub_10005E30 only during race widescreen; we also need it in the
+        // front end because this Windows DirectInput reports the mouse as
+        // absolute coordinates while the game accumulates relative deltas.
         let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
         if device != 0 {
             let vt = *(device as *const usize);
@@ -412,7 +339,19 @@ pub fn install_input_hooks() {
                     patch_ptr(slot, hook);
                     crate::log_line("input: DirectInput GetDeviceData hook installed");
                 }
+                if input_debug() {
+                    let coop = (vt + 52) as *mut usize;
+                    let hook = set_coop_hook as usize;
+                    if *coop != hook {
+                        COOP_ORIG.store(*coop, std::sync::atomic::Ordering::Relaxed);
+                        patch_ptr(coop, hook);
+                        crate::log_line("input: SetCooperativeLevel observer installed");
+                    }
+                }
             }
+        }
+        if !crate::gpu::race_mouse_mapping() {
+            return;
         }
         let cb_slot = (base + GAME_MOUSE_CALLBACK - IMAGE_BASE) as *mut usize;
         let hook = mouse_callback_hook as usize;
@@ -428,9 +367,6 @@ pub fn install_input_hooks() {
             patch_ptr(iat, hook);
             CUR_POS_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
             crate::log_line("input: SetCursorPos IAT hook installed");
-        }
-        if INPUT_HOOKS.set(()).is_ok() {
-            crate::log_line("input: retail input layer active (front end pass-through)");
         }
     }
 }

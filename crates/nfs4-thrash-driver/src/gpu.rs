@@ -32,6 +32,7 @@ struct Gpu {
     textures: HashMap<u32, TexInfo>,
     next_handle: u32,
     current_handle: u32,
+    tex_log: u32,
 }
 
 thread_local! {
@@ -129,6 +130,7 @@ fn ensure() -> bool {
                 textures: HashMap::new(),
                 next_handle: 4096,
                 current_handle: 0,
+                tex_log: 0,
             };
             gpu.driver.set_logical_rect(x, y, w, h);
             gpu.driver.set_clear_color(0);
@@ -205,6 +207,20 @@ impl Gpu {
     }
 
     fn set_texture_handle(&mut self, handle: u32) {
+        if std::env::var_os("THRASH_INPUT_DEBUG").is_some() {
+            // The menu cursor sprite is a 32x32 texture; log whenever such a
+            // texture is bound so we can tell whether the game issues the
+            // cursor draw at all.
+            if let Some(info) = self.textures.get(&handle) {
+                if info.width == 32 && info.height == 32 {
+                    let n = self.tex_log;
+                    if n < 200 {
+                        self.tex_log += 1;
+                        crate::log_line(format!("gpu: bind 32x32 texture handle={handle}"));
+                    }
+                }
+            }
+        }
         self.current_handle = handle;
         let tex = self.textures.get(&handle).map(|t| t.tex);
         self.driver.set_texture(tex);
