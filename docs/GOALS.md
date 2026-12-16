@@ -67,3 +67,13 @@
 - 软件鼠标箭头可见；菜单 4:3 正常。
 - 仍黑的是菜单 3D 背景；预览图仍有拼接/过渡纹理问题；尚未按到 Start Race。
 - 下一步：确认 Start Race 的触发键/滚动，进赛道；再修菜单 3D 背景。
+
+## Round 4 发现（输入/进赛道）
+
+- 已到 `one player - single race` 菜单；软件光标、4:3、菜单文字正常。
+- 但 `keybd_event` 与 SendInput scancode 都不稳定：游戏用 DirectInput，
+  且 Windows Start 菜单/焦点会截获注入键，导致有时跳到 Credits/Exit。
+- 所以“自动按键进赛道”不可靠；需要要么：
+  1. 用 IDA 找到菜单的 Start Race 触发函数，直接调用/打补丁；
+  2. 或用真实前台窗口 + 硬件输入做人工验证。
+- 渲染侧仍待修：菜单 3D 背景黑、右侧预览拼接、MAD 片头格式。
