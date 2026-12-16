@@ -1046,6 +1046,16 @@ return (MEM[0x8574D4] - 1) & 0x7F;   // 回退到已写入的槽
 由 `[Performance]/[Misc] SmoothInputQueueAlignment` 控制，**默认 0（与零售一致）**。
 实测开启时日志出现 `input-align: adjusted slot #n`，说明逻辑被真实触发。
 
+### 11.7b PresentationCoherentCamera（默认 1，仅在 uncapped 时生效）
+
+零售在 `sub_10018DA0` 里用它决定渲染时是否复用「为模拟 tick 采样的同一个相机姿态」
+（`qword_110B3878` → `sub_1000B690`/`sub_1000B540`/`sub_1000B910`），以避免呈现落在
+tick 中间时相机被重复采样而产生抖动。
+
+**对我们的架构不适用**：NFS4 交给 THRASH 的顶点已经是屏幕空间（预变换），我们的驱动
+不做任何相机采样，渲染用的就是游戏自己那一份相机结果。因此该标志只影响零售自己的
+相机插值链路（即 `CameraInterpolation` 那条默认关闭的可选路径）。
+
 ### 11.8 仍未移植
 
 - `CameraInterpolation` / `VehicleInterpolation`：零售**默认均为 0（关闭）**，
