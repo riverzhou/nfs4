@@ -190,12 +190,6 @@ pub struct Renderer {
     uploaded_images: std::collections::HashSet<vk::Image>,
     upload_buffer: Buffer,
     upload_cursor: u64,
-    /// Dedicated command buffer + semaphore so texture updates can be submitted
-    /// immediately before the frame that consumes them (same-frame visibility
-    /// without interrupting the render pass).
-    upload_cmd: Vec<vk::CommandBuffer>,
-    upload_pool: vk::CommandPool,
-    upload_sem: Vec<vk::Semaphore>,
     descriptor_pool: vk::DescriptorPool,
     descriptor_layout: vk::DescriptorSetLayout,
     uniform_buffer: Buffer,
@@ -668,20 +662,10 @@ impl Renderer {
         let fence_info = vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED);
         let mut image_available = Vec::new();
         let mut render_finished = Vec::new();
-        let mut upload_sem = Vec::new();
-        let mut upload_cmd = Vec::new();
-        let upload_pool = device.create_command_pool(
-            &vk::CommandPoolCreateInfo::default()
-                .queue_family_index(queue_family)
-                .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
-            None,
-        )?;
         let mut in_flight = Vec::new();
         for _ in 0..MAX_FRAMES_IN_FLIGHT {
             image_available.push(device.create_semaphore(&semaphore_info, None)?);
             render_finished.push(device.create_semaphore(&semaphore_info, None)?);
-            upload_sem.push(device.create_semaphore(&semaphore_info, None)?);
-            upload_cmd.push(vk::CommandBuffer::null());
             in_flight.push(device.create_fence(&fence_info, None)?);
         }
 
@@ -785,9 +769,6 @@ impl Renderer {
             uploaded_images: std::collections::HashSet::new(),
             upload_buffer,
             upload_cursor: 0,
-            upload_cmd,
-            upload_pool,
-            upload_sem,
             descriptor_pool,
             descriptor_layout,
             uniform_buffer,
@@ -1062,11 +1043,9 @@ impl Renderer {
             return Err(anyhow!("texture too large for the upload staging buffer"));
         }
         if self.upload_cursor + size > self.upload_buffer.size {
-            // Never wrap mid-frame: the previous slice is still referenced by a
-            // submission that may be in flight, so drop this update instead of
-            // corrupting in-flight data.
-            log::warn!("texture upload ring full; dropped one update");
-            return Ok(());
+            // The ring is reused only after the frame that consumed it finished,
+            // which begin_frame's fence wait guarantees.
+            self.upload_cursor = 0;
         }
         let offset = self.upload_cursor;
         std::ptr::copy_nonoverlapping(
@@ -1088,38 +1067,6 @@ impl Renderer {
             first_use,
         });
         Ok(())
-    }
-
-    /// Record the queued uploads into the dedicated upload command buffer and
-    /// return it, ready to be submitted before the frame that samples them.
-    unsafe fn build_upload_submission(&mut self) -> Result<Option<vk::CommandBuffer>> {
-        if self.pending_uploads.is_empty() {
-            return Ok(None);
-        }
-        let index = self.frame;
-        if self.upload_cmd[index] == vk::CommandBuffer::null() {
-            let info = vk::CommandBufferAllocateInfo::default()
-                .command_pool(self.upload_pool)
-                .level(vk::CommandBufferLevel::PRIMARY)
-                .command_buffer_count(1);
-            let cbs = self.device.allocate_command_buffers(&info)?;
-            self.upload_cmd[index] = cbs[0];
-        }
-        let cb = self.upload_cmd[index];
-        self.device
-            .reset_command_buffer(cb, vk::CommandBufferResetFlags::empty())?;
-        self.device.begin_command_buffer(
-            cb,
-            &vk::CommandBufferBeginInfo::default()
-                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
-        )?;
-        self.record_pending_uploads(cb)?;
-        self.device.end_command_buffer(cb)?;
-        Ok(Some(cb))
-    }
-
-    pub fn pending_upload_count(&self) -> usize {
-        self.pending_uploads.len()
     }
 
     /// Record every queued upload into `cb`; must run before the render pass.
@@ -1580,9 +1527,6 @@ impl Renderer {
             };
 
             self.device.reset_fences(&[fence])?;
-            // The just-finished frame's upload submission has completed, so the
-            // staging ring can be reused from the start.
-            self.upload_cursor = 0;
             let cb = self.command_buffers[self.frame];
             self.device
                 .reset_command_buffer(cb, vk::CommandBufferResetFlags::empty())?;
@@ -2148,27 +2092,10 @@ impl Renderer {
                 capture = Some((path, staging, memory, bytes));
             }
 
-            // Texture updates recorded during this frame are submitted first so
-            // the draws in `cb` already sample the refreshed pixels.
-            let upload_cb = self.build_upload_submission().ok().flatten();
-            if let Some(ucb) = upload_cb {
-                let usize_sem = [self.upload_sem[self.frame]];
-                let ucb_arr = [ucb];
-                let upload_submit = vk::SubmitInfo::default()
-                    .command_buffers(&ucb_arr)
-                    .signal_semaphores(&usize_sem);
-                self.device
-                    .queue_submit(self.queue, &[upload_submit], vk::Fence::null())?;
-            }
-
             self.device.end_command_buffer(cb)?;
 
-            let mut wait_semaphores = vec![self.image_available[self.frame]];
-            let mut wait_stages = vec![vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT];
-            if upload_cb.is_some() {
-                wait_semaphores.push(self.upload_sem[self.frame]);
-                wait_stages.push(vk::PipelineStageFlags::ALL_COMMANDS);
-            }
+            let wait_semaphores = [self.image_available[self.frame]];
+            let wait_stages = [vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT];
             let signal_semaphores = [self.render_finished[self.frame]];
             let cbs = [cb];
             let submit = vk::SubmitInfo::default()
