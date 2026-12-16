@@ -40,8 +40,34 @@ struct Gpu {
     movie_size: (u32, u32),
 }
 
+use std::sync::{Mutex, OnceLock};
+
+/// The game issues THRASH calls from more than one thread (the loader and the
+/// front-end message pump); a thread-local renderer would create a second
+/// Vulkan swapchain on the same window and the last presenter would win.  One
+/// global, mutex-guarded renderer keeps a single swapchain.
+struct GpuCell(Mutex<RefCell<Option<Gpu>>>);
+
+// SAFETY: every access goes through the mutex, so the renderer is only ever
+// touched by one thread at a time even though its handles are raw pointers.
+unsafe impl Send for GpuCell {}
+unsafe impl Sync for GpuCell {}
+
+static GPU_SLOT: OnceLock<GpuCell> = OnceLock::new();
+
+struct GpuHandle;
+
+impl GpuHandle {
+    fn with<R>(&self, f: impl FnOnce(&RefCell<Option<Gpu>>) -> R) -> R {
+        let cell = GPU_SLOT.get_or_init(|| GpuCell(Mutex::new(RefCell::new(None))));
+        let guard = cell.0.lock().unwrap_or_else(|e| e.into_inner());
+        f(&guard)
+    }
+}
+
+static GPU: GpuHandle = GpuHandle;
+
 thread_local! {
-    static GPU: RefCell<Option<Gpu>> = const { RefCell::new(None) };
     static MODE: Cell<(u32, u32)> = const { Cell::new((640, 480)) };
     static GPU_FAILED: Cell<bool> = const { Cell::new(false) };
 }
@@ -214,6 +240,7 @@ impl Gpu {
         }
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
+        FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if indices.len() / 3 > 200 && LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
             LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
         }
@@ -401,6 +428,12 @@ pub fn clearwindow_keep() -> bool {
         let Some(gpu) = guard.as_mut() else {
             return false;
         };
+        // The game calls clearwindow twice per load-slide iteration; starting a
+        // second frame would throw away the card the first call drew, leaving a
+        // black frame with only the progress bar.
+        if gpu.frame_active {
+            return true;
+        }
         let freeze = gpu.driver.renderer().freeze_texture();
         if freeze.is_none() {
             // No card captured yet: snapshot this frame (the game draws the
@@ -487,6 +520,9 @@ pub fn clearwindow() -> bool {
     true
 }
 
+static FRAME_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static PRESENT_N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 pub fn pageflip() -> bool {
     if !ensure() {
         return false;
@@ -494,6 +530,16 @@ pub fn pageflip() -> bool {
     GPU.with(|g| {
         if let Ok(mut guard) = g.try_borrow_mut() {
             if let Some(gpu) = guard.as_mut() {
+                let draws = FRAME_N.swap(0, std::sync::atomic::Ordering::Relaxed);
+                let active = gpu.frame_active;
+                let n = PRESENT_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if std::env::var_os("THRASH_LOAD_DEBUG").is_some()
+                    && (n < 8 || n % 60 == 0 || draws == 0)
+                {
+                    crate::log_line(format!(
+                        "gpu: present #{n} draws={draws} frame_active={active}"
+                    ));
+                }
                 gpu.present();
             }
         }
