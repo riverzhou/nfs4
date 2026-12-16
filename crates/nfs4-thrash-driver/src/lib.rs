@@ -744,6 +744,15 @@ pub unsafe fn about() -> *const Descriptor {
                 let ok = patches::install_smooth_clock();
                 log_line(format!("retail-patch: SmoothMainLoopClock applied={ok}"));
             }
+            // Retail default for SmoothInputQueueAlignment is 0 (off).
+            if retail_ini_bool("Performance", "SmoothInputQueueAlignment", false)
+                || retail_ini_bool("Misc", "SmoothInputQueueAlignment", false)
+            {
+                let ok = patches::install_input_alignment();
+                log_line(format!(
+                    "retail-patch: SmoothInputQueueAlignment applied={ok}"
+                ));
+            }
         }
         return descriptor();
     }
