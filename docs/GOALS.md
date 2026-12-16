@@ -211,3 +211,17 @@
   `sub_443FE0/sub_4ACA70/racenow` 是**比赛内/pause 菜单**层，不是前端 SETUP 层。
 - 前端 SETUP 菜单使用另一套状态/输入处理；下一步应从 `kMenuSETUPGameSetu` /
   `SETUP.MNU` 的 text/codelink xref 找到前端按钮处理函数，而不是继续改 661A0C。
+
+## Round 16：前端按钮回调表
+
+- 前端 codelink 回调表在 `0x5B8680`，每项 16 字节 `{codelink, 0, callback, 0}`：
+  - `SETUP_CIRCUITRACING` → `0x4A17D0`（Career 设置）；
+  - `SETUP_CONNECTPLAYERS` → `0x4A1380`；
+  - `SETUP_LOADBUTTON` → `0x4A06B0`；
+  - `sub_4A17D0` 调用 `sub_4A1670`。
+- `B01`/`B02`（Single/Split）在表里没有专用回调，是**纯 nextmenu 按钮**
+  （`nextmenu=main`/`mainsplt`），所以必须走前端 nextmenu 加载路径。
+- 这解释了为什么直接调用 `racenow`/`dword_661A0C` 没有用：那是比赛内菜单层；
+  前端 Single 需要先加载 MAIN.MNU 并切换前端菜单状态。
+- 下一步：从 `0x5B8680` 表/`B01` 按钮找到前端 nextmenu 加载函数，
+  再调用 `sub_48F190("main", ...)` + 前端状态切换。
