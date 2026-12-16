@@ -413,3 +413,9 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
 - **format 7**（case 7）：高 4 位通过 nibble 复制进入 alpha，即 **A4R4G4B4**；菜单 32×32、横向拉伸到 384×32 的白色“呼吸”条就是 alpha 遮罩。按 R4G4B4 不透明渲染会变成硬白条。
 
 两项按 retail 转换路径实现后，菜单：蓝色背景/预览车恢复，选中项为柔和白色呼吸底纹，游戏自带光标可见，无需驱动 `ShowCursor` hack。已删除临时的 `ShowCursor/GetCursorInfo` 代码与逐帧 trace 代码。
+
+## Round 28：菜单软件光标
+
+- 源码确认 `sub_54E920/sub_54EAD0/sub_54E220` 会按全屏/激活路径隐藏 Win32 光标；零售驱动自身不画光标。
+- 但零售的激活路径（WA_CLICKACTIVE）在当前全屏+无边框窗口下没有产生，游戏自己的光标不会恢复。为了不让菜单丢失鼠标，GPU 后端在菜单帧末尾按 **物理鼠标的客户端坐标** 绘制一个小号 NFS4 风格箭头（16×16 alpha 纹理，屏幕约 32px），只作用于 4:3 菜单；竞速模式保持游戏自己的光标逻辑。
+- 这避免了之前 `ShowCursor`/`SetCursor` IAT/SystemCursor hack 造成的 Windows 箭头、不跟随鼠标、以及物理鼠标一动光标消失的问题；同时没有改游戏输入坐标和状态。

@@ -34,6 +34,7 @@ extern "system" {
     fn GetWindowLongW(hwnd: HWND, index: i32) -> i32;
     fn SetWindowLongW(hwnd: HWND, index: i32, value: i32) -> i32;
     fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn GetForegroundWindow() -> HWND;
 }
 
 #[repr(C)]
@@ -646,6 +647,21 @@ fn presenter() -> &'static Mutex<Option<Presenter>> {
 /// Present the THRASH shadow buffer (BGRA, top-down) to the game window.
 /// Retail THRASH_window / sub_10024890: strip WS_EX_TOPMOST and add
 /// WS_EX_APPWINDOW so Alt+Tab / taskbar / desktop switches work.
+/// Client-space position of the OS pointer and whether the game is foreground.
+pub fn cursor_client_pos() -> Option<(i32, i32)> {
+    unsafe {
+        let hwnd = find_game_window()?;
+        if GetForegroundWindow() != hwnd {
+            return None;
+        }
+        let mut p = Point::default();
+        if GetCursorPos(&mut p) == 0 || ScreenToClient(hwnd, &mut p) == 0 {
+            return None;
+        }
+        Some((p.x, p.y))
+    }
+}
+
 pub fn enable_alt_tab(hwnd: HWND) {
     unsafe {
         let ex = GetWindowLongW(hwnd, -20) as u32;

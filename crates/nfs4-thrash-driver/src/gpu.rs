@@ -32,6 +32,7 @@ struct Gpu {
     textures: HashMap<u32, TexInfo>,
     next_handle: u32,
     current_handle: u32,
+    cursor_tex: Option<Texture>,
 }
 
 thread_local! {
@@ -113,6 +114,7 @@ fn ensure() -> bool {
                 textures: HashMap::new(),
                 next_handle: 4096,
                 current_handle: 0,
+                cursor_tex: None,
             };
             gpu.driver.set_logical_rect(x, y, w, h);
             gpu.driver.set_clear_color(0);
@@ -235,6 +237,94 @@ impl Gpu {
         }
     }
 
+    fn ensure_cursor_texture(&mut self) -> Option<Texture> {
+        if let Some(t) = self.cursor_tex {
+            return Some(t);
+        }
+        const CURSOR: [&[u8]; 16] = [
+            b"X..........",
+            b"XX.........",
+            b"X#X........",
+            b"X##X.......",
+            b"X###X......",
+            b"X####X.....",
+            b"X#####X....",
+            b"X######X...",
+            b"X#######X..",
+            b"X########X.",
+            b"X#####XXXXX",
+            b"X##X#X.....",
+            b"X#X.X#X....",
+            b"XX..X#X....",
+            b"X....X#X...",
+            b".....XX....",
+        ];
+        let mut rgba = [0u8; 16 * 16 * 4];
+        for (y, row) in CURSOR.iter().enumerate() {
+            for (x, ch) in row.iter().enumerate() {
+                let o = (y * 16 + x) * 4;
+                match ch {
+                    b'X' => {
+                        rgba[o] = 40;
+                        rgba[o + 1] = 95;
+                        rgba[o + 2] = 135;
+                        rgba[o + 3] = 255;
+                    }
+                    b'#' => {
+                        rgba[o] = 195;
+                        rgba[o + 1] = 235;
+                        rgba[o + 2] = 255;
+                        rgba[o + 3] = 255;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let tex = self.driver.alloc_texture_empty(16, 16).ok()?;
+        self.driver.update_texture(tex, 16, 16, &rgba).ok()?;
+        self.cursor_tex = Some(tex);
+        Some(tex)
+    }
+
+    fn draw_software_cursor(&mut self) {
+        if self.mode_w > 1024 || self.mode_h > 768 {
+            return;
+        }
+        let Some((cx, cy)) = crate::win32::cursor_client_pos() else {
+            return;
+        };
+        let Some((sw, sh)) = crate::win32::client_size() else {
+            return;
+        };
+        if cx < 0 || cy < 0 || cx >= sw as i32 || cy >= sh as i32 {
+            return;
+        }
+        let Some(tex) = self.ensure_cursor_texture() else {
+            return;
+        };
+        if !self.frame_active {
+            return;
+        }
+        let (vx, vy, vw, vh, _, _) = layout(&self.driver, self.mode_w, self.mode_h);
+        self.driver.set_logical_rect(0, 0, sw.max(1), sh.max(1));
+        self.driver.set_state(2, 0);
+        self.driver.set_state(4, 0);
+        self.driver.set_state(10, 2);
+        self.driver.set_texture(Some(tex));
+        let x = cx as f32;
+        let y = cy as f32;
+        let s = 32.0f32.max(sw as f32 / 60.0);
+        let verts = [
+            Rvx { x, y, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 0.0 },
+            Rvx { x: x + s, y, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 0.0 },
+            Rvx { x: x + s, y: y + s, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 1.0 },
+            Rvx { x, y: y + s, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 1.0 },
+        ];
+        let _ = self.driver.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4]);
+        self.driver.set_texture(None);
+        self.driver.set_logical_rect(vx, vy, vw, vh);
+    }
+
     fn clear(&mut self) {
         self.update_layout();
         self.ensure_frame();
@@ -244,6 +334,7 @@ impl Gpu {
         if !self.frame_active {
             return;
         }
+        self.draw_software_cursor();
         if let Err(e) = self.driver.end_frame() {
             crate::log_line(format!("gpu: end_frame failed: {e:#}"));
         }
