@@ -394,23 +394,72 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
             return false;
         };
         if let Err(e) = gpu.driver.update_texture(tex, width, height, &rgba) {
-            crate::log_line(format!("gpu: movie texture update failed: {e:#}"));
-            return false;
+            // THRASH_treset (called between movies) drops every texture, so a
+            // cached movie handle can become stale.  Recreate it once and retry.
+            crate::log_line(format!("gpu: movie texture stale ({e:#}); recreating"));
+            gpu.movie_tex = None;
+            gpu.movie_size = (0, 0);
+            match gpu.driver.alloc_texture_empty(width, height) {
+                Ok(fresh) => {
+                    gpu.movie_tex = Some(fresh);
+                    gpu.movie_size = (width, height);
+                    if let Err(e2) = gpu.driver.update_texture(fresh, width, height, &rgba) {
+                        crate::log_line(format!("gpu: movie texture update failed: {e2:#}"));
+                        return false;
+                    }
+                }
+                Err(e2) => {
+                    crate::log_line(format!("gpu: movie texture realloc failed: {e2:#}"));
+                    return false;
+                }
+            }
         }
+        let Some(tex) = gpu.movie_tex else {
+            return false;
+        };
+        // A movie owns the whole frame: clear to black and drop any scissor the
+        // game left behind (a stale zero-size clip would hide the quad and the
+        // screen would stay black).
+        gpu.driver.set_clear_color(0);
+        gpu.driver.set_clip(None);
         gpu.ensure_frame();
+        gpu.driver.set_clip(None);
         if !gpu.frame_active {
+            static FAIL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = FAIL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if n < 5 {
+                crate::log_line("gpu: movie present skipped (frame not active)");
+            }
             return false;
         }
-        gpu.driver.set_logical_rect(0, 0, width, height);
+        // Draw in *surface* pixels: full-surface viewport, quad fitted to the
+        // movie's aspect ratio.  This avoids the 4:3 mode mapping entirely and
+        // is deterministic for every movie size.
+        let (sw, sh) = gpu.driver.extent();
+        static EXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if EXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
+            crate::log_line(format!("gpu: movie extent={sw}x{sh} tex={width}x{height}"));
+        }
+        gpu.driver.set_logical_rect(0, 0, sw.max(1), sh.max(1));
         gpu.driver.set_state(2, 0);
         gpu.driver.set_state(4, 0);
-        gpu.driver.set_state(10, 2);
+        gpu.driver.set_state(57, 0);
+        gpu.driver.set_state(10, 0);
+        gpu.driver.set_state(36, 0);
         gpu.driver.set_texture(Some(tex));
-        let (w, h) = (width as f32, height as f32);
+        let sa = width as f32 / height as f32;
+        let ca = sw as f32 / sh.max(1) as f32;
+        let (dw, dh) = if sa > ca {
+            (sw as f32, sw as f32 / sa)
+        } else {
+            (sh as f32 * sa, sh as f32)
+        };
+        let dx = (sw as f32 - dw) * 0.5;
+        let dy = (sh as f32 - dh) * 0.5;
         let verts = [
             Rvx {
-                x: 0.0,
-                y: 0.0,
+                x: dx,
+                y: dy,
                 z: 0.0,
                 rhw: 1.0,
                 color: 0xffff_ffff,
@@ -419,8 +468,8 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 v: 0.0,
             },
             Rvx {
-                x: w,
-                y: 0.0,
+                x: dx + dw,
+                y: dy,
                 z: 0.0,
                 rhw: 1.0,
                 color: 0xffff_ffff,
@@ -429,8 +478,8 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 v: 0.0,
             },
             Rvx {
-                x: w,
-                y: h,
+                x: dx + dw,
+                y: dy + dh,
                 z: 0.0,
                 rhw: 1.0,
                 color: 0xffff_ffff,
@@ -439,8 +488,8 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
                 v: 1.0,
             },
             Rvx {
-                x: 0.0,
-                y: h,
+                x: dx,
+                y: dy + dh,
                 z: 0.0,
                 rhw: 1.0,
                 color: 0xffff_ffff,
@@ -452,6 +501,11 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
         let _ = gpu.driver.draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4]);
         gpu.driver.set_texture(None);
         gpu.present();
+        static OK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = OK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n < 5 || n % 120 == 0 {
+            crate::log_line(format!("gpu: movie presented #{n}"));
+        }
         true
     })
 }

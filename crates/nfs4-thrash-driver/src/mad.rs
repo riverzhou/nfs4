@@ -31,6 +31,15 @@ const PATCH_SELECT_CPU_BYTES: [u8; 11] = [
     0x31, 0xC0, 0xA3, 0x44, 0xEB, 0x81, 0x00, 0x8B, 0x45, 0x10, 0x90,
 ];
 const EXPECTED_MOVIE_CALL: [u8; 5] = [0xE8, 0x1E, 0xC5, 0x05, 0x00];
+const MOVIE_PRESENT: usize = 0x54_4FC0;
+const STREAM_BUFFER: usize = 0x4E_8EDA;
+const STREAM_REFILL: usize = 0x4E_8EFA;
+/// retail sub_1001EF50: "increase MAD stream backing buffer to 16 MiB".
+const EXPECTED_STREAM_BUFFER: [u8; 5] = [0xBA, 0x00, 0x00, 0x10, 0x00];
+const PATCH_STREAM_BUFFER: [u8; 5] = [0xBA, 0x00, 0x00, 0x00, 0x01];
+/// retail sub_1001EF50: "increase MAD stream refill window to 16 MiB".
+const EXPECTED_STREAM_REFILL: [u8; 5] = [0x68, 0x00, 0x00, 0x10, 0x00];
+const PATCH_STREAM_REFILL: [u8; 5] = [0x68, 0x00, 0x00, 0x00, 0x01];
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -179,6 +188,15 @@ pub extern "C" fn present_movie(src: usize) {
         if src == 0 || width == 0 || height == 0 || width > 4096 || height > 4096 {
             return;
         }
+        if n < 12 || n % 120 == 0 {
+            let bytes = std::slice::from_raw_parts(src as *const u8, width * height * 2);
+            let nz = bytes.iter().filter(|b| **b != 0).count();
+            crate::log_line(format!(
+                "mad: src#{n} nonzero={nz}/{} head={:02x?}",
+                bytes.len(),
+                &bytes[..16]
+            ));
+        }
         // YUV422: four source bytes per two pixels, so one row is width*2 bytes
         // and produces width RGB565 pixels (width*2 bytes).
         let mut rgb = FRAME_RGB.lock().unwrap();
@@ -202,8 +220,74 @@ pub extern "C" fn present_movie(src: usize) {
             bgra[i * 4 + 3] = 255;
         }
         drop(rgb);
-        if !crate::gpu::present_cpu_surface(width as u32, height as u32, &bgra) {
-            crate::win32::present_shadow(&bgra, width as u32, height as u32, false);
+        // Never fall back to the CPU presenter here: it would create a second
+        // Vulkan surface on the same window (ERROR_NATIVE_WINDOW_IN_USE_KHR).
+        let _ = crate::gpu::present_cpu_surface(width as u32, height as u32, &bgra);
+    }
+}
+
+// ---- diagnostic: log MAD file opens (no behavioural change) ----------------
+static CF_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static CF_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const IAT_CREATE_FILE_A: usize = 0x58_F4CC;
+
+extern "system" fn create_file_a_hook(
+    name: *const u8,
+    access: u32,
+    share: u32,
+    sa: *mut std::ffi::c_void,
+    disposition: u32,
+    flags: u32,
+    template: isize,
+) -> isize {
+    let orig = CF_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return -1;
+    }
+    let f: extern "system" fn(
+        *const u8,
+        u32,
+        u32,
+        *mut std::ffi::c_void,
+        u32,
+        u32,
+        isize,
+    ) -> isize = unsafe { std::mem::transmute(orig) };
+    let h = f(name, access, share, sa, disposition, flags, template);
+    if !name.is_null() {
+        unsafe {
+            let mut len = 0usize;
+            while len < 260 && *name.add(len) != 0 {
+                len += 1;
+            }
+            let s = std::slice::from_raw_parts(name, len);
+            if s.windows(4).any(|w| w.eq_ignore_ascii_case(b".mad")) {
+                let n = CF_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if n < 40 {
+                    log_line(format!(
+                        "mad: open {} -> {h:#x}",
+                        String::from_utf8_lossy(s)
+                    ));
+                }
+            }
+        }
+    }
+    h
+}
+
+unsafe fn install_file_probe() {
+    let base = game_base();
+    let iat = (base + IAT_CREATE_FILE_A - IMAGE_BASE) as *mut usize;
+    let hook = create_file_a_hook as usize;
+    if *iat != hook {
+        let orig = *iat;
+        let mut old = 0u32;
+        if VirtualProtect(iat as *mut u8, 4, 0x40, &mut old) != 0 {
+            CF_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
+            *iat = hook;
+            let mut ignored = 0u32;
+            let _ = VirtualProtect(iat as *mut u8, 4, old, &mut ignored);
+            log_line("mad: CreateFileA probe installed");
         }
     }
 }
@@ -211,24 +295,47 @@ pub extern "C" fn present_movie(src: usize) {
 pub fn install() {
     static DONE: OnceLock<()> = OnceLock::new();
     DONE.get_or_init(|| unsafe {
+        if std::env::var_os("THRASH_MAD_FILES").is_some() {
+            install_file_probe();
+        }
+        // Retail forces the CPU primary surface; THRASH_MAD_GPU keeps the
+        // game's own textured movie path instead (debug switch to compare).
+        if std::env::var_os("THRASH_MAD_GPU").is_none() {
+            patch(
+                "CPU MAD presentation",
+                PATCH_SELECT_CPU,
+                &EXPECTED_SELECT_CPU,
+                &PATCH_SELECT_CPU_BYTES,
+            );
+        }
+        // The intro movies are larger than the stock 1 MiB stream buffer; retail
+        // raises both the backing buffer and the refill window to 16 MiB.
         patch(
-            "CPU MAD presentation",
-            PATCH_SELECT_CPU,
-            &EXPECTED_SELECT_CPU,
-            &PATCH_SELECT_CPU_BYTES,
+            "MAD stream backing buffer 16 MiB",
+            STREAM_BUFFER,
+            &EXPECTED_STREAM_BUFFER,
+            &PATCH_STREAM_BUFFER,
+        );
+        patch(
+            "MAD stream refill window 16 MiB",
+            STREAM_REFILL,
+            &EXPECTED_STREAM_REFILL,
+            &PATCH_STREAM_REFILL,
         );
         let Some(tramp) = trampoline() else { return };
-        let call_site = game_base() + PATCH_MOVIE_CALL - IMAGE_BASE;
-        let rel = (tramp as i64 - (call_site as i64 + 5)) as i32;
-        let mut bytes = EXPECTED_MOVIE_CALL;
-        bytes[0] = 0xE8;
+        // Hook the movie present *function* (0x544FC0) rather than one call
+        // site: the intro sequence reaches it from more than one place (the
+        // call at 0x4E8A9D only fires for the first movie).
+        let site = game_base() + MOVIE_PRESENT - IMAGE_BASE;
+        let current = std::slice::from_raw_parts(site as *const u8, 5);
+        let rel = (tramp as i64 - (site as i64 + 5)) as i32;
+        let mut bytes = [0xE9u8, 0, 0, 0, 0];
         bytes[1..5].copy_from_slice(&rel.to_le_bytes());
-        patch(
-            "CPU MAD presenter hook",
-            PATCH_MOVIE_CALL,
-            &EXPECTED_MOVIE_CALL,
-            &bytes,
-        );
+        log_line(format!(
+            "mad: presenter entry bytes {:02x?} -> jmp {:#x}",
+            current, tramp
+        ));
+        patch("movie presenter entry", MOVIE_PRESENT, current, &bytes);
     });
 }
 
