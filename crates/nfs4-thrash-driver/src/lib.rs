@@ -847,8 +847,10 @@ pub(crate) unsafe fn present_current() {
     let mut data = data;
     #[cfg(windows)]
     {
-        // Retail leaves the menu cursor to Windows; only the race
-        // SetCursorPos warp is hooked.  Do not overlay a second cursor.
+        // The game hides the Windows cursor in menus and draws its own.  The
+        // rasterizer renders that cursor as one software arrow aligned to the
+        // presented content rect; the OS cursor stays hidden (no double arrow).
+        crate::win32::draw_cursor(&mut data, w, h);
         crate::win32::present_shadow(&data, w, h, stretch);
     }
 }

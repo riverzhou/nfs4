@@ -31,6 +31,9 @@ extern "system" {
     fn SetProcessDpiAwarenessContext(value: isize) -> i32;
     fn SetProcessDPIAware() -> i32;
     fn ScreenToClient(hwnd: HWND, point: *mut Point) -> i32;
+    fn GetWindowLongW(hwnd: HWND, index: i32) -> i32;
+    fn SetWindowLongW(hwnd: HWND, index: i32, value: i32) -> i32;
+    fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
 }
 
 #[repr(C)]
@@ -551,7 +554,11 @@ const CURSOR: [&[u8]; 16] = [
     b".....XX....",
 ];
 
-/// Draw a software arrow so the menu never loses the pointer.
+/// Draw the single software arrow.  The game hides the Windows cursor in its
+/// menus and expects the backend to render it; retail loads a cursor sprite
+/// through THRASH.  We render it at the presented content rect (the same
+/// aspect-fit used by present), not the whole window, so it lines up with
+/// clicks in 4:3 pillarbox and 16:9/4K modes.
 pub fn draw_cursor(data: &mut [u8], width: u32, height: u32) {
     let Some(hwnd) = find_game_window() else {
         return;
@@ -568,26 +575,41 @@ pub fn draw_cursor(data: &mut [u8], width: u32, height: u32) {
         if GetClientRect(hwnd, &mut r) == 0 {
             return;
         }
-        let cw = (r.right - r.left).max(1) as i64;
-        let ch = (r.bottom - r.top).max(1) as i64;
-        let x0 = p.x as i64 * width as i64 / cw;
-        let y0 = p.y as i64 * height as i64 / ch;
+        let cw = (r.right - r.left).max(1) as f64;
+        let ch = (r.bottom - r.top).max(1) as f64;
+        let sa = width as f64 / height as f64;
+        let ca = cw / ch;
+        let (dw, dh, dx, dy) = if sa > ca {
+            (cw, cw / sa, 0.0, (ch - cw / sa) / 2.0)
+        } else {
+            (ch * sa, ch, (cw - ch * sa) / 2.0, 0.0)
+        };
+        let sx = (p.x as f64 - dx) * width as f64 / dw;
+        let sy = (p.y as f64 - dy) * height as f64 / dh;
+        let x0 = sx.round() as i64;
+        let y0 = sy.round() as i64;
+        // Constant ~32 screen-pixel pointer regardless of the engine canvas.
+        let cell = (32.0 * width as f64 / dw).round().clamp(1.0, 64.0) as i64;
         for (row, line) in CURSOR.iter().enumerate() {
             for (col, ch) in line.iter().enumerate() {
                 if *ch == b'.' {
                     continue;
                 }
-                let x = x0 + col as i64;
-                let y = y0 + row as i64;
-                if x < 0 || y < 0 || x >= width as i64 || y >= height as i64 {
-                    continue;
-                }
-                let off = ((y as u32 * width + x as u32) * 4) as usize;
                 let v = if *ch == b'X' { 0u8 } else { 255u8 };
-                data[off] = v;
-                data[off + 1] = v;
-                data[off + 2] = v;
-                data[off + 3] = 255;
+                for oy in 0..cell {
+                    for ox in 0..cell {
+                        let x = x0 + col as i64 * cell + ox;
+                        let y = y0 + row as i64 * cell + oy;
+                        if x < 0 || y < 0 || x >= width as i64 || y >= height as i64 {
+                            continue;
+                        }
+                        let off = ((y as u32 * width + x as u32) * 4) as usize;
+                        data[off] = v;
+                        data[off + 1] = v;
+                        data[off + 2] = v;
+                        data[off + 3] = 255;
+                    }
+                }
             }
         }
     }
@@ -601,7 +623,24 @@ fn presenter() -> &'static Mutex<Option<Presenter>> {
 }
 
 /// Present the THRASH shadow buffer (BGRA, top-down) to the game window.
+/// Retail THRASH_window / sub_10024890: strip WS_EX_TOPMOST and add
+/// WS_EX_APPWINDOW so Alt+Tab / taskbar / desktop switches work.
+pub fn enable_alt_tab(hwnd: HWND) {
+    unsafe {
+        let ex = GetWindowLongW(hwnd, -20) as u32;
+        let desired = (ex & 0xFFFB_FF77) | 0x0004_0000;
+        if desired != ex {
+            SetWindowLongW(hwnd, -20, desired as i32);
+        }
+        // HWND_NOTOPMOST = -2; SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_FRAMECHANGED
+        SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x33);
+    }
+}
+
 pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bool {
+    if let Some(hwnd) = find_game_window() {
+        enable_alt_tab(hwnd);
+    }
     if INIT_FAILED.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }

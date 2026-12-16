@@ -325,3 +325,18 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   双光标/位置错位；现已移除两者，只保留系统光标。
 - 后续：需要时可移植 SetCursorPos IAT 的 race cursor warp（原生 16:9 不需要，
   legacy 4:3 widescreen 才需要）。
+
+## Round 22：Alt+Tab 与单光标
+
+- 零售 sub_10024890（THRASH_window 调用）会：
+  - 清 exstyle 的 WS_EX_TOPMOST 位并加 WS_EX_APPWINDOW（`ex & 0xFFFBFF77 | 0x40000`）；
+  - `SetWindowPos(HWND_NOTOPMOST, SWP_NOSIZE|NOMOVE|NOACTIVATE|FRAMECHANGED)`；
+  - 日志 "Enabled Alt+Tab/Desktop access"。
+- 我们之前用 Python `SetWindowPos(HWND_TOPMOST)` 把窗口置顶；已移除。驱动现在在
+  present_shadow 里按零售方式清 topmost/appwindow。实测 exstyle=0x40000、无 topmost。
+- 鼠标：游戏运行时 `GetCursorInfo.flags=0`，说明**游戏自己隐藏了 Windows 光标**，
+  retail 驱动不 ShowCursor，而是由游戏/后端绘制光标。之前同时 ShowCursor + 软件箭头
+  是双光标；后来完全删除后变成没有光标。现在恢复**单个软件光标**：
+  - 不调用 ShowCursor/SetCursor，系统光标保持隐藏；
+  - 软件箭头按 present 的同一 aspect-fit 映射到内容区（4:3 pillarbox / 16:9 / 4K）；
+  - 屏幕尺寸约 32px，随 engine canvas 缩放。
