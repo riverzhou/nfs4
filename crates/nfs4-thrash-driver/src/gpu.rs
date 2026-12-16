@@ -214,6 +214,9 @@ impl Gpu {
         }
         let scaled = self.scaled(verts);
         crate::bump_draw((indices.len() / 3) as u32);
+        if indices.len() / 3 > 200 && LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
+            LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
         if let Err(e) = self.driver.draw_mesh(&scaled, indices, [1.0; 4]) {
             crate::log_line(format!("gpu: draw failed: {e:#}"));
         }
@@ -358,7 +361,7 @@ pub fn capture_load_frame() {
     }
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n != 2 {
+    if n != 5 {
         return;
     }
     GPU.with(|g| {
@@ -375,6 +378,18 @@ pub fn capture_load_frame() {
 /// `THRASH_clearwindow` for the load-slide call sites: retail detects them by
 /// return address and returns without clearing, so the card drawn by the first
 /// frames stays on screen while only the progress bar is redrawn.
+/// Set once the game enters its load slide; every clearwindow until the race
+/// starts must preserve the card, no matter which helper thread issued it.
+static LOAD_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn enter_load_phase() {
+    LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn in_load_phase() -> bool {
+    LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn clearwindow_keep() -> bool {
     if !ensure() {
         return false;
@@ -454,6 +469,9 @@ pub fn clearwindow_keep() -> bool {
 pub fn clearwindow() -> bool {
     if !ensure() {
         return false;
+    }
+    if in_load_phase() {
+        return clearwindow_keep();
     }
     // Cheap idempotent re-patch (no DirectInput calls), done outside the GPU
     // borrow so a message pump triggered by the game cannot re-enter it.
