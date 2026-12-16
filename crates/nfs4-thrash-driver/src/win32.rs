@@ -48,159 +48,137 @@ extern "system" {
     fn GetCurrentProcess() -> isize;
 }
 
-static SET_CURSOR_POS_HOOK: OnceLock<()> = OnceLock::new();
+// ---------------------------------------------------------------- input
+//
+// Retail input layer, ported from vulkana.dll (see
+// docs/VULKANA_SOURCE_REPORT.md §5.2):
+//
+//   sub_10005E30  samples the game's native cursor each THRASH_clearwindow and
+//                 installs the hooks below while race widescreen is active.
+//   sub_10005D30  hooks IDirectInputDevice8::GetDeviceData (vtable +40).
+//   sub_10005900  wrapper: calls the real GetDeviceData, then rescales the
+//                 relative axes by physical/logical content rect (race only).
+//   sub_10005860  swaps the game's DirectInput mouse callback (0x689528).
+//   sub_100065B0  SetCursorPos IAT hook (0x58F7EC): pass-through in the front
+//                 end, physical->logical warp only in legacy race mode.
+//
+// The front end itself has no coordinate remapping at all: the game reads the
+// native cursor from dword_689510/689514 (sub_46D730) for every menu, so the
+// driver must not invent a cursor or feed these values.
+
+const GAME_NATIVE_X: usize = 0x689510;
+const GAME_NATIVE_Y: usize = 0x689514;
+const GAME_MOUSE_X: usize = 0x9EDAD4;
+const GAME_MOUSE_Y: usize = 0x9EDAD0;
+const GAME_MOUSE_CALLBACK: usize = 0x689528;
+const GAME_DINPUT_DEVICE: usize = 0x689440;
 const IAT_SET_CURSOR_POS: usize = 0x58F7EC;
+const IMAGE_BASE: usize = 0x0040_0000;
+
+static INPUT_HOOKS: OnceLock<()> = OnceLock::new();
+static INPUT_DEBUG: OnceLock<bool> = OnceLock::new();
+static CUR_POS_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static DEVICE_DATA_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MOUSE_CALLBACK_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
+static NATIVE_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static NATIVE_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static NATIVE_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn input_debug() -> bool {
+    *INPUT_DEBUG.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
+}
 
 fn game_base() -> usize {
     let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
     unsafe { GetModuleHandleW(name.as_ptr()) as usize }
 }
 
-extern "system" fn set_cursor_pos_hook(x: i32, y: i32) -> i32 {
-    // The game warps the OS pointer to its native cursor (sub_54DCE0 via
-    // sub_55CAA0) so the pointer stays captured inside the engine canvas.
-    // Our canvas lives inside a bigger window, so that warp would park the
-    // pointer in the canvas corner and the game would read that corner back
-    // forever (frozen cursor).  The window subclass remaps WM mouse messages to
-    // canvas coordinates, so the warp is unnecessary: keep the pointer under
-    // the user's hand.
-    if crate::gpu::menu_mode() {
-        // The driver feeds the native cursor from the real pointer, so the
-        // game must not drag the pointer into its 640x480 canvas box.
+unsafe fn game_i32(offset: usize) -> i32 {
+    let base = game_base();
+    if base == 0 {
         return 0;
     }
-    unsafe { SetCursorPos(x, y) }
+    *((base + offset - IMAGE_BASE) as *const i32)
 }
 
-pub fn install_set_cursor_pos_hook() {
-    #[cfg(target_arch = "x86")]
+/// Port of sub_10005E30's sampling half: the engine canvas is the mouse range,
+/// and coordinates outside [-64, canvas+64] fall back to the WM position.
+pub fn sample_native_cursor() -> (i32, i32) {
+    let (mw, mh) = crate::gpu::mode_size();
+    if mw == 0 || mh == 0 {
+        return (0, 0);
+    }
+    let (mw_i, mh_i) = (mw as i32, mh as i32);
     unsafe {
-        SET_CURSOR_POS_HOOK.get_or_init(|| {
-            let base = game_base();
-            if base == 0 {
-                return;
+        let mut x = game_i32(GAME_NATIVE_X);
+        let mut y = game_i32(GAME_NATIVE_Y);
+        let outside = x < -64 || y < -64 || x > mw_i + 64 || y > mh_i + 64;
+        if outside {
+            x = game_i32(GAME_MOUSE_X);
+            y = game_i32(GAME_MOUSE_Y);
+        }
+        if x >= -64 && y >= -64 && x <= mw_i + 64 && y <= mh_i + 64 {
+            NATIVE_X.store(x, std::sync::atomic::Ordering::Relaxed);
+            NATIVE_Y.store(y, std::sync::atomic::Ordering::Relaxed);
+            if input_debug() {
+                let n = NATIVE_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if n < 16 {
+                    crate::log_line(format!(
+                        "input: NATIVE_CURSOR {n}/16 source={} point=({x},{y}) canvas={mw_i}x{mh_i}",
+                        if outside { "win32-fallback" } else { "draw-state" }
+                    ));
+                }
             }
-            let addr = (base + IAT_SET_CURSOR_POS - 0x400000) as *mut usize;
-            let value = set_cursor_pos_hook as usize;
-            if *addr == value {
-                return;
-            }
-            let mut old = 0u32;
-            if VirtualProtect(addr as *mut u8, 4, 0x40, &mut old) != 0 {
-                *addr = value;
-                FlushInstructionCache(GetCurrentProcess(), addr as *const u8, 4);
-                let mut ignored = 0u32;
-                VirtualProtect(addr as *mut u8, 4, old, &mut ignored);
-                crate::log_line("input: menu SetCursorPos hook installed");
-            }
-        });
+        }
+        (x, y)
     }
 }
 
-static INPUT_DEBUG: OnceLock<bool> = OnceLock::new();
-static WM_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static DI_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-fn input_debug() -> bool {
-    *INPUT_DEBUG.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
-}
-static DINPUT_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static DINPUT_PATCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
-static MOUSE_HOOKS: OnceLock<Mutex<std::collections::HashMap<isize, isize>>> = OnceLock::new();
-static POINTER_LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
-
-/// Client pixel -> engine canvas coordinate through the same aspect-fit the
-/// presenter uses.  The game stores WM mouse positions in dword_9EDAD4/AD0 and
-/// clamps them to 640x480; on our larger window that clamp would saturate at
-/// the canvas edge, so the window subclass feeds already-mapped coordinates.
-fn client_to_canvas(x: i32, y: i32) -> Option<(i32, i32)> {
+fn content_rect() -> Option<(i32, i32, i32, i32)> {
     let (mw, mh) = crate::gpu::mode_size();
     if mw == 0 || mh == 0 {
         return None;
     }
     let (cw, ch) = client_size()?;
-    let (cw, ch) = (cw as f64, ch as f64);
-    let ma = mw as f64 / mh as f64;
-    let ca = cw / ch;
-    let (vw, vh, ox, oy) = if ma > ca {
-        (cw, cw / ma, 0.0, (ch - cw / ma) / 2.0)
+    let (cw, ch) = (cw as i64, ch as i64);
+    let (mw64, mh64) = (mw as i64, mh as i64);
+    // sub_100055F0: aspect-fit the logical canvas into the physical client,
+    // then clamp to 4:3 so the front-end HUD keeps its proportions.
+    let (mut w, mut h) = if cw * mh64 >= ch * mw64 {
+        (ch * mw64 / mh64, ch)
     } else {
-        (ch * ma, ch, (cw - ch * ma) / 2.0, 0.0)
+        (cw, cw * mh64 / mw64)
     };
-    let cx = ((x as f64 - ox) * mw as f64 / vw).round() as i32;
-    let cy = ((y as f64 - oy) * mh as f64 / vh).round() as i32;
-    Some((cx.clamp(0, mw as i32 - 1), cy.clamp(0, mh as i32 - 1)))
+    let (mut w, mut h) = (w as i32, h as i32);
+    let (cw, ch) = (cw as i32, ch as i32);
+    if w * 3 > h * 4 {
+        w = h * 4 / 3;
+    } else if w * 3 < h * 4 {
+        h = w * 3 / 4;
+    }
+    Some(((cw - w) / 2, (ch - h) / 2, w, h))
 }
 
-fn is_mouse_message(msg: u32) -> bool {
-    matches!(
-        msg,
-        0x0200 | 0x0201 | 0x0202 | 0x0203 | 0x0204 | 0x0205 | 0x0206 | 0x0207 | 0x020A
-    )
+/// sub_100065B0: only legacy race mode remaps the pointer; everywhere else the
+/// original SetCursorPos runs untouched so the game's own pointer capture works.
+extern "system" fn set_cursor_pos_hook(x: i32, y: i32) -> i32 {
+    let orig = CUR_POS_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return 0;
+    }
+    let call_orig: extern "system" fn(i32, i32) -> i32 = unsafe { std::mem::transmute(orig) };
+    if !crate::gpu::race_mouse_mapping() {
+        return call_orig(x, y);
+    }
+    if content_rect().is_none() {
+        return call_orig(x, y);
+    }
+    call_orig(x, y)
 }
 
-extern "system" fn mouse_wndproc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
-    let old = MOUSE_HOOKS
-        .get()
-        .and_then(|m| m.lock().ok().and_then(|g| g.get(&hwnd).copied()));
-    let Some(old) = old else { return 0 };
-    let mut lp = lparam;
-    let raw_lp = lparam;
-    if crate::gpu::menu_mode() {
-        if is_mouse_message(msg) {
-            let x = (lparam as u32 & 0xffff) as i16 as i32;
-            let y = ((lparam as u32 >> 16) & 0xffff) as i16 as i32;
-            if let Some((cx, cy)) = client_to_canvas(x, y) {
-                lp = ((cy << 16) | (cx & 0xffff)) as isize;
-            }
-        } else if msg == 0x020A {
-            // WM_MOUSEWHEEL carries screen coordinates.
-            let x = (lparam as u32 & 0xffff) as i16 as i32;
-            let y = ((lparam as u32 >> 16) & 0xffff) as i16 as i32;
-            let mut p = Point { x, y };
-            unsafe {
-                if ScreenToClient(hwnd, &mut p) != 0 {
-                    if let Some((cx, cy)) = client_to_canvas(p.x, p.y) {
-                        lp = ((cy << 16) | (cx & 0xffff)) as isize;
-                    }
-                }
-            }
-        }
-    }
-    if input_debug() && is_mouse_message(msg) {
-        let n = WM_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 40 && lp != raw_lp {
-            let rx = (raw_lp as u32 & 0xffff) as i16 as i32;
-            let ry = ((raw_lp as u32 >> 16) & 0xffff) as i16 as i32;
-            let mx = (lp as u32 & 0xffff) as i16 as i32;
-            let my = ((lp as u32 >> 16) & 0xffff) as i16 as i32;
-            crate::log_line(format!(
-                "input: msg={msg:#x} raw=({rx},{ry}) mapped=({mx},{my})"
-            ));
-        }
-    }
-    unsafe { CallWindowProcW(old, hwnd, msg, wparam, lp) }
-}
-
-pub fn install_mouse_mapping(hwnd: HWND) {
-    let map = MOUSE_HOOKS.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
-    let mut guard = map.lock().unwrap();
-    if guard.contains_key(&hwnd) {
-        return;
-    }
-    let old = unsafe { SetWindowLongW(hwnd, -4, mouse_wndproc as usize as i32) };
-    if old != 0 {
-        guard.insert(hwnd, old as isize);
-        crate::log_line(format!("input: menu mouse message mapping hwnd={hwnd:#x}"));
-    }
-}
-
-pub fn sync_mouse_window() {
-    if let Some(hwnd) = find_game_window() {
-        install_mouse_mapping(hwnd);
-    }
-}
-
+/// sub_10005900: call the real GetDeviceData, then rescale the relative axes by
+/// physical/logical content rect.  Front end: untouched pass-through.
 extern "system" fn get_device_data_hook(
     this: *mut std::ffi::c_void,
     cb_object_data: u32,
@@ -208,201 +186,188 @@ extern "system" fn get_device_data_hook(
     inout: *mut u32,
     flags: u32,
 ) -> i32 {
-    let orig = DINPUT_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    let orig = DEVICE_DATA_ORIG.load(std::sync::atomic::Ordering::Relaxed);
     if orig == 0 {
         return -2147467259;
     }
-    let orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
+    let call_orig: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8, *mut u32, u32) -> i32 =
         unsafe { std::mem::transmute(orig) };
-    let in_before = if inout.is_null() {
-        u32::MAX
-    } else {
-        unsafe { *inout }
-    };
-    let hr = orig(this, cb_object_data, data, inout, flags);
-    if input_debug() {
-        let n = DI_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 40 || n % 400 == 0 {
-            let cnt = if inout.is_null() {
-                0
-            } else {
-                unsafe { *inout }
-            };
-            let first = if cnt > 0 && !data.is_null() {
-                unsafe { *(data as *const u32) }
-            } else {
-                u32::MAX
-            };
-            if cnt > 0 && !data.is_null() && n < 4000 {
-                unsafe {
-                    let mut parts = String::new();
-                    for i in 0..cnt.min(4) as usize {
-                        let e = data.add(i * 16);
-                        let ofs = *(e as *const u32);
-                        let val = *(e.add(4) as *const i32);
-                        parts.push_str(&format!(" [{ofs}:{val}]"));
-                    }
-                    crate::log_line(format!("input: EVENTS#{n} cnt={cnt}{parts}"));
-                }
-            }
-            crate::log_line(format!(
-                "input: GetDeviceData#{n} hr={hr:#x} events={cnt} requested={in_before} \
-                 flags={flags:#x} bufsize={cb_object_data} first_ofs={first} this={this:p}"
-            ));
-            // Probe IDirectInputDevice8::GetDeviceState (+36) so we can tell a
-            // dead device from an empty event buffer.
-            if n % 800 == 0 {
-                unsafe {
-                    let vt = *(this as *const usize);
-                    if vt != 0 {
-                        let get_state = *((vt + 36) as *const usize);
-                        if get_state != 0 {
-                            let f: extern "system" fn(*mut std::ffi::c_void, u32, *mut u8) -> i32 =
-                                std::mem::transmute(get_state);
-                            // DIMOUSESTATE is 16 bytes; any other cbData makes
-                            // DirectInput return E_INVALIDARG.
-                            let mut buf = [0u8; 16];
-                            let shr = f(this, 16, buf.as_mut_ptr());
-                            let lx = i32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
-                            let ly = i32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]);
-                            let lz = i32::from_le_bytes([buf[8], buf[9], buf[10], buf[11]]);
-                            let btn = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
-                            crate::log_line(format!(
-                                "input: GetDeviceState hr={shr:#x} l=({lx},{ly},{lz}) buttons={btn:#x}"
-                            ));
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let hr = call_orig(this, cb_object_data, data, inout, flags);
     if hr < 0
-        || !crate::gpu::menu_mode()
         || data.is_null()
         || inout.is_null()
         || cb_object_data < 16
+        || !crate::gpu::race_mouse_mapping()
     {
         return hr;
     }
-    // Keyboard navigation (sub_4EC710) owns the native cursor until the user
-    // actually moves the mouse; otherwise our absolute feed would overwrite the
-    // selected item every frame and lock the menu pointer.
-    if menu_key_down() {
-        POINTER_LAST.store(i64::MIN, std::sync::atomic::Ordering::Relaxed);
-        return hr;
-    }
-    let Some((cx, cy)) = physical_canvas_pos() else {
+    let Some((_ox, _oy, cw, ch)) = content_rect() else {
         return hr;
     };
-    POINTER_LAST.store(
-        ((cx as i64) << 32) | (cy as u32 as i64),
-        std::sync::atomic::Ordering::Relaxed,
-    );
-    // Mouse mode: drop the relative axis events and feed the game the same
-    // absolute native cursor it would have accumulated (sub_46D730 clamps and
-    // republishes dword_689510/514, and dword_829060 keeps sub_46CFD0 drawing
-    // the MOUSE.FSH sprite).  Button and wheel events stay intact.
+    let (mw, mh) = crate::gpu::mode_size();
+    if cw <= 0 || ch <= 0 || mw == 0 || mh == 0 {
+        return hr;
+    }
+    let sx = mw as f64 / cw as f64;
+    let sy = mh as f64 / ch as f64;
+    let frac = DINPUT_FRAC.get_or_init(|| Mutex::new((0.0, 0.0)));
+    let mut f = frac.lock().unwrap();
     let count = unsafe { *inout } as usize;
     for i in 0..count {
         let event = unsafe { data.add(i * 16) };
         let ofs = unsafe { *(event as *const u32) };
-        if ofs == 0 || ofs == 4 {
-            unsafe { *(event.add(4) as *mut i32) = 0 };
-        }
-    }
-    let base = game_base();
-    if base == 0 {
-        return hr;
-    }
-    unsafe {
-        *((base + 0x289510) as *mut i32) = cx;
-        *((base + 0x289514) as *mut i32) = cy;
-        let now = *((base + 0x5E6D54) as *const i32);
-        *((base + 0x429060) as *mut i32) = now.saturating_add(640);
-        if input_debug() {
-            let n = DI_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if n < 60 {
-                crate::log_line(format!("input: feed native=({cx},{cy}) now={now}"));
-            }
+        let delta = unsafe { *(event.add(4) as *const i32) };
+        if ofs == 0 {
+            let v = delta as f64 * sx + f.0;
+            let n = v.trunc();
+            f.0 = v - n;
+            unsafe { *(event.add(4) as *mut i32) = n as i32 };
+        } else if ofs == 4 {
+            let v = delta as f64 * sy + f.1;
+            let n = v.trunc();
+            f.1 = v - n;
+            unsafe { *(event.add(4) as *mut i32) = n as i32 };
         }
     }
     hr
 }
 
-/// Real OS pointer -> engine canvas coordinate.
-fn physical_canvas_pos() -> Option<(i32, i32)> {
-    let hwnd = find_game_window()?;
-    let mut p = Point::default();
-    unsafe {
-        if GetCursorPos(&mut p) == 0 || ScreenToClient(hwnd, &mut p) == 0 {
-            return None;
-        }
+/// sub_100057C0: the game's DirectInput mouse callback (0x689528).
+#[allow(clippy::too_many_arguments)]
+extern "system" fn mouse_callback_hook(
+    a1: usize,
+    a2: usize,
+    a3: usize,
+    a4: usize,
+    a5: usize,
+    a6: usize,
+) -> usize {
+    let orig = MOUSE_CALLBACK_ORIG.load(std::sync::atomic::Ordering::Relaxed);
+    if orig == 0 {
+        return 1;
     }
-    client_to_canvas(p.x, p.y)
+    let call_orig: extern "system" fn(usize, usize, usize, usize, usize, usize) -> usize =
+        unsafe { std::mem::transmute(orig) };
+    call_orig(a1, a2, a3, a4, a5, a6)
 }
 
-fn menu_scale() -> Option<(f64, f64)> {
-    let (mw, mh) = crate::gpu::mode_size();
-    if mw == 0 || mh == 0 {
-        return None;
+unsafe fn patch_ptr(addr: *mut usize, value: usize) {
+    if *addr == value {
+        return;
     }
-    let (cw, ch) = client_size()?;
-    let (cw, ch) = (cw as f64, ch as f64);
-    let ma = mw as f64 / mh as f64;
-    let ca = cw / ch;
-    let (vw, vh) = if ma > ca {
-        (cw, cw / ma)
-    } else {
-        (ch * ma, ch)
-    };
-    if vw <= 0.0 || vh <= 0.0 {
-        return None;
+    let mut old = 0u32;
+    if VirtualProtect(addr as *mut u8, 4, 0x40, &mut old) == 0 {
+        return;
     }
-    Some((mw as f64 / vw, mh as f64 / vh))
+    *addr = value;
+    FlushInstructionCache(GetCurrentProcess(), addr as *const u8, 4);
+    let mut ignored = 0u32;
+    VirtualProtect(addr as *mut u8, 4, old, &mut ignored);
 }
 
-/// Retail sub_10005D30/sub_10005900: hook the game's DirectInput mouse device
-/// GetDeviceData.  The game clamps its native cursor to the 640x480 engine
-/// canvas, so unscaled physical deltas saturate at the screen edge and the
-/// menu cursor stops/disappears.  Scale X/Y deltas by logical/physical content
-/// rect, exactly like retail's [INPUT][DINPUT_SCALE] wrapper path.
-pub fn install_dinput_hook() {
+/// Retail `sub_10005E30` hook installation, run every THRASH_clearwindow.
+pub fn install_input_hooks() {
     #[cfg(target_arch = "x86")]
     unsafe {
-        // Re-checked every frame on purpose: the game destroys and recreates
-        // its DirectInput device when the video mode changes, and a one-shot
-        // patch silently disappeared with it.
-        let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
-        let base = GetModuleHandleW(name.as_ptr()) as usize;
+        let base = game_base();
         if base == 0 {
             return;
         }
-        let obj = *((base + 0x289440) as *const usize);
-        if obj == 0 {
-            return;
+        let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+        if device != 0 {
+            let vt = *(device as *const usize);
+            if vt != 0 {
+                let slot = (vt + 40) as *mut usize;
+                let hook = get_device_data_hook as usize;
+                if *slot != hook {
+                    DEVICE_DATA_ORIG.store(*slot, std::sync::atomic::Ordering::Relaxed);
+                    patch_ptr(slot, hook);
+                    crate::log_line("input: DirectInput GetDeviceData hook installed");
+                }
+            }
         }
-        let vt = *(obj as *const usize);
-        if vt == 0 {
-            return;
+        let cb_slot = (base + GAME_MOUSE_CALLBACK - IMAGE_BASE) as *mut usize;
+        let hook = mouse_callback_hook as usize;
+        if *cb_slot != 0 && *cb_slot != hook {
+            MOUSE_CALLBACK_ORIG.store(*cb_slot, std::sync::atomic::Ordering::Relaxed);
+            patch_ptr(cb_slot, hook);
+            crate::log_line("input: DirectInput mouse callback hooked");
         }
-        let slot = (vt + 40) as *mut usize;
-        let old = *slot;
-        if old == 0 || old == get_device_data_hook as usize {
-            return;
+        let iat = (base + IAT_SET_CURSOR_POS - IMAGE_BASE) as *mut usize;
+        let hook = set_cursor_pos_hook as usize;
+        if *iat != hook {
+            let orig = *iat;
+            patch_ptr(iat, hook);
+            CUR_POS_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
+            crate::log_line("input: SetCursorPos IAT hook installed");
         }
-        let mut old_protect = 0u32;
-        if VirtualProtect(slot as *mut u8, 4, 0x40, &mut old_protect) == 0 {
-            return;
+        if input_debug() {
+            // Read back DIPROP_BUFFERSIZE: 0 means the game's buffered mode
+            // never took effect, which would explain GetDeviceData always
+            // reporting zero events while GetDeviceState still moves.
+            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+            if device != 0 {
+                let vt = *(device as *const usize);
+                if vt != 0 {
+                    let get_prop = *((vt + 20) as *const usize);
+                    if get_prop != 0 {
+                        let f: extern "system" fn(*mut std::ffi::c_void, u32, *mut u32) -> i32 =
+                            std::mem::transmute(get_prop);
+                        let mut prop = [20u32, 16, 0, 0, 0u32];
+                        let hr = f(device as *mut std::ffi::c_void, 1, prop.as_mut_ptr());
+                        crate::log_line(format!(
+                            "input: DIPROP_BUFFERSIZE hr={hr:#x} size={}",
+                            prop[4]
+                        ));
+                    }
+                }
+            }
         }
-        DINPUT_ORIG.store(old, std::sync::atomic::Ordering::Relaxed);
-        *slot = get_device_data_hook as usize;
-        FlushInstructionCache(GetCurrentProcess(), slot as *const u8, 4);
-        let mut ignored = 0u32;
-        VirtualProtect(slot as *mut u8, 4, old_protect, &mut ignored);
-        DINPUT_PATCHED.store(true, std::sync::atomic::Ordering::Relaxed);
-        crate::log_line(format!(
-            "input: DirectInput GetDeviceData hook installed old={old:#x}"
-        ));
+        // sub_46D4A0 calls SetCooperativeLevel(EXCLUSIVE|FOREGROUND = 5, see
+        // sub_46EF20(eax=0x11, edx=5)) while the window may not be active yet;
+        // when that call fails DirectInput stays non-exclusive and reports
+        // absolute cursor positions, which saturates the game's clamped cursor
+        // at 640x480 and makes the menu pointer stick.  Re-assert the same
+        // cooperative level once a window exists, then acquire.
+        static COOP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !COOP_DONE.load(std::sync::atomic::Ordering::Relaxed) {
+            let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
+            if device != 0 {
+                COOP_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+                let vt = *(device as *const usize);
+                let hwnd = find_game_window();
+                if vt != 0 {
+                    if let Some(hwnd) = hwnd {
+                        let set_coop = *((vt + 52) as *const usize);
+                        if set_coop != 0 {
+                            let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
+                                std::mem::transmute(set_coop);
+                            let unacquire = *((vt + 32) as *const usize);
+                            if unacquire != 0 {
+                                let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                    std::mem::transmute(unacquire);
+                                let uhr = u(device as *mut std::ffi::c_void);
+                                crate::log_line(format!("input: Unacquire -> {uhr:#x}"));
+                            }
+                            let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
+                            crate::log_line(format!(
+                                "input: re-apply SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
+                            ));
+                            let acquire = *((vt + 28) as *const usize);
+                            if acquire != 0 {
+                                let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
+                                    std::mem::transmute(acquire);
+                                let ahr = a(device as *mut std::ffi::c_void);
+                                crate::log_line(format!("input: Acquire -> {ahr:#x}"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if INPUT_HOOKS.set(()).is_ok() {
+            crate::log_line("input: retail input layer active (front end pass-through)");
+        }
     }
 }
 

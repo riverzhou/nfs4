@@ -47,6 +47,15 @@ pub fn menu_mode() -> bool {
     })
 }
 
+/// Retail gates every mouse remap behind the race-widescreen flag
+/// (`byte_11095B26` / `dword_110CF2F4`, set by THRASH_setvideomode).  Until the
+/// race coordinate port lands this is false, so the front end — and every menu
+/// — runs the pure pass-through path exactly like retail.
+pub fn race_mouse_mapping() -> bool {
+    static RACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *RACE.get_or_init(|| false)
+}
+
 pub fn mode_size() -> (u32, u32) {
     MODE.with(|m| m.get())
 }
@@ -127,8 +136,7 @@ fn ensure() -> bool {
             // Retail front end is a pure pass-through for input; see
             // docs/VULKANA_SOURCE_REPORT.md §5.2.  Hooks stay behind an opt-in
             // env var so the retail path is the default.
-            crate::win32::install_dinput_hook();
-            crate::win32::install_set_cursor_pos_hook();
+            crate::win32::install_input_hooks();
             crate::log_line(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
@@ -300,8 +308,8 @@ pub fn clearwindow() -> bool {
     }
     // Cheap idempotent re-patch (no DirectInput calls), done outside the GPU
     // borrow so a message pump triggered by the game cannot re-enter it.
-    crate::win32::install_dinput_hook();
-    crate::win32::install_set_cursor_pos_hook();
+    crate::win32::install_input_hooks();
+    crate::win32::sample_native_cursor();
     GPU.with(|g| {
         if let Some(gpu) = g.borrow_mut().as_mut() {
             gpu.clear();
