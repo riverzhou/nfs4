@@ -869,7 +869,23 @@ states 8/14/22/23/24/75/76 and to pointers for states 19/20/25/29/32/33/38/44.
 2. 零售在 `clearwindow` 里按返回地址识别 load-slide 调用点（`[LOAD_SLIDE][CLEAR]`，
    `sub_1001E110` 的 0x4E7A53/0x4E7A6F/0x4E7A8B）并跳过清屏；`sync(0)` 同理只置位
    `byte_110CF76F` / `byte_110D7DDE` 等呈现标志，不做清除。
-3. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
+3. 零售 `clearwindow` 的清屏是**相位状态机**，不是简单的“命中就跳过”：
+   `sub_1001E110` 按返回地址给出 phase 1/2/3（`[LOAD_SLIDE][CLEAR n/16] phase=..`），
+   配合 `byte_11098286`（pending）与 `dword_110CF2F0`（pending phase）：
+   - phase 0（普通帧）→ 复位标志 → `LABEL_40` 调用 `sub_10034F40`（acquire +
+     begin render pass + `vkCmdClearAttachments`）；
+   - phase 1/2/3 且 `internal`（`retaddr == 0x46CE59`，经公共窗口助手转调）→ 记
+     pending、phase 后走 `LABEL_40`；
+   - 同一 phase 的重复调用（pending 已记录且相等）→ `LABEL_30` **直接 return 1**，
+     既不重新开帧也不清屏。
+   也就是说：加载期每个 phase 只清一次，重复调用被吞掉。
+
+4. **我们的实现不是逐行移植**：我们让绘制触发的帧不清屏，并额外用“快照卡片 +
+   每帧重绘”保证加载画面稳定可见，比赛开始时用“连续富帧”判定停止重绘。可观察
+   行为与零售一致（卡片可见、进度条更新、比赛不受影响），但机制不同：零售依赖
+   相位状态机与交换链内容，我们依赖显式快照，因此不受交换链图像轮转影响。
+
+5. 呈现节流决定加载时长：FIFO（`MailboxPresentation=0`）把加载锁在 60 fps →
    约 7 秒；`MailboxPresentation=1`（MAILBOX，不锁帧）→ 约 1.2 秒，与原版一致。
 
 对应实现：
