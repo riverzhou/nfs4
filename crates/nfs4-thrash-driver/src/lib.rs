@@ -972,54 +972,73 @@ pub unsafe fn settexture(handle: u32) -> u32 {
     1
 }
 
-pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
-    load_phase(2, "clearwindow");
-    // Retail sub_1001E230 detects the load-slide call sites by return address
-    // (0x4E7A13 / 0x4E7A2F / 0x4E7A4B) and returns without clearing the window,
-    // so the frozen 3D cutscene stays visible behind the progress bar.
-    // Retail checks 0x4E7A13/0x4E7A2F/0x4E7A4B; this build's load-slide call
-    // sites sit 0x40 later (0x4E7A53/0x4E7A6F/0x4E7A8B), so accept both.
-    // Retail sub_1001E230: direct return address, or - when the call comes
-    // through the shared window helper 0x46CE59 - scanning the caller's stack
-    // for a load-slide frame.  The load slide must not clear the window, so the
-    // frozen 3D cutscene stays visible behind the progress bar.
-    const LOAD_SLIDE_DIRECT: [usize; 6] =
-        [0x4E7A53, 0x4E7A6F, 0x4E7A8B, 0x4E7A13, 0x4E7A2F, 0x4E7A4B];
-    const LOAD_SLIDE_STACK: [usize; 3] = [0x4E7A4D, 0x4E7A69, 0x4E7A85];
-    let load_slide = match caller {
-        None => false,
-        Some((ret, stack)) => {
-            if LOAD_SLIDE_DIRECT.contains(&(ret & 0xFFFF_FFFF)) {
-                true
-            } else if (ret & 0xFFFF_FFFF) == 0x46CE59 && stack != 0 {
-                // Scan upward like retail (a2 + 4*i, i <= 0x28, plus slack).
-                (0..0x60).any(|i| {
-                    let word = *((stack + i * 4) as *const usize) & 0xFFFF_FFFF;
-                    LOAD_SLIDE_STACK.contains(&word) || LOAD_SLIDE_DIRECT.contains(&word)
-                })
-            } else {
-                false
+/// Retail's load-slide clear scheduling (`sub_1001E230` + `sub_1001E110`).
+///
+/// `phase` is 1..=3 for the three load-slide call sites (by return address, or
+/// - when routed through the shared window helper `0x46CE59` - by scanning the
+/// caller's stack); 0 means a normal frame.  `internal` mirrors retail's `v2`.
+unsafe fn load_slide_phase(caller: Option<(usize, usize)>) -> (u32, bool) {
+    const DIRECT: [(usize, u32); 3] = [(0x4E7A53, 1), (0x4E7A6F, 2), (0x4E7A8B, 3)];
+    const STACK: [(usize, u32); 3] = [(0x4E7A4D, 1), (0x4E7A69, 2), (0x4E7A85, 3)];
+    let Some((ret, stack)) = caller else {
+        return (0, false);
+    };
+    let ret = ret & 0xFFFF_FFFF;
+    for (addr, phase) in DIRECT {
+        if ret == addr {
+            return (phase, false);
+        }
+    }
+    if ret == 0x46CE59 && stack != 0 {
+        for i in 0..0x60 {
+            let word = *((stack + i * 4) as *const usize) & 0xFFFF_FFFF;
+            for (addr, phase) in STACK {
+                if word == addr {
+                    return (phase, true);
+                }
             }
         }
-    };
-    if load_slide {
-        static HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n < 8 || n % 120 == 0 {
-            log_line(format!("clearwindow LOAD_SLIDE caller={caller:?} hit={n}"));
-        }
-    } else {
-        log_line(format!("clearwindow caller={caller:?}"));
     }
-    #[cfg(windows)]
+    (0, false)
+}
+
+pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
+    load_phase(2, "clearwindow");
+    // `byte_11098286` / `dword_110CF2F0` in retail: pending clear and its phase.
+    static PENDING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static PENDING_PHASE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+    let (phase, internal) = load_slide_phase(caller);
+    let mut begin_and_clear = true;
+    if phase == 0 {
+        // LABEL_39: normal frame; all load-slide state resets.
+        PENDING.store(0, std::sync::atomic::Ordering::Relaxed);
+        PENDING_PHASE.store(0, std::sync::atomic::Ordering::Relaxed);
+    } else if internal {
+        // Record the cleared phase, then fall through to begin + clear.
+        PENDING.store(1, std::sync::atomic::Ordering::Relaxed);
+        PENDING_PHASE.store(phase, std::sync::atomic::Ordering::Relaxed);
+    } else if PENDING.load(std::sync::atomic::Ordering::Relaxed) == 1
+        && PENDING_PHASE.load(std::sync::atomic::Ordering::Relaxed) == phase
     {
-        let ok = if load_slide {
-            gpu::capture_load_frame();
-            true
-        } else {
-            gpu::clearwindow()
-        };
-        if ok {
+        // LABEL_30: this phase already cleared once - return without opening or
+        // clearing a frame, so the card drawn by that frame stays visible.
+        PENDING.store(0, std::sync::atomic::Ordering::Relaxed);
+        PENDING_PHASE.store(0, std::sync::atomic::Ordering::Relaxed);
+        begin_and_clear = false;
+    }
+
+    static HITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if n < 10 || n % 240 == 0 {
+        log_line(format!(
+            "clearwindow caller={caller:?} phase={phase} internal={internal} clear={begin_and_clear}"
+        ));
+    }
+
+    if begin_and_clear {
+        #[cfg(windows)]
+        if gpu::clearwindow() {
             return 1;
         }
     }
@@ -1031,9 +1050,19 @@ pub unsafe fn clearwindow_impl(caller: Option<(usize, usize)>) -> u32 {
     FRAME_TRIS.store(0, std::sync::atomic::Ordering::Relaxed);
     1
 }
+
 pub unsafe fn flushwindow() -> u32 {
     load_phase(3, "flushwindow");
     log_line("flushwindow");
+    // Debug aid: THRASH_SLOW_LOAD_MS makes the load slide linger so it can be
+    // inspected by eye; it has no effect unless the variable is set.
+    if let Some(ms) = std::env::var_os("THRASH_SLOW_LOAD_MS")
+        .and_then(|v| v.to_string_lossy().parse::<u64>().ok())
+    {
+        if ms > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    }
     1
 }
 pub(crate) unsafe fn present_current() {
