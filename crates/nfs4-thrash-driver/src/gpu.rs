@@ -242,7 +242,7 @@ impl Gpu {
         crate::bump_draw((indices.len() / 3) as u32);
         FRAME_N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if indices.len() / 3 > 200 && LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
-            LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
+            leave_load_phase(self);
         }
         if let Err(e) = self.driver.draw_mesh(&scaled, indices, [1.0; 4]) {
             crate::log_line(format!("gpu: draw failed: {e:#}"));
@@ -334,6 +334,32 @@ impl Gpu {
         self.ensure_frame();
     }
 
+    /// Repaint the snapshot of the load-slide card as the frame background.
+    fn draw_load_card(&mut self) {
+        if !LOAD_PHASE.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        let Some(tex) = self.driver.renderer().freeze_texture() else {
+            return;
+        };
+        let (sw, sh) = self.driver.extent();
+        let (_, _, w, h) = fit_rect(sw, sh, self.mode_w.max(1), self.mode_h.max(1));
+        let (w, h) = (w as f32, h as f32);
+        let verts = [
+            Rvx { x: 0.0, y: 0.0, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 0.0 },
+            Rvx { x: w, y: 0.0, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 0.0 },
+            Rvx { x: w, y: h, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 1.0, v: 1.0 },
+            Rvx { x: 0.0, y: h, z: 0.0, rhw: 1.0, color: 0xffff_ffff, specular: 0xffff_ffff, u: 0.0, v: 1.0 },
+        ];
+        if let Err(e) = self
+            .driver
+            .renderer_mut()
+            .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
+        {
+            crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
+        }
+    }
+
     fn present(&mut self) {
         if !self.frame_active {
             return;
@@ -411,6 +437,18 @@ static LOAD_PHASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 
 pub fn enter_load_phase() {
     LOAD_PHASE.store(true, std::sync::atomic::Ordering::Relaxed);
+    GPU.with(|g| {
+        if let Ok(mut guard) = g.try_borrow_mut() {
+            if let Some(gpu) = guard.as_mut() {
+                gpu.driver.renderer_mut().set_freeze_auto(true);
+            }
+        }
+    });
+}
+
+fn leave_load_phase(gpu: &mut Gpu) {
+    LOAD_PHASE.store(false, std::sync::atomic::Ordering::Relaxed);
+    gpu.driver.renderer_mut().set_freeze_auto(false);
 }
 
 fn in_load_phase() -> bool {
@@ -428,73 +466,11 @@ pub fn clearwindow_keep() -> bool {
         let Some(gpu) = guard.as_mut() else {
             return false;
         };
-        // The game calls clearwindow twice per load-slide iteration; starting a
-        // second frame would throw away the card the first call drew, leaving a
-        // black frame with only the progress bar.
         if gpu.frame_active {
             return true;
         }
-        let freeze = gpu.driver.renderer().freeze_texture();
-        if freeze.is_none() {
-            // No card captured yet: snapshot this frame (the game draws the
-            // card here) and use it as the background of the following frames.
-            gpu.driver.renderer_mut().request_freeze();
-        }
         gpu.clear();
-        if let Some(tex) = freeze {
-            let (sw, sh) = gpu.driver.extent();
-            let (_, _, w, h) = fit_rect(sw, sh, gpu.mode_w.max(1), gpu.mode_h.max(1));
-            let (w, h) = (w as f32, h as f32);
-            let verts = [
-                Rvx {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                    rhw: 1.0,
-                    color: 0xffff_ffff,
-                    specular: 0xffff_ffff,
-                    u: 0.0,
-                    v: 0.0,
-                },
-                Rvx {
-                    x: w,
-                    y: 0.0,
-                    z: 0.0,
-                    rhw: 1.0,
-                    color: 0xffff_ffff,
-                    specular: 0xffff_ffff,
-                    u: 1.0,
-                    v: 0.0,
-                },
-                Rvx {
-                    x: w,
-                    y: h,
-                    z: 0.0,
-                    rhw: 1.0,
-                    color: 0xffff_ffff,
-                    specular: 0xffff_ffff,
-                    u: 1.0,
-                    v: 1.0,
-                },
-                Rvx {
-                    x: 0.0,
-                    y: h,
-                    z: 0.0,
-                    rhw: 1.0,
-                    color: 0xffff_ffff,
-                    specular: 0xffff_ffff,
-                    u: 0.0,
-                    v: 1.0,
-                },
-            ];
-            if let Err(e) =
-                gpu.driver
-                    .renderer_mut()
-                    .draw(&verts, &[0, 1, 2, 0, 2, 3], tex, [1.0; 4], false)
-            {
-                crate::log_line(format!("gpu: load-card draw failed: {e:#}"));
-            }
-        }
+        gpu.draw_load_card();
         true
     })
 }
@@ -671,6 +647,11 @@ pub fn present_cpu_surface(width: u32, height: u32, bgra: &[u8]) -> bool {
 }
 
 pub fn set_videomode(w: u32, h: u32) {
+    // The race mode is selected right before the load slide; the front-end's
+    // 640x480 mode is smaller, so a mode change upwards marks the transition.
+    if w * h > 640 * 480 {
+        enter_load_phase();
+    }
     set_mode(w, h);
     if !is_active() {
         ensure();

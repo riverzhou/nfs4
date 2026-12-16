@@ -211,6 +211,9 @@ pub struct Renderer {
     /// Snapshot of a frame the game wants kept on screen (the load-slide card).
     freeze_tex: Option<TextureId>,
     freeze_request: bool,
+    /// While set, keep snapshotting the busiest frame (the load-slide card).
+    freeze_auto: bool,
+    freeze_best: u32,
     pub window_size: (u32, u32),
     // Keep the surface creation extension list alive for the instance.
     _extensions: Vec<CString>,
@@ -736,6 +739,8 @@ impl Renderer {
             clear_enabled: true,
             freeze_tex: None,
             freeze_request: false,
+            freeze_auto: false,
+            freeze_best: 0,
             logical: vk::Rect2D {
                 offset: vk::Offset2D { x: 0, y: 0 },
                 extent,
@@ -1221,6 +1226,14 @@ impl Renderer {
         self.freeze_tex
     }
 
+    /// Snapshot the busiest frames while the load slide is running.
+    pub fn set_freeze_auto(&mut self, enabled: bool) {
+        if !enabled {
+            self.freeze_best = 0;
+        }
+        self.freeze_auto = enabled;
+    }
+
     /// Set the logical game viewport (4:3 letterbox inside the swapchain).
     /// Current logical viewport (physics: what the shader divides by).
     pub fn logical_rect(&self) -> (u32, u32, u32, u32) {
@@ -1658,7 +1671,11 @@ impl Renderer {
             // Optional frame capture: copy the presented image into a host
             // visible buffer before handing it to the presentation engine.
             let mut capture = None;
-            let want_freeze = self.freeze_request;
+            let want_freeze = self.freeze_request
+                || (self.freeze_auto && self.draw_calls > self.freeze_best && self.draw_calls > 8);
+            if want_freeze {
+                self.freeze_best = self.draw_calls;
+            }
             let want_capture = self.capture_path.is_some() || self.readback || want_freeze;
             if want_capture {
                 let path = self.capture_path.take();
