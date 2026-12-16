@@ -1047,3 +1047,45 @@ return (MEM[0x8574D4] - 1) & 0x7F;   // 回退到已写入的槽
   真正缩放逻辑在别处）
 - `PresentWait`、`PhasePacedUncapped`、`CameraTickMultiplier` 等呈现/相机节流键
 - `FrontEndStretch`（前端拉伸）
+
+## 12. 验收记录（本轮实测）
+
+一次完整运行（菜单 → 加载 → 比赛）的驱动日志证据：
+
+```
+retail-patch: menu dropdown 4:3 aspect check   at 0x51a4af
+retail-patch: mode lookup 4:3 aspect check     at 0x51a677
+retail-patch: VRAM resolution limit            at 0x51a4da
+retail-patch: FixedTrackLOD                    at 0x50f43b  applied=true
+retail-patch: FixedCarLOD                      at 0x50fc97  applied=true
+retail-patch: SmoothMainLoopClock              at 0x51c7f4  applied=true
+config: [Performance] PresentWait              n/a (present waits on the frame fence)
+config: [Display] FrontEndStretch              honoured
+config: [Misc] FixedTrackLOD / FixedCarLOD     honoured
+config: [Misc] UncappedFPS                     honoured
+```
+
+帧时间（240 帧窗口，比赛阶段）：
+
+```
+avg=16.91ms p50=16.50ms p95=19.81ms p99=24.59ms max=25.22ms
+late20=12  late33=0          # 没有掉到 30fps 的帧
+```
+
+（加载阶段 p50 很低是因为不锁帧；比赛阶段稳定在垂直同步节奏。）
+
+### 与零售的差异清单（最终）
+
+| 项 | 状态 |
+|---|---|
+| 状态编号语义（含 0x68/0x6A 别名） | 一致 |
+| 片元/顶点着色器数学（gamma、雾、alpha test、specular、color-key） | 一致（按零售 SPIR-V 反编译对照） |
+| 雾参数通路（含 fogDepthNear/Far 重映射） | 一致；游戏默认不启用雾（密度 0、无雾色） |
+| 加载画面（persistent backdrop + 相位清屏 + 每帧呈现） | 行为一致，实现不同（快照纹理 vs MSAA 目标） |
+| LOD（FixedCarLOD/FixedTrackLOD） | 判据一致并默认启用 |
+| 平滑主循环时钟 | 一致（含写回 0x853B30） |
+| 模拟输入对齐 | 一致（默认关闭，同零售） |
+| 纹理上传 | 更快（帧起点批量记录，无逐次等待） |
+| 前抖动（帧时间） | 优于此前版本：无 30fps 掉帧 |
+| 相机/车辆插值 | 勾点已打通（0x51CB5A 直通），插值数学未实现；零售默认关闭 |
+| RaceWidescreenMode / HUD reflow | 未实现；游戏自身宽屏逻辑已工作 |
