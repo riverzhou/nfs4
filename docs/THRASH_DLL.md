@@ -156,3 +156,38 @@ target/i686-pc-windows-msvc/release/nfs4-thrash-host.exe   --replay build/frame/
 这一阶段验证的是**同一套驱动 core 的 32/64 位 Vulkan 路径**都能完整显示 dump 帧；
 零售 `nfs4.exe` 的窗口/交换链路径（D1）还未接入，因此现在还不要用 `THRASH_DRIVERNAME`
 进游戏，下一阶段再做。
+
+## 8. D1 实机进度（32 位 DLL 已能加载并出第一帧）
+
+现状：`THRASH_DRIVERNAME` 指向 `target/i686-pc-windows-msvc/release/nfs4_thrash_driver.dll`
+启动零售 `E:/NFS4/nfs4.exe`：
+
+```bat
+set THRASH_DRIVERNAME=D:/GitHub/nfs4/target/i686-pc-windows-msvc/release/nfs4_thrash_driver.dll
+E:/NFS4/nfs4.exe
+```
+
+已验证：
+
+- 零售加载器接受我们的 32 位 DLL，33 个 `_THRASH_*@N` 全部命中；
+- 驱动用 `EnumWindows` 找到游戏 HWND，创建 `VK_KHR_win32_surface` +
+  1920x1080 交换链（B8G8R8A8_UNORM，format 44），`pageflip` 正常 present；
+- 游戏进入片头/菜单路径：`talloc/tupdate` 上传纹理（A4L4、A8R8G8B8、
+  R5G6B5 等已转 BGRA），`drawquad/drawquadmesh/drawtrifan` 调用到驱动；
+- 驱动内置 32 字节 RVX 的 CPU 光栅器（保留 `x,y,z,rhw,color,specular,u,v` 布局），
+  把三角形/四边形写进 THRASH 640x480 shadow，再由 Vulkan blit 到窗口；
+  已经能看到 EA / "Need For Speed High Stakes" 片头帧（`build/recon/game_menu.png`，
+  未提交）。
+
+还没完成：
+
+- 片头帧的坐标/UV/窗口选择仍有横向重复与拉伸，纹理通道/alpha 仍需核对；
+- 3D 的深度、雾、gamma、全部状态和 GPU 批次还没有接；
+- 因此**现在还不可玩**，只能看到片头/菜单的早期帧；不要把它当作 100% 验收。
+
+下一步（D2）：
+
+1. 用 `window` 选择区分前台/后台窗口，修掉片头横向重复；
+2. 核对 `drawquad` 顶点坐标是 640x480 还是 320x240/1280x960；
+3. 把 CPU 光栅器换成 `thrash.wgsl` 的 Vulkan 批次（32 字节 RVX、深度/雾/alpha），
+   再进入赛道。
