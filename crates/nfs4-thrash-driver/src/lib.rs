@@ -313,6 +313,7 @@ fn sample(tex: &Texture, u: f32, v: f32) -> [f32; 4] {
 
 fn raster_tri(
     shadow: &mut [u8],
+    depth: &mut [f32],
     width: u32,
     height: u32,
     tex: Option<&Texture>,
@@ -359,6 +360,12 @@ fn raster_tri(
                     + ((cc >> 24) & 255) as f32 * w2;
                 ((al as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (bl as u32)
             };
+            let z = a.z * w0 + b.z * w1 + c.z * w2;
+            let di = (y as u32 * width + x as u32) as usize;
+            if z > depth[di] + 0.00001 {
+                continue;
+            }
+            depth[di] = z;
             let (mut tr, mut tg, mut tb, mut ta) = (1.0f32, 1.0f32, 1.0f32, 1.0f32);
             if let Some(t) = tex {
                 let u = a.u * w0 + b.u * w1 + c.u * w2;
@@ -396,17 +403,28 @@ fn raster_tri(
     }
 }
 
-fn draw_triangle(shadow: &mut [u8], w: u32, h: u32, tex: Option<&Texture>, a: Rvx, b: Rvx, c: Rvx) {
-    raster_tri(shadow, w, h, tex, a, b, c);
+fn draw_triangle(
+    shadow: &mut [u8],
+    depth: &mut [f32],
+    w: u32,
+    h: u32,
+    tex: Option<&Texture>,
+    a: Rvx,
+    b: Rvx,
+    c: Rvx,
+) {
+    raster_tri(shadow, depth, w, h, tex, a, b, c);
 }
 
-fn with_current_draw<R>(f: impl FnOnce(&mut [u8], u32, u32, Option<&Texture>) -> R) -> R {
+fn with_current_draw<R>(
+    f: impl FnOnce(&mut [u8], &mut [f32], u32, u32, Option<&Texture>) -> R,
+) -> R {
     let mut s = state().lock().unwrap();
     let width = s.width;
     let height = s.height;
-    // Split borrows: texture table and shadow are different fields.
     let State {
         shadows,
+        depth,
         current_window,
         textures,
         current_texture,
@@ -414,7 +432,7 @@ fn with_current_draw<R>(f: impl FnOnce(&mut [u8], u32, u32, Option<&Texture>) ->
     } = &mut *s;
     let shadow = &mut shadows[*current_window];
     let t = textures.get(current_texture);
-    f(shadow, width, height, t)
+    f(shadow, depth, width, height, t)
 }
 
 struct State {
@@ -424,6 +442,7 @@ struct State {
     height: u32,
     format: i32,
     shadows: Vec<Vec<u8>>,
+    depth: Vec<f32>,
     locks: Vec<Option<Box<WindowLock>>>,
     current_window: usize,
     stretch: bool,
@@ -449,6 +468,7 @@ impl State {
             shadows: (0..4)
                 .map(|_| vec![0u8; (width * height * 4) as usize])
                 .collect(),
+            depth: vec![1.0; (width * height) as usize],
             locks: (0..4).map(|_| None).collect(),
             current_window: 0,
             stretch: false,
@@ -468,6 +488,7 @@ impl State {
         for shadow in &mut self.shadows {
             shadow.resize((width * height * 4) as usize, 0);
         }
+        self.depth.resize((width * height) as usize, 1.0);
         self.clip = (0, 0, width, height);
         for (i, lock) in self.locks.iter_mut().enumerate() {
             if let Some(lock) = lock {
@@ -789,6 +810,7 @@ pub unsafe fn clearwindow() -> u32 {
     let mut s = state().lock().unwrap();
     let idx = s.current_window;
     s.shadows[idx].fill(0);
+    s.depth.fill(1.0);
     1
 }
 pub unsafe fn flushwindow() -> u32 {
@@ -878,9 +900,9 @@ pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
             vc.x, vc.y, vd.x, vd.y
         ));
     }
-    with_current_draw(|s, w, h, t| {
-        draw_triangle(s, w, h, t, va, vb, vc);
-        draw_triangle(s, w, h, t, va, vc, vd);
+    with_current_draw(|s, d, w, h, t| {
+        draw_triangle(s, d, w, h, t, va, vb, vc);
+        draw_triangle(s, d, w, h, t, va, vc, vd);
     });
     1
 }
@@ -890,12 +912,12 @@ pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
         return 1;
     }
     let idx = std::slice::from_raw_parts(indices as *const u32, count as usize * 4);
-    with_current_draw(|s, w, h, t| {
+    with_current_draw(|s, d, w, h, t| {
         for q in 0..count as usize {
             let i = &idx[q * 4..q * 4 + 4];
             let v = |n: u32| read_rvx(verts + n as usize * 32);
-            draw_triangle(s, w, h, t, v(i[0]), v(i[1]), v(i[2]));
-            draw_triangle(s, w, h, t, v(i[0]), v(i[2]), v(i[3]));
+            draw_triangle(s, d, w, h, t, v(i[0]), v(i[1]), v(i[2]));
+            draw_triangle(s, d, w, h, t, v(i[0]), v(i[2]), v(i[3]));
         }
     });
     1
@@ -903,7 +925,7 @@ pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
 pub unsafe fn draw_tri(a: usize, b: usize, c: usize) -> u32 {
     log_draw("tri", 3);
     let (va, vb, vc) = (read_rvx(a), read_rvx(b), read_rvx(c));
-    with_current_draw(|s, w, h, t| draw_triangle(s, w, h, t, va, vb, vc));
+    with_current_draw(|s, d, w, h, t| draw_triangle(s, d, w, h, t, va, vb, vc));
     1
 }
 pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
@@ -912,9 +934,9 @@ pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
         return 1;
     }
     let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize + 2);
-    with_current_draw(|s, w, h, t| {
+    with_current_draw(|s, d, w, h, t| {
         for i in 1..=count as usize {
-            draw_triangle(s, w, h, t, vs[0], vs[i], vs[i + 1]);
+            draw_triangle(s, d, w, h, t, vs[0], vs[i], vs[i + 1]);
         }
     });
     1
@@ -925,11 +947,11 @@ pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
         return 1;
     }
     let idx = std::slice::from_raw_parts(indices as *const u32, count as usize * 3);
-    with_current_draw(|s, w, h, t| {
+    with_current_draw(|s, d, w, h, t| {
         for tri in 0..count as usize {
             let i = &idx[tri * 3..tri * 3 + 3];
             let v = |n: u32| read_rvx(verts + n as usize * 32);
-            draw_triangle(s, w, h, t, v(i[0]), v(i[1]), v(i[2]));
+            draw_triangle(s, d, w, h, t, v(i[0]), v(i[1]), v(i[2]));
         }
     });
     1
@@ -940,12 +962,12 @@ pub unsafe fn draw_tristrip(count: u32, verts: usize) -> u32 {
         return 1;
     }
     let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize);
-    with_current_draw(|s, w, h, t| {
+    with_current_draw(|s, d, w, h, t| {
         for i in 0..vs.len() - 2 {
             if i & 1 == 0 {
-                draw_triangle(s, w, h, t, vs[i], vs[i + 1], vs[i + 2]);
+                draw_triangle(s, d, w, h, t, vs[i], vs[i + 1], vs[i + 2]);
             } else {
-                draw_triangle(s, w, h, t, vs[i], vs[i + 2], vs[i + 1]);
+                draw_triangle(s, d, w, h, t, vs[i], vs[i + 2], vs[i + 1]);
             }
         }
     });

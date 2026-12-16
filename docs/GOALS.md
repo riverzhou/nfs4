@@ -57,3 +57,13 @@
   **菜单过渡/其他 surface**，不是简单格式错。overlay 仍默认关闭，先用
   `NFS4_MAD_DEBUG` 查表、`NFS4_MAD_OVERLAY` 看帧。
 - 下一步用零售同帧参照确认“竖条”是否是过渡特效，再决定是否打开 overlay。
+
+## Round 3 进度（自动）
+
+- CPU 光栅器加入 **z-buffer**（clearwindow 清 1.0，三角插值 z，LESS_EQUAL），
+  菜单文字/预览仍正常。
+- 用键盘实际导航到 **one player - single race** 菜单：
+  Player Car = Lamborghini Diablo SV (AA)，Location = Celtic Ruins (2 Laps)。
+- 软件鼠标箭头可见；菜单 4:3 正常。
+- 仍黑的是菜单 3D 背景；预览图仍有拼接/过渡纹理问题；尚未按到 Start Race。
+- 下一步：确认 Start Race 的触发键/滚动，进赛道；再修菜单 3D 背景。
