@@ -21,6 +21,9 @@ const CONFIGURE_MENU: u32 = 0x0044_3FE0;
 const MENU_STRUCT: u32 = 0x007C_4B40;
 const MENU_ID: u32 = 0x0066_1A08;
 const MENU_PREV: u32 = 0x0066_1A04;
+const BUTTON_TABLE: u32 = 0x0068_DB34;
+const BUTTON_LINK: u32 = 0x0068_DB4C;
+const BUTTON_STRIDE: u32 = 280;
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -103,56 +106,66 @@ unsafe fn configure_menu() -> u32 {
     eax
 }
 
-fn poll() {
+fn cstr_eq(ptr: u32, needle: &[u8]) -> bool {
+    if ptr == 0 || unsafe { IsBadReadPtr(ptr as *const u8, needle.len() + 1) } != 0 {
+        return false;
+    }
+    unsafe {
+        let s = std::slice::from_raw_parts(ptr as *const u8, needle.len() + 1);
+        &s[..needle.len()] == needle && s[needle.len()] == 0
+    }
+}
+
+fn scan_and_trigger() -> bool {
     unsafe {
         let b = base();
-        let menu_reg = (b + MENU_GLOBAL - IMAGE_BASE) as *const u32;
-        if IsBadReadPtr(menu_reg as *const u8, 4) != 0 {
-            static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-            if !ONCE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                log_line("autorace: menu global unreadable");
+        for i in 0..2000u32 {
+            let base_addr = b + BUTTON_TABLE - IMAGE_BASE + i * BUTTON_STRIDE;
+            let link_addr = b + BUTTON_LINK - IMAGE_BASE + i * BUTTON_STRIDE;
+            if IsBadReadPtr(base_addr as *const u8, 4) != 0
+                || IsBadReadPtr(link_addr as *const u8, 4) != 0
+            {
+                return false;
             }
-            return;
-        }
-        let menu = std::ptr::read_volatile(menu_reg);
-        static ONCE2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if !ONCE2.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            log_line(format!("autorace: raw menu={menu:#x}"));
-        }
-        if menu < 0x40_0000 || menu > 0x2000_0000 {
-            return;
-        }
-        if IsBadReadPtr(menu as *const u8, 0x100) != 0 {
-            return;
-        }
-        static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if !LOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            log_line(format!("autorace: loading main (menu={menu:#x})"));
-            let name = c"main";
-            let r = load_menu(name);
-            std::ptr::write_volatile((b + MENU_ID - IMAGE_BASE) as *mut u32, 1);
-            std::ptr::write_volatile((b + MENU_PREV - IMAGE_BASE) as *mut u32, 1);
-            log_line(format!("autorace: load_menu returned {r}"));
-            let c = configure_menu();
-            log_line(format!("autorace: load_menu={r} configure={c}"));
-            return;
-        }
-        let btn = find_button(b + FIND_BUTTON - IMAGE_BASE, menu, b + RACENOW - IMAGE_BASE);
-        if btn == 0 {
-            // TEST: switch the frontend to the single-race menu state directly.
-            static FORCED: std::sync::atomic::AtomicBool =
-                std::sync::atomic::AtomicBool::new(false);
-            if !FORCED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                let target = b + 0x3C4B94;
-                std::ptr::write_volatile(menu_reg as *mut u32, target);
-                log_line(format!("autorace: forced menu {target:#x}"));
+            let kind = std::ptr::read_volatile(base_addr as *const u32);
+            if kind == 0 {
+                continue;
             }
-            return;
+            let link = std::ptr::read_volatile(link_addr as *const u32);
+            if cstr_eq(link, b"racenow") {
+                static TRIED: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if TRIED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    return true;
+                }
+                log_line(format!(
+                    "autorace: table racenow at {base_addr:#x} kind={kind}"
+                ));
+                // Pretend two players are present so racenow takes the start path
+                // instead of returning 6.
+                std::ptr::write_volatile((b + 0x7C4BEC - IMAGE_BASE) as *mut u32, 2);
+                let r = key_action(b + KEY_ACTION - IMAGE_BASE, base_addr);
+                log_line(format!("autorace: table key_action returned {r}"));
+                return true;
+            }
         }
-        if btn != 0 {
-            log_line(format!("autorace: racenow button={btn:#x} menu={menu:#x}"));
-            let r = key_action(b + KEY_ACTION - IMAGE_BASE, btn);
-            log_line(format!("autorace: key_action returned {r}"));
+    }
+    false
+}
+
+fn poll() {
+    static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if scan_and_trigger() {
+        return;
+    }
+    if !LOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        let name = c"main";
+        let r = unsafe { load_menu(name) };
+        log_line(format!("autorace: load_menu(main) returned {r}"));
+        let c = unsafe { configure_menu() };
+        log_line(format!("autorace: configure single menu returned {c}"));
+        if scan_and_trigger() {
+            return;
         }
     }
 }
