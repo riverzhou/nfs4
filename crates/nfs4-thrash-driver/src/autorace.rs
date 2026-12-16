@@ -24,6 +24,11 @@ const MENU_PREV: u32 = 0x0066_1A04;
 const BUTTON_TABLE: u32 = 0x0068_DB34;
 const BUTTON_LINK: u32 = 0x0068_DB4C;
 const BUTTON_STRIDE: u32 = 280;
+const MENU_TABLE: u32 = 0x0068_C870;
+const MENU_NAME_PTR: u32 = 0x0068_C884;
+const MENU_COUNT: u32 = 0x0068_DB30;
+const CURRENT_MENU: u32 = 0x0072_939C;
+const INIT_MENU: u32 = 0x0049_20F0;
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -94,6 +99,36 @@ unsafe fn load_menu(name: &CStr) -> u32 {
     eax
 }
 
+unsafe fn init_menu(menu_obj: u32) -> u32 {
+    let b = base();
+    let mut eax = menu_obj;
+    let mut ecx = 1u32;
+    std::arch::asm!(
+        "call {f}",
+        f = in(reg) (b + INIT_MENU - IMAGE_BASE) as usize,
+        inout("eax") eax,
+        inout("ecx") ecx,
+        clobber_abi("C"),
+    );
+    eax
+}
+
+unsafe fn find_main_menu() -> Option<u32> {
+    let b = base();
+    let count = std::ptr::read_volatile((b + MENU_COUNT - IMAGE_BASE) as *const u32);
+    for i in 0..count.min(200) {
+        let name_slot = b + MENU_NAME_PTR - IMAGE_BASE + i * 48;
+        if IsBadReadPtr(name_slot as *const u8, 4) != 0 {
+            return None;
+        }
+        let name = std::ptr::read_volatile(name_slot as *const u32);
+        if cstr_eq(name, b"main") {
+            return Some(b + MENU_TABLE - IMAGE_BASE + i * 48);
+        }
+    }
+    None
+}
+
 unsafe fn configure_menu() -> u32 {
     let b = base();
     let mut eax = b + MENU_STRUCT;
@@ -155,18 +190,22 @@ fn scan_and_trigger() -> bool {
 
 fn poll() {
     static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if scan_and_trigger() {
-        return;
-    }
     if !LOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         let name = c"main";
         let r = unsafe { load_menu(name) };
         log_line(format!("autorace: load_menu(main) returned {r}"));
-        let c = unsafe { configure_menu() };
-        log_line(format!("autorace: configure single menu returned {c}"));
-        if scan_and_trigger() {
-            return;
+        unsafe {
+            if let Some(m) = find_main_menu() {
+                std::ptr::write_volatile((base() + CURRENT_MENU - IMAGE_BASE) as *mut u32, m);
+                let c = init_menu(m);
+                log_line(format!("autorace: main menu={m:#x} init={c}"));
+            } else {
+                log_line("autorace: main menu object not found");
+            }
         }
+        // Do not call key_action directly after switching; that aborts the
+        // game.  Let the normal menu loop render MAIN and use real input.
+        return;
     }
 }
 
