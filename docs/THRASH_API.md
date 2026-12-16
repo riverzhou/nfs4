@@ -913,3 +913,94 @@ states 8/14/22/23/24/75/76 and to pointers for states 19/20/25/29/32/33/38/44.
   `create_target_texture` 生成的纹理），不回读主机内存。早期实现用整帧回读 +
   重建纹理，每次约 0.4 s，把加载从 1 s 拖到 2.5 s；改成 blit 后实测
   `setvideomode → 比赛开始` 约 **0.7 s**。
+
+## 11. 与零售驱动逐项对齐的现状（含证据）
+
+本轮以“零售反编译源码 + 零售运行日志 + 我们驱动日志”三者为证据逐项对齐。
+
+### 11.1 渲染状态映射
+
+`_THRASH_setstate@8` 的状态编号来自零售 `sub_100202A0` 的名称表。实测游戏在一局比赛中发送的
+状态与频次（我们驱动的日志统计）：
+
+| state | 零售名称 | 一局次数 | 说明 |
+|---|---|---|---|
+| 1 | TEXTURE_HANDLE | 648k | |
+| 2 | CULL_MODE | 4805 | |
+| 4 | Z_ENABLE | 10985 | |
+| 13 | TEXTURE_ADDRESS_WRAP | 38649 | |
+| 21 | FOG_MODE | 5760 | 多为 0，偶尔 4 (exp) |
+| 37 | Z_FUNC | 3926 | |
+| **104 (0x68)** | **ALPHA_BLEND_PRESET** | **39560** | 与 0x0A 同义，比赛中的真实混合开关 |
+| **106 (0x6A)** | **Z_WRITE_ENABLE** | **23632** | 与 0x39 同义，比赛中的真实深度写开关 |
+
+> 之前只认 0x0A/0x39，导致比赛里一半的混合与深度写状态被忽略；已在
+> `crates/nfs4-gfx/src/thrash.rs` 中把 0x68/0x6A 映射到同一处理。
+
+### 11.2 着色器
+
+零售的着色器是**外部文件**（`drivers/vulkan/shader.vert.spv` / `shader.frag.spv`，
+与日志 `Shader vert size=839 frag size=2558 words` 一致），可用
+`spirv-cross` 直接反编译。其 push constant 布局为：
+
+```
+vec2 screenSize; uint flags; uint alphaTestFunc; float alphaTestReference;
+uint depthBiasRaw; float compatibilityDepthOffset;
+uint fogMode; float fogDensity; float fogNear; float fogFar;
+uint fogColor; float fogDepthNear; float fogDepthFar; float gamma;
+```
+
+据此修正了我们着色器的三处差异：
+
+| 项 | 零售 | 修正 |
+|---|---|---|
+| 伽马 | `pow(rgb, 1/max(gamma,0.25))` | 由 `pow(rgb, gamma)` 改为倒数指数 |
+| 线性雾 | `clamp((far-fogCoord)/(far-near))` | 修正方向 |
+| 雾坐标 | `fogCoord = 1/|rhw|`，再按 `fogDepthNear/Far` 重映射 | 新增 `fog_depth` push constant 与 state 0x4B/0x4C |
+| alpha test | 容差 `0.00196`（0.5/255） | 对齐 |
+
+颜色管线正确性验证：**同一静态菜单画面**上，零售与我们的区域平均色差 ≤ 0.1/255。
+
+### 11.3 加载画面
+
+见第 10 节（persistent backdrop + 每帧呈现 + clearwindow 相位状态机）。
+
+### 11.4 LOD（FixedCarLOD / FixedTrackLOD）
+
+按零售 `sub_1001AFB0`（车辆）、`sub_1001AEC0`（场景物件）、`sub_1001AC90`
+（模型名字表判据）逐条移植：
+
+- 车辆：结果 ≤ 3 且模型重要（`*arg <= 1`）时，用游戏全局 `0x7C3D2C`（Car Detail 0..2）覆盖；
+- 场景：结果 == 2 时，若 `0x7C3D3C`（View Distance）非 0 → 2；否则按 `*arg` 与名字表判据在 1/2 间选择；
+- 名字表：`+275*4` 取表、`+284` 取数量、`+3624` 起 64 字节条目，识别 `":Lmain"`、`":Ltail"`、
+  `"body"`、`"main"`、`"tail"`。
+
+由 `[Display]/[Misc] FixedCarLOD`、`FixedTrackLOD` 控制（默认 1，与零售一致），
+签名校验失败即跳过。
+
+### 11.5 平滑主循环时钟（SmoothMainLoopClock）
+
+零售把游戏 `0x51C7F4` 的 `mov eax, ds:dword_853B30`（原生帧计数）替换为跳转，
+用 QPC 推算的 **64 Hz tick** 取代：预测值与原值相差在 ±8 tick 内取预测值，否则重新锚定。
+我们按同样方式实现（签名校验 + eax 返回 + 保存 ecx/edx 后跳回 `0x51C7F9`），
+由 `[Performance]/[Misc] SmoothMainLoopClock`（默认 1）控制。
+
+### 11.6 纹理上传与帧时间
+
+原先每次 `tupdate` 都可能提交独立命令缓冲并 `queueWaitIdle`，等待落在帧中间导致错过垂直同步。
+改为：`tupdate` 只写入暂存环并入队，下一帧在 render pass 之前一次性记录上传。
+
+实测（240 帧窗口，FIFO）：
+
+| 指标 | 修改前 | 修改后 |
+|---|---|---|
+| p50 | 16.62 ms | 16.1–16.7 ms |
+| p95 | 30–33 ms | **20.2–21.4 ms** |
+| 超过 33 ms 的帧 | 8–53 | **0** |
+
+### 11.7 仍未移植
+
+- `SmoothInputQueueAlignment`（`0x51C9FF` → `sub_1001A840`，目标函数未导出）
+- `CameraInterpolation` / `VehicleInterpolation` 等相机与车辆插值 hook
+- `RaceWidescreenMode` / HUD 4:3 reflow / race viewport 相关 hook
+- `PresentWait`、`PhasePacedUncapped` 等呈现节流键
