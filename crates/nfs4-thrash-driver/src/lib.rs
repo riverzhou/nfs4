@@ -557,7 +557,6 @@ pub unsafe fn init() -> u32 {
     if std::env::var("NFS4_AUTORACE").is_ok() {
         autorace::start();
     }
-    force_cursor();
     let mut s = state().lock().unwrap();
     s.initialized = true;
     1
@@ -848,9 +847,9 @@ pub(crate) unsafe fn present_current() {
     let mut data = data;
     #[cfg(windows)]
     {
-        crate::win32::draw_cursor(&mut data, w, h);
+        // Retail leaves the menu cursor to Windows; only the race
+        // SetCursorPos warp is hooked.  Do not overlay a second cursor.
         crate::win32::present_shadow(&data, w, h, stretch);
-        force_cursor();
     }
 }
 

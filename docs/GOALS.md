@@ -313,3 +313,15 @@ MAD patch、软件光标、z-buffer、CPU 光栅器、测试副本。
   PID 11368/17224（如 273.605 Left、274.795 Down、276.483 Enter 等）。
 - 之前看的是聊天的 PID 14704，误以为没录到；后续按 PID 过滤，
   并在驱动日志加时间戳，按“等菜单就绪再发键”的方式复现。
+
+## Round 21：鼠标（对照零售驱动）
+
+- 零售 vulkana.dll **没有** ShowCursor / SetCursor / LoadCursor，也不在画面里画软件箭头；
+  菜单使用 Windows 原生光标。
+- 零售只 hook 了 nfs4.exe IAT 的 `SetCursorPos`（0x58F7EC -> sub_100065B0）：
+  仅在 legacy race widescreen 时把游戏坐标映射到 HUD 区域再做 `ClientToScreen`；
+  主菜单/普通模式直接透传。
+- 我们之前同时 `ShowCursor(1)+SetCursor` 并在 shadow 里再画一个软件箭头，会导致
+  双光标/位置错位；现已移除两者，只保留系统光标。
+- 后续：需要时可移植 SetCursorPos IAT 的 race cursor warp（原生 16:9 不需要，
+  legacy 4:3 widescreen 才需要）。
