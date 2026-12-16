@@ -1009,6 +1009,25 @@ uint fogColor; float fogDepthNear; float fogDepthFar; float gamma;
 | p95 | 30–33 ms | **20.2–21.4 ms** |
 | 超过 33 ms 的帧 | 8–53 | **0** |
 
+### 11.6b 平滑输入队列门控（SmoothInputQueueGate，默认 1）
+
+零售 `sub_1001A020(tick)` 在发布平滑 tick 之前，会按模拟输入队列的进度把它往前/往后
+对齐一档，避免模拟跑到输入队列前面（或落在后面）：
+
+```c
+if (gate_off || MEM[0x7C4BEC] > 1 || MEM[0x7C4D48] != 1 || mode == 2/3) return tick;
+v1 = analog + (analog & 1 ? 1 : 0);
+if (tick < v1) return tick;
+v3 = MEM[0x8574D4] - MEM[0x8574D0];
+if (v3 > 0 && v3 >= ((tick - v1) >> 1) + 1) return tick;
+++counter;
+return v3 > 0 ? v1 + 2*v3 - 1 : (v1 ? v1 - 1 : 0);
+```
+
+我们已在**发布 tick 之前**调用同构实现，由 `[Performance]/[Misc] SmoothInputQueueGate`
+控制（**默认 1，与零售一致**）。实测该门控每局会调整上万次
+（日志 `input-gate: adjusted tick #n`），帧时间仍保持 p95 约 17–18 ms、无 30fps 掉帧。
+
 ### 11.7 模拟输入对齐（SmoothInputQueueAlignment，默认 0）
 
 零售把 `0x51C9FF` 的 `call sub_521520`（32Hz 模拟输入槽消费）重定向到
