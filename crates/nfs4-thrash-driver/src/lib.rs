@@ -383,11 +383,13 @@ fn with_current_draw<R>(f: impl FnOnce(&mut [u8], u32, u32, Option<&Texture>) ->
     let height = s.height;
     // Split borrows: texture table and shadow are different fields.
     let State {
-        shadow,
+        shadows,
+        current_window,
         textures,
         current_texture,
         ..
     } = &mut *s;
+    let shadow = &mut shadows[*current_window];
     let t = textures.get(current_texture);
     f(shadow, width, height, t)
 }
@@ -398,8 +400,10 @@ struct State {
     width: u32,
     height: u32,
     format: i32,
-    shadow: Vec<u8>,
-    lock: Option<Box<WindowLock>>,
+    shadows: Vec<Vec<u8>>,
+    locks: Vec<Option<Box<WindowLock>>>,
+    current_window: usize,
+    stretch: bool,
     window: u32,
     display: u32,
     states: HashMap<u32, u32>,
@@ -419,8 +423,12 @@ impl State {
             width,
             height,
             format: 6,
-            shadow: vec![0u8; (width * height * 4) as usize],
-            lock: None,
+            shadows: (0..4)
+                .map(|_| vec![0u8; (width * height * 4) as usize])
+                .collect(),
+            locks: (0..4).map(|_| None).collect(),
+            current_window: 0,
+            stretch: false,
             window: 0,
             display: 0,
             states: HashMap::new(),
@@ -434,23 +442,28 @@ impl State {
     fn resize(&mut self, width: u32, height: u32) {
         self.width = width;
         self.height = height;
-        self.shadow.resize((width * height * 4) as usize, 0);
+        for shadow in &mut self.shadows {
+            shadow.resize((width * height * 4) as usize, 0);
+        }
         self.clip = (0, 0, width, height);
-        if let Some(lock) = &mut self.lock {
-            lock.data = self.shadow.as_mut_ptr() as usize;
-            lock.stride = width * 4;
-            lock.width = width;
-            lock.height = height;
+        for (i, lock) in self.locks.iter_mut().enumerate() {
+            if let Some(lock) = lock {
+                lock.data = self.shadows[i].as_mut_ptr() as usize;
+                lock.stride = width * 4;
+                lock.width = width;
+                lock.height = height;
+            }
         }
     }
 
     fn make_lock(&mut self) -> *mut WindowLock {
-        let data = self.shadow.as_mut_ptr() as usize;
+        let idx = self.current_window;
+        let data = self.shadows[idx].as_mut_ptr() as usize;
         let stride = self.width * 4;
         let width = self.width;
         let height = self.height;
         let format = self.format;
-        let lock = self.lock.get_or_insert_with(|| {
+        let lock = self.locks[idx].get_or_insert_with(|| {
             Box::new(WindowLock {
                 data,
                 stride,
@@ -518,14 +531,23 @@ pub unsafe fn setvideomode(mode: u32, _pending: u32, _depth: u32) -> u32 {
     }
     let mut s = state().lock().unwrap();
     s.format = m.format as i32;
+    s.stretch = (m.width as u64 * 3) != (m.height as u64 * 4);
     s.resize(m.width, m.height);
+    log_line(format!(
+        "videomode {}x{} stretch={}",
+        m.width, m.height, s.stretch
+    ));
     1
 }
 
 pub unsafe fn window(index: u32) -> u32 {
     log_line(format!("window {index}"));
-    let mut s = state().lock().unwrap();
-    s.window = index;
+    // Retail THRASH_window(HWND) ignores small IDs (the game passes 0/1/2 as
+    // buffer hints); keep the single visible backbuffer.
+    if index > 0x1000 {
+        let mut s = state().lock().unwrap();
+        s.window = index;
+    }
     1
 }
 
@@ -548,6 +570,16 @@ pub unsafe fn lockwindow() -> *mut WindowLock {
 
 pub unsafe fn unlockwindow(lock: usize) -> u32 {
     log_line(format!("unlockwindow {lock:#x}"));
+    // Only present a real 2D frame; a zero shadow means the intro/movie is
+    // still on the game's own GDI surface and must not be covered by black.
+    let (nonzero, _) = {
+        let s = state().lock().unwrap();
+        let data = &s.shadows[s.current_window];
+        (data.iter().filter(|b| **b != 0).count(), s.stretch)
+    };
+    if nonzero > 0 {
+        present_current();
+    }
     1
 }
 
@@ -557,6 +589,7 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
         return 0;
     }
     let s = state().lock().unwrap();
+    let idx = s.current_window;
     let dst = std::slice::from_raw_parts_mut(pixels as *mut u8, (w * h * 4) as usize);
     for row in 0..h {
         let sy = y + row;
@@ -566,7 +599,7 @@ pub unsafe fn readrect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
         let src_off = ((sy * s.width + x) * 4) as usize;
         let dst_off = (row * w * 4) as usize;
         dst[dst_off..dst_off + (w * 4) as usize]
-            .copy_from_slice(&s.shadow[src_off..src_off + (w * 4) as usize]);
+            .copy_from_slice(&s.shadows[idx][src_off..src_off + (w * 4) as usize]);
     }
     1
 }
@@ -585,7 +618,8 @@ pub unsafe fn writerect(x: u32, y: u32, w: u32, h: u32, pixels: usize) -> u32 {
         }
         let dst_off = ((dy * s.width + x) * 4) as usize;
         let src_off = (row * w * 4) as usize;
-        s.shadow[dst_off..dst_off + (w * 4) as usize]
+        let idx = s.current_window;
+        s.shadows[idx][dst_off..dst_off + (w * 4) as usize]
             .copy_from_slice(&src[src_off..src_off + (w * 4) as usize]);
     }
     1
@@ -639,6 +673,24 @@ pub unsafe fn tupdate(handle: u32, pixels: usize, _flags: u32) -> u32 {
                 dst[i * 4 + 1] = l;
                 dst[i * 4 + 2] = l;
                 dst[i * 4 + 3] = a;
+            }
+        }),
+        3 => (2, |src, n, dst| {
+            for i in 0..n {
+                let v = u16::from_le_bytes([src[i * 2], src[i * 2 + 1]]);
+                dst[i * 4] = (((v & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 1] = ((((v >> 5) & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 2] = ((((v >> 10) & 0x1F) << 3) & 0xFF) as u8;
+                dst[i * 4 + 3] = 255;
+            }
+        }),
+        2 => (1, |src, n, dst| {
+            for i in 0..n {
+                let v = src[i];
+                dst[i * 4] = v;
+                dst[i * 4 + 1] = v;
+                dst[i * 4 + 2] = v;
+                dst[i * 4 + 3] = 255;
             }
         }),
         4 => (2, |src, n, dst| {
@@ -709,32 +761,39 @@ pub unsafe fn settexture(handle: u32) -> u32 {
 pub unsafe fn clearwindow() -> u32 {
     log_line("clearwindow");
     let mut s = state().lock().unwrap();
-    s.shadow.fill(0);
+    let idx = s.current_window;
+    s.shadows[idx].fill(0);
     1
 }
 pub unsafe fn flushwindow() -> u32 {
     log_line("flushwindow");
     1
 }
-pub unsafe fn pageflip() -> u32 {
-    let (w, h, data) = {
+unsafe fn present_current() {
+    let (w, h, data, stretch) = {
         let s = state().lock().unwrap();
-        (s.width, s.height, s.shadow.clone())
+        (
+            s.width,
+            s.height,
+            s.shadows[s.current_window].clone(),
+            s.stretch,
+        )
     };
-    let nonzero = data.iter().filter(|b| **b != 0).count();
-    log_line(format!("pageflip {w}x{h} nonzero={nonzero}"));
-    {
-        static DUMPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if std::env::var("NFS4_DUMP_SHADOW").is_ok()
-            && nonzero > 0
-            && !DUMPED.swap(true, std::sync::atomic::Ordering::Relaxed)
-        {
-            dump_bgra("D:/GitHub/nfs4/build/recon/shadow_640.png", &data, w, h);
-        }
-    }
     #[cfg(windows)]
     {
-        crate::win32::present_shadow(&data, w, h);
+        crate::win32::present_shadow(&data, w, h, stretch);
+    }
+}
+
+pub unsafe fn pageflip() -> u32 {
+    let (w, h, nonzero) = {
+        let s = state().lock().unwrap();
+        let data = &s.shadows[s.current_window];
+        (s.width, s.height, data.iter().filter(|b| **b != 0).count())
+    };
+    log_line(format!("pageflip {w}x{h} nonzero={nonzero}"));
+    if nonzero > 0 {
+        present_current();
     }
     1
 }
@@ -779,6 +838,17 @@ pub unsafe fn draw_pointmesh(count: u32, _verts: usize, _indices: usize) -> u32 
 pub unsafe fn draw_quad(a: usize, b: usize, c: usize, d: usize) -> u32 {
     log_draw("quad", 4);
     let (va, vb, vc, vd) = (read_rvx(a), read_rvx(b), read_rvx(c), read_rvx(d));
+    static QN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let qn = QN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if qn < 20 {
+        log_line(format!(
+            "quad#{qn} tex={} a=({:.1},{:.1},{:.1},{:.3},{:.3},{:08x}) b=({:.1},{:.1},{:.1},{:.3},{:.3}) c=({:.1},{:.1}) d=({:.1},{:.1})",
+            state().lock().unwrap().current_texture,
+            va.x, va.y, va.z, va.u, va.v, va.color,
+            vb.x, vb.y, vb.z, vb.u, vb.v,
+            vc.x, vc.y, vd.x, vd.y
+        ));
+    }
     with_current_draw(|s, w, h, t| {
         draw_triangle(s, w, h, t, va, vb, vc);
         draw_triangle(s, w, h, t, va, vc, vd);
@@ -790,12 +860,13 @@ pub unsafe fn draw_quadmesh(count: u32, verts: usize, indices: usize) -> u32 {
     if verts == 0 || indices == 0 {
         return 1;
     }
-    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize);
+    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize * 4);
     with_current_draw(|s, w, h, t| {
-        for q in idx.chunks_exact(4) {
-            let v = |i: u32| read_rvx(verts + i as usize * 32);
-            draw_triangle(s, w, h, t, v(q[0]), v(q[1]), v(q[2]));
-            draw_triangle(s, w, h, t, v(q[0]), v(q[2]), v(q[3]));
+        for q in 0..count as usize {
+            let i = &idx[q * 4..q * 4 + 4];
+            let v = |n: u32| read_rvx(verts + n as usize * 32);
+            draw_triangle(s, w, h, t, v(i[0]), v(i[1]), v(i[2]));
+            draw_triangle(s, w, h, t, v(i[0]), v(i[2]), v(i[3]));
         }
     });
     1
@@ -811,9 +882,9 @@ pub unsafe fn draw_trifan(count: u32, verts: usize) -> u32 {
     if verts == 0 || count < 3 {
         return 1;
     }
-    let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize);
+    let vs = std::slice::from_raw_parts(verts as *const Rvx, count as usize + 2);
     with_current_draw(|s, w, h, t| {
-        for i in 1..vs.len() - 1 {
+        for i in 1..=count as usize {
             draw_triangle(s, w, h, t, vs[0], vs[i], vs[i + 1]);
         }
     });
@@ -824,11 +895,12 @@ pub unsafe fn draw_trimesh(count: u32, verts: usize, indices: usize) -> u32 {
     if verts == 0 || indices == 0 {
         return 1;
     }
-    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize);
+    let idx = std::slice::from_raw_parts(indices as *const u32, count as usize * 3);
     with_current_draw(|s, w, h, t| {
-        for tri in idx.chunks_exact(3) {
-            let v = |i: u32| read_rvx(verts + i as usize * 32);
-            draw_triangle(s, w, h, t, v(tri[0]), v(tri[1]), v(tri[2]));
+        for tri in 0..count as usize {
+            let i = &idx[tri * 3..tri * 3 + 3];
+            let v = |n: u32| read_rvx(verts + n as usize * 32);
+            draw_triangle(s, w, h, t, v(i[0]), v(i[1]), v(i[2]));
         }
     });
     1

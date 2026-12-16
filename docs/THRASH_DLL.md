@@ -191,3 +191,36 @@ E:/NFS4/nfs4.exe
 2. 核对 `drawquad` 顶点坐标是 640x480 还是 320x240/1280x960；
 3. 把 CPU 光栅器换成 `thrash.wgsl` 的 Vulkan 批次（32 字节 RVX、深度/雾/alpha），
    再进入赛道。
+
+## 9. 片头为什么是黑的（MAD 电影，不是 draw 路径）
+
+零售 `vulkana.dll` 自己的日志把结论写死了：
+
+```
+[NFS4_MOVIE] CPU MAD presentation-mode patch unavailable; movies may remain black.
+```
+（`re/decompiled/vulkana/all/1001EF50__THRASH_init_0.c:106`）
+
+片头是游戏的 **MAD (EA MAD/AVI) 电影**，零售驱动在 `_THRASH_init` 里对
+`nfs4.exe` 的 MAD 解码/呈现路径做 **代码 patch**；我们现在的驱动没有这组
+patch，所以片头电影保持黑屏，游戏随后进入菜单。它不是 `drawquad`/`tupdate`
+路径，因此补纹理格式或光栅器不会让它出现。
+
+短期处理：点一下窗口/按 Enter 跳过电影，菜单和比赛不受影响。
+要 1:1 片头，需要把零售驱动的 MAD presentation patch 移植过来（后续专项）。
+
+## 10. 菜单修复（2026-12-16）
+
+已修：
+
+- **R5G5B5 (format 3)**：菜单背景瓦片是 16 位 5-5-5；之前按 32 位读导致横向
+  重复/花屏，现已按 2 字节转换；
+- **索引 draw 的 count 语义**：`drawquadmesh(count)` 的 `count` 是 **四边形数**
+  （每块 4 个索引），`drawtrimesh(count)` 的 `count` 是 **三角形数**（每块 3 个
+  索引）；之前当成索引数，菜单文字/背景只画了 1/3~1/4；
+- **前菜单 4:3、比赛 16:9**：`setvideomode` 记录宽高比；4:3（640x480）时
+  pillarbox，16:9（如 1280x720/1920x1080）时全宽拉伸；交换链先清黑再 blit，
+  不再出现右侧残留的旧画面；
+- 只有 shadow 非零时才 present，避免用黑帧盖住游戏自己的 2D/电影表面。
+
+当前：菜单文字完整、4:3 显示；比赛 16:9 路径已接，但还没有稳定跑进赛道验证。

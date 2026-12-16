@@ -311,7 +311,7 @@ impl Presenter {
         })
     }
 
-    unsafe fn present(&mut self, data: &[u8], w: u32, h: u32) -> anyhow::Result<()> {
+    unsafe fn present(&mut self, data: &[u8], w: u32, h: u32, stretch: bool) -> anyhow::Result<()> {
         if w != self.shadow_w || h != self.shadow_h {
             return Ok(());
         }
@@ -408,9 +408,14 @@ impl Presenter {
                 .subresource_range(range)
                 .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)],
         );
+        // Frontend/intro: 4:3 pillarbox; race: full 16:9 stretch.
         let dh = self.extent.height;
-        let dw = (dh * 4 / 3).min(self.extent.width);
-        let dx = (self.extent.width - dw) / 2;
+        let (dw, dx) = if stretch {
+            (self.extent.width, 0u32)
+        } else {
+            let dw = (dh * 4 / 3).min(self.extent.width);
+            (dw, (self.extent.width - dw) / 2)
+        };
         self.device.cmd_blit_image(
             self.cmd,
             self.shadow,
@@ -499,7 +504,7 @@ fn presenter() -> &'static Mutex<Option<Presenter>> {
 }
 
 /// Present the THRASH shadow buffer (BGRA, top-down) to the game window.
-pub fn present_shadow(data: &[u8], width: u32, height: u32) -> bool {
+pub fn present_shadow(data: &[u8], width: u32, height: u32, stretch: bool) -> bool {
     if INIT_FAILED.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
@@ -536,7 +541,7 @@ pub fn present_shadow(data: &[u8], width: u32, height: u32) -> bool {
         }
     }
     let p = guard.as_mut().unwrap();
-    match unsafe { p.present(data, width, height) } {
+    match unsafe { p.present(data, width, height, stretch) } {
         Ok(()) => true,
         Err(e) => {
             crate::log_line(format!("win32: present failed: {e:?}"));
