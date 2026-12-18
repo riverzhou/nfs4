@@ -493,3 +493,15 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
   4K **MAE 33.99 → 39.82**、mean 67.5（太亮）→ 这两个 overlay 是“整体帮忙、天空带出错”
 - 结论：天空带差来自地面 detail overlay（FRD chunk-6 的 MU11 / OVR2）在远/上方也画、
   且颜色偏暗；下一步查它们的几何范围/UV/深度（应该只铺在地面上，而不是盖过天空）。
+
+
+## round 60：overlay 的绘制状态
+
+- batch.overlay 的 tint 是 `[1,1,1,0.55]`（alpha 0.55），alpha_blend 默认 true（thrash_state）；
+  所以是半透明地盖在 sky 上。retail 在 (1920,400) 只有 sky 的 draw 8/53（流里没有
+  overlay 三角形盖这一点）→ engine 的 chunk-6 overlay 几何在这帧**多画/画错位置**。
+- `NFS4_DUMP_BATCHES=` 列出 MU11 只有 2 个 batch（center -1604.9,7.5,-238.5 tris24 与
+  -787.6,19.9,396.6 tris10），但 BATCH_STATS 的 MU11 dist8 idx300 是 100 个三角形 → 名字
+  解析/统计口径可能不同（track_texture_names 索引 vs assets.texture_names）。
+- 下一步：查 chunk-6 overlay 的顶点组装（FRD ground detail，chunk 6）为什么覆盖到天空；
+  或看是否该 batch 的 index/vertex offset 错位导致三角形连到远处。
