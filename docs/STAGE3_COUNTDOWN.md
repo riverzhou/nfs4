@@ -737,3 +737,11 @@ git 历史 00a792d 曾是 `(0..11).filter(|c| *c != 2 && *c != 6)` → 后来被
 这些标志（或 animflags 动画）决定 chunk7 植被是否/何时画。
 下一步：把 chunk7 的 MU11/OVR2 多边形的 texflags/animflags 分布打出来（或与其它已正常
 绘制的 chunk 对比），看是否有 bit 能解释“不该画在 sky 带上”。
+
+
+## round 103：MU11 的 chunk7 多边形 texflags 分布：64 个 texflags=16 / 30 个 texflags=0
+
+临时 `NFS4_POLY_FLAGS=MU11` 日志（已回滚）：MU11 = chunk 7, tex 77, anim 0；
+**texflags 16 有 64 个多边形，texflags 0 有 30 个**（另 1 个属 tex 76）。
+→ texflags 的 bit4(16) 可能是某种标记（双面/不投影/受光?），但还没有反编译侧
+使用语义，不能据此过滤。
