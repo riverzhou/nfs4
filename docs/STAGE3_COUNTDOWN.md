@@ -61,3 +61,26 @@ rgb_exact**（以及 gstatecheck 1433、gstatecheck2 1435 两套 live 对照）�
   不见（一条绿色带 + 白横条）→ **引擎当前场景几何没有被正常画出**（与 memory-verified
   nfs4-gfx 的基线状态不一致）。所以 stage3 的 68.05 不是靠 fov/相机调出来的差距；
   下一优先级是修引擎场景渲染路径（从 2d5a305 之后 shader 期望的 state/顶点语义查）。
+
+
+## round 27：场景为什么看不见 —— 第一轮隔离实验
+
+- `NFS4_RENDER_STATS=1`：**674 batches / 210,309 indices / 142,505 verts uploaded**，
+  `render batches by lod {0:(442,183075),1:(27,3600),2:(56,5502),3:(149,18132)}`
+  → 几何确实提交给 renderer 了，不是没画。
+- `NFS4_SRC_ID=1` / `NFS4_TEX_ID=1` / `NFS4_SKIP_CAR_BATCH=1` 对成图 MAE 变化
+  只有 1.1 / 0.03 / 0.0 → 不是贴图/车批次的问题。
+- `NFS4_NO_FOG=1` 只改 MAE 0.03（fog 不是主因）。
+- **`render.sky: false`** → MAE 87.7（全图均值 101.5→13.8，变暗）→ 关掉 sky 后能看到
+  一个大灰色块状物（疑似车体）+ 黑背景；开了 sky 时它基本被 sky 盖住。
+- 试探：在 sky 期间把 `thrash.state.depth_write=false`（结束时恢复 true）→ 截图
+  与基线 **逐像素相同**（MAE 0）→ 不是简单的 sky 写深度遮挡（或 state 修改没进
+  view key 的路径）。
+- 下一步：查 sky 的 quad 是屏幕空间全屏带，为什么它先画却盖住场景；或 renderer
+  depth/view-key 在 2d5a305 后的行为（`view_state_key().zwrite` 直接取 state）。
+
+顺带修了 `journal_extract` events.json 的 bug：SetState 的数值 `kind`（0/1/2）
+覆盖了事件类型字符串 `kind` → 改成 `state_kind`；重生成 pairfinal events.json 后
+686 个 SetState 终于可见。retail 序列：`key4(ZBUFFER)=0 → DrawMesh → key4=1`，
+key4=0 时不改 106(0x6A ZWRITE_ALT)（仍为 1）→ retail 自己也在 depth-test off 时
+保留 zwrite=1。这解释了为什么上面的 depth_write 探针无效也不该乱改。

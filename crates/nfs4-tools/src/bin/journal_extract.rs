@@ -311,7 +311,9 @@ fn main() -> Result<()> {
             }
             Event::SetState { key, kind, bits } => {
                 obj.insert("key".into(), serde_json::json!(key));
-                obj.insert("kind".into(), serde_json::json!(kind));
+                // NOTE: "kind" is already the event-kind string; the THRASH
+                // state value type (0=U32/1=F32/2=Ptr) goes in "state_kind".
+                obj.insert("state_kind".into(), serde_json::json!(kind));
                 obj.insert("bits".into(), serde_json::json!(bits));
             }
             Event::SetTexture(t) => {
