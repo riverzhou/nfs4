@@ -354,3 +354,20 @@ target/release/memory_replay.exe build/rdc/full_race.bin \
 
 这一次输入只有**完整进程内存 dump**；`rawrace.mfs.live.png` 仅作为同帧验收 oracle
 参与 `compare_replay.py`，没有参与重放。其余残余边缘误差与 §9.2 一致（0.58%）。
+
+### 9.7 一条命令复现（live → full dump → memory-only replay → 对比）
+
+新增 `tools/memory_recon/live_capture.py`，把启动、历史键盘序列、触发快照、完整
+进程 dump、停止游戏、raw-dump 重放和对比串成一条命令：
+
+```bash
+python tools/memory_recon/live_capture.py --name livecheck
+```
+
+2026-12-18 实测（`livecheck`）：
+
+- raw dump：`build/rdc/livecheck.full.bin`，**719,486,976 B / 873 ranges / 105 modules**；
+- dump 内 offset `0xEE4E020` 找到 `NFS4MEMJ`；
+- 只读 raw dump 重放：帧 1434，7,599 draw，25,988 顶点，3840×2160；
+- 同帧 live 4K 对比：**MAE 0.013391**，47,863 个非零像素（0.5771%），max 128；
+- 脚本退出码 0（`--max-mae` 默认 0.05；`metrics.json` 仍如实记录非零差与 `rgb_exact=false`）。
