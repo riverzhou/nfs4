@@ -1170,6 +1170,39 @@ impl Engine {
         // (70,74,71), and it costs 0.03 on the frame. Retail's mirror reads bright.
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
+        if std::env::var_os("NFS4_BATCH_BBOX").is_some() {
+            // Real screen bbox per batch from the already-transformed rvx
+            // (rvx[i] corresponds to scene.vertices[i]).
+            let mut rows: Vec<(f32, String, f32, f32, f32, f32, usize)> = Vec::new();
+            for b in &self.scene.batches {
+                let (mut x0, mut x1, mut y0, mut y1) = (f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY);
+                for &i in &b.indices {
+                    if let Some(v) = self.rvx.get(i as usize) {
+                        x0 = x0.min(v.x); x1 = x1.max(v.x); y0 = y0.min(v.y); y1 = y1.max(v.y);
+                    }
+                }
+                let mut inside = 0usize;
+                let mut ins_x0 = f32::INFINITY; let mut ins_x1 = f32::NEG_INFINITY;
+                let mut ins_y0 = f32::INFINITY; let mut ins_y1 = f32::NEG_INFINITY;
+                for &i in &b.indices {
+                    if let Some(v) = self.rvx.get(i as usize) {
+                        if v.x.is_finite() && v.y.is_finite()
+                            && v.x >= 0.0 && v.x <= lw && v.y >= 300.0 && v.y <= 650.0 {
+                            inside += 1;
+                            ins_x0 = ins_x0.min(v.x); ins_x1 = ins_x1.max(v.x);
+                            ins_y0 = ins_y0.min(v.y); ins_y1 = ins_y1.max(v.y);
+                        }
+                    }
+                }
+                if inside > 0 {
+                    rows.push((inside as f32, b.texture.clone(), ins_x0, ins_x1, ins_y0, ins_y1, b.indices.len()));
+                }
+            }
+            rows.sort_by(|a, b| b.partial_cmp(a).unwrap());
+            for (inside, name, x0, x1, y0, y1, n) in rows.iter().take(25) {
+                log::info!("bandbbox {name} inside {inside:.0} x {x0:.0}..{x1:.0} y {y0:.0}..{y1:.0} idx {n}");
+            }
+        }
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         // Backdrop for the mirror: its empty upper area otherwise shows whatever is
         // underneath (the letterbox bar), because the main view's sky is screen-space

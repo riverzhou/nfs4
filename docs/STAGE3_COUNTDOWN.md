@@ -410,3 +410,23 @@ scene batch）——调试工具，永久保留。
   不能用它来判定屏幕覆盖。
 - 探针已回滚（`git checkout lib.rs` → HEAD a30884e）。
 - 下一步：要给 batch 的**顶点**做真屏幕 bbox（在 transform_into 之后统计），而不是 center。
+
+
+## round 54：真实顶点屏幕 bbox（NFS4_BATCH_BBOX）—— 只有左侧 5 个 batch 的顶点落在天空带
+
+在 transform_into 之后用 `rvx[i]`（rvx[i] ↔ scene.vertices[i]）按 batch.indices 统计
+落在屏幕 (x 0..lw, y 300..650) 的顶点数：
+
+| 贴图 | on-band verts | x | y |
+|---|---:|---|---|
+| tr:78 | 31 | 461..636 | 304..557 |
+| tr:79 | 18 | 468..1730 | 315..613 |
+| tr:71 | 10 | 421..560 | 302..373 |
+| tr:77 | 6 | 558..1730 | 378..427 |
+| tr:70 | 5 | 421..558 | 302..349 |
+
+（x 是 logical 2880 宽，乘 4/3 + 480 才是 4K 像素；y 相同）
+→ 都只在**左侧**，覆盖不到画面中央的深色区（x≈1400..2200 logical）；说明中央的
+深色不是“顶点落在带内的 batch”，而是**顶点在带外但三角形跨过大区域**的几何
+（bbox 会很大），或者根本不是 scene batch。
+- 新调试 knob `NFS4_BATCH_BBOX` 保留（env 门控、只在设置时算）。
