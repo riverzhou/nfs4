@@ -83,7 +83,8 @@ impl Default for RaceState {
             best: None,
             lap_start: 0.0,
             finished: false,
-            countdown: 3.0,
+            // sub_51B890: sim_tick=0 at race setup, start_tick=512 (8 s @64Hz)
+            countdown: crate::timing::RETAIL_START_SECONDS,
             go_timer: 0.0,
         }
     }
@@ -2906,7 +2907,22 @@ impl Engine {
             let text = if self.race.go_timer > 0.0 {
                 "GO!".to_string()
             } else if self.race.countdown > 0.0 {
-                format!("{}", self.race.countdown.ceil() as i32)
+                // Retail start lights (sub_51BBE0): only the last 192 ticks
+                // show 3/2/1; the first 5 s of the 512-tick setup are silent.
+                let elapsed = ((crate::timing::RETAIL_START_SECONDS - self.race.countdown)
+                    * crate::timing::RETAIL_SIM_HZ as f32)
+                    .max(0.0)
+                    .min(crate::timing::RETAIL_START_TICK as f32)
+                    as u32;
+                let light = crate::timing::retail_countdown_light(
+                    elapsed,
+                    crate::timing::RETAIL_START_TICK,
+                );
+                if light == 0 {
+                    String::new()
+                } else {
+                    format!("{light}")
+                }
             } else {
                 String::new()
             };

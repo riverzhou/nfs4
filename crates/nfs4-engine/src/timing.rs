@@ -142,6 +142,9 @@ pub const RETAIL_START_TICK: u32 = 512;
 /// `sub_51B890` replay branch (`dword_7C4BF4 == 3`).
 pub const RETAIL_START_TICK_REPLAY: u32 = 320;
 
+/// 512 ticks / 64 Hz = 8 s setup → GO (the first 5 s are silent).
+pub const RETAIL_START_SECONDS: f32 = RETAIL_START_TICK as f32 / RETAIL_SIM_HZ as f32;
+
 /// `sub_51BBE0` countdown light states derived from sim_tick vs start_tick:
 /// the three lights come on at start_tick-192, -128, -64 (3/2/1 s before GO);
 /// at sim_tick >= start_tick the state is 0 (GO). Values 3/2/1 are the number

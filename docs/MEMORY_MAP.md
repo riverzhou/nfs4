@@ -516,9 +516,13 @@ check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差
   pairfinal 的 full dump（559>=512）= 0（GO 后）。
 - **round 10**：`Engine::restart_race()` 现在会 `sim_clock = FixedTick64::new()`
   （与 sub_51B890 的 `dword_853B5C=0` 对齐；restart_race 是菜单 Race Again 的路径）。
-- **待办**：首次进赛事（不是 restart）的时钟清零路径还没接；`countdown` 仍是
-  3.0 s 的 dt 倒计时，还没有改成 512 tick 的零售模型；HUD 灯仍用数字倒计时。
-  这是下一步对齐倒计时/HUD 灯的入口。
+- **round 14（已接线）**：`RaceState::default().countdown = RETAIL_START_SECONDS = 8.0`
+  （512 tick）；`update` 用 `sim_dt` 递减到 0 → GO（`go_timer=0.7`）；HUD 倒计时
+  文字改用 `retail_countdown_light(elapsed,512)`：前 5 s 静默，最后 3 s 显示
+  **3/2/1**（之前是 3.0 s 全程数字倒计时）。2 帧起跑格样例 `countdown_s=7.921875`
+  (=507/64) 且截图不再一开始就显示 "3"；`state_bridge` 仍 PASS。
+- **仍需**：首次进赛事（不是 restart）没有显式清零 `sim_clock`（当前靠 Engine
+  创建后的计数）；零售的 start lights 是精灵/灯，不是文字 3/2/1。
 
 
 ## 14. dump 语义快照（round 10）：pairfinal + frame-1435 gstate
