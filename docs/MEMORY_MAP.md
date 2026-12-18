@@ -132,9 +132,9 @@ tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布�
 | field | offset | type | racer0 (pairfinal) | confidence | evidence |
 |---|---|---|---|---|---|
 | `position` | `0x08` | f32x3 | (-80.789, 8.288, 64.951) | verified | sub_43A990 拷 racer+8..16 → camera+20..28；在 HILLS 起跑格上 |
-| `forward` | `0x34` | f32x3 | (-0.5862, 0, -0.8100) | verified | sub_43A990 从 racer+52 拷 0x24 B 正交基到 camera+44 |
-| `up` | `0x40` | f32x3 | (0.1022, 0.9920, -0.0739) | verified | 基的第二行；\|up\|≈1，dot(up,fwd)≈0 |
-| `right` | `0x4C` | f32x3 | (0.8036, -0.1262, -0.5816) | verified | 基的第三行；\|right\|≈1 |
+| `right` | `0x34` | f32x3 | (-0.5862, 0, -0.8100) | verified | 基 row0 = forward×up，垂直于 HILLS 路面切向（2026-12-18 名称更正，之前误标 forward）；sub_43A990 从 racer+52 拷 0x24 B 到 camera+44 |
+| `up` | `0x40` | f32x3 | (0.1022, 0.9920, -0.0739) | verified | row1；\|up\|≈1，dot(up,forward)=0 |
+| `forward` | `0x4C` | f32x3 | (0.8036, -0.1262, -0.5816) | verified | row2；与 HILLS VRoad node1065 的切向 (0.804,-0.122,-0.584) 一致（之前误标 right） |
 | `road_node` | `0xF8` | u32 | 1065（每个一格 +3） | verified | sub_403430 `*(a1+248)=*(a1+1908)>>16`；传入 sub_41C9C0 / sub_402A70 |
 | `grid_slot` | `0x1E8` | u32 | 0 | inferred | sub_4CF010 用 `dword_81A590[*(v+488)]`；0..7 == 表序号 |
 | `info_ptr` | `0x218` | ptr32 | `0x7C4D64` | inferred | sub_4CF010 把 `*(v+536)` 传给 sub_4CEF70；别处以 +20/+108 解引用 |
@@ -183,9 +183,9 @@ HUD `LAP 1/2` 一致 —— 两个都已加入 YAML scalars）：
 | `target0` | `0x04` | ptr32 | `0x661D98` = racers[0] | sub_43A990 把目标 racer 抄进 pose |
 | `target1` | `0x08` | ptr32 | `0x661D98` | sub_43A990 拿它与 `racer_by_slot[a2]` 比 |
 | `position` | `0x14` | f32x3 | (-79.748, 8.629, 64.197) | sub_43A990 从 racer+8..16 抄 |
-| `forward` | `0x2C` | f32x3 | (-0.5862, 0, -0.8100) | sub_43A990 从 racer+52 抄 0x24 B |
+| `right` | `0x2C` | f32x3 | (-0.5862, 0, -0.8100) | 基 row0 = right（2026-12-18 名称更正）；sub_43A990 从 racer+52 抄 0x24 B |
 | `up` | `0x38` | f32x3 | (0.1022, 0.9920, -0.0739) | 同上 |
-| `right` | `0x44` | f32x3 | (0.8036, -0.1262, -0.5816) | 同上 |
+| `forward` | `0x44` | f32x3 | (0.8036, -0.1262, -0.5816) | 基 row2 = 真实前向（与路面切向一致）；之前误标 right |
 | `lens` | `0x54` | f32 | 0.0 | `camera.rs LENS_OFFSET=84`；0 → 该帧 camera_pre 跳过。 |
 
 **玩家识别**：`camera_pose.target0` 与 `racer_table[i]` 相等的那个 i。pairfinal
@@ -635,3 +635,22 @@ NFS4GST1: 0 blocks (pairfinal 采集早于该 sidecar；它在 *.mfs.gstate 文�
 ```
 
 输出在 `build/recon/extracted/pairfinal/overview.json`（数字+模块名，无游戏字节）。
+
+
+## 17. 更正：Racer/CameraPose 的 3x3 基行序（round 22）
+
+之前把 `racer+52`（row0）叫 forward、`+76`（row2）叫 right。用 dump 几何一验就错了：
+
+- row0 `(-0.586,0,-0.810)` 与 HILLS VRoad 在 node1065 的切向垂直；
+- row2 `(0.804,-0.126,-0.582)` 与 spline 1065→1066 的方向 `(0.804,-0.122,-0.584)` 一致；
+- row0 = forward × up；up `(0.102,0.992,-0.074)`。
+
+所以正确命名是 **row0=right(+0x34)、row1=up(+0x40)、row2=forward(+0x4C)**（CameraPose 对应
++0x2C/+0x38/+0x44）。`memory_symbols.yaml`、两份 state JSON、bridge 读取均按新名
+重新生成/校验，`dump_state --check` 通过。
+
+**倒计时相机**（same dump）：camera − racer0 = `forward*1.2325 + up*0.4999`，
+pitch≈0（camera forward == racer forward）。`spawn_car_at_start` 开场相机因此从旧的
+`-forward*6 + Y*1.9, pitch −0.05` 改成 dump 的 `forward*1.2325 + up*0.4999, pitch 0`
+（结果相机 ≈ (-79.723, 8.619, 64.259) vs dump (-79.748, 8.629, 64.197) → Δ≈0.07 m）。
+注意 start 之后 `update_drive` 仍会切回驾驶 chase 相机；这个修正只对齐发车格/倒计时。

@@ -356,26 +356,26 @@ layouts:
         confidence: verified
         evidence: "sub_43A990 copies racer+8..16 to camera_pose+20..28; pairfinal racer0 = (-80.789, 8.288, 64.951), on the HILLS start grid"
 
-      - name: forward
+      - name: right
         offset: 0x34
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "first row of the orthonormal basis copied 0x24 bytes from racer+52 to camera_pose+44 by sub_43A990; pairfinal racer0 = (-0.5862, 0, -0.8100)"
+        evidence: "row 0 of the orthonormal basis copied by sub_43A990 (racer+52 -> camera_pose+44); equals forward x up and is perpendicular to the HILLS VRoad tangent; pairfinal = (-0.5862, 0, -0.8100). Name corrected 2026-12-18 (was mis-labelled forward)"
 
       - name: up
         offset: 0x40
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "second row of the same 3x3 basis; |up|=1 and dot(up,forward)=0 in pairfinal"
+        evidence: "row 1 of the same 3x3 basis; |up|=1 and dot(up,forward)=0 in pairfinal; pairfinal = (0.1022, 0.9920, -0.0739)"
 
-      - name: right
+      - name: forward
         offset: 0x4C
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "third row of the same 3x3 basis; pairfinal racer0 = (0.8036, -0.1262, -0.5816), |right|=1"
+        evidence: "row 2 of the same 3x3 basis; matches the HILLS VRoad tangent at road_node 1065 (pts 1065->1066 = (0.804,-0.122,-0.584)); pairfinal = (0.8036, -0.1262, -0.5816). Previously mis-labelled right"
 
       - name: road_node
         offset: 0xF8
@@ -543,26 +543,26 @@ layouts:
         confidence: verified
         evidence: "sub_43A990 copies racer+8..16 here (camera position); pairfinal = (-79.748, 8.629, 64.197)"
 
-      - name: forward
+      - name: right
         offset: 0x2C
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "sub_43A990 copies 0x24 bytes from racer+52 (basis) to camera_pose+44; pairfinal = (-0.5862, 0, -0.8100)"
+        evidence: "sub_43A990 copies 0x24 bytes from racer+52 (basis) to camera_pose+44; row 0 = right (=forward x up); pairfinal = (-0.5862, 0, -0.8100); name corrected 2026-12-18"
 
       - name: up
         offset: 0x38
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "second basis row; pairfinal = (0.1022, 0.9920, -0.0739)"
+        evidence: "row 1; pairfinal = (0.1022, 0.9920, -0.0739)"
 
-      - name: right
+      - name: forward
         offset: 0x44
         type: f32x3
         phase: race
         confidence: verified
-        evidence: "third basis row; pairfinal = (0.8036, -0.1262, -0.5816)"
+        evidence: "row 2 = the camera/racer forward: matches the road tangent (0.804,-0.122,-0.584); pairfinal = (0.8036, -0.1262, -0.5816); previously mis-labelled right"
 
       - name: lens
         offset: 0x54

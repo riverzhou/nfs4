@@ -7034,9 +7034,17 @@ impl Engine {
         if let Err(err) = self.start_engine_sound(data, car) {
             log::warn!("engine sound unavailable: {err}");
         }
-        self.camera.position = position - forward * 6.0 + glam::Vec3::Y * 1.9;
+        // Countdown/grid camera from NFS4GST1 frame 1435 (camera_pose vs racer0):
+        // camera - racer = forward * 1.2325 + up * 0.4999 (in the racer's
+        // orthonormal basis; the 3x3 rows are right(+0x34)=fwd×up, up(+0x40),
+        // forward(+0x4C) after the basis-name correction). The old generic chase
+        // (-forward*6 + Y*1.9, pitch -0.05) was not taken from the dump.
+        // After GO, update_drive() replaces this with the driving chase camera.
+        let fwd = forward.normalize_or_zero();
+        let up = fwd.cross(right).normalize_or_zero();
+        self.camera.position = position + fwd * 1.2325 + up * 0.4999;
         self.camera.yaw = forward.x.atan2(-forward.z);
-        self.camera.pitch = -0.05;
+        self.camera.pitch = 0.0;
         Ok(())
     }
 
