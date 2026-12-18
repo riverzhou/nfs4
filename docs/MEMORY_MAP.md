@@ -565,3 +565,26 @@ GPU-only 纹理（dump 里只有 CPU 可读 shadow）。这些不是 dump 格式
 实跑结果：pairfinal frame1455 事件的 `Texture updates=0`（纹理全部在 baseline
 shadow 里）；stream 计数与 `memory_replay` 输出完全一致。输出在
 `build/recon/extracted/{pairfinal,gstatecheck2}/`（含纹理像素 → gitignore）。
+
+
+### 15.1 baseline.json（阶段 1c，round 12）
+
+`journal_extract` 现在还写 `baseline.json`（完整 DriverBaseline + VisualBaseline，
+不是摘要）：
+
+- `states`：19 个稀疏 THRASH state（key/kind/bits）
+- `thrash_state`（depth_test/depth_write/alpha_blend/cull/fog/
+  texture_filter_linear/alpha_test/blend_mode/zfunc）
+- clear_color `0xFFA0A0C8`、clear_gamma=0.9828767、alpha_func/alpha_ref、depth_bias
+- fog_mode=2、fog_enabled、fog_type=4、fog_density=0.00392157、fog_near/far/
+  fog_depth_near/far、fog_color
+- current_texture、texture_slots_nonempty=220、blend_preset_raw、state706_live、
+  overlay_active
+- visual：view_key（depth/zwrite/cull/blend/zfunc=3）、gamma=0.9828767、flags=36、
+  use_point/use_repeat、logical/hud_fit/scissor、clear_color、freeze_auto
+
+pairfinal frame 1455 的 baseline 值（gamma 0.9828767、flags 36、view_key
+depth/zwrite/blend=1/zfunc=3）与 `memory_symbols` 的 `render.gamma`、
+`projection.*`、`fog.*` 读数一致 → 说明 semantic dump 与 journal baseline 是同一
+状态的两个视角。`baseline.json` 3.2 KB，位于
+`build/recon/extracted/{pairfinal,gstatecheck2}/baseline.json`。
