@@ -23,6 +23,7 @@
 pub mod bridge;
 pub mod dump;
 pub mod extract;
+pub mod gstate;
 pub mod symbols;
 
 pub use bridge::{RetailCameraView, RetailRaceView, RetailRacerView};

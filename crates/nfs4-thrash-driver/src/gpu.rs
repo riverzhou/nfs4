@@ -1195,7 +1195,15 @@ impl Gpu {
             let (width, height) = self.driver.extent();
             let frame_index = self.driver.renderer().frame_index;
             let baseline = self.driver.journal_make_baseline();
-            nfs4_gfx::memjournal::finish_frame(baseline, width, height, frame_index);
+            if let Some(saved) =
+                nfs4_gfx::memjournal::finish_frame(baseline, width, height, frame_index)
+            {
+                // Same present boundary as the journal snapshot: the globals
+                // now describe exactly the frame that was just journaled.
+                // end_frame() already incremented `frame_index`, so the
+                // snapshot's own number (what *.mfs.done says) is one less.
+                write_gstate(&saved, frame_index.saturating_sub(1));
+            }
         }
         self.frame_active = false;
     }
@@ -1292,6 +1300,67 @@ fn readable_range(ptr: usize, bytes: usize) -> bool {
     {
         let _ = end;
         true
+    }
+}
+
+/// Frame-exact game globals blob (`NFS4GST1`, see
+/// `crates/nfs4-memory/src/gstate.rs`) written next to an NFS4MEMJ snapshot.
+/// The copied span contains every semantic symbol of
+/// `docs/memory_symbols.yaml` (racers, camera pose, race clock, HUD scales).
+/// Snapshot dumps are taken after RenderDoc writes its .rdc, so without this
+/// sidecar the extracted game state is a few frames later than the journal.
+#[cfg(all(windows, target_arch = "x86"))]
+const GSTATE_SPAN_START: usize = 0x005B_0000;
+#[cfg(all(windows, target_arch = "x86"))]
+const GSTATE_SPAN_END: usize = 0x009E_DAE0;
+#[cfg(all(windows, target_arch = "x86"))]
+const GSTATE_HEADER_LEN: usize = 32;
+
+fn write_gstate(next_to: &std::path::Path, frame_index: u64) {
+    #[cfg(all(windows, target_arch = "x86"))]
+    {
+        const MAGIC: &[u8; 8] = b"NFS4GST1";
+        let base = crate::patches::game_module_base();
+        if base == 0 {
+            return;
+        }
+        let Some(runtime_start) = base.checked_add(GSTATE_SPAN_START - 0x0040_0000) else {
+            return;
+        };
+        let len = GSTATE_SPAN_END - GSTATE_SPAN_START;
+        if !readable_range(runtime_start, len) {
+            crate::log_line(
+                "gstate: globals span is not fully readable; no .gstate sidecar written"
+                    .to_string(),
+            );
+            return;
+        }
+        let mut out = Vec::with_capacity(GSTATE_HEADER_LEN + len);
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&(base as u32).to_le_bytes());
+        out.extend_from_slice(&(runtime_start as u32).to_le_bytes());
+        out.extend_from_slice(&(len as u32).to_le_bytes());
+        out.extend_from_slice(&frame_index.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        // SAFETY: readable_range() just verified the whole span is committed
+        // and readable in this process.
+        out.extend_from_slice(unsafe {
+            std::slice::from_raw_parts(runtime_start as *const u8, len)
+        });
+        let mut path = next_to.as_os_str().to_os_string();
+        path.push(".gstate");
+        match std::fs::write(&path, &out) {
+            Ok(()) => crate::log_line(format!(
+                "gstate: wrote {} ({} bytes, frame {frame_index}, module base {base:#x})",
+                std::path::Path::new(&path).display(),
+                out.len()
+            )),
+            Err(e) => crate::log_line(format!("gstate: write failed: {e}")),
+        }
+    }
+    #[cfg(not(all(windows, target_arch = "x86")))]
+    {
+        let _ = (next_to, frame_index);
     }
 }
 

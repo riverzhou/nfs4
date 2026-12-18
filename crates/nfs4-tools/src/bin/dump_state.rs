@@ -3,11 +3,14 @@
 //! ```text
 //! dump_state build/rdc/pairfinal.full.bin --out docs/data/pairfinal_state.json
 //! dump_state build/rdc/pairfinal.full.bin --check docs/data/pairfinal_state.json
+//! dump_state --gstate build/recon/journals/race.mfs.gstate --out state.json
 //! ```
 //!
 //! The dump is `tools/memory_recon/full_dump.py` output (`.bin` plus
-//! `.ranges.json` / `.modules.json` sidecars). The symbol definitions come
-//! from the embedded `docs/memory_symbols.yaml`; output is deterministic
+//! `.ranges.json` / `.modules.json` sidecars). `--gstate` reads the small
+//! frame-exact `NFS4GST1` globals blob written next to an `NFS4MEMJ`
+//! snapshot by the 32-bit driver (`<snapshot>.gstate`). The symbol definitions
+//! come from the embedded `docs/memory_symbols.yaml`; output is deterministic
 //! numbers-only JSON (no game bytes, no strings copied from game memory).
 
 use std::collections::BTreeMap;
@@ -16,16 +19,21 @@ use std::path::PathBuf;
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 
+use nfs4_memory::gstate::GameStateBlob;
 use nfs4_memory::{default_symbols, extract_state, ExtractedState, FullDump};
 
 #[derive(Parser, Debug)]
 #[command(
     name = "dump_state",
-    about = "Extract semantic NFS4 state (numbers only) from a full process dump"
+    about = "Extract semantic NFS4 state (numbers only) from a full process dump or NFS4GST1 blob"
 )]
 struct Cli {
-    /// Full dump produced by tools/memory_recon/full_dump.py (flat .bin)
-    dump: PathBuf,
+    /// Full dump produced by tools/memory_recon/full_dump.py (flat .bin).
+    dump: Option<PathBuf>,
+    /// Frame-exact globals blob written by the 32-bit driver
+    /// (`<snapshot>.mfs.gstate`, magic NFS4GST1).
+    #[arg(long)]
+    gstate: Option<PathBuf>,
     /// Write pretty JSON here instead of stdout.
     #[arg(short, long)]
     out: Option<PathBuf>,
@@ -107,10 +115,26 @@ fn write_json(state: &ExtractedState, pretty: bool) -> Result<String> {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    let dump = FullDump::open(&cli.dump)
-        .with_context(|| format!("opening full dump {}", cli.dump.display()))?;
     let symbols = default_symbols().context("embedded docs/memory_symbols.yaml is invalid")?;
-    let state = extract_state(&dump, &symbols)?;
+    let state = match (&cli.gstate, &cli.dump) {
+        (Some(gstate), _) => {
+            let blob = GameStateBlob::open(gstate)?;
+            eprintln!(
+                "dump_state: NFS4GST1 frame={} module_base={:#x} region={:#x}+{:#x}",
+                blob.frame_index,
+                blob.module_base,
+                blob.region_va,
+                blob.region_len()
+            );
+            blob.to_state(&symbols)?
+        }
+        (None, Some(dump)) => {
+            let dump = FullDump::open(dump)
+                .with_context(|| format!("opening full dump {}", dump.display()))?;
+            extract_state(&dump, &symbols)?
+        }
+        (None, None) => bail!("provide a full-dump path or --gstate <NFS4GST1 blob>"),
+    };
 
     if let Some(check) = &cli.check {
         let text = std::fs::read_to_string(check)

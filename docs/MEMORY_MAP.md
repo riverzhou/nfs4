@@ -198,6 +198,57 @@ camera: kind 2, target racer0, pos (-79.748, 8.629, 64.197), lens 0.0
   count 截断、missing、符号表校验）。
 - `dump_state --check docs/data/pairfinal_state.json`：逐字段相等。
 
+## 7.5 NFS4GST1：帧级游戏状态 sidecar（解决 full dump 晚于帧日志）
+
+**问题**：`pairfinal.full.bin` 是在 RenderDoc 写完 150 MB `.rdc` 之后才抓的，
+里面的活体游戏状态比 `NFS4MEMJ` 帧日志（frame 1455）晚。实测新采的 live 快照
+（name=`gstatecheck2`，`.done frame=1435`）里：帧级 gstate 的
+`race.sim_tick = 452`，而随后 full dump 的 `race.sim_tick = 468` —— 晚 **16
+ticks = 0.25 s**。所以 full dump 只能证明布局/语义，不能做逐帧对账。
+
+**方案**：32 位 THRASH 驱动在 `present()` 里 `end_frame()` 之后、stamp
+`finish_frame` 保存 NFS4MEMJ 的**同一个 present 边界**，把 nfs4.exe 的
+`.data/.bss` 连续段 `0x5B0000..0x9EDAE0`（`0x43DAE0` = 4,446,976 B）原样写进
+`<snapshot>.mfs.gstate`（magic `NFS4GST1`）：
+
+```text
++0x00  8  "NFS4GST1"
++0x08  u32 module_base    nfs4.exe 运行基址（ASLR）
++0x0c  u32 region_va      段的运行 VA（pairfinal 系为 0x5B0000）
++0x10  u32 region_len     0x43DAE0
++0x14  u64 frame_index    与 *.mfs.done 的 frame= 相等
++0x1c  u32 reserved = 0
++0x20  ... region bytes
+```
+
+代码：`crates/nfs4-thrash-driver/src/gpu.rs` `write_gstate()`
+（`frame_index` 是 `end_frame()` 自增后的值，写盘用 `frame_index - 1` = 快照帧号，
+与 `.mfs.done` 一致）；读取：`nfs4-memory::gstate::GameStateBlob`
+（校验 magic/header/长度/保留字/溢出）→ 构造成单 region 的 `FullDump` → 同一套
+`extract_state` 语义。CLI：
+
+```bash
+# 读帧级 blob（输出与 full-dump 同 schema 的 numbers-only state）
+cargo run -p nfs4-tools --bin dump_state --   --gstate build/recon/journals/<name>.mfs.gstate --out build/tmp/<name>.state.json
+```
+
+`gstate` 段包含 YAML 的**全部** 28 个 scalar、4 张指针表、8 个 Racer 对象
+（0x661D98..）与 CameraPose（0x65B030），实测提取 `0 missing / 0 warnings`。
+
+**live 验证（2026-12-18，live_capture.py）**：
+
+| run | .mfs.done frame | 修复前 blob frame | 修复后 blob frame | gstate sim_tick | full dump sim_tick | replay MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| gstatecheck | 1433 | 1434（错一位） | — | 451 | 466 | 0.000000 |
+| gstatecheck2 | 1435 | — | **1435** | 452 | 468 | 0.000000 |
+
+两次 full dump 都比帧快照晚 15–16 tick；gstate 的 8 个 racer / 玩家 rank=8 /
+laps_completed=0 / state=0 / speed=0 与同帧 HUD（`LAP 1/2`、`POSITION 8/8`、
+`TIME 0:00.00`、`0 mph`）一致；同帧 live vs 仅读 `.mfs` 的 replay 仍 0 差。
+**注意**：gstate 是旁路 sidecar，不改 `NFS4MEMJ` 格式（v1 的 baseline/事件
+不变）；`memory_replay` 不读它。当前 pairfinal 没有 gstate（那次采集早于
+本功能）；要逐帧对账需重采一套带 `.gstate` 的快照。
+
 ## 8. P1：state_bridge（零售快照 ↔ 引擎 HUD）
 
 已经落地：
@@ -263,3 +314,5 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 3. 单圈计时：在发车后的快照里找 HUD 的 `TIME` 来源并与 `race.time` 对账；
    `best_lap` 需要接存档记录。
 4. 键盘驾驶输入、AI 决策字段：见 §6 的 UNKNOWN 清单。
+5. 用 `.mfs.gstate` 的帧级状态做逐 tick 对账（把 `HudRaceView` 的 lap/position/
+   racers 与 gstate 比；再加 time 的圈时来源）。
