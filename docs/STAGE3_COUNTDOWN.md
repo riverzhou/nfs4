@@ -556,3 +556,11 @@ tint/混合路径或看 overlay 是否在别的地方又被画一遍。
 → 三个观察只能有一个解释：cover 探针的投影和渲染时不同（或边界/退化），或
 ONLY_TEX 的效应来自副作用而不是覆盖。先不再扩散；下一次先做“只画 MU11 时把该
 batch 的 rvx bbox 打出来”的对照。
+
+
+## round 65：矛盾解除 —— tr:77 就是 MU11
+
+`ONLY_TEX=MU11 NFS4_BATCH_BBOX=1` → bandbbox **tr:77 inside 6 x 558..1730 y 378..427**
+（round 54 的列表里就有 tr:77，之前没把它和 MU11 对上）。
+→ 两个探针一致：**MU11(=tr:77) 的 6 个顶点在 band 内，确实覆盖中心像素**。
+bandbbox 日志现在也解析出贴图名（`tr:77=MU11`）。

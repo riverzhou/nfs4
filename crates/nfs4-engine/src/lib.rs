@@ -1200,7 +1200,9 @@ impl Engine {
             }
             rows.sort_by(|a, b| b.partial_cmp(a).unwrap());
             for (inside, name, x0, x1, y0, y1, n) in rows.iter().take(25) {
-                log::info!("bandbbox {name} inside {inside:.0} x {x0:.0}..{x1:.0} y {y0:.0}..{y1:.0} idx {n}");
+                let nm = name.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or("?");
+                log::info!("bandbbox {name}={nm} inside {inside:.0} x {x0:.0}..{x1:.0} y {y0:.0}..{y1:.0} idx {n}");
             }
         }
         if std::env::var_os("NFS4_BATCH_COVER").is_some() {
