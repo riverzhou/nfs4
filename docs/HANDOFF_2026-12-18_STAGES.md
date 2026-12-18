@@ -75,3 +75,27 @@ cargo run -p nfs4-tools --bin dump_state -- build/rdc/pairfinal.full.bin --check
 cargo run -p nfs4-tools --bin journal_extract -- build/rdc/pairfinal.full.bin --out-dir build/recon/extracted/pairfinal
 cargo test --workspace
 ```
+
+
+## 2026-12-18 后续（200 轮会话，到 round 37 为止）
+
+- 恢复 goal 并把 maxGoalRounds 调到 200（原 goal 在 14 轮 round-limit 被 blocked）。
+- 阶段2 全量函数清单：`docs/data/function_inventory.json`（6369 函数）、
+  `tools/analysis/function_inventory.py`、`docs/FUNCTION_INVENTORY.md`。
+  unknown 4946 → hint 2686/4240（strings/callee/caller/propagation），1554 仍 None。
+- 阶段1 覆盖审计：`docs/DUMP_COVERAGE.md`（41 scalars、Racer 23、CameraPose 8、
+  220 纹理 PNG、stream.bin、baseline.json、overview）。UNKNOWN：AI/驾驶输入/RNG/GPU-only。
+- 基向量行序纠错：row0=right(+0x34), row2=forward(+0x4C)（bridge 加右手性检查）。
+  countdown 相机 = racer + forward*1.2325 + up*0.4999（gstate frame1435）。
+- 阶段3 修复链（4K MAE vs pairfinal.rdc_4k.png）：
+  - 67.97 基线（旧坏帧）
+  - 68.05 相机对齐后
+  - **48.48** 修复 view-key 同步（thrash.draw_indices/draw_mesh 用 `view_state_key()` 推给 renderer）
+    + sky 后 `clear_depth_rect`（sky 用 depth=false+zwrite=true 在 z=0 写深度，挡住 3D 场景）
+  - **43.12** countdown 时不画玩家自己的车（dump 相机在车体内；journal cull state=0）
+  - **34.28** config gamma = 0.9828767（NFS4MEMJ baseline，旧默认 0.68 是坏帧调的）
+  - 余下最大差异：y300–600 天空带（engine 62.5 vs dump 135.7），其次 y600–1000
+    （96 vs 65.7）→ sky 几何/渐变范围。
+- 关键教训：改 `thrash.state.*` 后 renderer 的 view_key **不会自动更新**（2d5a305 起），
+  draw 时 sync 已修；不要用全局 cull=1/2（会剔路面）。
+- 当前状态：234 tests passed；memory oracle 3 journal 0-diff；工作树干净。
