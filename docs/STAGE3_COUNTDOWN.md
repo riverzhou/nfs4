@@ -454,3 +454,15 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
 判定可能有 bug/false positive（或它们被更深的几何盖住）。
 下一步：不再沿这条线；改回读 dump 的 NFS4MEMJ 这一帧的 draw/state 顺序，看 retail 在
 同一位置画了什么（基于 journal 的逐 draw 恢复而不是猜 scene batch）。
+
+
+## round 57：retail 覆盖点的是 sky 的 draw 8/53（z≈.999/.9986，color 0x8e8eb0）
+
+读 stream.bin + events（画点 (1920,400) 的三角形内插）：
+
+- retail 命中：draw 8（event 29, z=0.9993, color 0xff8e8eb0 ≈（142,142,176)）
+  与 draw 53（event 80, z=0.9986, color 0xa4a4a4a4）→ 都是 **sky 渐变 quad**
+  → dump 在该点是亮天空（~185），印证。
+- 尝试把 131 个贴图名拼成逗号 env `NFS4_SKIP_TEX=<all>` 想“跳过全部 scene”看
+  sky 是否暗：结果图仍显示场景（skip 没生效）→ 该方式不可靠（env 过长/名字不匹配）。
+  不能据此下结论。下一步：用真正的 `NFS4_NO_SCENE` 或 debug 标志跳 scene。
