@@ -101,7 +101,7 @@ nfs4-tools verify   E:/NFS4   # 全量资源校验（1,279 个文件，约 1.6 s
 | 全量资源校验 | ✅ 已实现 | `nfs4-tools verify`：1,279 文件 → 92 VIV / 2,827 成员 / 317 QFS / 7,267 FSH / 4,020 FRD 块 / 1,033,516 多边形 / 7,175 BNK 槽 / 23 ASF / 19 赛道 / 23 车 / 18,904 条本地化字符串，全部通过 |
 | 批量导出（转换工具） | ✅ 已实现 | `viv-extract`、`fsh-png`、`track-obj`、`car-obj`：UK → 52,795 面 OBJ + 169 PNG，B911 → 1,818 面 OBJ + 车漆 |
 | FCE 车辆网格 | 🟡 部分 | B911 完整车身/车轮/涂装正确渲染（UV 修复，1,818 三角形）；损伤/LOD/多涂装/内饰细节待接 |
-| HUD / 动态值 | 🟡 部分 | `RaceState` 驱动圈数/圈速/名次/速度/档位，FFN 文本绘制；数值目前是演示状态（物理 P2 接入后替换） |
+| HUD / 动态值 | 🟡 部分 | `RaceState` 驱动圈数/圈速/名次/速度/档位，FFN 文本绘制；time/lap/position/racers 由倒计时、圈回绕与对手进度实时计算（`state_bridge` 起跑格三项与零售快照对账 PASS，见 [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8）；`debug.race_time_s/best_lap_s/demo_speed_kmh/demo_rpm` 仅作静态参考图种子；固定 64Hz tick 与逐 tick 对账未做 |
 | HUD / 布局 | 🟡 部分 | `HUD.QFS` 24 精灵 + `GAMEART/*.POS` 已解析并绘制（HUD1：大表盘右下、Lap/Map/Time/后视镜/损坏面板），4:3 letterbox；**八个子系统与参考的逐项差值见 `docs/REFERENCE_ACCEPTANCE.md`（14.82–42.53，均未达 100%）**；FFN 文本 + 指针（速度/转速，键控 `debug.demo_speed_kmh`）+ 档位占位；圈速/名次等动态数值待物理接入 |
 | 引擎元数据 | 🟡 部分 | `.ltb/.ctb`（CRDl v2）：8 块重定位表 + 稀疏 BNK slot 分组（2/36-40/69-72/117-120）+ 曲线采样工具（`curve-dump`） |
 | 音频模块 | 🟢 已开始 | `nfs4-audio`：确定性混音器（增益/声像/速率/循环/线性插值）+ 采样级事件队列，BNK 适配（重采样/循环点）+ **SDL3 播放设备**（回调驱动混音、demo 音循环、`latency_ms`）；引擎声（15 slot 交叉淡化）+ 滑移/撞击 + 3D 距离/声像；采样级事件调度；22 项音频测试 |
