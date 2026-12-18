@@ -478,6 +478,11 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 差；此前 live-readback vs replay 在 MSAA8 下为 0.58% 非零），下一步继续把
 RenderDoc capture 与 replay 的差收窄到 0。
 
+最终 A/B 图（上排为 4K 全帧缩略，下排为相同坐标的 4K 裁切放大）：
+[docs/images/memory_replay_ab_final.png](../images/memory_replay_ab_final.png)
+
+![A Vulkan 抓帧 vs B 只读内存重放](../images/memory_replay_ab_final.png)
+
 ### 11.1 32 位 RenderDoc 抓帧的 LAA 注意点
 
 在 MSAA 8x / 16x anisotropy 下抓帧会触发 32 位进程 2 GB 地址空间耗尽
