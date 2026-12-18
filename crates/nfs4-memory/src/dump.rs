@@ -163,6 +163,11 @@ impl FullDump {
         self.data.len()
     }
 
+    /// The flat dump bytes (for magic scanning by forensic tools only).
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+
     pub fn regions(&self) -> &[Region] {
         &self.regions
     }

@@ -613,3 +613,25 @@ gstate 1435 都有合理读数（→ 证明它们是"按键输入中间状态"�
 
 scalars 共 41 个。注意这是**菜单/键盘**路径的 state；驾驶时的 DirectInput 轴/按键
 缓冲（不是光标坐标）还没定位 → 仍是 UNKNOWN。
+
+
+## 16. 阶段 1e：全 dump 概览扫描 `dump_overview`（round 19）
+
+`nfs4-tools --bin dump_overview <raw dump> --out overview.json`：
+- 读 ranges/modules sidecar（`FullDump::data()` 暴露 flat 字节给扫描工具）
+- 统计 bytes / ranges / modules，并输出 module 表（name/base/size，去重排序）
+- 找 **NFS4MEMJ** 块并解码：offset / frame / width / height / events /
+  baseline_textures
+- 找 **NFS4GST1** 块并校验 header（offset/frame/module_base/region_va/region_len）
+
+pairfinal 实跑（2.35 s）：
+
+```
+bytes 877,256,704 | ranges 1064 | modules 114
+nfs4_base 0x400000 | vulkana_base 0x71280000
+NFS4MEMJ: 1 block @ file offset 0x1D557020, frame 1455, 3840x2160, events 8684,
+           baseline_textures 220
+NFS4GST1: 0 blocks (pairfinal 采集早于该 sidecar；它在 *.mfs.gstate 文件里)
+```
+
+输出在 `build/recon/extracted/pairfinal/overview.json`（数字+模块名，无游戏字节）。
