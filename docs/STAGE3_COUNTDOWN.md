@@ -808,3 +808,12 @@ engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 t
   两份 oracle JSON 重生（dump_state --check 通过，0 missing）。
 - **engine 的 `scene_lighting.sun`** 目前用 `(cosθ·sinρ, sinθ, −cosθ·cosρ)` →
   (0.1073, 0.6961, −0.7098)，与 dump **完全不符** → 那个“not yet confirmed”的公式是错的，待换。
+
+
+## round 138b：把 engine 的 sun 换成 dump 向量后 MAE 33.947→33.963（噪声级），仍按 dump 采用
+
+在 `scene_lighting.sun` 用 dump 的 light.sun_x/y/z (NFS4_SUN_DIR 可覆盖，默认取
+-0.5831505,0.8090170,0.07366879，来自 sub_4C9C30)，替换原来 θ/ρ 的错误公式：
+4K MAE 33.947→**33.963**（差 0.016，噪声级），c400 (39,43,61)。
+→ 按「dump 为准」采用（原公式已被证明不符）。注意：这是 HILLS pairfinal 的太阳方向，
+其它 track 仍需各自从 dump/公式取；theta/rho 的正式投影公式仍未逆完。

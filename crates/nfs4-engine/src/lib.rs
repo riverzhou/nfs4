@@ -1067,10 +1067,16 @@ impl Engine {
             // `lightRho` (azimuth), as parsed from TR.INI; `[strip] hrzAngle` only
             // places the horizon sun glow.
             sun: {
-                let th = env.light_theta;
-                let rho = env.light_rho;
-                glam::Vec3::new(th.cos() * rho.sin(), th.sin(), -th.cos() * rho.cos())
-                    .normalize_or_zero()
+                // Dump-verified retail sun direction (light.sun_x/y/z from
+                // sub_4C9C30 / unk_5BA2FC..304); NFS4_SUN_DIR="x,y,z" overrides.
+                let dump_dir = std::env::var("NFS4_SUN_DIR")
+                    .ok()
+                    .and_then(|v| {
+                        let q: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                        (q.len() == 3).then(|| glam::Vec3::new(q[0], q[1], q[2]))
+                    })
+                    .unwrap_or(glam::Vec3::new(-0.5831505, 0.8090170, 0.07366879));
+                dump_dir.normalize_or_zero()
             },
             // Sky bounce: tint the ambient towards the authored sky bottom so
             // shaded banks read cooler, as in the references.
