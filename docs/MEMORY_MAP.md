@@ -284,7 +284,7 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 
 ### 本轮验收实跑（2026-12-18）
 
-- `cargo test --workspace`：**220 passed / 0 failed**（含 `nfs4-memory` 15 个新单测、
+- `cargo test --workspace`：**223 passed / 0 failed**（含 `nfs4-memory` 18 个新单测、
   `state_bridge` 3 个、`dump_state` 无）。
 - `cargo clippy -p nfs4-memory -p nfs4-tools -p nfs4-engine -p nfs4 --all-targets --no-deps -- -D warnings`：
   **通过**（新代码 0 warning）。
