@@ -72,3 +72,8 @@
   (`laps*total+s`) 最大者作为 leader，用它的同圈 `lap_times_ticks[lap_idx]`，
   gap = 自己的 lap_ticks − leader 的。对应 sub_52B400 的 `*(v+564) = lap − v23`
   与 sub_4CF010 的 rank1 查找。
+
+
+- round 23：round 22 的基行序纠错加了回归保护 —— `RetailRaceView::validate()` 现在
+  检查右手性 `(up × forward)·right == +1`（orthogonality 检查抓不到 forward/right
+  互换），并新增 `validate_catches_swapped_forward_right_names` 测试。

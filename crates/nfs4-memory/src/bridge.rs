@@ -326,6 +326,20 @@ impl RetailRaceView {
             {
                 problems.push(format!("racers[{i}] basis is not orthogonal"));
             }
+            // Handedness: up x forward = right (this is what tells the real
+            // forward row +0x4C from the right row +0x34; swapped names pass
+            // the orthogonality check but fail this).
+            let ux_f = [
+                r.up[1] * r.forward[2] - r.up[2] * r.forward[1],
+                r.up[2] * r.forward[0] - r.up[0] * r.forward[2],
+                r.up[0] * r.forward[1] - r.up[1] * r.forward[0],
+            ];
+            let handed = dot(ux_f, r.right);
+            if handed < 0.99 {
+                problems.push(format!(
+                    "racers[{i}] basis handedness: (up x forward)·right = {handed} (expected +1)"
+                ));
+            }
             if let Some(slot) = self.player_index {
                 if i == slot && r.rank > self.racers.len() as u32 && r.rank != 0 {
                     problems.push(format!("player rank {} > racer count", r.rank));
@@ -404,6 +418,19 @@ mod tests {
         let problems = view.validate();
         assert!(problems.iter().any(|p| p.contains("permutation")));
         assert!(view.ensure_valid().is_err());
+    }
+
+    #[test]
+    fn validate_catches_swapped_forward_right_names() {
+        let state = golden();
+        let mut view = RetailRaceView::from_state(&state).unwrap();
+        let r = &mut view.racers[0];
+        std::mem::swap(&mut r.forward, &mut r.right);
+        let problems = view.validate();
+        assert!(
+            problems.iter().any(|p| p.contains("handedness")),
+            "swapped forward/right must fail handedness: {problems:?}"
+        );
     }
 
     #[test]
