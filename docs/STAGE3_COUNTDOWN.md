@@ -368,3 +368,9 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
 `NFS4_FLAT_NORMALS`、`NFS4_EDGE_MODE`、`NFS4_PANORAMA`、`NFS4_DUMP_BATCHES`、
 `NFS4_BILLBOARD_*`、`NFS4_CAR_*`、`NFS4_HUD_*`、`NFS4_DIAL_*`、`NFS4_LIST_*` 等。
 未逐个试；下一步可用 `NFS4_CLOUD_*` / `NFS4_SKY_*` 看天空带亮度的可调项。
+
+
+## round 49：NFS4_SKY_MODE=retail（九段 retail 渐变）探针
+
+- 4K：MAE **34.20**（vs 33.99 baseline 略差）、mean **56.7**（target 57.5，更近）
+- 不采用（MAE 没变好）；说明天空带差异不只是渐变段数/顺序。
