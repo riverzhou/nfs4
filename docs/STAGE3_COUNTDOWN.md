@@ -692,3 +692,13 @@ frd 几何对照。
 - 过滤掉「3 个顶点都 z>1」的三角形 → 4K MAE 33.99、mean 55.2、center400 (40,43,61) **不变**
 → 覆盖中心的那块 MU11 三角形至少有一个顶点 z≤1（被滤波保留）→ 不是 “整块 z>1 被 clamp”
 导致的遮挡。假说排除。探针已回滚（lib.rs 回 lib_pre_zcull）。
+
+
+## round 90：NFS4_TRACK_CHUNKS 逐 chunk 排除 → chunk 7 是 MU11/OVR2 所在层
+
+（逐 k 排除 0..10 各 chunk，4K）
+- **排除 chunk 7** → 中心 (40,43,61) → **sky2 (136,144,165)**，mean 55.2→67.4，MAE **39.81**（更差）
+- 排除 chunk 2 → MAE 33.95（略好）；其余 33.99–34.01 基本不变
+→ MU11/OVR2 属于 FRD chunk 7 的 detail 几何（不是 chunk6 `horizon strip`）。
+注释说默认应 skip chunk2/6，但代码 `or_else(|| Some(0..11))` 其实全含；
+排除 2 略好（33.95）——可按注释改回默认 skip2/6，但差异很小（0.04）。
