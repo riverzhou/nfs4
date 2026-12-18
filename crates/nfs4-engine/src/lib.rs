@@ -90,10 +90,23 @@ impl Default for RaceState {
     }
 }
 
+/// Retail `sub_4D5100`: `a2` is a 1/64 s tick counter; it formats
+/// `m:ss.cc` with hundredths = `100 * (a2 % 64) / 64` (integer, truncated).
+/// 5964 ticks -> "1:33.18" (the HUD BEST value in the memory-dump frame).
+fn format_time_ticks(ticks: u32) -> String {
+    let secs = ticks / 64;
+    format!(
+        "{}:{:02}.{:02}",
+        secs / 60,
+        secs % 60,
+        100 * (ticks % 64) / 64
+    )
+}
+
 fn format_time(t: f32) -> String {
-    let m = (t / 60.0).floor() as u32;
-    let s = t - m as f32 * 60.0;
-    format!("{m}:{s:05.2}")
+    // race.time advances in whole 1/64 s ticks now (FixedTick64), so rounding
+    // recovers the exact retail tick the HUD would format.
+    format_time_ticks((t.max(0.0) * 64.0).round() as u32)
 }
 
 // Spawn order is from the back of the field to the front, and the HUD lists
@@ -8967,5 +8980,28 @@ mod tests {
     #[test]
     fn engine_mix_clamps_at_redline() {
         assert_eq!(engine_slot_mix(9000.0, 15), (14, 1.0, 0.0));
+    }
+}
+
+
+#[cfg(test)]
+mod time_format_tests {
+    use super::*;
+
+    #[test]
+    fn tick_time_format_matches_sub_4d5100() {
+        assert_eq!(format_time_ticks(0), "0:00.00");
+        assert_eq!(format_time_ticks(64), "0:01.00");
+        assert_eq!(format_time_ticks(5964), "1:33.18");
+        assert_eq!(format_time_ticks(64 * 60 + 64 * 2 + 32), "1:02.50");
+        assert_eq!(format_time_ticks(64 * 59 + 63), "0:59.98");
+    }
+
+    #[test]
+    fn seconds_path_uses_the_same_tick_truncation() {
+        assert_eq!(format_time(93.1875), "1:33.18");
+        assert_eq!(format_time(0.0), "0:00.00");
+        // 100*(63)/64 = 98 (not 98.44 rounded to 0.98? exactly .98)
+        assert_eq!(format_time(63.0 / 64.0), "0:00.98");
     }
 }

@@ -10,7 +10,7 @@
 
 | 反编译函数 (4.50) | 语义 | Rust 实现 | dump / 测试证据 | 状态 |
 |---|---|---|---|---|
-| `sub_4D5100` | tick → `m:ss.cc` 字符串（a2/64 秒，100*(a2%64)/64 百分秒） | `nfs4-engine/src/timing.rs` `retail_tick_format_matches_sub_4d5100` 测试 | 5964 tick → 1:33.18（HUD `BEST`）；`gstate` 的 `lap_times` 同一 tick 单位 | verified |
+| `sub_4D5100` | tick → `m:ss.cc` 字符串（a2/64 秒，100*(a2%64)/64 百分秒） | **`nfs4-engine/src/lib.rs` `format_time_ticks/format_time`（HUD 生产路径已改用它）** + timing 测试 | 5964 tick → 1:33.18（HUD `BEST`）；`gstate` 的 `lap_times` 同一 tick 单位；2 个新单测 | verified |
 | `sub_51B890` | 赛事建立：sim_tick=0，start_tick=512（replay 320） | `timing.rs` `RETAIL_START_TICK/_REPLAY` + `Engine::restart_race` 清零 sim_clock | gstate frame1435 sim_tick=452/start=512；`sub_51B890` 写 512 | verified（首次进赛事清零仍 partial） |
 | `sub_51BBE0` | 每 sim tick 调用 + 倒计时灯阈值（−192/−128/−64） | `timing.rs` `retail_countdown_light()` + 2 tests | gstate 452 → 灯1；pairfinal 559 → 灯0 | verified |
 | `sub_52B400` | 每 racer 的 progress/lap/圈时更新 | `memory_symbols.yaml` Racer `progress_nodes/lap_index/lap_start_tick/lap_times/gap_to_leader_ticks…` | Racer 8 个对象；progress −22..−1；lap_start_tick=512；`dword_65A9D0=1087`；`7C4CEC=2` | verified（字段级） |
@@ -45,3 +45,10 @@
 
 > 添加规则：先读反编译源码 → 在 `memory_symbols.yaml` 加字段（带 evidence/confidence）→
 > `dump_state --check` 对 golden → 写这里一行；只有数值对上才写 verified。
+
+
+## round 15 追加
+
+- `sub_4D5100` 的 tick 时间格式已接进 HUD 生产路径：`format_time(t)` 现在先
+  `round(t*64)` 再 `format_time_ticks()`（百分秒 = `100*(ticks%64)/64` 截断），
+  之前是浮点 `{s:05.2}`。新增 `time_format_tests` 2 项（5964→1:33.18、59.984s→0:59.98）。
