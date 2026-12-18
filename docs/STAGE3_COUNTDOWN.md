@@ -181,3 +181,16 @@ stage3 对拍 **MAE 68.05 → 48.48**。引擎截图均值 13.27 vs dump 帧 57.
 
 这个 `clear_depth_rect` 是给引擎屏幕空间 sky 的适配层；retail 的 sky 是真 3D
 far 顶点，memory replay 仍 0-diff（未改 renderer）。
+
+
+## round 33：场景可见后第一眼看是“车内视角” —— 相机符号/车模取向待查
+
+修复深度后 4K 图（forward*+1.2325 的 dump 推导相机）：画面里是一大片灰色车体
+（有尾灯/牌照形状），几乎挡满屏幕；MAE 48.48。
+试把相机沿前向翻到后面（`-fwd*1.2325 + up*0.4999`）：MAE **43.07**（略微变好），
+但图变成**从车底/车内往上看**的灰色车身（能看见轮拱、底盘）。换算 MAE 变好
+只是因为图更暗；不是正确的 retail 取景 → 已回滚，保持 gstate 推导的 forward+ 符号。
+说明：dump 的 camera−racer = forward*1.2325+up*0.4999 本身来自 gstate，符号应没错；
+“车体挡满屏”更可能是**引擎车模朝向/原点**与 retail racer0 的取景关系还需对齐
+（或 retail 相机在车内而引擎车模位置不同）。下一步：查引擎 car model 的
+yaw/原点、与 retail racer0 的 position 是否同一参考点。
