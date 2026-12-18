@@ -115,6 +115,10 @@ pub struct RetailRaceView {
     pub gamma: f32,
     pub fog_density: u32,
     pub fog_horizon: f32,
+    /// `dword_7C4CEC`: total laps (sub_52B400 finish condition; HUD LAP x/y).
+    pub total_laps: u32,
+    /// `dword_65A9D0`: distance of one lap in road nodes (1087 on HILLS).
+    pub node_count: u32,
 }
 
 impl RetailRaceView {
@@ -230,6 +234,8 @@ impl RetailRaceView {
             gamma: as_f32(scalar(state, "render.gamma")?, "render.gamma")?,
             fog_density: as_u32(scalar(state, "fog.density")?, "fog.density")?,
             fog_horizon: as_f32(scalar(state, "fog.horizon")?, "fog.horizon")?,
+            total_laps: as_u32(scalar(state, "race.total_laps")?, "race.total_laps")?,
+            node_count: as_u32(scalar(state, "track.node_count")?, "track.node_count")?,
         })
     }
 
@@ -274,6 +280,12 @@ impl RetailRaceView {
         }
         if self.screen[0] == 0 || self.screen[1] == 0 {
             problems.push("screen size has a zero dimension".into());
+        }
+        if self.total_laps == 0 {
+            problems.push("race.total_laps is 0".into());
+        }
+        if self.node_count == 0 {
+            problems.push("track.node_count is 0".into());
         }
         if !self.gamma.is_finite() || self.gamma <= 0.0 {
             problems.push(format!("gamma is not positive/finite: {}", self.gamma));
@@ -376,6 +388,8 @@ mod tests {
         assert_eq!(view.screen, [3840, 2160]);
         assert_eq!(view.fog_density, 30);
         assert_eq!(view.fog_horizon, 0.75);
+        assert_eq!(view.total_laps, 2);
+        assert_eq!(view.node_count, 1087);
         let cam = view.camera.as_ref().expect("camera");
         assert_eq!(cam.kind, 2);
         assert_eq!(cam.target0, view.racers[0].pointer);

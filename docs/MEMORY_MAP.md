@@ -284,8 +284,9 @@ laps_completed=0 / state=0 / speed=0 与同帧 HUD（`LAP 1/2`、`POSITION 8/8`�
   用到的数字（lap/laps/position/racers/time_s/best_s/finished/countdown_s/
   speed_kmh）写成 JSON。
 - `nfs4-tools --bin state_bridge`：零售 oracle ↔ 引擎 JSON 的 field-level diff。
-  只有 dump 有对等字段的三项做严格比较：`lap = laps_completed + 1`、
-  `position = player.rank`、`racers = racers.count`。time/best/speed/countdown
+  只有 dump 有对等字段的四项做严格比较：`lap = laps_completed + 1`、
+  `position = player.rank`、`racers = racers.count`、`laps = race.total_laps`
+  (dword_7C4CEC，sub_52B400 的完赛条件)。time/best/speed/countdown
   只报 INFO（§6 已说明零售 HUD TIME 是圈时、BEST 来自存档记录、速度源未验证）。
 
 ```bash
@@ -300,7 +301,7 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 （`build/spline_world.json` 的欧氏距离：1065→1068 = 13.85 m，…，1083→1086 =
 14.57 m）。修复：默认 `rival_spacing = 13.85` 且改成 `arc0 + spacing*(i+1)`
 （7 台对手在玩家前方，玩家第 8）；`rival_arcs` 的显式绝对位置覆盖保持原样。
-修复后 `state_bridge` 三项全 PASS。对应的起跑格引擎截图（960×540，
+修复后 `state_bridge` 四项全 PASS（lap/position/racers/laps）。对应的起跑格引擎截图（960×540，
 `configs/state_bridge_grid.yaml --frames 2`，画面显示 `LAP 1/2`、`POSITION 8/8`、
 倒计时 3）见下；它的颜色受 §8「参考门」的既有 gamma 回归影响，**只作状态证据，
 不作视觉验收**：
@@ -323,7 +324,7 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
   `docs/HANDOFF` 的“逐步收紧”范围内如实记录，未用 allow 压掉。
 - `dump_state --check docs/data/pairfinal_state.json`：OK（28 scalars / 4 arrays /
   2 instance groups，0 missing）。
-- `state_bridge`：3 项 strict PASS（见 §8）。
+- `state_bridge`：4 项 strict PASS（lap/position/racers/laps，见 §8）。
 - `scripts/check_reference_metrics.sh`：**当前失败**。s1_road 53.327（期望 21.16）、
   s2_tunnel 46.716（19.15）、hud_start 36.130（19.82）。**不是本轮改动造成的**：
   把对手发车位置改回旧写法后 s1 仍是 53.332。在临时 worktree 里给旧提交补上

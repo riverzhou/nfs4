@@ -107,6 +107,16 @@ fn compare(engine: &EngineHudState, retail: &RetailRaceView) -> Vec<Check> {
         ),
     });
 
+    let ok = engine.laps == retail.total_laps;
+    out.push(Check {
+        name: "laps",
+        verdict: if ok { Verdict::Pass } else { Verdict::Fail },
+        detail: format!(
+            "engine.laps={} vs retail race.total_laps(dword_7C4CEC)={} (node_count={})",
+            engine.laps, retail.total_laps, retail.node_count
+        ),
+    });
+
     // The following are deliberately NOT strict: no dump-backed counterpart.
     out.push(Check {
         name: "time",
@@ -220,7 +230,7 @@ fn main() -> Result<()> {
         bail!("{failed} strict HUD field(s) differ between engine and retail oracle");
     }
     println!(
-        "state_bridge: OK — strict HUD fields match (lap, position, racers); \
+        "state_bridge: OK — strict HUD fields match (lap, position, racers, laps); \
          time/best/speed/countdown are INFO-only"
     );
     Ok(())
@@ -252,13 +262,13 @@ mod tests {
     }
 
     #[test]
-    fn grid_engine_matches_the_three_dump_backed_hud_fields() {
+    fn grid_engine_matches_the_four_dump_backed_hud_fields() {
         let checks = compare(&grid_engine(), &retail());
         let strict: Vec<_> = checks
             .iter()
             .filter(|c| c.verdict != Verdict::Info)
             .collect();
-        assert_eq!(strict.len(), 3);
+        assert_eq!(strict.len(), 4);
         assert!(strict.iter().all(|c| c.verdict == Verdict::Pass));
     }
 
