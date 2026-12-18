@@ -753,3 +753,15 @@ git 历史 00a792d 曾是 `(0..11).filter(|c| *c != 2 && *c != 6)` → 后来被
 （INFERRED，取自 LibOpenNFS）。所以 MU11 的 texflags 0/16 只是镜像 UV 与否，不是
 可见性/绘制条件 → **flag 假说也不成立**。下一步回到 chunk7 的其它可见性路径（距离/视角
 /在 retail 的绘制选择）。
+
+
+## round 111：ASSET_FORMATS 说「原版按距离决定叠加哪些层」；chunk7 = 道具/植被 billboard
+
+读 `docs/ASSET_FORMATS.md` §FRD 几何层：chunk 0 基础 / 2 中景 / 4 近景 / 6 地面细节 /
+**7 道具/植被 billboard (1741 polys)** / 9 远景；原文：「原版按距离决定叠加哪些层」，
+engine 目前是「其余细节层 (6/7/9) 始终绘制」。
+
+→ 可能 retail 对 chunk7 有距离选择（近处不画），而 engine 一直画 → MU11 的 10m 近处
+植被多边形挡在天空带。验证：需要 engine 的 Batch 带 chunk 信息（现在 Batch 只有 lod/
+overlay，不记 chunk）→ 下一步给 TrackBatch/Batch 加 `chunk: u8`，按 chunk7 距离条件
+试探（如近处 skip）。
