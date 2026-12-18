@@ -99,3 +99,25 @@ cargo test --workspace
 - 关键教训：改 `thrash.state.*` 后 renderer 的 view_key **不会自动更新**（2d5a305 起），
   draw 时 sync 已修；不要用全局 cull=1/2（会剔路面）。
 - 当前状态：234 tests passed；memory oracle 3 journal 0-diff；工作树干净。
+
+
+## 200 轮会话续到 round 80 的状态（最新）
+
+- 阶段3：MAE 33.99（mean 55.2 vs target 57.5）。到 34.28 之后的改动：fog_density=1/255 进
+  config（34.28→33.99）。
+- 深挖天空带 (y300–600, MAE~82)：
+  - 元凶 = **MU11 (=tr:77) 与 OVR2** 两个 lod3 detail batch（`ONLY_TEX` sweep；
+    MU11 6 个 in-band 顶点，world y 12–13（相机上方 4–5m）、ndc.z 1.02–1.036 被 vs_main
+    clamp 到 1）。skip 两者：中心变亮 sky2 (136,144,165)，但 MAE 33.99→39.82（更差）
+  - 不是 overlay（overlay=false, lod3）、alpha 无效（分支没走到）、不是云/streak、
+    not backdrop, not LOD 过滤（lod3 永不裁）、不是 max_detail。
+  - `NFS4_NO_SCENE=1` 能剥掉 scene → 中心变 sky2；y200–300 仍有非 batch 的暗形状（待查）
+  - 新 debug knobs（永久）：NFS4_SKIP_TEX(可逗号) / NFS4_ONLY_TEX / NFS4_BATCH_BBOX /
+    NFS4_BATCH_COVER / NFS4_BATCH_VERT / NFS4_NO_SCENE / NFS4_BATCH_VERT
+  - 注意：point-in-triangle 探针对退化三角形 (den≈0) 会 false positive（MU01 等），要看 den
+- 倒计时相位：pairfinal frame1455 ≈ sim 462 → 灯态 1（3红+最右绿；retail draw 94/95 是
+  灯罩面板 tex197/198，HUD 末尾 7401/7402 (tex219) 白/绿 quad，7395–7400 是红 quad）。
+  新增 debug.countdown_s（main 调 set_countdown_remaining）→ 0.9 对齐 light1，但引擎只
+  画文字 "1" → MAE 34.25 (略差)；画实心方块 →35.49 更差（retail 是圆灯 art，
+  HUD98.QFS 40 张里没有 slot219 exact match）→ 已回滚。
+- 最新 HEAD 09ab922，工作树干净，oracle 3/3 0-diff，234 tests。
