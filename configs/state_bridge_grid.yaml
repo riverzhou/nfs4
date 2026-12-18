@@ -15,3 +15,7 @@ render:
   hud: true
 debug:
   skip_countdown: false
+  # gstate frame 1435 racer0: road_node 1065 = arc ~4915.4 m on the 5017.7 m HILLS
+  # loop; spawn_car_at_start adds +7.5 m ahead -> start_s 4908.15. Resulting
+  # engine spawn (-80.79, 8.28, 64.97) vs dump (-80.789, 8.288, 64.951): 0.024 m.
+  start_s: 4908.15

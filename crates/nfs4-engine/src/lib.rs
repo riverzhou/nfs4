@@ -6749,7 +6749,11 @@ impl Engine {
                     .copied()
                     .unwrap_or(arc0 + self.rival_spacing * (i as f32 + 1.0)),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
-                lane: [-1.75, 1.75, 0.0][i % 3],
+                // NFS4GST1 frame 1435 (race grid) + spline: the 7 opponents
+                // alternate lateral +2.5 / -2.5 m around the centreline
+                // (racer[1..=7]: +2.5,-2.5,+2.5,-2.5,+2.5,-2.5,+2.75). The
+                // prior [-1.75,1.75,0] cycle was an unvalidated guess.
+                lane: if i % 2 == 0 { 2.5 } else { -2.5 },
                 yaw: 0.0,
                 // Neutral greys, matching the cars the references actually show:
                 // bright primaries were chosen early and no reference has them.
@@ -6906,7 +6910,10 @@ impl Engine {
         // Default to the right-hand lane like the original start positions;
         // debug.lateral_offset still overrides it.
         let lane = if self.lateral_offset == 0.0 {
-            -1.75
+            // gstate racer0 sits 2.5 m left of the spline centreline
+            // (lateral offset derived from its world position); the old
+            // -1.75 guess was not taken from the dump.
+            -2.5
         } else {
             self.lateral_offset
         };

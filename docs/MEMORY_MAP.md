@@ -431,3 +431,29 @@ gamma 0.68/0.695、fog 等）是按 2d5a305 之前的旧 shader 行为手调的�
 不要反过来改 shader 去迁就旧配置。仍待解释的只有 hud_start 的残差（旧文档基线
 19.113 对比现在约 20.5；61cb582 时 19.538）——优先怀疑 2d5a305 的 engine/config
 改动。下一步先以内存 oracle 为验收，再重标定参考配置。
+
+
+## 11. 用内存 dump 的数据结构对齐引擎发车格（gstate 例）
+
+按用户要求「先吃透内存 dump 的结构，再让算法直接对 dump 对齐」做的一个实例：
+
+1. **读结构**：NFS4GST1 frame 1435 的 Racer 对象给出
+   `racers[0].position = (-80.789, 8.288, 64.951)`，`road_node = 1065`；
+   `racers[1..=7].road_node = 1068,1071,…,1086`（每槽 +3）。
+2. **几何换算**：`build/spline_world.json`（1087 个世界点）累加弧长得总长
+   5017.7 m；arc(1065)=4915.4 m，相邻槽 arc 差 13.85 m（= 3×4.62 m 的样条点距）。
+3. **引擎 start_s**：`spawn_car_at_start` 会在样条采样点再向前 7.5 m。
+   所以 `debug.start_s = 4915.4 − 7.5 = 4908.15`。改后引擎实际 spawn
+   `(-80.7641, 8.2785, 65.0131)` vs dump `(-80.789, 8.288, 64.951)` →
+   **Δ = 0.068 m**（改前 start_s=0 在 (6.14,0.58,−1.21)，差了约 100 m，因为
+   引擎的 arc 0 是起跑线，而零售发车格在起跑线后 7 槽）。
+4. **横向偏移**：把 dump 位置投影到样条切线，signed lateral 为
+   racer0 **−2.5 m**；racer1..7 = **+2.5, −2.5, +2.5, −2.5, +2.5, −2.5, +2.75**。
+   引擎默认 player lane −1.75 → **−2.5**；7 个对手 lane 从
+   `[-1.75, 1.75, 0.0][i % 3]` → **交替 ±2.5（i 偶 +2.5）**。
+5. `configs/state_bridge_grid.yaml` 写 `start_s: 4908.15`（使用默认 −2.5 lane），
+   重跑 `state_bridge` 仍 PASS（lap 1/2、position 8/8、racers 8）。
+
+这些数字全部来自 gstate 读数 + spline 几何，没有任何参考图参与。`scripts/
+check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差（引擎默认
+不改动 NFS4MEMJ 帧时间线）。
