@@ -359,3 +359,27 @@ mod countdown_tick_tests {
         assert_eq!(retail_countdown_light(559, 512), 0);
     }
 }
+
+/// `sub_41C850` time-limit ticks: mode 1 → start_tick + 7680 (2 minutes);
+/// other modes → 0 in this port. The pairfinal dump has start_tick=512 and
+/// race.limit_tick=0 with dword_7C4CA0=0 → matches the mode-0 branch.
+/// (The dword_7C4CA0==2 branch depends on track length/racers; not ported.)
+pub fn retail_time_limit_ticks(start_tick: u32, mode: u32) -> u32 {
+    if mode == 1 {
+        start_tick + 7680
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+mod time_limit_dump_tests {
+    use super::*;
+
+    #[test]
+    fn pairfinal_limit_zero_matches_mode_zero() {
+        // docs/data/pairfinal_state.json: race.start_tick=512, race.limit_tick=0
+        assert_eq!(retail_time_limit_ticks(512, 0), 0);
+        assert_eq!(retail_time_limit_ticks(512, 1), 512 + 7680);
+    }
+}

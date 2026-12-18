@@ -109,3 +109,9 @@
 - round 91：`sub_432230` 的 ambient 按通道缩放 → `scene::ambient_scale_argb(color,r,g,b)`
   （<100 乘 / >100 向 255 插值，整数除 100，与反编译逐句一致）。测试：
   dump ambient 100,100,100 → identity（pairfinal scalar）；50% → 乘半；200% → 全 255。
+
+
+- round 93：`sub_41C850` 时间限制 → `timing::retail_time_limit_ticks(start_tick, mode)`：
+  mode 1 → start+7680（2 分钟）；pairfinal mode 0 → 0 与 dump 的 `race.limit_tick=0`
+  （start_tick=512）一致。mode 2（依赖 track length/racers）尚未移植。测试
+  `time_limit_dump_tests`。
