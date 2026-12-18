@@ -663,3 +663,11 @@ z .997,rhw .004；uv 0..1）→ 零面积三角形，实际画不出东西。
 - 原因：retail 的灯是贴图 219 的圆灯/灯罩（白高光 + 红/绿 tint + 黑底 7394），
   不是实心色块 → 得用纹理 219 的 art 才可能改善。
 - 已回滚（git checkout lib.rs → HEAD 1300130 的 countdown 文本版）。
+
+
+## round 79：在 HUD98.QFS 里按像素找 journal slot 219 灯 art —— 没有 exact match
+
+`nfs4-tools fsh-png E:/NFS4/DATA/GAMEART/HUD98.QFS` 解出 40 张 →
+与 journal `slot_0219_256x256.png` 比较 RGBA 像素（size+getdata）→ **无 exact match**。
+→ 灯 art 可能来自别的 QFS（FEART/MENUS…）或由多张合成/经调色板变换；下一步可从
+retail 的 HUD 绘制代码找纹理名，而不是猜 QFS。
