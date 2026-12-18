@@ -596,3 +596,11 @@ camera = 7.7006 + (-0.1267*1.2325) + (.99194*.4999) = **8.0402** ✓ → 公式�
 `vs_main` 会 `clamp(z,0,1)` → 变成 z=1（far），depth test LEQUAL 对 clear=1 通过 →
 仍会画到屏幕上（盖住 sky）。→ 这是相机旁的高地/坡（可能是路边的山坡），retail 同样有
 地形但它亮；下一步查 MU11 的贴图/tint（为什么画成 40,43,61）还是几何真的多画。
+
+
+## round 70：max_detail:false 无变化 —— lod3 不在 LOD 过滤里
+
+试 `render.max_detail: false`（让 LOD 过滤跑起来，看 lod3 detail 是否被 distance cull）：
+4K MAE 33.99 / mean 55.2 / center400 (40,43,61) **完全不变**。
+读代码：LOD 过滤只处理 `lod 1/2`，`_ => {}`（lod0 和 **lod3**）永远不被裁。
+所以 MU11/OVR2（lod3）不受 max_detail/lod_far 影响，这条路也排除。
