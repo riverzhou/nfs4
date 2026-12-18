@@ -116,3 +116,8 @@
   mode 1 → start+7680（2 分钟）；pairfinal mode 0 → 0 与 dump 的 `race.limit_tick=0`
   （start_tick=512）一致。mode 2（依赖 track length/racers）尚未移植。测试
   `time_limit_dump_tests`。
+
+
+- round 128：`sub_4C70A0` 的 fog 字段 clamp → `scene::retail_clamp_fog_fields(density, regions)`
+  （density 0..100，regions 0..31，来自反编译 `dword_7C85F0`/`dword_7C85F4` 分支）；
+  pairfinal dump (30, 4) in-range identity；测试 `fog_clamp_dump_tests`。

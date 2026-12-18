@@ -585,3 +585,23 @@ mod ambient_scale_dump_tests {
         assert_eq!(ambient_scale_argb(0x0010_2030, 100, 100, 100), 0x0010_2030);
     }
 }
+
+/// `sub_4C70A0` fog-field clamps: density 0..100 (`dword_7C85F0`), number of
+/// regions 0..31 (`dword_7C85F4`). pairfinal dump: density=30, regions=4
+/// (both in range -> identity).
+pub fn retail_clamp_fog_fields(density: i32, regions: i32) -> (i32, i32) {
+    (density.clamp(0, 100), regions.clamp(0, 31))
+}
+
+#[cfg(test)]
+mod fog_clamp_dump_tests {
+    use super::*;
+
+    #[test]
+    fn pairfinal_fog_fields_survive_clamp() {
+        assert_eq!(retail_clamp_fog_fields(30, 4), (30, 4));
+        assert_eq!(retail_clamp_fog_fields(-1, -1), (0, 0));
+        assert_eq!(retail_clamp_fog_fields(100, 31), (100, 31));
+        assert_eq!(retail_clamp_fog_fields(101, 32), (100, 31));
+    }
+}
