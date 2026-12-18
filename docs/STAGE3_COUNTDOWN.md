@@ -324,3 +324,13 @@ GRB1/GRC1/GRD1/IGAT/INF2/RN01/SN05/SHDB/SHDL/SHDN** 等，以及**紧贴相机�
 `MU11 dist 8 idx 300`、`OVR1 dist 8 idx 108`、`OVR2 dist 8 idx 84`（OVR3 27、OVR4 65）。
 MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它们 dist≈8
 很可能是画面里那大片地面/深色块的主要候选。下一步可单独跳过 OVR/MU11 看 MAE。
+
+
+## round 45：skip overlay / skip MU11 探针（都不是元凶）
+
+- 临时 `NFS4_SKIP_OVERLAY` 跳过 batch.overlay → 4K MAE 34.28 不变、mean 52.1 不变
+  → overlay 批次不是那块深色几何（或者 overlay 判定为 false）。
+- 加了临时按贴图名跳过（`NFS4_SKIP_TEX=MU11`）→ MAE **45.1**（变差）、mean 54.1
+  → MU11 是帮忙的背景（地面/墙），不是元凶。
+- 两个探针都回滚（`lib_pre_overlayprobe.rs`）；下一步需要看 batch 的屏幕 bbox，
+  现在只靠 dist 猜不够。
