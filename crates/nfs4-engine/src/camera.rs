@@ -66,3 +66,39 @@ impl Camera {
         self.position += f * forward * speed + r * right * speed + Vec3::Y * up * speed;
     }
 }
+
+#[cfg(test)]
+mod projection_dump_tests {
+    use super::*;
+
+    /// `sub_453F10` writes projection.h/v from the fov. pairfinal (3840x2160) has
+    /// projection.h = +1446.825927734375, projection.v = -1446.825927734375.
+    /// The engine's camera projection must reproduce those numbers for the fov
+    /// derived from them (y-down Vulkan convention gives the minus sign).
+    #[test]
+    fn projection_scale_matches_the_dumped_hills_frame() {
+        let half_h = 1080.0f32;
+        let half_w = 1920.0f32;
+        let dumped_v = 1446.825927734375f32;
+        // tan(fov/2) = half_height / projection.v
+        let fov_y = 2.0 * (half_h / dumped_v).atan();
+        let cam = Camera {
+            fov_y,
+            ..Camera::default()
+        };
+        let p = cam.projection(3840.0 / 2160.0);
+        let sx = p.x_axis.x * half_w;
+        let sy = p.y_axis.y * half_h;
+        assert!(
+            (sx - dumped_v).abs() < 0.1,
+            "projection.h: {sx} vs dump {dumped_v}"
+        );
+        assert!(
+            (sy.abs() - dumped_v).abs() < 0.1,
+            "projection.v: {sy} vs dump -{dumped_v}"
+        );
+        assert!(sy < 0.0, "Vulkan y-down projection must have negative y scale");
+        // And the round-trip fov: 73.47985 deg at 4K
+        assert!((fov_y.to_degrees() - 73.47985).abs() < 0.001);
+    }
+}

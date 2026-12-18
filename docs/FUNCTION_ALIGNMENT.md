@@ -21,7 +21,7 @@
 | `sub_4CF010` | 排位表 / rank 从 `*(v+676)` 排序 | `dispatch`/`state_bridge` 的 `position` check | HUD POSITION 8/8 == racer0 rank 8；ranks 8..1 | verified |
 | `sub_402210` | 完圈：++laps_completed，finish_time = now − start_tick | `state_bridge` `laps` check；Racer `laps_completed`/`finish_time_ticks` | HUD LAP 1/2；`race.total_laps=2`；racer0 laps_completed=0 | verified |
 | `sub_4CE720` | HUD 缩放常数（w/640, h/480, h/80, w/106.67, h/30） | `memory_symbols.yaml` `hud.scale_*` | pairfinal 4.5/4.5/27/27/72；4:3 逻辑宽 2880 | verified |
-| `sub_453F10` | 投影 h/v（fov/tan） | `memory_symbols` `projection.h/v` | pairfinal ±1446.8259 | verified（字段） |
+| `sub_453F10` | 投影 h/v（fov/tan） | `memory_symbols` `projection.h/v`；**`camera.rs projection_dump_tests`**（fov=2·atan(1080/v) → glam vulkan 投影回读） | pairfinal ±1446.8259；测试断言 x_axis.x·1920=+1446.83、y_axis.y·1080=−1446.83、fov 73.47985° | verified |
 | `sub_4C70A0` | TR.INI → fog/light 全局 | `fog.color/density/horizon/regions`、`light.theta/rho` | pairfinal 0x009696C8, 30, 0.75, 4, 0.77, 0.15 | verified |
 | `sub_432230` | ambient 乘数 | `ambient.r/g/b` | 100/100/100 | verified |
 | `sub_41C850` | 时间限制：limit_tick = start_tick + N | `race.limit_tick` scalar | pairfinal limit=0（起跑格）; 7C4CEC 进公式 | verified（字段） |
@@ -77,3 +77,9 @@
 - round 23：round 22 的基行序纠错加了回归保护 —— `RetailRaceView::validate()` 现在
   检查右手性 `(up × forward)·right == +1`（orthogonality 检查抓不到 forward/right
   互换），并新增 `validate_catches_swapped_forward_right_names` 测试。
+
+
+- round 24：`sub_453F10` 的投影再进一步闭环：从 dump 的 `projection.v=-1446.8259`
+  反推 `fov_y=2·atan(1080/1446.8259)=73.47985°`，引擎 `Camera::projection(16/9)`
+  回读 `x_axis.x·1920=+1446.83`、`y_axis.y·1080=−1446.83`（Vulkan y-down）。
+  测试 `projection_scale_matches_the_dumped_hills_frame` 通过。
