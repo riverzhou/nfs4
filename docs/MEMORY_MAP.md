@@ -306,41 +306,44 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
   `state.cull: u8` 的编译修复后做二分，首个坏提交是 **75248b0**
   (“match retail's fragment shader - inverse gamma exponent and linear fog
   direction”)：参考配置的 `render.gamma` 是为旧 shader 方向标定的，新 shader 是
-  零售的 `pow(rgb, 1/max(gamma,0.25))`。只把三个配置的 gamma 取倒数做探针：
-  s1 20.81 / s2 18.84 / hud 20.47（从 53.3/46.7/36.1 回来），接近但不等于文档基线
-  （20.833/18.518/19.113），说明还要连同 fog 等一起重标定——留下一个明确的、
-  可复现的下一轮任务，**不要**把这组探针数字当验收通过。
+  零售的 `pow(rgb, 1/max(gamma,0.25))`。当时把 gamma 取倒数得到的
+  20.81/18.84/20.47 是在 **75248b0-era gfx** 上成立的探针——**round 4 已更正：
+  在真正从 main 清掉 gfx 重建之后不成立，见下节**。
 
-### 参考门重标定探针（round 2 追加）
+### 参考门重标定：round 2–3 探针 + round 4 更正（重要）
 
-为了把 `check_reference_metrics.sh` 拉回绿，对 `render.gamma` 在 2730×1536 下做了
-一轮扫描（`--frames 2`，每点一次真实渲染；参考 = `docs/images/reference/*.jpg`）：
+**更正**：round 2 的 gamma 扫描（s1 20.80 / s2 18.84 / hud 20.50）是在一个
+**混入旧版 nfs4-gfx 产物**的 target 上测的。bisect 在多个 worktree 共用
+`target/`，之后只 `cargo clean -p nfs4-engine -p nfs4`；`nfs4-gfx`（shader 由
+build.rs 编入）的产物还是 75248b0-era 的。`cargo clean -p nfs4-gfx` 后从
+main 重新构建的真实基线：
 
-| 配置 | 当前(0.68/0.695/0.68, 逆指数语义) | gamma 最优 | 最优 MAE | 旧文档基线 | 备注 |
-|---|---:|---:|---:|---:|---|
-| s1_road | 49.27 | 1.48–1.50 | **20.80** | 20.833 | 回到基线（略好） |
-| s2_tunnel | 46.7 | 1.44 | **18.84** | 18.518 | 再把 `markings` 设 false → **18.13**（优于基线） |
-| hud_start | 36.1 | 1.48 | **20.50** | 19.113 | 仍差 +1.4；见下 |
+| 视角 | 当前 main MAE | gamma 扫描（main） |
+|---|---:|---|
+| s1_road | **53.327** | 0.68→1.35 单调 53.3→66.3，不再有 1.47 的最优 |
+| s2_tunnel | **46.716** | — |
+| hud_start | **36.130** | gamma 1.47 → 108.5（暴亮），0.68 最好 |
 
-对 hud 的归因探针（全部在 gamma=1.48 下）都 **没有** 解释 1.4 的差：
-`hide_opponents=false`（20.498）、旧 `car_tint`+去 `car_tex_tint`（20.448）、
-`NFS4_STREAK_GAIN=0` / `NFS4_CLOUD_BAND_GAIN=0`（20.438）、`demo_rpm` 0/7000
-（20.502，表针不影响均值）。结论：**gamma 语义变更可以解释 s1/s2 的回归，hud 的
-1.4 来自 61cb582 之后的引擎改动**（`2d5a305` 对 engine 的 434 行改动是
-在 `state.cull: u8` 编译中断期间提交的——Dec 16 13:34 到 Dec 18 之间
-`cargo build -p nfs4` 一直失败，这些改动/config 没被真正渲染验证）。下一步应
-逐 hunk 审核 `2d5a305` 的 engine 改动（云带/车牌/对手高度/HUD 等）并用同一个
-s1/s2/hud 三视角门复核。**不要把本节的探针最优值当通过值**：配置文件还没改。
+- 只把 `thrash.wgsl` 换回 75248b0 版本（其余 main gfx 保留）、gamma 设 1.47：
+  s1 仍是 **69.076** → **2d5a305 对 gfx（renderer/thrash）的改动也改变了静态
+  画面**，不只是 shader。
+- 仍成立的部分：在 75248b0-era gfx（那个 commit 的 fresh build）上，s1 从
+  61cb582 的 20.476 掉到 48.895，gamma 取倒数（1.47）能回到 20.81；fresh
+  worktree 构建 61cb582（补 cull 修复）时 `hud_start`（旧 shader）=19.538。
+  所以 "75248b0 gamma 语义" 是**第一层**原因（它自己又能被 gamma 倒数修回）。
+- 在 main 上 gamma 已不能单独修回：2d5a305 的 gfx 改动（线性插值/affine UV/
+  colour key/fog depth remap/overlay 等）是**第二层**。它和 engine 的 434 行
+  改动一样，是在 `state.cull: u8` 编译中断期间提交的（Dec 16 13:34 之后
+  `cargo build -p nfs4` 一直失败），**没有经过 nfs4 静态参考的验证**。
 
-**round 3 追加的隔离证据**：在临时 worktree 构建 `61cb582`（补上 cull 编译修复）
-用其当时的旧 shader 实测 `hud_start` = **19.538**；当前代码把 gamma 取
-等价旧 shader 的 `1.4706` 时是 **20.474** → 差的 0.94 确实来自 61cb582 之后
-（`2d5a305`）的 engine/config 改动，不是 shader 本身。旧文档基线 19.113 与
-19.538 还有 0.42 的差，说明文档数字还混着更早的 config/docs 状态。下一步：
-逐 hunk 审核 `2d5a305` 的 engine 改动（HUD 表盘/云带/车牌等），用三视角门
-一起复核；同理注意: 在多个 git worktree 之间共用 `target/` 会复用另一个
-commit 的 `nfs4-gfx`（shader 是 build.rs 编进去的）产物，切换 commit 后
-必须 `cargo clean -p nfs4-gfx` 再测（本轮踩到并已清理）。
+**关键操作教训**：在多个 git worktree 间共用 `target/` 会复用别的 commit 的
+`nfs4-gfx`（shader 是 build.rs 编进 out 的）；切换/回退 commit 后必须
+`cargo clean -p nfs4-gfx` 再测，否则会测到虚假的"修复"。
+
+**下一步（未完成）**：对 2d5a305 的 gfx diff 做逐 hunk 审核（先看 shader 之外的
+renderer/thrash 状态与采样路径），或者让 64 位 host 的静态路径保留旧 shader
+行为、32 位 retail 驱动用新行为，再重标定参考配置。`check_reference_metrics.sh`
+**仍是红的，不能声称通过**。
 
 ## 9. 下一步
 

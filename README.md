@@ -420,13 +420,17 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
   [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。
 
 
-> **2026-12-18 备注（回归）**：`75248b0` 把 shader gamma 改成零售的逆指数
-> `pow(rgb, 1/max(gamma,0.25))` 后，下面这些为旧 shader 方向标定的参考配置
-> 尚未重标定；`scripts/check_reference_metrics.sh` 当前实测 s1 53.327 /
-> s2 46.716 / hud 36.130（期望 21.16/19.15/19.82）。已二分确认到该提交，说明与
-> 本次 P0/P1 改动无关；把 gamma 取倒数的探针可回到 20.81/18.84/20.47；gamma 扫描最优 1.50/1.44/1.48 → 20.80/18.84/20.50，s2 再设 markings=false → 18.13，hud 仍比旧基线差 1.4（来自 2d5a305 未编译验证的 engine 改动）。详见
-> [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8「本轮验收实跑」。**不要把这些旧
-> 数字当作当前通过值。**
+> **2026-12-18 备注（回归；round 4 更正）**：`75248b0` 把 shader gamma 改成
+> 零售的逆指数 `pow(rgb, 1/max(gamma,0.25))` 后，这些为旧 shader 方向标定的
+> 参考配置未重标定（第一层原因：在 75248b0-era gfx 上 gamma 取倒数能回到
+> 20.81）。用 `cargo clean -p nfs4-gfx` 从 main 真正重建后，`2d5a305` 对 gfx
+> renderer/thrash 的改动又改变了静态画面（第二层）：当前实测 s1 53.327 /
+> s2 46.716 / hud 36.130（脚本期望 21.16/19.15/19.82）；gamma 0.68→1.35 单调
+> 变差，只回退 thrash.wgsl 仍 69.076。这两个 commit 都在 `state.cull: u8` 的
+> 编译中断期间（Dec 16 13:34 起）提交，没有经过 nfs4 静态参考验证，与本次
+> P0/P1 改动无关。注意：worktree 共用 `target/` 会复用旧 nfs4-gfx 产物，切换
+> commit 后必须 `cargo clean -p nfs4-gfx` 再测。详见
+> [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8。**不要把这些旧数字当作当前通过值。**
 
 ## 静态渲染验收现状（R560）
 
