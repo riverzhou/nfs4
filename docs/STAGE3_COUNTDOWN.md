@@ -745,3 +745,11 @@ git 历史 00a792d 曾是 `(0..11).filter(|c| *c != 2 && *c != 6)` → 后来被
 **texflags 16 有 64 个多边形，texflags 0 有 30 个**（另 1 个属 tex 76）。
 → texflags 的 bit4(16) 可能是某种标记（双面/不投影/受光?），但还没有反编译侧
 使用语义，不能据此过滤。
+
+
+## round 106：texflags bit4(16) = mirror（未证，来自 OpenNFS 注释），不是可见性
+
+`docs/ASSET_FORMATS.md:305`：`texflags` 0x8000 backface-cull，0x0010/0x0020 **mirror**
+（INFERRED，取自 LibOpenNFS）。所以 MU11 的 texflags 0/16 只是镜像 UV 与否，不是
+可见性/绘制条件 → **flag 假说也不成立**。下一步回到 chunk7 的其它可见性路径（距离/视角
+/在 retail 的绘制选择）。
