@@ -136,6 +136,30 @@ impl FramePacer {
 /// `100*(a2%64)/64` hundredths) from the same ticks.
 pub const RETAIL_SIM_HZ: u32 = 64;
 
+/// `sub_51B890`: race setup resets `dword_853B5C = 0` and sets
+/// `dword_853B64` (race.start_tick) = 512 (or 320 in replay mode 3).
+pub const RETAIL_START_TICK: u32 = 512;
+/// `sub_51B890` replay branch (`dword_7C4BF4 == 3`).
+pub const RETAIL_START_TICK_REPLAY: u32 = 320;
+
+/// `sub_51BBE0` countdown light states derived from sim_tick vs start_tick:
+/// the three lights come on at start_tick-192, -128, -64 (3/2/1 s before GO);
+/// at sim_tick >= start_tick the state is 0 (GO). Values 3/2/1 are the number
+/// of countdown steps remaining, 0 = go.
+pub fn retail_countdown_light(sim_tick: u32, start_tick: u32) -> u8 {
+    if sim_tick >= start_tick {
+        0
+    } else if sim_tick + 64 >= start_tick {
+        1
+    } else if sim_tick + 128 >= start_tick {
+        2
+    } else if sim_tick + 192 >= start_tick {
+        3
+    } else {
+        0
+    }
+}
+
 /// Fixed 64 Hz tick accumulator (P2).
 ///
 /// Feed the frame's `dt`; returns the number of whole simulation ticks that
@@ -301,5 +325,34 @@ mod fixed_tick_tests {
         assert_eq!(secs / 60, 1);
         assert_eq!(secs % 60, 33);
         assert_eq!(100 * (a2 % 64) / 64, 18);
+    }
+}
+
+
+#[cfg(test)]
+mod countdown_tick_tests {
+    use super::*;
+
+    #[test]
+    fn start_tick_512_and_light_thresholds_match_sub_51bbe0() {
+        assert_eq!(RETAIL_START_TICK, 512);
+        assert_eq!(retail_countdown_light(0, RETAIL_START_TICK), 0);
+        assert_eq!(retail_countdown_light(319, RETAIL_START_TICK), 0);
+        assert_eq!(retail_countdown_light(320, RETAIL_START_TICK), 3);
+        assert_eq!(retail_countdown_light(383, RETAIL_START_TICK), 3);
+        assert_eq!(retail_countdown_light(384, RETAIL_START_TICK), 2);
+        assert_eq!(retail_countdown_light(448, RETAIL_START_TICK), 1);
+        assert_eq!(retail_countdown_light(511, RETAIL_START_TICK), 1);
+        assert_eq!(retail_countdown_light(512, RETAIL_START_TICK), 0);
+        assert_eq!(retail_countdown_light(600, RETAIL_START_TICK), 0);
+    }
+
+    #[test]
+    fn gstate_frame_1435_is_still_pre_go() {
+        // NFS4GST1 frame 1435: sim_tick 452, start_tick 512 -> 60 ticks
+        // (0.9375 s) before GO, so light state 1.
+        assert_eq!(retail_countdown_light(452, 512), 1);
+        // pairfinal dump (later than its journal frame): 559 >= 512 -> GO.
+        assert_eq!(retail_countdown_light(559, 512), 0);
     }
 }

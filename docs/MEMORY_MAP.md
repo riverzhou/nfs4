@@ -498,3 +498,22 @@ check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差
 - **边界**：`sim_tick` 仍从 Engine 创建起累计（还没和零售 `dword_853B5C`
   的起点/清零/`start_tick` 语义对齐）；`update_drive` 的物理/移动仍吃原始
   `dt`（整帧不是多次固定 tick 子步）。这些是下一步。
+
+
+## 13. 零售 tick 起点与倒计时灯模型（round 9，sub_51B890 / sub_51BBE0）
+
+反编译里 sim_tick 的语义比 gstate 数字更明确：
+
+- `sub_51B890`（赛事建立）：`dword_853B5C = 0`，`dword_853B64 = 512`
+  （replay 模式 3 时为 320）→ **start_tick 是相对重置的 8 s**，不是绝对时间。
+- `sub_51BBE0` 每 sim tick 调用一次，末尾 `++dword_853B5C`；它用
+  `start_tick - 192/-128/-64` 三个阈值推进倒计时灯：
+  `[start-192,start-128)` 灯 3、`[start-128,start-64)` 灯 2、
+  `[start-64,start)` 灯 1、`>=start` 灯 0（GO）。其余时间为 0。
+- 已加入 `timing.rs`：`RETAIL_START_TICK = 512`、
+  `RETAIL_START_TICK_REPLAY = 320`、`retail_countdown_light(sim,start)`（2 个新单测）。
+  gstate frame 1435（sim 452/start 512）= 灯 1（GO 前 60 tick=0.9375 s）；
+  pairfinal 的 full dump（559>=512）= 0（GO 后）。
+- **待办**：Engine 自己的 `sim_clock` 还没有在“赛事建立/重开”时清零并把
+  `countdown` 改成 512 tick 的零售模型（现在是 3.0 s 的 dt 倒计时）；
+  这是下一步对齐倒计时/HUD 灯的入口。
