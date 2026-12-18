@@ -2588,7 +2588,7 @@ impl Engine {
                     .and_then(|i| self.track_texture_names.get(i))
                     .map(|s| s.as_str())
                     .unwrap_or(batch.texture.as_str());
-                if name.contains(skip.as_str()) {
+                if skip.split(',').any(|s| !s.is_empty() && name.contains(s)) {
                     continue;
                 }
             }

@@ -445,3 +445,12 @@ scene batch）——调试工具，永久保留。
 GRB1 skip 也没变，MU11 skip 变差（44.18）。
 → 单点覆盖判定有 false positive，或真正的可见面是别的 layer（深度/顺序/贴图透明）。
 下一步：对 3 者做组合 skip，或给 draw 顺序/深度做日志。
+
+
+## round 56：3 个覆盖 batch 组合跳过 → 更差（48.18），说明覆盖探针有 false positive
+
+`NFS4_SKIP_TEX=MU01,MU11,GRB1`（支持逗号分隔多子串）4K：MAE **48.18**（vs 33.99），
+mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心涂黑，point-in-triangle
+判定可能有 bug/false positive（或它们被更深的几何盖住）。
+下一步：不再沿这条线；改回读 dump 的 NFS4MEMJ 这一帧的 draw/state 顺序，看 retail 在
+同一位置画了什么（基于 journal 的逐 draw 恢复而不是猜 scene batch）。
