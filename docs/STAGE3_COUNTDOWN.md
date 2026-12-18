@@ -505,3 +505,14 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
   解析/统计口径可能不同（track_texture_names 索引 vs assets.texture_names）。
 - 下一步：查 chunk-6 overlay 的顶点组装（FRD ground detail，chunk 6）为什么覆盖到天空；
   或看是否该 batch 的 index/vertex offset 错位导致三角形连到远处。
+
+
+## round 61：改 overlay 的 tint alpha（0.2..1.0）或给 overlay 开 ALPHA_BLEND 都无效果
+
+- 临时把 overlay tint alpha 做成 env（0.2/0.3/0.4/0.5/0.55/0.7/1.0）→ **MAE 全部 33.99、mean 55.2** 不变
+- 临时在 overlay 的 draw_indices 前 `set_state(ALPHA_BLEND,1)`、之后回 0 → 同样 **MAE 33.99、
+  center400 仍 (40,43,61)** 不变
+→ overlay 的 alpha/tint/alpha_blend **对这个像素没有影响**；可能绘制走的是另一条路径
+（overlay 层 render pass?）、或 tint 没进时实际用的 paint；下一步读 `draw_indices` 的
+tint/混合路径或看 overlay 是否在别的地方又被画一遍。
+探针已回滚（`git checkout lib.rs` → HEAD dfe7c6d）。
