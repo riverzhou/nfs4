@@ -249,6 +249,10 @@ laps_completed=0 / state=0 / speed=0 与同帧 HUD（`LAP 1/2`、`POSITION 8/8`�
 不变）；`memory_replay` 不读它。当前 pairfinal 没有 gstate（那次采集早于
 本功能）；要逐帧对账需重采一套带 `.gstate` 的快照。
 
+> **round 4 纠偏（以内存 oracle 为准）**：§8 以下关于「2d5a305 弄坏渲染 / 回退 shader」
+> 的方向是从 JPEG 参考配置推出来的，**已被内存 oracle 否证**。HEAD 的 memory_replay
+> 对 pairfinal 是 0 差；把那些“修复”加上去反而 MAE 5.19。详见 §10。
+
 ## 8. P1：state_bridge（零售快照 ↔ 引擎 HUD）
 
 已经落地：
@@ -381,3 +385,33 @@ renderer/thrash 状态与采样路径），或者让 64 位 host 的静态路径
 4. 键盘驾驶输入、AI 决策字段：见 §6 的 UNKNOWN 清单。
 5. 用 `.mfs.gstate` 的帧级状态做逐 tick 对账（把 `HudRaceView` 的 lap/position/
    racers 与 gstate 比；再加 time 的圈时来源）。
+
+
+## 10. 以内存 DUMP 为 oracle（对 round 2–6 参考门调查的纠偏）
+
+用户问：能不能和内存 DUMP 对齐，而不是和参考图对齐？——能，而且应当。
+
+`memory_replay` 只读 `build/rdc/pairfinal.full.bin` 里的 NFS4MEMJ（frame 1455，
+7404 draw / 25,404 verts / 3840×2160），经**当前** nfs4-gfx renderer 重放，再和
+同帧 RenderDoc present（`pairfinal.rdc_4k.png`）比：
+
+| 代码状态 | MAE | diff% | rgb_exact |
+|---|---:|---:|---|
+| HEAD（2d5a305 之后，不带 round-2..6 的“修复”） | **0.0** | **0.0** | **true** |
+| HEAD + 三个“参考图修复”（ui key override + host gamma bits + 回退 75248b0 shader） | 5.195 | 33.61 | false |
+
+→ **2d5a305 的 shader/gfx 改动在真实零售帧上是对的**（它让 memory_replay 保持
+0 差）。round 2–6 的「2d5a305 弄坏渲染 / 该回退 shader」是把按旧 shader 标定的
+JPEG 配置当 oracle 得出的错误方向；那三个补丁已全部回滚
+（`git checkout HEAD -- crates/nfs4-gfx`），没有提交任何回退。
+
+新门：`scripts/check_memory_replay.sh`（有 gitignored 取证产物时运行；缺产物打印
+SKIP）。它跑 `memory_replay` → `compare_replay.py --max-mae 0` → 断言 rgb_exact。
+2026-12-18 实跑 **PASS：MAE 0.0 / max 0 / different 0.0% / rgb_exact=true**。
+
+**JPEG 参考门怎么办**：`check_reference_metrics.sh` 的三个配置（s1/s2/hud 的
+gamma 0.68/0.695、fog 等）是按 2d5a305 之前的旧 shader 行为手调的。2d5a305 已由
+内存 oracle 验证；这三套配置需要按新 shader 重新标定（或把参考门降级为视觉趋势）。
+不要反过来改 shader 去迁就旧配置。仍待解释的只有 hud_start 的残差（旧文档基线
+19.113 对比现在约 20.5；61cb582 时 19.538）——优先怀疑 2d5a305 的 engine/config
+改动。下一步先以内存 oracle 为验收，再重标定参考配置。

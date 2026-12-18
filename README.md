@@ -432,6 +432,13 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 > commit 后必须 `cargo clean -p nfs4-gfx` 再测。详见
 > [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8。**不要把这些旧数字当作当前通过值。**
 
+> **2026-12-18 纠偏（以内存 DUMP 为准）**：`scripts/check_memory_replay.sh` 重放
+> `pairfinal.full.bin` 的 NFS4MEMJ（frame 1455）与同帧 RenderDoc 4K present 在
+> HEAD 上 **MAE 0.0 / rgb_exact=true**；把 shader 回退 / UI key override / gamma
+> bits 的“参考图修复”叠上去反而 MAE 5.19、33.6% 像素不同 → 已回滚。
+> 2d5a305 的 shader 是内存 oracle 验证过的正确方向；下面是按旧 shader 标定的
+> JPEG 参考数字，需要重新标定。详见 [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §10。
+
 ## 静态渲染验收现状（R560）
 
 | 参考 | 平均绝对差（0–255）| 说明 |
