@@ -122,6 +122,19 @@ fn format_time(t: f32) -> String {
 /// (-1446.825927734375 at 3840x2160): 2*atan(1080/1446.8259) = 73.47985 deg.
 const DUMP_COUNTDOWN_FOV_Y_DEG: f32 = 73.47985;
 
+/// Retail `sub_4CE720` HUD scale set computed on the logical 4:3 canvas.
+/// pairfinal (4K, logical 2880x2160) memory values: scale_x=4.5, scale_y=4.5,
+/// text_scale=27, scale_106=27, scale_30=72 -> [x, y, text, 106, 30].
+pub fn hud_scales(lw: f32, lh: f32) -> [f32; 5] {
+    [
+        lw / 640.0,
+        lh / 480.0,
+        lh / 80.0,
+        lw / (320.0 / 3.0),
+        lh / 30.0,
+    ]
+}
+
 // Spawn order is from the back of the field to the front, and the HUD lists
 // leader-first, so this array is stored reversed to reproduce the reference's
 // standings order (Ace, Wild 1, Bogey, Sleepy, Bully, Scream, Gotcha, River).
@@ -9233,5 +9246,22 @@ mod time_format_tests {
         assert_eq!(format_time(0.0), "0:00.00");
         // 100*(63)/64 = 98 (not 98.44 rounded to 0.98? exactly .98)
         assert_eq!(format_time(63.0 / 64.0), "0:00.98");
+    }
+}
+
+
+#[cfg(test)]
+mod hud_scale_dump_tests {
+    use super::*;
+
+    #[test]
+    fn hud_scales_match_the_dumped_pairfinal_values() {
+        // docs/data/pairfinal_state.json: display 3840x2160, logical canvas 2880x2160
+        let [sx, sy, text, s106, s30] = hud_scales(2880.0, 2160.0);
+        assert!((sx - 4.5).abs() < 1e-5);
+        assert!((sy - 4.5).abs() < 1e-5);
+        assert!((text - 27.0).abs() < 1e-5);
+        assert!((s106 - 27.0).abs() < 1e-5);
+        assert!((s30 - 72.0).abs() < 1e-5);
     }
 }

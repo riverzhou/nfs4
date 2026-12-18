@@ -99,3 +99,8 @@
   基本不可见（s1 只剩一条绿色地形带+白横条）→ 说明 stage3 的 MAE 68 不是“场景没调
   参数”，而是引擎自己的场景渲染路径在 memory-verified gfx 下几乎是坏的。
   下一步应优先修“引擎 3D 场景为什么不出现在帧里”，而不是继续调 fov。
+
+
+- round 81：`sub_4CE720` 的 HUD scale 公式落成 `hud_scales(lw,lh)`（[x=w/640, y=h/480,
+  text=h/80, 106=w/(320/3), 30=h/30]）+ `hud_scale_dump_tests`：2880×2160 → 4.5/4.5/27/27/72
+  与 pairfinal scalars (`hud.scale_x/y/text_scale/scale_106/scale_30`) 一致。
