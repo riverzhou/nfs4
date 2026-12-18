@@ -344,3 +344,17 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
   MAE **33.99**、mean **55.2**（target 57.5）→ 采用
 - 在 `configs/state_bridge_grid.yaml` 的 render 里加 `fog_density: 0.0039215686`；
   实跑 33.993（与 env 一致）。state_bridge 4 strict 仍 PASS，960 图/JSON 重生。
+
+
+## round 47：fog 后按带复测（MAE 33.99）
+
+| y | MAE | eng | dump |
+|---|---:|---:|---:|
+| 0–300 | 20.3 | 45.1 | 39.0 |
+| 300–600 | 82.8 | 64.6 | 135.7 |
+| 600–1000 | 47.7 | 98.9 | 65.7 |
+| 1000–1500 | 18.8 | 38.8 | 42.3 |
+| 1500–1800 | 14.3 | 35.8 | 42.0 |
+| 1800–2160 | 27.0 | 46.3 | 32.5 |
+
+天空带仍最大（82.8）；y600–1000 仍偏亮（98.9 vs 65.7）。
