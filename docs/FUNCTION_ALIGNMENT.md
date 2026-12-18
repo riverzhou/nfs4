@@ -131,3 +131,7 @@
 - round 130：`sub_4C70A0` ambient 0..200 clamp → `scene::retail_clamp_ambient`，dump ambient=100
   identity；加入 `fog_clamp_dump_tests`。light rho 的 x87 clamp（0..flt_5994C3，常数未读）
   暂时 unported。
+
+
+- round 131：从 dump 读 `flt_5994C3` = **0.5** → `scene::retail_clamp_light_rho` 0..0.5；
+  pairfinal light.rho 0.15 → identity；加入测试。`sub_4C70A0` 的 clamp 部分至此完整。
