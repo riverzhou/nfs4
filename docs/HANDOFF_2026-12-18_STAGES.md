@@ -1,0 +1,77 @@
+# 交接：4 阶段重建路线（2026-12-18 第 14 轮结束）
+
+> 新会话先读：AGENTS.md → MEMORY_MAP.md（§10 内存 oracle、§11–17）→
+> FUNCTION_ALIGNMENT.md → STAGE3_COUNTDOWN.md → 本页。
+> 这是用户 2026-12-18 定的 4 阶段目标（阶段1 解析、阶段2 逐函数对齐、
+> 阶段3 倒计时场景 vs dump Vulkan 帧、阶段4 最后才看参考图）时的状态。
+
+## 不变的验收口径
+
+- 最高 oracle：`scripts/check_memory_replay.sh` → **3 个 NFS4MEMJ journal 全 0-diff**
+  （pairfinal 1455 / gstatecheck 1433 / gstatecheck2 1435；MAE 0 / rgb_exact）。
+  动 nfs4-gfx 前后必须跑。**不要为迁就 JPEG 参考图回退 shader**（2d5a305 已被
+  内存 oracle 证明正确：HEAD memory_replay 0 差；反向补丁会把它变成 MAE 5.19）。
+- `cargo test --workspace`（当前 **233 passed**）、新代码 clippy `--no-deps -D warnings`。
+- workspace 全量 clippy 仍有既有 nfs4-gfx/thrash-driver lint（见 MEMORY_MAP §8）。
+- 重要坑：多个 git worktree 共用 `target/` 会复用别的 commit 的 nfs4-gfx 产物；
+  切换/回退 gfx commit 后必须 `cargo clean -p nfs4-gfx` 再测。
+
+## 阶段 1：dump → JSON + BIN（基本完成）
+
+| 工具 / 产物 | 内容 |
+|---|---|
+| `nfs4-tools dump_state` + docs/memory_symbols.yaml | **41 scalars**、4 pointer arrays、8 Racer × 23 字段、CameraPose；输出 docs/data/pairfinal_state.json 与 gstate_frame1435_state.json（`--check` 逐字段相等，`--gstate` 读 NFS4GST1） |
+| `nfs4-tools journal_extract <mfs\|raw dump> --out-dir` | manifest.json；**220 张纹理 PNG**（textures/slot_*.png + fnv1a）；stream.bin（NFS4JSTR v1：7404 draw / 25,404 verts / 29,700 idx）；events.json；**baseline.json**（19 个 THRASH states + thrash_state + VisualBaseline；gamma 0.9828767、flags 36、view_key zfunc 3） |
+| `nfs4-tools dump_overview <dump>` | 877 MB / 1064 ranges / 114 modules；NFS4MEMJ @ 0x1D557020 frame 1455；NFS4GST1 扫描（pairfinal 0，gstate 在 .mfs.gstate） |
+| 产物位置 | build/recon/extracted/{pairfinal,gstatecheck2}/（纹理像素等 gitignored） |
+
+语义结构要点：Racer 圈时字段 progress_nodes/lap_index/lap_start_tick/lap_times/
+gap_to_leader_ticks 等（sub_52B400, sub_4D0760）；菜单键盘输入中间状态
+input.menu.*（9 scalars, sub_49EA40）；`input.map_index/flag`；
+`track.node_count=1087`、`race.total_laps=2`。
+**基向量行序已纠错**：row0=right(+0x34)、row1=up(+0x40)、row2=forward(+0x4C)
+（CameraPose +0x2C/+0x38/+0x44）；bridge validate 有右手性检查 `(up×forward)·right=+1`。
+
+尚未解析（UNKNOWN，不瞎填）：AI 决策字段、驾驶 DirectInput 轴/按键缓冲、
+TLS RNG state、GPU-only 纹理、raw dump 里其余无类型 heap/驱动字节。
+
+## 阶段 2：逐函数对齐（进行中）
+
+台账：[FUNCTION_ALIGNMENT.md](FUNCTION_ALIGNMENT.md)（verified 行 = 有 dump 数值证据）。
+本轮接进引擎/工具的算法：
+
+- `sub_4D5100` → `format_time_ticks`（HUD 生产路径，5964 tick→1:33.18）
+- `sub_51B890/51BBE0` → `RETAIL_START_TICK 512/320`、`retail_countdown_light`、
+  countdown 8 s、前 5 s 静默、最后 3 s 显示 3/2/1、`restart_race` 清 sim_clock
+- `sub_52B400` → RaceState.lap_start_tick / lap_times_ticks / gap_to_leader_ticks；
+  Rival 也计圈（之前 rivals.laps 永不增长）+ lap_times_ticks
+- gstate → 发车格：`start_s=4908.15`（spawn 与 dump racer0 Δ0.068 m）、
+  lane 玩家 −2.5 / 对手交替 ±2.5；倒计时相机 = racer + forward*1.2325 + up*0.4999（Δ0.07 m）
+- `FixedTick64`（64 Hz 累加器）：race.time/countdown/go_timer/ghost 走整 tick 的 sim_dt
+- `state_bridge`：4 项 strict PASS —— lap / position / racers / laps (=dword_7C4CEC 2)
+
+## 阶段 3：倒计时场景 vs dump Vulkan 帧（已开工）
+
+- 第一门槛已过：`scripts/check_memory_replay.sh` 3 journal 0-diff。
+- 引擎路径基线：`bash scripts/stage3_countdown_compare.sh` →
+  engine（configs/state_bridge_grid.yaml, 3840×2160, --frames 2）vs
+  pairfinal.rdc_4k.png = **MAE 67.97**（相机对齐后 68.05；不是 gate）。
+  基线图 docs/images/stage3_countdown_engine_baseline.png；文档 STAGE3_COUNTDOWN.md。
+- 负结果：直接把 baseline gamma 0.9829 贴进引擎 → 87.5 更差；单纯换 gstate 相机
+  也不变 → 差距来自相机/车模/光照/HUD 的整体场景路径，需继续阶段 2 逐函数对齐。
+
+## 阶段 4：参考图（未开始）
+
+docs/REFERENCE_ACCEPTANCE.md 顶部已标「过期」：三张 JPEG 的配置按旧 shader 标定。
+`check_reference_metrics.sh` 当前红（s1 53.3 / s2 46.7 / hud 36.1）。按用户指示
+阶段 4 才处理；届时按 memory-verified shader 重标定，**不得改 shader 迁就旧数字**。
+
+## 常用命令
+
+```bash
+bash scripts/check_memory_replay.sh
+bash scripts/stage3_countdown_compare.sh
+cargo run -p nfs4-tools --bin dump_state -- build/rdc/pairfinal.full.bin --check docs/data/pairfinal_state.json
+cargo run -p nfs4-tools --bin journal_extract -- build/rdc/pairfinal.full.bin --out-dir build/recon/extracted/pairfinal
+cargo test --workspace
+```
