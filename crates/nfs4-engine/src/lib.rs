@@ -7302,6 +7302,10 @@ impl Engine {
     /// Restart the current race (Race Again).
     pub fn restart_race(&mut self) -> Result<()> {
         self.race = RaceState::default();
+        // sub_51B890 (race setup) resets dword_853B5C (sim_tick) to 0 and sets
+        // start_tick = 512. Mirror the reset here so a restarted race has a
+        // tick origin like retail's (the tick is still not shown in the HUD).
+        self.sim_clock = crate::timing::FixedTick64::new();
         self.skid_marks.clear();
         self.last_player_s = 0.0;
         if let (Some(data), Some(car)) = (self.track_data.clone(), self.car_name.clone()) {

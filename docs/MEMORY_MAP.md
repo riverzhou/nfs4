@@ -514,8 +514,10 @@ check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差
   `RETAIL_START_TICK_REPLAY = 320`、`retail_countdown_light(sim,start)`（2 个新单测）。
   gstate frame 1435（sim 452/start 512）= 灯 1（GO 前 60 tick=0.9375 s）；
   pairfinal 的 full dump（559>=512）= 0（GO 后）。
-- **待办**：Engine 自己的 `sim_clock` 还没有在“赛事建立/重开”时清零并把
-  `countdown` 改成 512 tick 的零售模型（现在是 3.0 s 的 dt 倒计时）；
+- **round 10**：`Engine::restart_race()` 现在会 `sim_clock = FixedTick64::new()`
+  （与 sub_51B890 的 `dword_853B5C=0` 对齐；restart_race 是菜单 Race Again 的路径）。
+- **待办**：首次进赛事（不是 restart）的时钟清零路径还没接；`countdown` 仍是
+  3.0 s 的 dt 倒计时，还没有改成 512 tick 的零售模型；HUD 灯仍用数字倒计时。
   这是下一步对齐倒计时/HUD 灯的入口。
 
 
