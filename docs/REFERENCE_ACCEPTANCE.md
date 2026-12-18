@@ -1,5 +1,13 @@
 # 参考图基准（更新：参考赛道 = HILLS / Celtic Ruins）
 
+> **2026-12-18 过期警告**：本文的数值与 `configs/*.yaml` 的
+> `render.gamma` 等是按 2d5a305 之前的旧 shader 近似手工标定的。2d5a305 的
+> shader/gfx 已由内存 oracle 验证为正确（`scripts/check_memory_replay.sh`：
+> pairfinal/gstatecheck/gstatecheck2 三个 NFS4MEMJ 重放全部 MAE 0 / rgb_exact）。
+> 因此这些参考图数字**不再作为验收口径**：不得为迁就它们回退 memory-verified
+> 的 shader。需要按新 shader 重新标定，或改用内存 oracle 验收。详见
+> [MEMORY_MAP.md](MEMORY_MAP.md) §10。
+
 > 用户 2026-12-13 说明：参考截图里的 Location 是 **Celtic Ruins**，Player Car 是
 > **Lamborghini Diablo SV (AA)**。按 TEXT.ENG 的赛道名顺序与 `DATA/TRACKS` 目录对齐：
 > **HILLS = Celtic Ruins**（UK = Durham Road，城市赛道）。

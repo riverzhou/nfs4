@@ -409,6 +409,22 @@ JPEG 配置当 oracle 得出的错误方向；那三个补丁已全部回滚
 SKIP）。它跑 `memory_replay` → `compare_replay.py --max-mae 0` → 断言 rgb_exact。
 2026-12-18 实跑 **PASS：MAE 0.0 / max 0 / different 0.0% / rgb_exact=true**。
 
+**扩展（2026-12-18）：本地三个 NFS4MEMJ oracle 全部 0 差**
+
+`scripts/check_memory_replay.sh` 现在不只看 pairfinal，而是重放
+`build/recon/journals/*.mfs` 中每个有同帧 `.mfs.live.png` 的日志，并核对
+replay 的 `frame=` 与 `*.mfs.done` 的 `frame=` 一致：
+
+| oracle | frame | draw | verts | 结果 |
+|---|---:|---:|---:|---|
+| `pairfinal.full.bin`（NFS4MEMJ embedded vs RenderDoc 4K present） | 1455 | 7404 | 25,404 | MAE 0 / max 0 / rgb_exact |
+| `gstatecheck.mfs` vs `.mfs.live.png` | 1433 | 7390 | 25,362 | MAE 0 / max 0 / rgb_exact |
+| `gstatecheck2.mfs` vs `.mfs.live.png` | 1435 | 7573 | 25,910 | MAE 0 / max 0 / rgb_exact |
+
+`memory oracle summary: pass=3 fail=0 skip=0`（2026-12-18 实跑）。
+这是较 JPEG 参考图更高的验收口径：它测的是真实零售帧在**当前 renderer** 下
+能否逐字节重现，不依赖任何人工调过的显示参数。
+
 **JPEG 参考门怎么办**：`check_reference_metrics.sh` 的三个配置（s1/s2/hud 的
 gamma 0.68/0.695、fog 等）是按 2d5a305 之前的旧 shader 行为手调的。2d5a305 已由
 内存 oracle 验证；这三套配置需要按新 shader 重新标定（或把参考门降级为视觉趋势）。
