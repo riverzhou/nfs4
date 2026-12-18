@@ -346,8 +346,13 @@ main 重新构建的真实基线：
   补 cull 编译修复）后 s1 gamma1.47 = **21.776**（mean 75.7，正常画面）；
   main = 69.152（mean 139.7）→ 第二层确实在 **`2d5a305` 的 nfs4-gfx diff**
   （renderer.rs 6323 行、thrash.rs 469 行、shader），不是 engine。
-- main 上再试开关：`render.widescreen=false` → 66.151（改善但仍坏）；
-  `hud_43=false` → 70.788；`hud_16x9=false` → 69.152；`render.fog=false` → 不变。
+- main 上试了真实存在的配置开关：`render.widescreen=false` → 66.151（改善但仍坏）；
+  `hud_43=false` → 70.788；`hud_16x9=false` → 69.152。（早先写的
+  sky/hud/fog=false 探针在 s1_road.yaml 里没有对应键，替换根本没生效，已撤回。）
+- **18 个 commit 的扫描（gamma1.47）**：`f1284f2 → 5078634` 每个 gfx commit 的
+  fresh worktree 构建 s1 全是 **21.698–21.776**，只有 **`2d5a305` 跳到 69.16**
+  → 第二层就是这个 commit 的 nfs4-gfx diff。另：main engine + 5078634 gfx
+  gamma1.47 = 22.105，说明 2d5a305 的 engine 改动对 s1 只值 +0.33。
 - 只回退 `thrash.wgsl`（到 75248b0）→ 仍 69.076；只回退 `thrash.rs`（到 5078634）
   → 编译失败（renderer/memjournal 已用 zfunc 等新字段）。对 5078634 截图与 main
   截图做相关：Pearson **0.512** → 不是单纯 gamma/亮度，是真实的几何/状态差异。
