@@ -208,3 +208,15 @@ yaw/原点、与 retail racer0 的 position 是否同一参考点。
   的 30.74 → 会把路面等单面几何也剔掉，不是合适做法。已回滚。
 - 下一步：看 journal 的 cull state 值 / 是否绘制玩家车；在倒计时候选“隐藏玩家车”
   或按车批次做背面剔除。
+
+
+## round 35：countdown 时不画玩家自己的车（retail 帧同样只见前方发车格）
+
+- 查 journal：`key2(CULL)` 的 7 次 SetState **全是 0**（retail 这一帧根本没开剔除）
+  → 所以不是 cull。retail 帧（pairfinal.rdc_4k.png）显示前方发车格和对手，**看不到
+  自己的车**；而 dump 推导的相机就在自家车体内部（round 34）。
+- 改 `render` 的 player-car 绘制门槛：`!self.hide_car && self.race.countdown <= 0.0`
+  → countdown 期间不画玩家车（GO 后照常画）。
+- 4K stage3：**MAE 48.48 → 43.12**（与 round 34 的 `debug.hide_car` 一致），
+  均值 30.3（目标 57.5）。截图 docs/images/stage3_countdown_engine_baseline.png 已更新。
+- 仍偏暗/偏灰：接下来看 lighting/fog/gamma/贴图调色（引擎 mean 30 vs 零售 57）。

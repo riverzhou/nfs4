@@ -2662,7 +2662,14 @@ impl Engine {
             }
             self.thrash.draw_indices(first, &indices, [1.0; 4])?;
         }
-        if let Some(car) = self.car.as_ref().filter(|_| !self.hide_car) {
+        // NFS4GST1 countdown camera sits inside the player's car (camera - racer0 =
+        // forward*1.2325 + up*0.4999); the retail frame shows the grid ahead but
+        // not its own car, so don't draw the player's car during the countdown.
+        if let Some(car) = self
+            .car
+            .as_ref()
+            .filter(|_| !self.hide_car && self.race.countdown <= 0.0)
+        {
             log::debug!(
                 "car draw: {} verts, pos {:?}",
                 car.mesh.vertices.len(),
