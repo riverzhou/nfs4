@@ -327,6 +327,16 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 逐 hunk 审核 `2d5a305` 的 engine 改动（云带/车牌/对手高度/HUD 等）并用同一个
 s1/s2/hud 三视角门复核。**不要把本节的探针最优值当通过值**：配置文件还没改。
 
+**round 3 追加的隔离证据**：在临时 worktree 构建 `61cb582`（补上 cull 编译修复）
+用其当时的旧 shader 实测 `hud_start` = **19.538**；当前代码把 gamma 取
+等价旧 shader 的 `1.4706` 时是 **20.474** → 差的 0.94 确实来自 61cb582 之后
+（`2d5a305`）的 engine/config 改动，不是 shader 本身。旧文档基线 19.113 与
+19.538 还有 0.42 的差，说明文档数字还混着更早的 config/docs 状态。下一步：
+逐 hunk 审核 `2d5a305` 的 engine 改动（HUD 表盘/云带/车牌等），用三视角门
+一起复核；同理注意: 在多个 git worktree 之间共用 `target/` 会复用另一个
+commit 的 `nfs4-gfx`（shader 是 build.rs 编进去的）产物，切换 commit 后
+必须 `cargo clean -p nfs4-gfx` 再测（本轮踩到并已清理）。
+
 ## 9. 下一步
 
 1. 把 `race.sim_tick/start_tick` 接进引擎的固定 64 Hz tick 时钟（现在是
