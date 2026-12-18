@@ -1171,6 +1171,7 @@ impl Engine {
         self.scene
             .transform_into(&vp, mw, mh, None, None, cam.position, false, &mut self.rvx);
         if std::env::var_os("NFS4_BATCH_BBOX").is_some() {
+            log::info!("bbox camera pos {:?} yaw {:.4} pitch {:.4} fov {:.2}", self.camera.position, self.camera.yaw, self.camera.pitch, self.camera.fov_y.to_degrees());
             // Real screen bbox per batch from the already-transformed rvx
             // (rvx[i] corresponds to scene.vertices[i]).
             let mut rows: Vec<(f32, String, f32, f32, f32, f32, usize)> = Vec::new();
