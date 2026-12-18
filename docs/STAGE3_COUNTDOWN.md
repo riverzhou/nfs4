@@ -129,3 +129,15 @@ depth=false 时 zfunc 固定 0。所以 `(depth=false, zwrite=true, cull=0, blen
 3. 用一个 RenderDoc/帧抓看 sky 的 pipeline/depth attachment。
 
 本轮未改代码（探针全部回滚，工作树干净）。
+
+
+## round 30：z=0.5 的 sky 也不见 → 不是“z 太远”
+
+- 临时把 `ThrashDriver::draw_quad` 的 z 从 0 改 0.5（所有屏幕空间 quad）重编，
+  960p 截图均值 101.5→13.79，同样≈nosky（sky 消失），与 z=0.999 结果一致。
+- 说明不是“z=.999 太接近远平面”：**只要 screen-space quad 的 z≠0，sky 就消失**。
+  （depthless pipeline 的 compare_op=ALWAYS、depthTestEnable=false 已确认注册。）
+- 待查：`vs_main` 的 `z=(clamp(in.pos.z,0,1)+push.params.x)*w` 里 `push.params.x`
+  是 depth_bias（逐 batch 的 `state::DEPTH_BIAS` = 0 或 12/32768），对 sky 应≈0；
+  以及 screen-space quad 的 `rhw=1 → w=1` 是否另有 clip 路径。
+- 探针已回滚，工作树干净；未动 nfs4-gfx 内存 oracle。
