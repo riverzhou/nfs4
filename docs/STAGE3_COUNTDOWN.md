@@ -334,3 +334,13 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
   → MU11 是帮忙的背景（地面/墙），不是元凶。
 - 两个探针都回滚（`lib_pre_overlayprobe.rs`）；下一步需要看 batch 的屏幕 bbox，
   现在只靠 dist 猜不够。
+
+
+## round 46：fog_density 用 dump baseline 1/255 → 33.99
+
+场景可见后重测 fog（之前 round 21 的 NO_FOG 是坏帧，无意义）：
+- `NFS4_NO_FOG=1` → MAE 35.14（变差）、mean 50.3
+- **`NFS4_FOG_DENSITY=0.0039215686`（NFS4MEMJ baseline fog_density，1/255）** →
+  MAE **33.99**、mean **55.2**（target 57.5）→ 采用
+- 在 `configs/state_bridge_grid.yaml` 的 render 里加 `fog_density: 0.0039215686`；
+  实跑 33.993（与 env 一致）。state_bridge 4 strict 仍 PASS，960 图/JSON 重生。

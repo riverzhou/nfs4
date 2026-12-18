@@ -17,6 +17,9 @@ render:
   # Re-measured round 36 after the 3D scene became visible: stage3 MAE
   # 43.12 -> 34.28 (engine default 0.68 was tuned for the old broken frame).
   gamma: 0.9828767
+  # NFS4MEMJ baseline fog_density (0x... = 1/255); with the 3D scene visible,
+  # 4K stage3 MAE 34.28 -> 33.99, mean 52.1 -> 55.2 (target 57.5).
+  fog_density: 0.0039215686
 debug:
   skip_countdown: false
   # gstate frame 1435 racer0: road_node 1065 = arc ~4915.4 m on the 5017.7 m HILLS
