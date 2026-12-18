@@ -259,3 +259,16 @@ y600–1000 引擎 96 vs 65.7（太亮：sky 渐变的分布/范围与 retail �
 下一步：查 sky 的实现/颜色（HILLS env: sky_top 160,160,200；sky_bottom
 102,117,115；fog_density 30；horizon_offset −1200）与 retail 帧的差异
 （引擎目前是 3 条屏幕带 + draw_quad；retail 有山/城堡/云的 3D 几何）。
+
+
+## round 38：天空带 83.8 的来源不是 sky 颜色本身
+
+- sky 的渐变是**全宽屏幕空间 quad**（`draw_quad(0, lh*y0, lw, ...)`，见 lib.rs
+  ~2058–2090）→ 不会是梯形；梯形是后面 scene 的深色地形把整幅天空切出来的
+  → 该带差异主要是**地形/山脉几何覆盖**（retail 的亮天空多，engine 被黑色大山
+  盖住）、以及 retail 有城堡/树等远景。
+- 引擎的 SKY.QFS 远景 panorama 默认**不加载**（只有 `NFS4_PANORAMA=<HD*>` 才读）；
+  试 `NFS4_PANORAMA=HD`：加载 `HDC0: 64x64`（不是真正的 panorama），均值 52.1→50.3，
+  基本无帮助。
+- 下一步：查 horizon 的 hill 几何是否过大/无误（retail 的城堡/树可能是 geometry
+  或 panorama，应该是 SKY.QFS 的 HD* 正确名字），或 scene 的 hill 背面没画/过黑。
