@@ -545,3 +545,14 @@ tint/混合路径或看 overlay 是否在别的地方又被画一遍。
 → 说明 **cover 探针的 point-in-triangle 结果也不可靠**（w/clip 或符号），它的其他
 命中需打问号。下一步：先用一个真实的“已知像素颜色=某 batch”来校准 cover 探针，
 或直接关掉 MU11/GRB1 的三角形看 y400 是否变亮（ONLY_TEX=MU11 已经会暗）。
+
+
+## round 64：两个探针互相矛盾，需要先校准
+
+- `NFS4_BATCH_BBOX`（用真正的 `self.rvx` = from_clip 后的屏幕坐标）列出 y300–650
+  内有顶点的 batch = tr:78/79/71/77/70，**没有 MU11**。
+- `NFS4_BATCH_COVER`（自己用 vp 投影再 point-in-triangle）却说 MU11 命中 center。
+- 而 `ONLY_TEX=MU11` 又确实把 (1920,400) 变暗到 (40,43,61)。
+→ 三个观察只能有一个解释：cover 探针的投影和渲染时不同（或边界/退化），或
+ONLY_TEX 的效应来自副作用而不是覆盖。先不再扩散；下一次先做“只画 MU11 时把该
+batch 的 rvx bbox 打出来”的对照。
