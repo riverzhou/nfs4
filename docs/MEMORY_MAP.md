@@ -306,6 +306,27 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
   （20.833/18.518/19.113），说明还要连同 fog 等一起重标定——留下一个明确的、
   可复现的下一轮任务，**不要**把这组探针数字当验收通过。
 
+### 参考门重标定探针（round 2 追加）
+
+为了把 `check_reference_metrics.sh` 拉回绿，对 `render.gamma` 在 2730×1536 下做了
+一轮扫描（`--frames 2`，每点一次真实渲染；参考 = `docs/images/reference/*.jpg`）：
+
+| 配置 | 当前(0.68/0.695/0.68, 逆指数语义) | gamma 最优 | 最优 MAE | 旧文档基线 | 备注 |
+|---|---:|---:|---:|---:|---|
+| s1_road | 49.27 | 1.48–1.50 | **20.80** | 20.833 | 回到基线（略好） |
+| s2_tunnel | 46.7 | 1.44 | **18.84** | 18.518 | 再把 `markings` 设 false → **18.13**（优于基线） |
+| hud_start | 36.1 | 1.48 | **20.50** | 19.113 | 仍差 +1.4；见下 |
+
+对 hud 的归因探针（全部在 gamma=1.48 下）都 **没有** 解释 1.4 的差：
+`hide_opponents=false`（20.498）、旧 `car_tint`+去 `car_tex_tint`（20.448）、
+`NFS4_STREAK_GAIN=0` / `NFS4_CLOUD_BAND_GAIN=0`（20.438）、`demo_rpm` 0/7000
+（20.502，表针不影响均值）。结论：**gamma 语义变更可以解释 s1/s2 的回归，hud 的
+1.4 来自 61cb582 之后的引擎改动**（`2d5a305` 对 engine 的 434 行改动是
+在 `state.cull: u8` 编译中断期间提交的——Dec 16 13:34 到 Dec 18 之间
+`cargo build -p nfs4` 一直失败，这些改动/config 没被真正渲染验证）。下一步应
+逐 hunk 审核 `2d5a305` 的 engine 改动（云带/车牌/对手高度/HUD 等）并用同一个
+s1/s2/hud 三视角门复核。**不要把本节的探针最优值当通过值**：配置文件还没改。
+
 ## 9. 下一步
 
 1. 把 `race.sim_tick/start_tick` 接进引擎的固定 64 Hz tick 时钟（现在是

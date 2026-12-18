@@ -424,7 +424,7 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
 > `pow(rgb, 1/max(gamma,0.25))` 后，下面这些为旧 shader 方向标定的参考配置
 > 尚未重标定；`scripts/check_reference_metrics.sh` 当前实测 s1 53.327 /
 > s2 46.716 / hud 36.130（期望 21.16/19.15/19.82）。已二分确认到该提交，说明与
-> 本次 P0/P1 改动无关；把 gamma 取倒数的探针可回到 20.81/18.84/20.47。详见
+> 本次 P0/P1 改动无关；把 gamma 取倒数的探针可回到 20.81/18.84/20.47；gamma 扫描最优 1.50/1.44/1.48 → 20.80/18.84/20.50，s2 再设 markings=false → 18.13，hud 仍比旧基线差 1.4（来自 2d5a305 未编译验证的 engine 改动）。详见
 > [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8「本轮验收实跑」。**不要把这些旧
 > 数字当作当前通过值。**
 
