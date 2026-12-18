@@ -250,6 +250,69 @@ scalars:
     confidence: verified
     evidence: "win32.rs GAME_MAP_FLAG; when non-zero and index in 8..=11 selects (16,16) offsets; pairfinal = 1 -> table entry (14,11) for index 1"
 
+  - name: input.menu.primary
+    va: 0x72B5AC
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_49EA40 writes dword_72B5AC = v5, the primary key code latched this frame (before return); pairfinal = 28"
+
+  - name: input.menu.secondary
+    va: 0x72B5B0
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_49EA40 writes dword_72B5B0 = v6, the secondary (character/confirmation) key this frame; pairfinal = 13"
+
+  - name: input.menu.last_key
+    va: 0x72B5B4
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_49EA40: when v6 != 0, dword_72B5B4 = v6 (last non-zero key); pairfinal = 13"
+
+  - name: input.menu.vkey
+    va: 0x72B5CC
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "vKey global tested by sub_49EA40 (Enter=13 repeat via GetAsyncKeyState); pairfinal = 13"
+
+  - name: input.menu.flag
+    va: 0x72B5B8
+    type: u32
+    phase: frame
+    confidence: inferred
+    evidence: "sub_49EA40 sets dword_72B5B8 = 1 at entry then restores v1 if v4 == 0; pairfinal = 0"
+
+  - name: input.menu.tick_ms
+    va: 0x9E6D54
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_49EA40 compares dword_9E6D54 (GetTickCount-style ms) with +40/+15/+45/+60 repeat timers; pairfinal = 4066, gstate1435 = 3944"
+
+  - name: input.menu.timer_a
+    va: 0x72B5C4
+    type: u32
+    phase: frame
+    confidence: inferred
+    evidence: "sub_49EA40: next allowed time for key-repeat path (tick_ms + 40); pairfinal 1898, gstate 1874"
+
+  - name: input.menu.timer_b
+    va: 0x72B5C8
+    type: u32
+    phase: frame
+    confidence: inferred
+    evidence: "sub_49EA40: repeat gate (tick_ms + 60 / key + 15); pairfinal 1929, gstate 1911"
+
+  - name: input.menu.timer_c
+    va: 0x72B5D0
+    type: u32
+    phase: frame
+    confidence: inferred
+    evidence: "sub_49EA40: key repeat delay (tick_ms + 45); pairfinal 1914, gstate 1896"
+
 # Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
 # not absolute numbers across runs.
 pointer_arrays:

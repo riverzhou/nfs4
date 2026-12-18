@@ -588,3 +588,24 @@ depth/zwrite/blend=1/zfunc=3）与 `memory_symbols` 的 `render.gamma`、
 `projection.*`、`fog.*` 读数一致 → 说明 semantic dump 与 journal baseline 是同一
 状态的两个视角。`baseline.json` 3.2 KB，位于
 `build/recon/extracted/{pairfinal,gstatecheck2}/baseline.json`。
+
+
+### 14.1 菜单输入中间状态（round 13，sub_49EA40；已进 YAML）
+
+`sub_49EA40` 把本帧的主/副按键码与 repeat 计时器写进一组全局，pairfinal 与
+gstate 1435 都有合理读数（→ 证明它们是"按键输入中间状态"）：
+
+| scalar | VA | pairfinal | gstate1435 | 语义 |
+|---|---|---:|---:|---|
+| `input.menu.primary` | 0x72B5AC | 28 (Down) | 28 | 本帧主键码 v5 |
+| `input.menu.secondary` | 0x72B5B0 | 13 (Enter) | 13 | 本帧副键码 v6 |
+| `input.menu.last_key` | 0x72B5B4 | 13 | 13 | 最后一个非零键 |
+| `input.menu.vkey` | 0x72B5CC | 13 | 13 | 重复按键测试用的 vKey |
+| `input.menu.flag` | 0x72B5B8 | 0 | 0 | sub_49EA40 的临时/状态标志 |
+| `input.menu.tick_ms` | 0x9E6D54 | 4066 | 3944 | GetTickCount 风格 ms 时钟 |
+| `input.menu.timer_a` | 0x72B5C4 | 1898 | 1874 | tick+40 repeat 门 |
+| `input.menu.timer_b` | 0x72B5C8 | 1929 | 1911 | tick+60 / key+15 门 |
+| `input.menu.timer_c` | 0x72B5D0 | 1914 | 1896 | tick+45 延迟 |
+
+scalars 共 41 个。注意这是**菜单/键盘**路径的 state；驾驶时的 DirectInput 轴/按键
+缓冲（不是光标坐标）还没定位 → 仍是 UNKNOWN。
