@@ -517,3 +517,27 @@ check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差
 - **待办**：Engine 自己的 `sim_clock` 还没有在“赛事建立/重开”时清零并把
   `countdown` 改成 512 tick 的零售模型（现在是 3.0 s 的 dt 倒计时）；
   这是下一步对齐倒计时/HUD 灯的入口。
+
+
+## 14. dump 语义快照（round 10）：pairfinal + frame-1435 gstate
+
+回放确认（先做）：`scripts/check_memory_replay.sh` 三个 NFS4MEMJ oracle 全部
+**MAE 0.0 / max 0 / 0 不同像素 / rgb_exact=true**（pairfinal 1455、gstatecheck 1433、
+gstatecheck2 1435；replay frame == .done frame）。
+
+`dump_state` 把一块 dump 语义一次性产出 numbers-only JSON：
+**32 scalars + 4 pointer arrays + 8 个 Racer（每 racer 23 字段：位置/朝向/rank/state/
+laps/speed/road_node/进度/lap_times…）+ CameraPose**（`--check` 保证逐字段相等）。
+
+本轮新增：
+- `input.map_index = 1`（`0x8ADBF4`）、`input.map_flag = 1`（`0x729284`）——
+  win32.rs `GAME_MAP_INDEX/FLAG`；`update_map_offsets`（sub_1003B120）用它查
+  map/UI pan offset 表（flag=1 → index 1 → (14,11)）。
+- `docs/data/gstate_frame1435_state.json`：NFS4GST1 frame 1435 的帧级语义快照
+  （sim_tick 452 / start_tick 512 → 灯 1；meanwhile pairfinal full dump 559 → GO）。
+  用它跑 `state_bridge` 同样 4 项 strict PASS。
+- `docs/data/pairfinal_state.json`：raw full dump 的语义快照（32 scalars）。
+
+仍未解析（§6 UNKNOWN）：AI 决策字段、键盘驾驶按键缓冲、TLS RNG state、
+GPU-only 纹理（dump 里只有 CPU 可读 shadow）。这些不是 dump 格式的遗漏，而是
+尚无字段级证据，不能瞎填。

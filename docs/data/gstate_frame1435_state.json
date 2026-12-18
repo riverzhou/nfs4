@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "module_base": 4194304,
+  "scalars": {
+    "ambient.b": 100,
+    "ambient.g": 100,
+    "ambient.r": 100,
+    "display.screen_height": 2160,
+    "display.screen_width": 3840,
+    "fog.color": "0x009696C8",
+    "fog.density": 30,
+    "fog.horizon": 0.75,
+    "fog.regions": 4,
+    "hud.scale_106": 27.0,
+    "hud.scale_30": 72.0,
+    "hud.scale_x": 4.5,
+    "hud.scale_y": 4.5,
+    "hud.text_scale": 27.0,
+    "input.dinput_device": 404339420,
+    "input.map_flag": 1,
+    "input.map_index": 1,
+    "input.mouse_x": 640,
+    "input.mouse_y": 480,
+    "input.native_cursor_x": 365,
+    "input.native_cursor_y": 460,
+    "light.rho": 0.15000000596046448,
+    "light.theta": 0.7699999809265137,
+    "projection.h": -325.91259765625,
+    "projection.v": -325.91259765625,
+    "race.limit_tick": 0,
+    "race.sim_tick": 452,
+    "race.start_tick": 512,
+    "race.total_laps": 2,
+    "racers.count": 8,
+    "render.gamma": 0.982876718044281,
+    "track.node_count": 1087
+  },
+  "pointer_arrays": {
+    "camera_slots": [
+      6664240,
+      null
+    ],
+    "camera_targets": [
+      6692248,
+      null
+    ],
+    "racer_by_slot": [
+      6692248,
+      6695020,
+      6697792,
+      6700564,
+      6703336,
+      6706108,
+      6708880,
+      6711652
+    ],
+    "racer_table": [
+      6692248,
+      6695020,
+      6697792,
+      6700564,
+      6703336,
+      6706108,
+      6708880,
+      6711652
+    ]
+  },
+  "instances": {
+    "camera_pose": [
+      {
+        "forward": [
+          -0.5862345099449158,
+          3.725290298461914e-7,
+          -0.8100292682647705
+        ],
+        "kind": 2,
+        "lens": 0.0,
+        "position": [
+          -79.84041595458984,
+          8.642099380493164,
+          64.26412963867188
+        ],
+        "right": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "target0": 6692248,
+        "target1": 6692248,
+        "up": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ]
+      }
+    ],
+    "racers": [
+      {
+        "agent_ptr": 6075784,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 5,
+        "forward": [
+          -0.5862345099449158,
+          3.725290298461914e-7,
+          -0.8100292682647705
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 0,
+        "info_ptr": 8146276,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -80.8839340209961,
+          8.301919937133789,
+          65.01934814453125
+        ],
+        "prev_road_node": 1065,
+        "progress_nodes": -22,
+        "rank": 8,
+        "right": [
+          0.8035888671875,
+          -0.12615966796875,
+          -0.581573486328125
+        ],
+        "road_node": 1065,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.1021728515625,
+          0.991973876953125,
+          -0.073944091796875
+        ]
+      },
+      {
+        "agent_ptr": 6075888,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.5897693037986755,
+          -4.2244791984558105e-6,
+          -0.807433545589447
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 1,
+        "info_ptr": 8146388,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -72.70643615722656,
+          6.613920211791992,
+          52.90006637573242
+        ],
+        "prev_road_node": 1068,
+        "progress_nodes": -19,
+        "rank": 7,
+        "right": [
+          0.80206298828125,
+          -0.11566162109375,
+          -0.585845947265625
+        ],
+        "road_node": 1068,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.093414306640625,
+          0.99322509765625,
+          -0.0682373046875
+        ]
+      },
+      {
+        "agent_ptr": 6075992,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.589806318283081,
+          0.000011820346117019653,
+          -0.8074452877044678
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 2,
+        "info_ptr": 8146500,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -58.66509246826172,
+          4.935722351074219,
+          48.83525466918945
+        ],
+        "prev_road_node": 1071,
+        "progress_nodes": -16,
+        "rank": 6,
+        "right": [
+          0.80206298828125,
+          -0.1156005859375,
+          -0.58587646484375
+        ],
+        "road_node": 1071,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.093353271484375,
+          0.993255615234375,
+          -0.06817626953125
+        ]
+      },
+      {
+        "agent_ptr": 6076096,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.5876200199127197,
+          -0.00010080263018608093,
+          -0.8090381026268005
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 3,
+        "info_ptr": 8146612,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -50.489540100097656,
+          3.527941942214966,
+          36.68711471557617
+        ],
+        "prev_road_node": 1074,
+        "progress_nodes": -13,
+        "rank": 5,
+        "right": [
+          0.80560302734375,
+          -0.092559814453125,
+          -0.585113525390625
+        ],
+        "road_node": 1074,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.0748291015625,
+          0.99566650390625,
+          -0.054473876953125
+        ]
+      },
+      {
+        "agent_ptr": 6076200,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.5971968770027161,
+          -0.0004462823271751404,
+          -0.8019706010818481
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 4,
+        "info_ptr": 8146724,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -36.42906188964844,
+          2.4589011669158936,
+          32.538604736328125
+        ],
+        "prev_road_node": 1077,
+        "progress_nodes": -10,
+        "rank": 4,
+        "right": [
+          0.799896240234375,
+          -0.07293701171875,
+          -0.595611572265625
+        ],
+        "road_node": 1077,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.0582275390625,
+          0.997283935546875,
+          -0.043914794921875
+        ]
+      },
+      {
+        "agent_ptr": 6076304,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.606747567653656,
+          1.0896474123001099e-6,
+          -0.7947767972946167
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 5,
+        "info_ptr": 8146836,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -28.448976516723633,
+          1.60495924949646,
+          20.188810348510742
+        ],
+        "prev_road_node": 1080,
+        "progress_nodes": -7,
+        "rank": 3,
+        "right": [
+          0.793701171875,
+          -0.053070068359375,
+          -0.605926513671875
+        ],
+        "road_node": 1080,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.04217529296875,
+          0.99853515625,
+          -0.032196044921875
+        ]
+      },
+      {
+        "agent_ptr": 6076408,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.6171156764030457,
+          5.280598998069763e-6,
+          -0.7867441177368164
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 6,
+        "info_ptr": 8146948,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -14.444673538208008,
+          1.0180160999298096,
+          15.677414894104004
+        ],
+        "prev_road_node": 1083,
+        "progress_nodes": -4,
+        "rank": 2,
+        "right": [
+          0.786407470703125,
+          -0.03125,
+          -0.616851806640625
+        ],
+        "road_node": 1083,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.02459716796875,
+          0.99945068359375,
+          -0.019287109375
+        ]
+      },
+      {
+        "agent_ptr": 6076512,
+        "alt_progress_nodes": 0,
+        "finish_time_ticks": 0,
+        "flags": 11,
+        "forward": [
+          -0.6189895868301392,
+          0.00010512582957744598,
+          -0.7852516770362854
+        ],
+        "gap_to_leader_ticks": 0,
+        "grid_slot": 7,
+        "info_ptr": 8147060,
+        "lap_index": 0,
+        "lap_start_tick": 512,
+        "lap_times": 0,
+        "laps_completed": 0,
+        "last_node_tick": 0,
+        "position": [
+          -6.24752140045166,
+          0.6890605688095093,
+          2.569878339767456
+        ],
+        "prev_road_node": 1086,
+        "progress_nodes": -1,
+        "rank": 1,
+        "right": [
+          0.785247802734375,
+          -0.01123046875,
+          -0.618988037109375
+        ],
+        "road_node": 1086,
+        "speed_mps": 0.0,
+        "speed_signed": 0.0,
+        "state": 0,
+        "up": [
+          0.008880615234375,
+          0.9998779296875,
+          -0.006866455078125
+        ]
+      }
+    ]
+  },
+  "missing": [],
+  "warnings": []
+}

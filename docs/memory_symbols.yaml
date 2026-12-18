@@ -236,6 +236,20 @@ scalars:
     confidence: verified
     evidence: "sub_52B400 compares dword_7C4CEC with racer lap index (v+556) for the finish condition; sub_41C850 uses it for time-limit scaling; value 2 matches HUD LAP 1/2"
 
+  - name: input.map_index
+    va: 0x8ADBF4
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_MAP_INDEX; update_map_offsets (sub_1003B120) reads it with map_flag to pick the map/UI pan offset table entry; pairfinal = 1"
+
+  - name: input.map_flag
+    va: 0x729284
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_MAP_FLAG; when non-zero and index in 8..=11 selects (16,16) offsets; pairfinal = 1 -> table entry (14,11) for index 1"
+
 # Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
 # not absolute numbers across runs.
 pointer_arrays:

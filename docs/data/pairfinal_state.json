@@ -17,6 +17,8 @@
     "hud.scale_y": 4.5,
     "hud.text_scale": 27.0,
     "input.dinput_device": 232302268,
+    "input.map_flag": 1,
+    "input.map_index": 1,
     "input.mouse_x": 640,
     "input.mouse_y": 480,
     "input.native_cursor_x": 365,
