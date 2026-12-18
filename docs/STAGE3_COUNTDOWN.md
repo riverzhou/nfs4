@@ -480,3 +480,16 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
 - `NFS4_CLOUD_ALPHA=0`、`NFS4_NO_STREAKS=1` 都改不了 y200–300 的暗 → 不是云/streak。
 - 结论：天空带差 = scene batch 的某几何（y<400）+ 另一个非 batch 的暗形状（y200-300）。
   下一步：用 `NFS4_NO_SCENE` + 二分掉 / NFS4_SKIP_TEX（单个名字）继续缩小。
+
+
+## round 59：找到元凶！OVR2 与 MU11 两个 overlay 贴图把天空带涂暗
+
+新 knob `NFS4_ONLY_TEX=<substr>`（只画匹配的 batch）。
+- `ONLY_TEX=MU11` → 中心 y400 = (40,43,61)（与 baseline 相同！）；`ONLY_TEX=MU01/GRB1` → 亮 136
+- 960p 对 130 个贴图名做 `ONLY_TEX` sweep，看 (480,100) 是否变暗：
+  **dark-only = [OVR2 → (22,23,35), MU11 → (40,43,61)]** → 正好两层
+  （baseline 40 = MU11 在 OVR2 之上；skip MU11 → 露出 OVR2 的 22）
+- `NFS4_SKIP_TEX=OVR2,MU11` → 中心 y400 变亮 **136,144,165**（sky2）✅，但
+  4K **MAE 33.99 → 39.82**、mean 67.5（太亮）→ 这两个 overlay 是“整体帮忙、天空带出错”
+- 结论：天空带差来自地面 detail overlay（FRD chunk-6 的 MU11 / OVR2）在远/上方也画、
+  且颜色偏暗；下一步查它们的几何范围/UV/深度（应该只铺在地面上，而不是盖过天空）。

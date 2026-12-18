@@ -2584,7 +2584,9 @@ impl Engine {
             }
             // Debug: NFS4_SKIP_TEX=<substr> skips matching scene batches
             // (asset name resolved through track_texture_names when tr:NNN).
-            if let Ok(skip) = std::env::var("NFS4_SKIP_TEX") {
+            let skip = std::env::var("NFS4_SKIP_TEX").ok();
+            let only = std::env::var("NFS4_ONLY_TEX").ok();
+            if skip.is_some() || only.is_some() {
                 let name = batch
                     .texture
                     .strip_prefix("tr:")
@@ -2592,8 +2594,15 @@ impl Engine {
                     .and_then(|i| self.track_texture_names.get(i))
                     .map(|s| s.as_str())
                     .unwrap_or(batch.texture.as_str());
-                if skip.split(',').any(|s| !s.is_empty() && name.contains(s)) {
-                    continue;
+                if let Some(skip) = &skip {
+                    if skip.split(',').any(|s| !s.is_empty() && name.contains(s)) {
+                        continue;
+                    }
+                }
+                if let Some(only) = &only {
+                    if !only.split(',').any(|s| !s.is_empty() && name.contains(s)) {
+                        continue;
+                    }
                 }
             }
             let dist = (batch.center - self.camera.position).length();
