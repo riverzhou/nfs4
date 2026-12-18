@@ -608,6 +608,7 @@ dependencies = [
  "log",
  "naga",
  "nfs4-assets",
+ "nfs4-gfx",
  "nfs4-vfs",
  "png",
  "serde",

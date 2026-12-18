@@ -136,8 +136,14 @@ def dump_memory(out_base: Path) -> list[dict]:
         raise SystemExit(f"OpenProcess failed: {ctypes.get_last_error()}")
 
     mbi = MEMORY_BASIC_INFORMATION()
-    addr = base
-    limit = base + 0x10000000
+    # Walk the whole user-mode address space.  The old code stopped at
+    # ``base + 0x10000000`` which silently omitted the loaded renderer DLL
+    # (vulkana.dll is at 0x5B7C0000 in the ready1 run), every allocation above
+    # 256 MiB and the Vulkan loader/driver heaps.  Those regions contain the
+    # driver globals and texture staging that the memory replayer needs.
+    # tools/memory_recon/full_dump.py is the standalone version of this walk.
+    addr = 0
+    limit = 0x7FFF_FFFF_FFFF
     blob = bytearray()
     ranges: list[dict] = []
     while addr < limit and kernel32.VirtualQueryEx(

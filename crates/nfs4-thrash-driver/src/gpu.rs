@@ -379,6 +379,14 @@ pub fn hud_stage() {
             // changed to the area dims (see renderer's data[0..8]) so the
             // transform is a pure +480 x offset, not another 0.75 scale.
             gpu.driver.renderer_mut().set_hud_fit_area(area);
+            nfs4_gfx::memjournal::record(nfs4_gfx::memjournal::Event::SetHudFitArea(
+                area.map(|(x, y, w, h)| nfs4_gfx::memjournal::RectI {
+                    x: x as i32,
+                    y: y as i32,
+                    w,
+                    h,
+                }),
+            ));
             // The layer-2 dynamic viewport (retail 0x10029DA0) did not visibly
             // apply on the test device, so Gpu::draw_mesh applies the same fit
             // transform to overlay layer-2 vertices below.  Do not also set
@@ -667,6 +675,7 @@ fn ensure() -> bool {
     if GPU_FAILED.with(|f| f.get()) {
         return false;
     }
+    nfs4_gfx::memjournal::init_from_env();
     let target = TARGET_HWND.load(std::sync::atomic::Ordering::Relaxed);
     let hwnd = if target != 0 && crate::win32::is_window(target) {
         target
@@ -722,6 +731,10 @@ fn ensure() -> bool {
             crate::log_line(format!(
                 "gpu: Vulkan renderer ready hwnd={hwnd:#x} surface={cw}x{ch} mode={mode_w}x{mode_h} viewport={x},{y} {w}x{h}"
             ));
+            if nfs4_gfx::memjournal::enabled() {
+                let baseline = gpu.driver.journal_make_baseline();
+                nfs4_gfx::memjournal::set_baseline(baseline, cw, ch, 0);
+            }
             GPU.with(|g| *g.borrow_mut() = Some(gpu));
             GPU_READY.store(true, std::sync::atomic::Ordering::Relaxed);
             true
@@ -870,9 +883,9 @@ impl Gpu {
         // draws in the next frame use the current perspective correction mode.
         #[cfg(all(windows, target_arch = "x86"))]
         if let Some(v) = crate::patches::game_global_u32(0x7C3D58) {
-            self.driver
-                .renderer_mut()
-                .set_perspective_correction(v != 0);
+            let on = v != 0;
+            self.driver.renderer_mut().set_perspective_correction(on);
+            nfs4_gfx::memjournal::record(nfs4_gfx::memjournal::Event::SetPerspectiveCorrection(on));
         }
         // Retail 0x10034C30 / 0x10034F40 take gamma from game global
         // MEMORY[0x7C3D60] per draw, clamped to [0.25, 4.0] else 1.0.
@@ -885,6 +898,7 @@ impl Gpu {
                 1.0
             };
             self.driver.renderer_mut().set_gamma(gamma);
+            nfs4_gfx::memjournal::record(nfs4_gfx::memjournal::Event::SetGamma(gamma));
             self.driver.set_clear_gamma(gamma);
         }
         self.frame_draws = 0;
@@ -1172,8 +1186,16 @@ impl Gpu {
             return;
         }
         nfs4_gfx::set_frame_limit_fps(current_frame_limit());
+        if let Some(live_png) = nfs4_gfx::memjournal::pending_live_png_path() {
+            self.driver.capture_frame(live_png);
+        }
         if let Err(e) = self.driver.end_frame() {
             crate::log_line(format!("gpu: end_frame failed: {e:#}"));
+        } else if nfs4_gfx::memjournal::enabled() {
+            let (width, height) = self.driver.extent();
+            let frame_index = self.driver.renderer().frame_index;
+            let baseline = self.driver.journal_make_baseline();
+            nfs4_gfx::memjournal::finish_frame(baseline, width, height, frame_index);
         }
         self.frame_active = false;
     }

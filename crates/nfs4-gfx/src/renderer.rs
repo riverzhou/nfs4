@@ -1079,6 +1079,16 @@ pub fn set_msaa_config(value: i32) {
     );
 }
 
+/// Current raw MSAA config (0..3 -> 1/2/4/8x), for `memory_journal` restore.
+pub fn current_msaa_config() -> i32 {
+    MSAA_LEVEL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Current raw anisotropy config, for `memory_journal` restore.
+pub fn current_anisotropy_config() -> i32 {
+    ANISOTROPY_RAW_LEVEL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn set_anisotropy_config(value: i32) {
     ANISOTROPY_RAW_LEVEL.store(value, std::sync::atomic::Ordering::Relaxed);
     ANISOTROPY_LEVEL.store(
@@ -2989,6 +2999,56 @@ impl Renderer {
     /// Gamma exponent for subsequent draws (THRASH state 46; 1.0 = off).
     pub fn set_gamma(&mut self, gamma: f32) {
         self.gamma = gamma.clamp(0.1, 4.0);
+    }
+
+    pub(crate) fn journal_visual_baseline(&self) -> crate::memjournal::VisualBaseline {
+        use crate::memjournal::RectI;
+        crate::memjournal::VisualBaseline {
+            view_key: self.view_key,
+            depth_bias: self.depth_bias,
+            gamma: self.gamma,
+            alpha_func: self.alpha_func,
+            alpha_reference: self.alpha_reference,
+            fog_mode: self.fog_mode,
+            fog_density: self.fog_density,
+            fog_near: self.fog_near,
+            fog_far: self.fog_far,
+            fog_depth_near: self.fog_depth_near,
+            fog_depth_far: self.fog_depth_far,
+            fog_color: self.fog_color,
+            flags: self.flags,
+            use_point: self.use_point,
+            use_repeat: self.use_repeat,
+            logical: RectI::from_vk(self.logical),
+            hud_fit: self.hud_fit_rect.map(RectI::from_vk),
+            scissor: self.scissor.map(RectI::from_vk),
+            clear_color: self.clear_color,
+            freeze_auto: self.freeze_auto,
+        }
+    }
+
+    pub(crate) fn journal_restore_visual(&mut self, b: &crate::memjournal::VisualBaseline) {
+        self.view_key = b.view_key;
+        self.depth_bias = b.depth_bias;
+        self.gamma = b.gamma;
+        self.alpha_func = b.alpha_func;
+        self.alpha_reference = b.alpha_reference;
+        self.fog_mode = b.fog_mode;
+        self.fog_density = b.fog_density;
+        self.fog_near = b.fog_near;
+        self.fog_far = b.fog_far;
+        self.fog_depth_near = b.fog_depth_near;
+        self.fog_depth_far = b.fog_depth_far;
+        self.fog_color = b.fog_color;
+        self.flags = b.flags;
+        self.use_point = b.use_point;
+        self.use_repeat = b.use_repeat;
+        self.logical = b.logical.to_vk();
+        self.hud_fit_rect = b.hud_fit.map(|r| r.to_vk());
+        self.scissor = b.scissor.map(|r| r.to_vk());
+        self.clear_color = b.clear_color;
+        self.freeze_auto = b.freeze_auto;
+        self.viewport_dirty = true;
     }
 
     /// Alpha test (THRASH states 36/64 + reference); func 0 disables it.

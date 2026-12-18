@@ -12,6 +12,7 @@
 
 use anyhow::Result;
 use ash::vk;
+use std::sync::Arc;
 
 use crate::renderer::{Renderer, TextureId};
 
@@ -258,6 +259,9 @@ pub struct ThrashDriver {
     state706_live: bool,
 
     overlay_active: bool,
+    /// CPU copies of every texture slot, kept only when the memory snapshot
+    /// recorder is enabled.  They make a self-contained baseline possible.
+    texture_shadow: Vec<Option<crate::memjournal::TextureShadow>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -349,6 +353,7 @@ impl ThrashDriver {
             blend_preset_raw: 0,
             state706_live: false,
             overlay_active: false,
+            texture_shadow: Vec::new(),
         }
     }
 
@@ -360,10 +365,123 @@ impl ThrashDriver {
         &mut self.renderer
     }
 
+    /// Capture the complete logical baseline of this driver for the memory
+    /// journal.  Call this at a frame boundary (after `end_frame`): render
+    /// passes are closed and the texture shadows are stable.
+    pub fn journal_make_baseline(&self) -> crate::memjournal::DriverBaseline {
+        let mut states = Vec::with_capacity(self.states.len());
+        for (k, v) in &self.states {
+            states.push((*k, crate::memjournal::state_kind(*v), v.as_u32()));
+        }
+        crate::memjournal::DriverBaseline {
+            msaa_config: crate::renderer::current_msaa_config(),
+            anisotropy_config: crate::renderer::current_anisotropy_config(),
+            states,
+            state: self.state,
+            clear_color: self.clear_color,
+            clear_gamma: self.clear_gamma,
+            alpha_func: self.alpha_func,
+            alpha_ref: self.alpha_ref,
+            depth_bias: self.depth_bias,
+            fog_mode: self.fog_mode,
+            fog_enabled: self.fog_enabled,
+            fog_type: self.fog_type,
+            fog_density: self.fog_density,
+            fog_near: self.fog_near,
+            fog_far: self.fog_far,
+            fog_depth_near: self.fog_depth_near,
+            fog_depth_far: self.fog_depth_far,
+            fog_color: self.fog_color,
+            blend_preset_raw: self.blend_preset_raw,
+            state706_live: self.state706_live,
+            overlay_active: self.overlay_active,
+            current_texture: self.current_texture.map(|t| t.0),
+            textures: self.texture_shadow.clone(),
+            visual: self.renderer.journal_visual_baseline(),
+        }
+    }
+
+    /// Reconstruct the baseline on a fresh driver.  Used by `memory_replay`;
+    /// no game process or capture stream is involved.
+    pub fn journal_apply_baseline(&mut self, b: &crate::memjournal::DriverBaseline) -> Result<()> {
+        self.states.clear();
+        for (k, kind, bits) in &b.states {
+            self.states
+                .insert(*k, crate::memjournal::state_from_kind(*kind, *bits));
+        }
+        self.state = b.state;
+        self.clear_color = b.clear_color;
+        self.clear_gamma = b.clear_gamma;
+        self.alpha_func = b.alpha_func;
+        self.alpha_ref = b.alpha_ref;
+        self.depth_bias = b.depth_bias;
+        self.fog_mode = b.fog_mode;
+        self.fog_enabled = b.fog_enabled;
+        self.fog_type = b.fog_type;
+        self.fog_density = b.fog_density;
+        self.fog_near = b.fog_near;
+        self.fog_far = b.fog_far;
+        self.fog_depth_near = b.fog_depth_near;
+        self.fog_depth_far = b.fog_depth_far;
+        self.fog_color = b.fog_color;
+        self.blend_preset_raw = b.blend_preset_raw;
+        self.state706_live = b.state706_live;
+        self.overlay_active = b.overlay_active;
+        self.upload_failed = false;
+        self.scratch = None;
+        self.lock_pending = None;
+
+        self.texture_slots.clear();
+        self.texture_shadow.clear();
+        self.current_texture = None;
+        for (i, t) in b.textures.iter().enumerate() {
+            let handle = match t {
+                Some(t) => self.alloc_texture(t.width, t.height, &t.rgba)?,
+                None => {
+                    let h = self.alloc_texture_empty(1, 1)?;
+                    self.free_texture(h);
+                    h
+                }
+            };
+            if handle.0 as usize != i {
+                anyhow::bail!(
+                    "baseline texture slot mismatch: expected {i}, got {}",
+                    handle.0
+                );
+            }
+        }
+        self.current_texture = b.current_texture.map(Texture);
+        self.renderer.journal_restore_visual(&b.visual);
+        Ok(())
+    }
+
     pub fn alloc_texture(&mut self, width: u32, height: u32, rgba: &[u8]) -> Result<Texture> {
         let id = self.renderer.create_texture(width, height, rgba)?;
         let handle = Texture(self.texture_slots.len() as u32);
         self.texture_slots.push(Some(id));
+        let shadow = if crate::memjournal::enabled() {
+            Some(crate::memjournal::TextureShadow {
+                width,
+                height,
+                rgba: Arc::new(rgba.to_vec()),
+            })
+        } else {
+            None
+        };
+        self.texture_shadow.push(shadow);
+        crate::memjournal::record(crate::memjournal::Event::AllocTexture {
+            slot: handle.0,
+            width,
+            height,
+        });
+        if rgba.iter().any(|&b| b != 0) {
+            crate::memjournal::record(crate::memjournal::Event::UpdateTexture {
+                slot: handle.0,
+                width,
+                height,
+                bytes: rgba.to_vec(),
+            });
+        }
         Ok(handle)
     }
 
@@ -373,6 +491,7 @@ impl ThrashDriver {
         // changes; that clears byte_11095B27 after the accumulated batch.
         self.state706_live = false;
         self.apply_flags();
+        crate::memjournal::record(crate::memjournal::Event::SetTexture(texture.map(|t| t.0)));
     }
 
     /// Nearest-neighbour sampling for HUD art (retail upscales tiny HUD sprites
@@ -380,10 +499,12 @@ impl ThrashDriver {
     /// Clear depth inside a screen rect (secondary views).
     pub fn clear_depth_rect(&mut self, x: u32, y: u32, w: u32, h: u32) {
         self.renderer.clear_depth_rect(x, y, w, h);
+        crate::memjournal::record(crate::memjournal::Event::ClearDepthRect(x, y, w, h));
     }
 
     pub fn set_point_filter(&mut self, on: bool) {
         self.renderer.set_point_filter(on);
+        crate::memjournal::record(crate::memjournal::Event::SetPointFilter(on));
     }
 
     /// Enable/disable per-frame readback for `read_rect`.
@@ -411,15 +532,33 @@ impl ThrashDriver {
             .copied()
             .flatten()
             .ok_or_else(|| anyhow::anyhow!("invalid THRASH texture handle"))?;
-        self.renderer.update_texture(slot, width, height, rgba)
+        let result = self.renderer.update_texture(slot, width, height, rgba);
+        if result.is_ok() && crate::memjournal::enabled() {
+            if let Some(entry) = self.texture_shadow.get_mut(texture.0 as usize) {
+                *entry = Some(crate::memjournal::TextureShadow {
+                    width,
+                    height,
+                    rgba: Arc::new(rgba.to_vec()),
+                });
+            }
+            crate::memjournal::record(crate::memjournal::Event::UpdateTexture {
+                slot: texture.0,
+                width,
+                height,
+                bytes: rgba.to_vec(),
+            });
+        }
+        result
     }
 
     /// Drop all texture handles (`THRASH_treset`).
     pub fn reset_textures(&mut self) {
         self.renderer.reset_textures();
         self.texture_slots.clear();
+        self.texture_shadow.clear();
         self.current_texture = None;
         self.scratch = None;
+        crate::memjournal::record(crate::memjournal::Event::ResetTextures);
     }
 
     /// Destroy one texture handle (`THRASH_tfree`).
@@ -430,6 +569,10 @@ impl ThrashDriver {
             if let Some(s) = self.texture_slots.get_mut(idx) {
                 *s = None;
             }
+            if let Some(s) = self.texture_shadow.get_mut(idx) {
+                *s = None;
+            }
+            crate::memjournal::record(crate::memjournal::Event::FreeTexture(texture.0));
         }
         if self.current_texture == Some(texture) {
             self.current_texture = None;
@@ -444,6 +587,9 @@ impl ThrashDriver {
     /// Set the 4:3 logical viewport used by the game (letterbox).
     pub fn set_logical_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
         self.renderer.set_logical_rect(x, y, width, height);
+        crate::memjournal::record(crate::memjournal::Event::SetLogicalRect(
+            x as i32, y as i32, width, height,
+        ));
     }
 
     /// Screen-space clip rectangle (`THRASH_clip`).
@@ -727,6 +873,11 @@ impl ThrashDriver {
         }
         self.renderer.set_view_key(self.view_state_key());
         self.apply_flags();
+        crate::memjournal::record(crate::memjournal::Event::SetState {
+            key: state,
+            kind: crate::memjournal::state_kind(stored),
+            bits: stored.as_u32(),
+        });
     }
 
     /// Retail sub_10034C30 fragment flags (bit2 perspective correction is
@@ -802,6 +953,7 @@ impl ThrashDriver {
             self.overlay_active = active;
             self.apply_flags();
         }
+        crate::memjournal::record(crate::memjournal::Event::SetOverlayActive(active));
     }
 
     pub fn overlay_active(&self) -> bool {
@@ -817,13 +969,18 @@ impl ThrashDriver {
             self.overlay_active = true;
             self.apply_flags();
         }
+        crate::memjournal::record(crate::memjournal::Event::BeginOverlayHud(layer));
         Ok(())
     }
 
     /// Retail 0x1002A130: switch overlay layers (0 is a no-op; re-entering the
     /// current layer is a no-op, and layer 1 is marked used).
     pub fn switch_overlay_layer(&mut self, layer: u8) -> Result<()> {
-        self.renderer.switch_overlay_layer(layer)
+        let result = self.renderer.switch_overlay_layer(layer);
+        if result.is_ok() {
+            crate::memjournal::record(crate::memjournal::Event::SwitchOverlayLayer(layer));
+        }
+        result
     }
 
     /// Retail 0x1002A3A0: end the overlay pass, composite layer 1 when used
@@ -833,6 +990,9 @@ impl ThrashDriver {
         if self.overlay_active {
             self.overlay_active = false;
             self.apply_flags();
+        }
+        if result.is_ok() {
+            crate::memjournal::record(crate::memjournal::Event::CompositeOverlay(layer1_used));
         }
         result
     }
@@ -880,6 +1040,7 @@ impl ThrashDriver {
             self.state706_live = false;
             self.apply_flags();
         }
+        crate::memjournal::record(crate::memjournal::Event::ClearLiveState706);
     }
 
     pub fn get_state_f32(&self, state: u32) -> f32 {
@@ -924,6 +1085,7 @@ impl ThrashDriver {
 
     pub fn set_clear_color(&mut self, argb: u32) {
         self.clear_color = argb;
+        crate::memjournal::record(crate::memjournal::Event::SetClearColor(argb));
     }
 
     pub fn set_clear_gamma(&mut self, gamma: f32) {
@@ -932,16 +1094,22 @@ impl ThrashDriver {
         } else {
             1.0
         };
+        crate::memjournal::record(crate::memjournal::Event::SetClearGamma(gamma));
     }
 
     /// `_THRASH_clearwindow@0`.
     pub fn clear_window(&mut self) {
         self.renderer.clear_color = gamma_clear_color(self.clear_color, self.clear_gamma);
+        crate::memjournal::record(crate::memjournal::Event::ClearWindow);
     }
 
     pub fn begin_frame(&mut self) -> Result<bool> {
         self.upload_failed = false;
-        self.renderer.begin_frame()
+        let result = self.renderer.begin_frame();
+        if result.is_ok() {
+            crate::memjournal::record(crate::memjournal::Event::BeginFrame);
+        }
+        result
     }
 
     pub fn end_frame(&mut self) -> Result<()> {
@@ -951,6 +1119,9 @@ impl ThrashDriver {
         if self.overlay_active && !self.renderer.overlay_pass_active() {
             self.overlay_active = false;
             self.apply_flags();
+        }
+        if result.is_ok() {
+            crate::memjournal::record(crate::memjournal::Event::EndFrame);
         }
         result
     }
@@ -1008,8 +1179,17 @@ impl ThrashDriver {
             .current_texture
             .and_then(|t| self.texture_slots.get(t.0 as usize).copied().flatten())
             .unwrap_or_else(|| self.renderer.white_texture());
-        self.renderer
-            .draw(vertices, indices, tex, tint, !self.state.depth_test)
+        let result = self
+            .renderer
+            .draw(vertices, indices, tex, tint, !self.state.depth_test);
+        if result.is_ok() {
+            crate::memjournal::record(crate::memjournal::Event::DrawMesh {
+                vertices: vertices.to_vec(),
+                indices: indices.to_vec(),
+                tint,
+            });
+        }
+        result
     }
 
     pub fn draw_triangles(&mut self, vertices: &[Rvx], tint: [f32; 4]) -> Result<()> {
