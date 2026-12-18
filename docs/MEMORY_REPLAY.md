@@ -17,6 +17,7 @@
 | `crates/nfs4-tools/src/bin/memory_replay.rs` | 只读 `NFS4MEMJ` 帧快照，在隐藏 Win32 窗口的 `ThrashDriver` 上重放并写 4K PNG |
 | `tools/memory_recon/auto_race.py` | 用历史可用的 `keybd_event` 序列自动进入 HILLS 起跑格，等待加载后触发快照 |
 | `tools/memory_recon/compare_replay.py` | 比较同帧 live PNG 与 memory_replay PNG；输出 MAE/max/差异像素数并可设阈值 |
+| `tools/memory_recon/scan_draw_tokens.py` | 扫描 dump 中零售驱动的 draw token，报告最长的连续主 pass 帧流 |
 | `tools/research/retail_snap.py` | 旧的 `snap` 路径已改为完整地址空间 dump（不再止步于 `base+256MB`） |
 
 复现：
@@ -378,3 +379,22 @@ python tools/memory_recon/live_capture.py --name livecheck
 - 只读 raw dump 重放：帧 1434，7,599 draw，25,988 顶点，3840×2160；
 - 同帧 live 4K 对比：**MAE 0.013391**，47,863 个非零像素（0.5771%），max 128；
 - 脚本退出码 0（`--max-mae` 默认 0.05；`metrics.json` 仍如实记录非零差与 `rgb_exact=false`）。
+
+## 10. R5：完整 dump 里的零售帧流（下一阶段入口）
+
+在 `full_retail_race.bin`（加载原版 `vulkana.dll`）中，`scan_draw_tokens.py` 找到
+**889 个 draw token**，其中最长连续主 pass 帧流：
+
+- **538 draw**，`first/count` 严格首尾相接，顶点和 **30282**，从 0 到 30282；
+- 后面紧跟固定的 `(99994, 6)` overlay token，再接 4 个 HUD 小 draw；
+- 下一个帧流从 token 584 开始（305 draw 后中断，说明是未完成/下一帧）；
+- 此帧流在内存中的 token 起点 VA `0xA0D9480`（首个 token 集群的较早下游）。
+
+驱动全局 `0x72EE5AF8 = 0x08C4D000` 指向本帧的 4,000,000 B 顶点环；该环前
+30282 个顶点有 966,696 个非零字节，索引 99994..99999 仍是合法 overlay 四边形。
+这证明**完整 dump 不只是有顶点环，还保留了 retail 的整帧 draw 顺序编码**；
+`ready1.bin` 中被截断的部分（§1、§3）正是从这里丢的。
+
+仍未完成的是把该 token/状态编码翻译成带 pipeline/descriptor/push 语义的
+可执行重放列表，以及取得该帧的全部纹理像素（GPU image 仍不在 CPU 内存）。
+因此下一步不是再“猜 ready1 重放”，而是解码这份完整 retail dump 的内存帧流。
