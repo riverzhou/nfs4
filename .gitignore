@@ -29,3 +29,6 @@ __pycache__/
 
 # Third-party driver binaries/configs (never distribute).
 /re/ida/bin/drivers/
+
+# IDA crash-recovery copies of the local database (large, derivative)
+/re/ida/bin/*.crash-*/
