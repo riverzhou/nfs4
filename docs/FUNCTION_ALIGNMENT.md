@@ -1,0 +1,46 @@
+# 函数对齐台账（阶段 2）
+
+> 阶段 2 的“一个函数一个函数过”：每个反编译函数 → 项目 Rust 函数（file:line），
+> 以及用内存 dump 验证它的证据。状态：**verified** = 有 dump/测试的数值对账；
+> **partial** = 字段/公式已按源码移植，但还没有 dump 数值闭环；**unknown** = 未对齐。
+> 对应 [MEMORY_MAP.md](MEMORY_MAP.md) 的语义符号；反编译源码在 `re/decompiled/`
+> （gitignored）。新增条目必须带证据，不允许“看起来一样”。
+
+## 已对齐（有 dump 数值证据）
+
+| 反编译函数 (4.50) | 语义 | Rust 实现 | dump / 测试证据 | 状态 |
+|---|---|---|---|---|
+| `sub_4D5100` | tick → `m:ss.cc` 字符串（a2/64 秒，100*(a2%64)/64 百分秒） | `nfs4-engine/src/timing.rs` `retail_tick_format_matches_sub_4d5100` 测试 | 5964 tick → 1:33.18（HUD `BEST`）；`gstate` 的 `lap_times` 同一 tick 单位 | verified |
+| `sub_51B890` | 赛事建立：sim_tick=0，start_tick=512（replay 320） | `timing.rs` `RETAIL_START_TICK/_REPLAY` + `Engine::restart_race` 清零 sim_clock | gstate frame1435 sim_tick=452/start=512；`sub_51B890` 写 512 | verified（首次进赛事清零仍 partial） |
+| `sub_51BBE0` | 每 sim tick 调用 + 倒计时灯阈值（−192/−128/−64） | `timing.rs` `retail_countdown_light()` + 2 tests | gstate 452 → 灯1；pairfinal 559 → 灯0 | verified |
+| `sub_52B400` | 每 racer 的 progress/lap/圈时更新 | `memory_symbols.yaml` Racer `progress_nodes/lap_index/lap_start_tick/lap_times/gap_to_leader_ticks…` | Racer 8 个对象；progress −22..−1；lap_start_tick=512；`dword_65A9D0=1087`；`7C4CEC=2` | verified（字段级） |
+| `sub_4D0760` | 时间差计算（progress/speed/finished tick） | `bridge.rs` 的 `gap_to_leader_ticks`/`finish_time_ticks` 字段 | sub_4D0760 读 +505/+540/+544/+2040 | verified（字段级） |
+| `sub_403430` | racer road_node = `*(a1+1908)>>16`，speed_signed/abs | `bridge.rs` `speed_mps`、`road_node` | gstate/pairfinal racer road_node 1065..1086、speed 0.158..5.69 | verified |
+| `sub_43A990` | 相机 pose 从目标 racer 拷贝：pos +8..16 / basis +52 0x24B | `bridge.rs` `RetailCameraView`（CameraPose: kind/target0/pos/forward/up/right/lens） | pairfinal camera kind=2, target0=racer0, pos(-79.748,8.629,64.197) | verified |
+| `sub_4CF010` | 排位表 / rank 从 `*(v+676)` 排序 | `dispatch`/`state_bridge` 的 `position` check | HUD POSITION 8/8 == racer0 rank 8；ranks 8..1 | verified |
+| `sub_402210` | 完圈：++laps_completed，finish_time = now − start_tick | `state_bridge` `laps` check；Racer `laps_completed`/`finish_time_ticks` | HUD LAP 1/2；`race.total_laps=2`；racer0 laps_completed=0 | verified |
+| `sub_4CE720` | HUD 缩放常数（w/640, h/480, h/80, w/106.67, h/30） | `memory_symbols.yaml` `hud.scale_*` | pairfinal 4.5/4.5/27/27/72；4:3 逻辑宽 2880 | verified |
+| `sub_453F10` | 投影 h/v（fov/tan） | `memory_symbols` `projection.h/v` | pairfinal ±1446.8259 | verified（字段） |
+| `sub_4C70A0` | TR.INI → fog/light 全局 | `fog.color/density/horizon/regions`、`light.theta/rho` | pairfinal 0x009696C8, 30, 0.75, 4, 0.77, 0.15 | verified |
+| `sub_432230` | ambient 乘数 | `ambient.r/g/b` | 100/100/100 | verified |
+| `sub_41C850` | 时间限制：limit_tick = start_tick + N | `race.limit_tick` scalar | pairfinal limit=0（起跑格）; 7C4CEC 进公式 | verified（字段） |
+
+## 算法/引擎侧（用 dump 数值对齐）
+
+| 引擎函数 | 对齐对象 | 证据 |
+|---|---|---|
+| `spawn_car_at_start`（`lib.rs:6908`） | gstate racer0 位置/朝向 | start_s 4908.15 → spawn (-80.764,8.279,65.013) vs dump (-80.789,8.288,64.951) Δ0.068 m |
+| rival spawn lanes（`lib.rs` 6740 附近） | gstate racer1..7 lateral | ±2.5 交替，最后一个 +2.75；player −2.5 |
+| `Engine::update` 的 race.time/countdown（`lib.rs:1755`） | `FixedTick64` + `sim_tick` | countdown 2.921875=187/64；HudRaceView.sim_tick |
+| `state_bridge` `laps` 检查 | `race.total_laps` | engine.laps=2 == 7C4CEC=2 |
+
+## 还没对齐（下一步，按收益排序）
+
+1. `sub_52B400` 的完整状态机（每圈边界、AI 影响、+508/+512 等未命名字段）
+2. 初赛 tick 清零路径（首次进赛事）与 3.0s → 512 tick 的 countdown 模型
+3. AI 决策函数（racer+1460 agent ptr 链）与输入（DirectInput/键盘状态缓冲）
+4. RNG：`rand_`(0x54CFEC) 的 TLS state（flat dump 没有 FS/TEB → 需录制器导出）
+5. 音频/音序游标、camera 插值、碰撞响应等
+
+> 添加规则：先读反编译源码 → 在 `memory_symbols.yaml` 加字段（带 evidence/confidence）→
+> `dump_state --check` 对 golden → 写这里一行；只有数值对上才写 verified。
