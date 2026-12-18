@@ -593,6 +593,16 @@ pub fn retail_clamp_fog_fields(density: i32, regions: i32) -> (i32, i32) {
     (density.clamp(0, 100), regions.clamp(0, 31))
 }
 
+/// `sub_4C70A0` fog.horizon clamp (x87 min/max between 0 and 1).
+pub fn retail_clamp_fog_horizon(h: f32) -> f32 {
+    h.clamp(0.0, 1.0)
+}
+
+/// `sub_4C70A0`: `FogColor=[r,g,b]` -> 0x00RRGGBB (the dump's fog.color).
+pub fn retail_fog_color(r: u8, g: u8, b: u8) -> u32 {
+    ((r as u32) << 16) | ((g as u32) << 8) | b as u32
+}
+
 #[cfg(test)]
 mod fog_clamp_dump_tests {
     use super::*;
@@ -603,5 +613,10 @@ mod fog_clamp_dump_tests {
         assert_eq!(retail_clamp_fog_fields(-1, -1), (0, 0));
         assert_eq!(retail_clamp_fog_fields(100, 31), (100, 31));
         assert_eq!(retail_clamp_fog_fields(101, 32), (100, 31));
+        // pairfinal fog.horizon=0.75 (in 0..1), fog.color=0x009696C8 = (150,150,200)
+        assert_eq!(retail_clamp_fog_horizon(0.75), 0.75);
+        assert_eq!(retail_clamp_fog_horizon(-0.2), 0.0);
+        assert_eq!(retail_clamp_fog_horizon(1.5), 1.0);
+        assert_eq!(retail_fog_color(150, 150, 200), 0x0096_96C8);
     }
 }

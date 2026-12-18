@@ -121,3 +121,8 @@
 - round 128：`sub_4C70A0` 的 fog 字段 clamp → `scene::retail_clamp_fog_fields(density, regions)`
   （density 0..100，regions 0..31，来自反编译 `dword_7C85F0`/`dword_7C85F4` 分支）；
   pairfinal dump (30, 4) in-range identity；测试 `fog_clamp_dump_tests`。
+
+
+- round 129：同一 `sub_4C70A0` 的 fog.horizon clamp 0..1 → `retail_clamp_fog_horizon`；
+  `FogColor=[r,g,b]` → `retail_fog_color(r,g,b)` → dump fog.color 0x009696C8=(150,150,200)
+  identity 验证；加入 `fog_clamp_dump_tests`。
