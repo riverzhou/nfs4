@@ -177,3 +177,19 @@ python tools/research/fsh.py --png out/ DATA/TRACKS/UK/TR0.QFS
 - 涉及格式的改动更新 `docs/ASSET_FORMATS*.md` 的置信度与证据；
 - 涉及 ABI/平台的改动更新对应文档与 `README.md` 状态矩阵；
 - 不新增对游戏数据的依赖，不引入未声明的第三方二进制。
+- 改了 Markdown 或图片后跑 `python scripts/check_doc_links.py`（CI 也跑）；
+  本地链接必须能解析，见 §10。
+
+## 10. 文档 / 聊天文件链接规范（Windows）
+
+- **聊天消息里给用户的绝对路径链接**必须写成盘符开头、无前导 `/`：
+  `[label](<D:/GitHub/nfs4/docs/images/x.png>)` 或
+  `![alt](<D:/GitHub/nfs4/docs/images/x.png>)`。
+  **不要写 `</D:/...>`**：DSH Web 客户端对本地路径做 `path.win32.resolve`，
+  `D:\GitHub\nfs4` + `/D:/...` 会变成 `D:\D:\...`，必然打不开。
+- 仓库文档之间优先用**相对 Markdown 文件所在目录**的路径
+  （`docs/MEMORY_REPLAY.md` → `images/x.png`），不要硬编码盘符绝对路径。
+- 图片/报告作为交付时用 `present` 声明工件；聊天里保留相同图片的绝对链接。
+- `scripts/check_doc_links.py` 检查所有 tracked `.md`（当前 75 个）的本地目标存在，并拒绝
+  `</D:/...>` 形式；`.github/workflows/ci.yml` 的 `docs-links` job 在每次 push/PR
+  运行。改文档后本地也先跑一遍。

@@ -2532,7 +2532,7 @@ python tools/research/hud_audit.py build/rdc/thumb.png build/shot.png
 抓帧里的刻线是**白色**，但取右半（青色）指标反而更好——
 因为我们的几何本来就不对，更暗的刻线"少错一点"。
 
-![uv](</D:/GitHub/nfs4/build/uv_cmp.png>)
+（该实验的临时对比图 `build/uv_cmp.png` 已在取证清理中删除，未进入仓库；结论保留。）
 
 **决定：保留左半（白色）**，拒绝用错误颜色换分数。
 表盘要真正对齐，需要把贴图的 UV 窗口与半径**一起解出来**，
