@@ -543,3 +543,25 @@ laps/speed/road_node/进度/lap_times…）+ CameraPose**（`--check` 保证逐�
 仍未解析（§6 UNKNOWN）：AI 决策字段、键盘驾驶按键缓冲、TLS RNG state、
 GPU-only 纹理（dump 里只有 CPU 可读 shadow）。这些不是 dump 格式的遗漏，而是
 尚无字段级证据，不能瞎填。
+
+
+## 15. 阶段 1：NFS4MEMJ → JSON + BIN（round 11）
+
+新工具 `nfs4-tools --bin journal_extract <snapshot|raw dump> --out-dir DIR`：
+
+- `manifest.json`：frame / 尺寸 / 各事件类型计数 / draw 合计 / 纹理表
+  （slot、w、h、png 路径、RGBA 字节数、FNV-1a 校验）。
+- `textures/slot_NNNN_WxH.png`：**最终纹理 shadow**（从 baseline.textures 起，
+  按事件顺序应用 Alloc/Update/Free/Reset）。pairfinal：**220 张 PNG**（219 张非黑）；
+  gstatecheck2：220 张（同一套纹理）。
+- `stream.bin`：`NFS4JSTR` v1 — header(magic/u32 ver/u64 frame/w/h/u32 draw_count)
+  + 每个 DrawMesh：u32 vcount、u32 icount、tint[4]f、vcount×32B Rvx
+  (x,y,z,rhw,color,specular,u,v)、icount×u32 indices。
+  pairfinal: **7404 draw / 25,404 verts / 29,700 indices (=9900 tris)**，与
+  memory_replay 的 7404/25404 一致；`stream.bin` 3.2 MB 级别。
+- `events.json`：每个事件 i/kind/尺寸（DrawMesh 的 vertex/index 数、texture 的
+  slot/w/h/bytes、SetState 的 key/kind/bits），不含大 payload。
+
+实跑结果：pairfinal frame1455 事件的 `Texture updates=0`（纹理全部在 baseline
+shadow 里）；stream 计数与 `memory_replay` 输出完全一致。输出在
+`build/recon/extracted/{pairfinal,gstatecheck2}/`（含纹理像素 → gitignore）。
