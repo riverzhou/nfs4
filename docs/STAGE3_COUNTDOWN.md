@@ -358,3 +358,13 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
 | 1800–2160 | 27.0 | 46.3 | 32.5 |
 
 天空带仍最大（82.8）；y600–1000 仍偏亮（98.9 vs 65.7）。
+
+
+## round 48：可用调试环境变量清单（供后续探针）
+
+`grep -o 'NFS4_[A-Z_0-9]*' crates/nfs4-engine/src/lib.rs | sort -u` 有 200+ 个门，
+与当前阶段相关的：`NFS4_AMBIENT`（只在 mirror 路径 1089 附近用）、`NFS4_AMB_TINT`、
+`NFS4_GRB_*`/`NFS4_GRC_*`（草色）、`NFS4_CLOUD_*`、`NFS4_SKY_*`、`NFS4_FOG_*`、
+`NFS4_FLAT_NORMALS`、`NFS4_EDGE_MODE`、`NFS4_PANORAMA`、`NFS4_DUMP_BATCHES`、
+`NFS4_BILLBOARD_*`、`NFS4_CAR_*`、`NFS4_HUD_*`、`NFS4_DIAL_*`、`NFS4_LIST_*` 等。
+未逐个试；下一步可用 `NFS4_CLOUD_*` / `NFS4_SKY_*` 看天空带亮度的可调项。
