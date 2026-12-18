@@ -2316,6 +2316,16 @@ impl Engine {
                 self.thrash.set_texture(None);
             }
             self.thrash.state.depth_test = true;
+            // The screen-space sky quads draw with depth test off + zwrite on
+            // (retail key4=0 keeps 106=1) at z=0, so they wrote nearest depth
+            // and would reject the whole 3D scene. Undo that depth before the
+            // scene is drawn.
+            self.thrash.clear_depth_rect(
+                self.logical_offset.0,
+                self.logical_offset.1,
+                lw as u32,
+                lh as u32,
+            );
         }
 
         let tex_id_dbg = std::env::var("NFS4_TEX_ID").is_ok();

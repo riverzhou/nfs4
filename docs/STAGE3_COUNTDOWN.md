@@ -157,3 +157,27 @@ depth=false 时 zfunc 固定 0。所以 `(depth=false, zwrite=true, cull=0, blen
 - 或把 vs_main 的 out.clip.z 输出出来做 GPU→CPU 回读调试；
 - 检查 `layers`/overlay render pass 是否参与了这些 draw（sky 可能走另一个 pass/framebuffer）。
 本轮无代码改动（探针回滚）；文档 round 31。
+
+
+## round 32：修复！sky 写完深度后清深度 → 3D 场景可见
+
+按 round 28 的判断（sky 以 depth test off + zwrite on 在 z=0 写最近深度，挡掉
+后续 3D 场景），在 sky block 结束、`depth_test=true` 之后加：
+
+```rust
+self.thrash.clear_depth_rect(self.logical_offset.0, self.logical_offset.1,
+                             lw as u32, lh as u32);
+```
+
+（`clear_depth_rect` 就是 `vkCmdClearAttachments` 的 depth=1.0，既有 API，镜像也用它。）
+
+效果：960p 截图从“HUD+天空带”变成有灰色场景几何（均值 101.5→13.8）。4K
+stage3 对拍 **MAE 68.05 → 48.48**。引擎截图均值 13.27 vs dump 帧 57.47
+→ 场景终于出来了，但亮度/相机/内容还差很多（下一步）。
+
+根因链：2d5a305 后 view key 由 set_state 权威 → 引擎直接改 state 被忽略
+（round 28 已加 draw 时 sync）→ 现在 `(depth=false, zwrite=true)` 的 sky 像素
+确实写深度 → 在 sky 后清深度即可让场景通过深度测试。
+
+这个 `clear_depth_rect` 是给引擎屏幕空间 sky 的适配层；retail 的 sky 是真 3D
+far 顶点，memory replay 仍 0-diff（未改 renderer）。
