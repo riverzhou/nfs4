@@ -388,3 +388,15 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
 
 新增 `NFS4_SKIP_TEX=<substr>` env（按 track_texture_names 解析后的贴图名子串跳过
 scene batch）——调试工具，永久保留。
+
+
+## round 52：全量 131 个 scene 贴图名 sweep（960p）—— 仍无单点元凶
+
+- `NFS4_DUMP_BATCHES=`（空前缀）可 dump 全部 674 batch；唯一贴图名 **131** 个。
+- 960p baseline 34.19（gold 缩到 960）；逐个 `NFS4_SKIP_TEX=<name>`：最好的 RN01
+  34.12（≈没差），跳过 WEL4 67.86、MU11 44.18、SHDB 37.29（变差），`''`（匹配所有）88.46。
+- **没有任何一个贴图名能让 MAE 明显变好** → 那片深色覆盖不是 scene batch 的某个
+  贴图，可能是 sky block 自己的其它绘制（3D sky dome / sun / streak 等）或大量
+  不同贴图的几何叠在一起。
+- 下一步：直接读 sky block（1974..2320）里所有非梯度带的绘制（sky dome，sun，
+  streaks）以及它用到的 z/深度写入；或把 sky block 整个跳过看画面（估计变黑）。
