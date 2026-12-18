@@ -1159,4 +1159,30 @@ mod tests {
         }
         assert!(decode_event(&mut r).is_none());
     }
+
+    #[test]
+    fn raw_dump_scan_finds_embedded_snapshot() {
+        let path = std::env::temp_dir().join(format!(
+            "nfs4-memjournal-rawdump-test-{}.mfs",
+            std::process::id()
+        ));
+        let baseline = tiny_baseline();
+        let events = vec![
+            Event::BeginFrame,
+            Event::SetClearColor(0x00112233),
+            Event::EndFrame,
+        ];
+        save_snapshot(&path, &baseline, &events, 3840, 2160, 42).expect("save test snapshot");
+        let block = std::fs::read(&path).expect("read test snapshot");
+        let _ = std::fs::remove_file(&path);
+
+        let mut dump = vec![0xAAu8; 123];
+        dump.extend_from_slice(&block);
+        dump.extend_from_slice(&[0x55u8; 77]);
+        let (offset, found) = find_snapshot_in_dump(&dump).expect("embedded journal");
+        assert_eq!(offset, 123);
+        assert_eq!(found.frame_index, 42);
+        assert_eq!(found.width, 3840);
+        assert_eq!(found.events.len(), 3);
+    }
 }

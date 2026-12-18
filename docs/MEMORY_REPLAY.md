@@ -66,6 +66,13 @@ IDA 基址 `0x10000000` 换算出其实际加载基址：
 `0x734D0000` 的 32 位 `vulkana.dll`（那次 dump 也覆盖完整地址空间）。
 旧的 `ready1.bin` 则只有 170 ranges、178 MB。
 
+对**零售** `vulkana.dll` 驱动（backup `vulkana_20261216.dll`，本次加载基址
+`0x71E50000`）也验证了完整 dump：`build/rdc/full_retail_race.bin` 为
+524,357,632 B / 842 ranges / 104 modules，覆盖到 `0x7FFF0000`；此前不可见的
+`0x72EE5A98`、`0x72EE5AF8` 等驱动全局可直接读出（`0x72EE5AF8 = 0x08C4D000`
+是本帧顶点环指针）。该次用系统 `ImageGrab` 截图失败（黑图），所以不把这次
+dump 当作帧验收样本；它证明了覆盖缺口可用新 `full_dump.py` 修复。
+
 ## 2. 顶点环：完整、可独立恢复
 
 两个 4,000,000 B 的顶点环在内存里都存在，已逐字节验证：
