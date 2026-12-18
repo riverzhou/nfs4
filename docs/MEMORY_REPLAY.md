@@ -483,6 +483,13 @@ RenderDoc capture 与 replay 的差收窄到 0。
 
 ![A Vulkan 抓帧 vs B 只读内存重放](images/memory_replay_ab_final.png)
 
+分图原图：`memory_replay_ab_A_vulkan_4k.png`（A）、
+`memory_replay_ab_B_memory_replay_4k.png`（B）、
+`memory_replay_ab_D_difference_heatmap.png`（D，差异热图）。
+三合一总图（上排 A/B，下排 D + 统计色阶）：
+
+![A/B/D 合成总图](images/memory_replay_ab_combined.png)
+
 ### 11.1 32 位 RenderDoc 抓帧的 LAA 注意点
 
 在 MSAA 8x / 16x anisotropy 下抓帧会触发 32 位进程 2 GB 地址空间耗尽
