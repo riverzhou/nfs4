@@ -494,6 +494,10 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 
 ![A/B/D 合成总图](images/memory_replay_ab_combined.png)
 
+注意：D 图里的暗灰场景只是位置参照，**不是差异**；橙红色才是差像素。
+如果不想看参照，下面是纯黑底二值掩码（非零像素全部只在天空）：
+[images/memory_replay_ab_D_difference_mask.png](images/memory_replay_ab_D_difference_mask.png)
+
 ### 11.1 为什么不是 100%：MSAA 初始化顺序 bug 与剩余 1 LSB
 
 **之前 1.6658% 的“边缘差”根因已找到并修好。** `memory_replay` 旧代码在
