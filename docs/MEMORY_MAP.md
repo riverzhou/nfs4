@@ -628,7 +628,7 @@ pairfinal 实跑（2.35 s）：
 
 ```
 bytes 877,256,704 | ranges 1064 | modules 114
-nfs4_base 0x400000 | vulkana_base 0x71280000
+nfs4_base 0x400000 | vulkana_base 0x71220000
 NFS4MEMJ: 1 block @ file offset 0x1D557020, frame 1455, 3840x2160, events 8684,
            baseline_textures 220
 NFS4GST1: 0 blocks (pairfinal 采集早于该 sidecar；它在 *.mfs.gstate 文件里)
