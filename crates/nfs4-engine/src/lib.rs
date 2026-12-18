@@ -2509,6 +2509,20 @@ impl Engine {
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
         for batch in &self.scene.batches {
+            // Debug: NFS4_SKIP_TEX=<substr> skips matching scene batches
+            // (asset name resolved through track_texture_names when tr:NNN).
+            if let Ok(skip) = std::env::var("NFS4_SKIP_TEX") {
+                let name = batch
+                    .texture
+                    .strip_prefix("tr:")
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i))
+                    .map(|s| s.as_str())
+                    .unwrap_or(batch.texture.as_str());
+                if name.contains(skip.as_str()) {
+                    continue;
+                }
+            }
             let dist = (batch.center - self.camera.position).length();
             if std::env::var("NFS4_TREE_DEBUG").is_ok() {
                 if let Some(name) = batch

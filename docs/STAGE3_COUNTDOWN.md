@@ -374,3 +374,17 @@ MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它
 
 - 4K：MAE **34.20**（vs 33.99 baseline 略差）、mean **56.7**（target 57.5，更近）
 - 不采用（MAE 没变好）；说明天空带差异不只是渐变段数/顺序。
+
+
+## round 50：逐贴图 skip sweep（NFS4_SKIP_TEX=<substr>，永久调试 knob）
+
+`NFS4_BATCH_STATS` 的 37 个 close batch 逐个跳过跑 4K MAE（baseline 33.99）：
+
+- 大多数 33.99 → 该 batch 对成图无影响
+- 略变好：`RN01` → 33.85（几乎没差）
+- 变差（重要背景）：`SHDB` 36.97、`MU11` 44.04、`WEL4` 67.33
+- **没有任何单个 batch 跳过能让 MAE 大幅变好** → 深色天空带不是某一个 batch 的锅，
+  是**整体 lighting/覆盖分布**（或一批未 close 的 far batch）。
+
+新增 `NFS4_SKIP_TEX=<substr>` env（按 track_texture_names 解析后的贴图名子串跳过
+scene batch）——调试工具，永久保留。
