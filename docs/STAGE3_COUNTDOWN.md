@@ -430,3 +430,18 @@ scene batch）——调试工具，永久保留。
 深色不是“顶点落在带内的 batch”，而是**顶点在带外但三角形跨过大区域**的几何
 （bbox 会很大），或者根本不是 scene batch。
 - 新调试 knob `NFS4_BATCH_BBOX` 保留（env 门控、只在设置时算）。
+
+
+## round 55：点内三角形探针 —— dark pixel (logical 1440,400) 被 3 个 batch 的三角形覆盖
+
+`NFS4_BATCH_COVER=1`（env 门控，probe 在 transform 后用 vp 重新投影 scene 顶点，
+点在三角形内 + clip.w>0）对 (1440,400)（=4K (1920,400)，中心深色带内）结果：
+
+- **MU01** 12 个三角形命中（idx 72）
+- **GRB1** 1 个（idx 2664）
+- **MU11** 1 个（idx 300）
+
+但 `NFS4_SKIP_TEX=MU01` → 4K MAE 仍 33.99、mean 55.2、中心像素仍 (40,43,61)（没变化！）
+GRB1 skip 也没变，MU11 skip 变差（44.18）。
+→ 单点覆盖判定有 false positive，或真正的可见面是别的 layer（深度/顺序/贴图透明）。
+下一步：对 3 者做组合 skip，或给 draw 顺序/深度做日志。

@@ -1203,6 +1203,42 @@ impl Engine {
                 log::info!("bandbbox {name} inside {inside:.0} x {x0:.0}..{x1:.0} y {y0:.0}..{y1:.0} idx {n}");
             }
         }
+        if std::env::var_os("NFS4_BATCH_COVER").is_some() {
+            let px: f32 = std::env::var("NFS4_COVER_X").ok().and_then(|v| v.parse().ok()).unwrap_or(1440.0);
+            let py: f32 = std::env::var("NFS4_COVER_Y").ok().and_then(|v| v.parse().ok()).unwrap_or(400.0);
+            let cross = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+            let mut hits: Vec<(usize, String, usize)> = Vec::new();
+            for b in &self.scene.batches {
+                let mut hit = 0usize;
+                for tri in b.indices.chunks_exact(3) {
+                    let mut pts = [(0.0f32, 0.0f32); 3];
+                    let mut ok = true;
+                    for k in 0..3 {
+                        let Some(v) = self.scene.vertices.get(tri[k] as usize) else { ok = false; break };
+                        let clip = vp * v.position.extend(1.0);
+                        if clip.w <= 1e-6 { ok = false; break; }
+                        pts[k] = ((0.5 + 0.5 * clip.x / clip.w) * lw, (0.5 + 0.5 * clip.y / clip.w) * lh);
+                    }
+                    if !ok { continue; }
+                    let d1 = cross((px, py), pts[0], pts[1]);
+                    let d2 = cross((px, py), pts[1], pts[2]);
+                    let d3 = cross((px, py), pts[2], pts[0]);
+                    let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
+                    let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
+                    if !(neg && pos) { hit += 1; }
+                }
+                if hit > 0 {
+                    let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
+                        .and_then(|i| self.track_texture_names.get(i)).map(|s| s.clone())
+                        .unwrap_or_default();
+                    hits.push((hit, format!("{} = {}", b.texture, nm), b.indices.len()));
+                }
+            }
+            hits.sort_by(|a, b| b.0.cmp(&a.0));
+            for (hit, name, n) in hits.iter().take(20) {
+                log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n}");
+            }
+        }
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         // Backdrop for the mirror: its empty upper area otherwise shows whatever is
         // underneath (the letterbox bar), because the main view's sky is screen-space
