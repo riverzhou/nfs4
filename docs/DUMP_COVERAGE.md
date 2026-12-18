@@ -39,7 +39,7 @@ bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
 
 | 组 | 数量 | confidence |
 |---|---:|---|
-| scalars | 41 | verified 37 / inferred 4 |
+| scalars | 44（+3 arrays） | verified 40 / inferred 4；arrays 见下 |
 | pointer_arrays | 4 | racer_table / racer_by_slot / camera_slots / camera_targets |
 | layout Racer | 23 fields | verified 18 / inferred 5 |
 | layout CameraPose | 8 fields | verified 7 / inferred 1 |
@@ -67,6 +67,7 @@ position/right/up/forward/lens。
 | baseline visual | thrash_state 9 字段 + fog/clear/alpha/view_key/gamma/flags 等 |
 | stream.bin | NFS4JSTR v1，字节数与 verts 一致 |
 | 全 dump 概览 | 877,256,704 B / 1064 ranges / 114 modules / NFS4MEMJ @0x1D557020 |
+| 天空/灯光数组 | `sky.palette`(17 hex32)、`sky.ring`(16 hex32)、`sky.band_scale`(16 f32)：来自 `sub_4C9C30` 写出的 0x7C84C8/7C84D0/7C8B20；两份 oracle 已重生并通过 `--check` |
 
 ## 尚未解析（UNKNOWN，见 MEMORY_MAP §6）
 

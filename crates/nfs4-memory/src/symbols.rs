@@ -100,6 +100,23 @@ pub struct PointerArrayDef {
     pub evidence: String,
 }
 
+/// A fixed-length inline array of 4-byte values (`count * 4` bytes at `va`).
+///
+/// Used for globals computed at runtime (e.g. retail's 17-entry sky palette
+/// written by `sub_4C9C30`); unlike `pointer_arrays` the entries are values,
+/// not addresses.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ArrayDef {
+    pub name: String,
+    pub va: u64,
+    #[serde(rename = "type")]
+    pub ty: ScalarType,
+    pub count: u32,
+    pub phase: String,
+    pub confidence: Confidence,
+    pub evidence: String,
+}
+
 /// Struct-valued instances extracted from the dump.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -140,6 +157,9 @@ pub struct SymbolFile {
     pub layouts: BTreeMap<String, LayoutDef>,
     #[serde(default)]
     pub pointer_arrays: Vec<PointerArrayDef>,
+    /// Inline arrays of 4-byte values; extracted as a JSON array per name.
+    #[serde(default)]
+    pub arrays: Vec<ArrayDef>,
     #[serde(default)]
     pub instances: Vec<InstanceDef>,
 }
@@ -221,6 +241,24 @@ fn validate(file: &SymbolFile) -> Result<()> {
         }
         if p.va < file.ida_image_base {
             bail!("pointer array {} is below ida_image_base", p.name);
+        }
+    }
+    for a in &file.arrays {
+        check_name(&a.name, "array")?;
+        if a.count == 0 || a.count > 4096 {
+            bail!("array {} has invalid count {}", a.name, a.count);
+        }
+        if a.va < file.ida_image_base {
+            bail!("array {} is below ida_image_base", a.name);
+        }
+        if a.evidence.trim().is_empty() {
+            bail!("array {} has no evidence", a.name);
+        }
+        if a.confidence == Confidence::Unknown {
+            bail!(
+                "array {} is marked unknown; extractors must not read it",
+                a.name
+            );
         }
     }
     for (layout_name, layout) in &file.layouts {

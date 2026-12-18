@@ -26,6 +26,7 @@
 | `sub_4C70A0` | TR.INI → fog/light 全局 | `fog.color/density/horizon/regions`、`light.theta/rho` | pairfinal 0x009696C8, 30, 0.75, 4, 0.77, 0.15 | verified |
 | `sub_432230` | ambient 逐通道缩放 | `scene::ambient_scale_argb` + `ambient_scale_dump_tests` | pairfinal ambient.r/g/b=100,100,100 → identity；50%→乘半，200%→全255 | verified |
 | `sub_41C850` | 时间限制：limit_tick = start_tick + N | `race.limit_tick` scalar | pairfinal limit=0（起跑格）; 7C4CEC 进公式 | verified（字段） |
+| `sub_4C9C30`（天空部分） | 17 色天空渐变表 `dword_7C84C8`：`palette[0]=hrzSkyTopColor`，`palette[1+i]=palette[16-i]=floor_lerp(hrzSunColor, hrzOppositeSunColor, i/8)`；`dword_7C84D0` 16 色 draw ring | `scene::retail_sky_palette` + `sky_palette_dump_tests` | dump `sky.palette`（17）逐元素相等；`sky.ring` = palette[2..]+[palette[-1]]；`sky.band_scale` 前 16 项全 1.0（第 17 项是未初始化栈值，不入表） | palette verified；函数其余( fog/particles remain partial) |
 
 ## 算法/引擎侧（用 dump 数值对齐）
 

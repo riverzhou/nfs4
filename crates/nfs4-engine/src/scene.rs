@@ -615,6 +615,57 @@ pub fn retail_fog_color(r: u8, g: u8, b: u8) -> u32 {
     ((r as u32) << 16) | ((g as u32) << 8) | b as u32
 }
 
+/// `sub_4C9C30`: rebuild the 17-entry sky palette (`dword_7C84C8`) at runtime.
+///
+/// Inputs are the TR.INI colours held in `byte_7C84C0..C6` after `sub_4C70A0`:
+/// `hrzSunColor` (dumped 0x00DCDC64), `hrzOppositeSunColor` (0x006464B4) and
+/// `hrzSkyTopColor` (0x00A0A0C8). For i in 0..8 the retail loop computes
+/// `dword_7C84CC[i] = dword_7C84C8[16-i] = lerp_floor(sun, opposite, i/8)`
+/// per byte with signed arithmetic shift (so negative deltas floor); index 0
+/// is the sky-top colour. The returned table matches the pairfinal dump
+/// element for element (see `sky_palette_dump_tests`).
+pub fn retail_sky_palette(sky_top: u32, sun: u32, opposite_sun: u32) -> [u32; 17] {
+    let channel = |c: u32, shift: u32| ((c >> shift) & 0xFF) as i32;
+    let step = |shift: u32, i: i32| -> u32 {
+        let base = channel(sun, shift);
+        let delta = channel(opposite_sun, shift) - base;
+        (base + ((i * delta) >> 3)) as u32
+    };
+    let mut out = [sky_top; 17];
+    for i in 0..8i32 {
+        let c = (step(16, i) << 16) | (step(8, i) << 8) | step(0, i);
+        out[1 + i as usize] = c;
+        out[16 - i as usize] = c;
+    }
+    out
+}
+
+#[cfg(test)]
+mod sky_palette_dump_tests {
+    use super::*;
+
+    #[test]
+    fn retail_sky_palette_matches_pairfinal_dump() {
+        // docs/data/pairfinal_state.json arrays["sky.palette"] (hex32 -> u32).
+        let dump: [u32; 17] = [
+            0x00A0_A0C8, 0x00DC_DC64, 0x00CD_CD6E, 0x00BE_BE78, 0x00AF_AF82, 0x00A0_A08C,
+            0x0091_9196, 0x0082_82A0, 0x0073_73AA, 0x0073_73AA, 0x0082_82A0, 0x0091_9196,
+            0x00A0_A08C, 0x00AF_AF82, 0x00BE_BE78, 0x00CD_CD6E, 0x00DC_DC64,
+        ];
+        assert_eq!(
+            retail_sky_palette(0x00A0_A0C8, 0x00DC_DC64, 0x0064_64B4),
+            dump
+        );
+        // The draw-side ring table (0x7C84D0, 16 entries) equals palette[2..]
+        // followed by one extra copy of the sun colour; see sky.ring in YAML.
+        let mut ring = [0u32; 16];
+        ring[..15].copy_from_slice(&dump[2..]);
+        ring[15] = dump[16];
+        assert_eq!(ring[0], 0x00CD_CD6E);
+        assert_eq!(ring[15], 0x00DC_DC64);
+    }
+}
+
 #[cfg(test)]
 mod fog_clamp_dump_tests {
     use super::*;

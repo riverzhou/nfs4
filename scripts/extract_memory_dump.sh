@@ -60,6 +60,10 @@ assert journal["draws"]["count"] == 7404, journal["draws"]
 assert journal["draws"]["vertices"] == 25404, journal["draws"]
 assert len(journal["textures"]["files"]) == 220, len(journal["textures"]["files"])
 assert len(state["scalars"]) == 44, len(state["scalars"])
+assert len(state["arrays"]["sky.palette"]) == 17
+assert state["arrays"]["sky.palette"][0] == "0x00A0A0C8"
+assert len(state["arrays"]["sky.ring"]) == 16
+assert len(state["arrays"]["sky.band_scale"]) == 16
 
 manifest = {
     "schema": 1,
@@ -74,6 +78,8 @@ manifest = {
         "ranges": overview["ranges"],
         "modules": overview["modules"],
         "scalars": len(state["scalars"]),
+        "arrays": len(state["arrays"]),
+        "sky_palette": len(state["arrays"]["sky.palette"]),
         "racers": len(state["instances"]["racers"]),
         "journal_events": journal["events_total"],
         "draws": journal["draws"]["count"],

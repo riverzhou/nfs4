@@ -20,7 +20,8 @@ frame 1455，HILLS 发车格，`NFS4MEMJ @0x1D557020`）与同帧 `pairfinal.mfs
 - [x] 统一“全量导出 + 校验清单”入口：`scripts/extract_memory_dump.sh`
       （226 产物 / 2.71 MB，sha256 manifest，`dump_state --check` 通过；
       新导出 stream/events/baseline 与旧 golden sha256 相同）
-- [ ] 把 `sub_4C9C30` 计算出的天空渐变 / 灯光数组等结构化常量纳入 dump JSON
+- [x] 把 `sub_4C9C30` 计算出的天空渐变数组纳入 dump JSON：`sky.palette` 17、
+      `sky.ring` 16、`sky.band_scale` 16（two goldens regenerated, `--check` OK）
 - [ ] 对所有 UNKNOWN 域给出「能解析 / 输入已不在 dump」的边界结论
 
 ## 阶段 2 —— 源码与逆向逐函数对齐（算法 + dump 数值）
@@ -32,6 +33,10 @@ frame 1455，HILLS 发车格，`NFS4MEMJ @0x1D557020`）与同帧 `pairfinal.mfs
 - [ ] 按收益排序：渲染光照 / 天空 → 发车格对手与灯 → AI/输入 → 碰撞/音频
 - [ ] 每个新对齐函数：反编译地址 → Rust 函数（file:line）→ dump 字段证据 → 单测
 - [ ] 未闭环项不得写 verified
+
+本轮新增：`sub_4C9C30` 天空调色板 → `scene::retail_sky_palette`，与 dump
+`sky.palette` 逐元素相等（`sky_palette_dump_tests`）；并确认 `sky.ring` 是
+palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表。
 
 ## 阶段 3 —— 实际发车倒计时场景 vs dump 时 Vulkan 帧
 

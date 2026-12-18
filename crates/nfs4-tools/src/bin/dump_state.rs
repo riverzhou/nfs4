@@ -87,6 +87,7 @@ fn diff_state(a: &ExtractedState, b: &ExtractedState) -> Vec<String> {
         &b.pointer_arrays,
         &mut out,
     );
+    diff_maps("array", &a.arrays, &b.arrays, &mut out);
     diff_maps("instance", &a.instances, &b.instances, &mut out);
     if a.missing != b.missing {
         out.push(format!(
@@ -153,9 +154,10 @@ fn main() -> Result<()> {
             );
         }
         eprintln!(
-            "dump_state: OK — {} scalars, {} pointer arrays, {} instances match {}",
+            "dump_state: OK — {} scalars, {} pointer arrays, {} arrays, {} instances match {}",
             state.scalars.len(),
             state.pointer_arrays.len(),
+            state.arrays.len(),
             state.instances.len(),
             check.display()
         );
@@ -171,12 +173,13 @@ fn main() -> Result<()> {
         }
         std::fs::write(out, &text).with_context(|| format!("writing {}", out.display()))?;
         eprintln!(
-            "dump_state: wrote {} ({} bytes) — module base {:#x}, {} scalars, {} pointer arrays, {} instance groups, {} missing, {} warnings",
+            "dump_state: wrote {} ({} bytes) — module base {:#x}, {} scalars, {} pointer arrays, {} arrays, {} instance groups, {} missing, {} warnings",
             out.display(),
             text.len(),
             state.module_base,
             state.scalars.len(),
             state.pointer_arrays.len(),
+            state.arrays.len(),
             state.instances.len(),
             state.missing.len(),
             state.warnings.len()

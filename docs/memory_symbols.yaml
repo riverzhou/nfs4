@@ -334,6 +334,36 @@ scalars:
     confidence: verified
     evidence: "sub_4C9C30 unk_5BA304=v13[8]; pairfinal=0.07366879"
 
+# Inline runtime arrays (values, not addresses). Added 2026-12-18 (phase 1/2
+# sky): sub_4C9C30 rebuilds the 17-colour sky palette from the TR.INI colours
+# parsed into byte_7C84C0..C6 by sub_4C70A0, then sub_4CB3E0/4CB810 draw the
+# sky dome with it. Values are ARGB in the same low-byte-blue packing as
+# fog.color (0x00RRGGBB); the hex32 JSON strings preserve the raw dword.
+arrays:
+  - name: sky.palette
+    va: 0x7C84C8
+    type: hex32
+    count: 17
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C9C30 loop i=0..7: dword_7C84C8[16-i]=dword_7C84CC[i]=gradient(hrzSunColor byte_7C84C0..C2 -> hrzOppositeSunColor byte_7C84C4..C6); index 0 is hrzSkyTopColor (sub_4C70A0 writes byte/dword_7C84C8); pairfinal = [0x00A0A0C8, 0x00DCDC64, 0x00CDCD6E, ... 0x00DCDC64]"
+
+  - name: sky.ring
+    va: 0x7C84D0
+    type: hex32
+    count: 16
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CB3E0 indexes dword_7C84D0[v26] (v26<16) for the dome band colours; pairfinal 16 values equal sky.palette[2..17) plus one trailing 0x00DCDC64 (verified element-wise: ring == palette[2:] + [palette[-1]])"
+
+  - name: sky.band_scale
+    va: 0x7C8B20
+    type: f32
+    count: 16
+    phase: frame
+    confidence: inferred
+    evidence: "sub_4C9C30 lines 135-141: flt_7C8B20[j] = (v12[j] as f64) / v14 where v14 is the max of the first 16 band heights; pairfinal first 16 all 1.0. The decompiled loop runs j<=16 but v12[16] is never initialised (loop j<16) and dump flt_7C8B20[16]=1536086.125 is stack garbage, so the array stops at 16"
+
 # Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
 # not absolute numbers across runs.
 pointer_arrays:

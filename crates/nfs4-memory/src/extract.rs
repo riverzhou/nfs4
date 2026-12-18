@@ -22,6 +22,10 @@ pub struct ExtractedState {
     pub scalars: BTreeMap<String, Value>,
     /// Fixed pointer tables (raw virtual addresses; no dereferencing).
     pub pointer_arrays: BTreeMap<String, Vec<Option<u64>>>,
+    /// Inline arrays of 4-byte values (e.g. the 17-entry sky palette).
+    /// `#[serde(default)]` keeps older state JSON files readable.
+    #[serde(default)]
+    pub arrays: BTreeMap<String, Vec<Value>>,
     /// Struct instances decoded with the named layouts. Missing/zero pointer
     /// slots are JSON `null`; the name is also listed in `missing`.
     pub instances: BTreeMap<String, Vec<Value>>,
@@ -146,6 +150,7 @@ pub fn extract_state(dump: &FullDump, syms: &SymbolFile) -> Result<ExtractedStat
         module_base: base,
         scalars: BTreeMap::new(),
         pointer_arrays: BTreeMap::new(),
+        arrays: BTreeMap::new(),
         instances: BTreeMap::new(),
         missing: Vec::new(),
         warnings: Vec::new(),
@@ -189,6 +194,28 @@ pub fn extract_state(dump: &FullDump, syms: &SymbolFile) -> Result<ExtractedStat
             state.missing.push(p.name.clone());
         }
         state.pointer_arrays.insert(p.name.clone(), out);
+    }
+
+    for a in &syms.arrays {
+        let count = a.count as usize;
+        let Some(va) = relocate(base, syms.ida_image_base, a.va) else {
+            state.missing.push(a.name.clone());
+            state.arrays.insert(a.name.clone(), Vec::new());
+            continue;
+        };
+        let Some(raw) = dump.read(va, count * a.ty.size()) else {
+            state.missing.push(a.name.clone());
+            state.arrays.insert(a.name.clone(), Vec::new());
+            continue;
+        };
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            out.push(decode_scalar(
+                &raw[i * 4..i * 4 + 4],
+                a.ty,
+            ));
+        }
+        state.arrays.insert(a.name.clone(), out);
     }
 
     for inst in &syms.instances {
@@ -315,6 +342,10 @@ instances:
     evidence: test
 pointer_arrays:
   - {name: table, va: 0x401000, count: 2, phase: frame, confidence: verified, evidence: test}
+arrays:
+  - {name: nums, va: 0x401118, type: u32, count: 3, phase: frame, confidence: verified, evidence: test}
+  - {name: floats, va: 0x401124, type: f32, count: 2, phase: frame, confidence: verified, evidence: test}
+  - {name: absent, va: 0x401fe0, type: u32, count: 16, phase: frame, confidence: verified, evidence: test}
 "#;
 
     fn put_u32(data: &mut [u8], va: usize, v: u32) {
@@ -340,6 +371,11 @@ pointer_arrays:
         put_f32(&mut data, 0x401108, 0.75);
         put_u32(&mut data, 0x40110c, 0x0096_96C8);
         put_u32(&mut data, 0x401110, 0x1234_5678);
+        put_u32(&mut data, 0x401118, 11);
+        put_u32(&mut data, 0x40111c, 22);
+        put_u32(&mut data, 0x401120, 33);
+        put_f32(&mut data, 0x401124, 0.25);
+        put_f32(&mut data, 0x401128, -2.0);
         FullDump::from_parts(
             data,
             vec![Region {
@@ -380,6 +416,14 @@ pointer_arrays:
         assert_eq!(rows[0].get("v").and_then(Value::as_array).unwrap().len(), 3);
         assert_eq!(rows[1].get("x").and_then(Value::as_u64), Some(9));
         assert_eq!(s.instance_objects("one").len(), 1);
+        assert_eq!(
+            s.arrays.get("nums").unwrap(),
+            &vec![json!(11), json!(22), json!(33)]
+        );
+        assert_eq!(s.arrays.get("floats").unwrap()[1], json!(-2.0));
+        // array crossing the end of the only region -> empty + missing
+        assert!(s.arrays.get("absent").unwrap().is_empty());
+        assert!(s.missing.contains(&"absent".to_string()));
         assert!(s.warnings.is_empty());
     }
 
