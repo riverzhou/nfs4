@@ -176,3 +176,16 @@
 - [repo-survey-nfs4.md](research/repo-survey-nfs4.md) — AZHS + OpenNFS
 - [repo-survey-tools.md](research/repo-survey-tools.md) — HighStakesRE + ReNFS5
 - [repo-survey-platform.md](research/repo-survey-platform.md) — nfs-porsche-macos-arm64 + InitialD
+
+## Open-Unleashed（NFS5/Porsche Unleashed 同引擎族，GPL-3.0）
+
+`D:\GitHub\Open-Unleashed`（亦 clone 于 `build/open-unleashed`）。**只借鉴不抄代码**：
+
+- `crates/nfs-formats/src/fedata.rs` — DialSpec（start_deg/deg_per_unit 每车表盘
+  角度表）：支持我们"指针角度按车配置"的思路（demo_gear/角度表同源）。
+- `crates/open-unleashed/src/hud/geometry.rs` — 4:3 锚定 HUD 矩形规则，与我们
+  `hud_rect` 同思路（参考机位常量的对照实现）。
+- `crates/open-unleashed/src/hud/race.rs` — 表盘脸 + 环叠加 + 指针角度表的绘制
+  顺序（face→ring→needle→badge），与我们 R602 的层级一致。
+- `car_model` 光照 pass 结构：方向光 + 环境 + 车专属 tint 的分层，与我们
+  scene_lighting + car_fill + car_tint 同构。

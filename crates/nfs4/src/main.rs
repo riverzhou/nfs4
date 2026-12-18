@@ -221,6 +221,9 @@ fn main() -> Result<()> {
     if let Some(a) = cfg.render.cloud_alpha {
         unsafe { std::env::set_var("NFS4_CLOUD_ALPHA", format!("{a}")) };
     }
+    if cfg.render.cloud_proc == Some(true) {
+        unsafe { std::env::set_var("NFS4_CLOUD_PROC", "1") };
+    }
     if cfg.render.markings == Some(false) {
         unsafe { std::env::set_var("NFS4_NO_MARKINGS", "1") };
     }
@@ -357,6 +360,9 @@ fn main() -> Result<()> {
             cam[5],
         );
     }
+    if let Ok(Ok(d)) = std::env::var("NFS4_CAR_SIDE").map(|v| v.parse::<f32>()) {
+        engine.car_side_view(d);
+    }
     // Applied after static_cam so a scan can override a configured pose.
     if let Ok(Ok(arc)) = std::env::var("NFS4_CAM_ARC").map(|v| v.parse::<f32>()) {
         engine.camera_to_arc(arc);
@@ -442,6 +448,15 @@ fn main() -> Result<()> {
         cfg.render.alpha_test.map(|a| (a.func, a.reference)),
     );
     engine.demo_speed_kmh = cfg.debug.demo_speed_kmh;
+    if cfg.debug.demo_speed_kmh > 0.0 {
+        unsafe { std::env::set_var("NFS4_DEMO_SPEED", cfg.debug.demo_speed_kmh.to_string()) };
+    }
+    if cfg.debug.demo_rpm > 0.0 {
+        unsafe { std::env::set_var("NFS4_DEMO_RPM", cfg.debug.demo_rpm.to_string()) };
+    }
+    if !cfg.debug.demo_gear.is_empty() {
+        unsafe { std::env::set_var("NFS4_DEMO_GEAR", &cfg.debug.demo_gear) };
+    }
     engine.autodrive = cfg.debug.autodrive;
     engine.start_s = cfg.debug.start_s;
     unsafe { std::env::set_var("NFS4_SKY_CURVE", format!("{}", cfg.render.sky_curve)) };
@@ -452,6 +467,12 @@ fn main() -> Result<()> {
     engine.set_car_dy(cfg.debug.car_dy);
     if let Some(t) = &cfg.render.car_tint {
         unsafe { std::env::set_var("NFS4_CAR_TINT", t) };
+    }
+    if let Some(f) = cfg.render.car_fill {
+        unsafe { std::env::set_var("NFS4_CAR_FILL", f.to_string()) };
+    }
+    if let Some(t) = &cfg.render.car_tex_tint {
+        unsafe { std::env::set_var("NFS4_CAR_TEX_TINT", t) };
     }
     engine.steer_bias = cfg.debug.steer_bias;
     engine.lateral_offset = cfg.debug.lateral_offset;

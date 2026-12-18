@@ -1,0 +1,67 @@
+# vulkan.yaml — NFS4 THRASH 驱动（vulkana.dll / 64 位 host 共用核心）配置文件
+#
+# 我们自研的 Vulkan THRASH 驱动改用本 YAML；放在 vulkana.dll 同目录
+# （<游戏目录>\drivers\vulkan\vulkan.yaml）。与它同目录的零售 vulkan.ini
+# 只作为兼容 fallback：**本文件里出现的键优先**，只有本文件没有的键才会去
+# 老的 vulkan.ini 里找。新增配置请一律写在这里（不要写回 ini）。
+#
+# 语法：两级 YAML。`section:` 顶格，`  Key: value` 缩进两个空格；
+#       `#` 起为注释；值不要加引号（加了引号也能识别）。
+# 修改后重启游戏生效。键名、section 名与原版 vulkan.ini 相同，方便对照。
+#
+# 注意：View Distance 是游戏内 Graphics 选项（存档里），不在本文件里；
+#       用 FixedTrackLOD 时游戏内 View Distance 必须是 FULL（否则零售本就
+#       不做 track LOD 固定，见 docs/WIDESCREEN_HUD_NOTES.md）。
+
+display:
+  # 显示模式：0=游戏默认，1=窗口，2=无边框窗口，3=无边框全屏（推荐），4=独占全屏
+  WindowMode: 3
+  # 显示器编号：0=自动，1=Windows DISPLAY1，2=DISPLAY2，...
+  Monitor: 0
+  # 窗口宽/高（仅 WindowMode 1、2 使用）
+  WindowedWidth: 3840
+  WindowedHeight: 2160
+  # 窗口左上角（仅 WindowMode 1、2 使用；-1 = 在该显示器上居中）
+  WindowedX: -1
+  WindowedY: -1
+  # 各向异性过滤：0=关，1=2x，2=4x，3=8x，4=16x
+  AnisotropicFiltering: 16
+  # 多重采样 MSAA：0=关，1=2x，2=4x，3=8x
+  AntiAliasing: 8
+  # 宽屏修复总开关：0=关，1=开
+  # 开：4:3 HUD reflow（0x10004F30）、宽屏输入映射、宽屏 FOV、race HUD 等
+  # 一批按分辨率自适应的零售修复都会启用。
+  Widescreen: 1
+  # 前端（菜单）是否拉伸铺满：0=保持 4:3 居中显示，1=拉伸
+  FrontEndStretch: 0
+  # HUD 4:3 fit 试验开关（0=关，1=开）。默认为 0（关闭）。
+  HudFit: 0
+
+performance:
+  # 呈现模式：0=FIFO（零售默认，带垂直同步），1=MAILBOX（低延迟，配合 UncappedFPS）
+  MailboxPresentation: 0
+  # 呈现等待：0=关，1=开（PresentWait）
+  PresentWait: 0
+
+misc:
+  # 固定车辆细节等级：0=关，1=开 —— 在任何距离都保持所选 Car Detail 等级
+  FixedCarLOD: 1
+  # 固定赛道模型细节：0=关，1=开 —— 保留完整 track 模型；
+  # 零售仅当游戏内 View Distance = FULL 时才生效（另有距离阈值拉平的效果）
+  FixedTrackLOD: 1
+  # 日志级别：0=关（默认，性能最好）；越大越啰嗦
+  LogLevel: 0
+  # 过场电影修复：0=关，1=开 —— 修复多核下电影崩溃
+  MovieFixes: 1
+  # 解除 60 fps 上限：0=关（保持零售 60fps），1=开（不限帧）
+  UncappedFPS: 0
+  # 模拟输入队列对齐：0=零售默认，1=对齐到平滑时钟（实验）
+  SmoothInputQueueAlignment: 0
+  # 相机位姿插值：0=零售默认，1=开（实验）
+  CameraInterpolation: 0
+  # 额外 FPS 上限：0=不额外限制（由 UncappedFPS 决定）；1..10000=限制到该帧率
+  FPSLimit: 0
+
+diag:
+  # 诊断开关（0/1）：是否启用诊断输出；日常使用可设 0
+  Enabled: 1

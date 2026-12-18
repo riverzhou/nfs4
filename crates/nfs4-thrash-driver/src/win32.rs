@@ -21,6 +21,42 @@ struct Rect {
     bottom: i32,
 }
 
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+struct MonitorInfoEx {
+    cb_size: u32,
+    rc_monitor: Rect,
+    rc_work: Rect,
+    dw_flags: u32,
+    sz_device: [u8; 32],
+}
+
+static WINDOW_MODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(3);
+static WINDOW_MONITOR: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static WINDOWED_WIDTH: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1280);
+static WINDOWED_HEIGHT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(720);
+static WINDOWED_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+static WINDOWED_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+static WINDOW_MODE_APPLIED_HWND: std::sync::atomic::AtomicIsize =
+    std::sync::atomic::AtomicIsize::new(0);
+
+pub fn window_mode() -> i32 {
+    WINDOW_MODE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_window_config(mode: i32, monitor: i32, width: i32, height: i32, x: i32, y: i32) {
+    WINDOW_MODE.store(mode, std::sync::atomic::Ordering::Relaxed);
+    WINDOW_MONITOR.store(monitor, std::sync::atomic::Ordering::Relaxed);
+    WINDOWED_WIDTH.store(width.clamp(640, 7680), std::sync::atomic::Ordering::Relaxed);
+    WINDOWED_HEIGHT.store(
+        height.clamp(640, 7680),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    WINDOWED_X.store(x, std::sync::atomic::Ordering::Relaxed);
+    WINDOWED_Y.store(y, std::sync::atomic::Ordering::Relaxed);
+    WINDOW_MODE_APPLIED_HWND.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[link(name = "user32")]
 extern "system" {
     fn EnumWindows(cb: extern "system" fn(HWND, isize) -> i32, lparam: isize) -> i32;
@@ -37,7 +73,18 @@ extern "system" {
     fn SetWindowLongW(hwnd: HWND, index: i32, value: i32) -> i32;
     fn CallWindowProcW(prev: isize, hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize;
     fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn AdjustWindowRectEx(rect: *mut Rect, style: u32, menu: i32, exstyle: u32) -> i32;
+    fn GetMonitorInfoA(hmonitor: isize, info: *mut MonitorInfoEx) -> i32;
+    fn MonitorFromWindow(hwnd: HWND, flags: u32) -> isize;
+    fn EnumDisplayMonitors(
+        hdc: isize,
+        clip: *const Rect,
+        cb: extern "system" fn(isize, isize, *mut Rect, isize) -> i32,
+        lparam: isize,
+    ) -> i32;
+    fn GetSystemMetrics(index: i32) -> i32;
     fn GetForegroundWindow() -> HWND;
+    fn IsIconic(hwnd: HWND) -> i32;
     fn GetAsyncKeyState(vk: i32) -> i16;
     fn SetCursorPos(x: i32, y: i32) -> i32;
 }
@@ -71,28 +118,88 @@ const GAME_NATIVE_X: usize = 0x689510;
 const GAME_NATIVE_Y: usize = 0x689514;
 const GAME_MOUSE_X: usize = 0x9EDAD4;
 const GAME_MOUSE_Y: usize = 0x9EDAD0;
-const GAME_MOUSE_CALLBACK: usize = 0x689528;
 const GAME_DINPUT_DEVICE: usize = 0x689440;
-const IAT_SET_CURSOR_POS: usize = 0x58F7EC;
 const IMAGE_BASE: usize = 0x0040_0000;
 
 static INPUT_HOOKS: OnceLock<()> = OnceLock::new();
 static INPUT_DEBUG: OnceLock<bool> = OnceLock::new();
-static CUR_POS_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static DEVICE_DATA_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static MOUSE_CALLBACK_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static DINPUT_FRAC: OnceLock<Mutex<(f64, f64)>> = OnceLock::new();
 static NATIVE_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static NATIVE_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static NATIVE_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Retail byte_11095A9D: set once a valid native cursor coordinate has been
+/// sampled (0x10005E30); coordinates stay at the last valid value when the
+/// new sample is outside [-64, canvas+64].
+static NATIVE_VALID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Retail dword_1008C110/dword_1008BB54: map/UI pan offsets updated by
+/// sub_1003B120 from sub_10005E30; default when out of range is (7, 1).
+static MAP_OFFSET_X: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(7);
+static MAP_OFFSET_Y: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1);
+
+const GAME_MAP_INDEX: usize = 0x8ADBF4;
+const GAME_MAP_FLAG: usize = 0x729284;
+const GAME_MAP_TABLE: usize = 0x8ADC04;
+
+pub fn native_cursor_valid() -> bool {
+    NATIVE_VALID.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn map_offsets() -> (i32, i32) {
+    (
+        MAP_OFFSET_X.load(std::sync::atomic::Ordering::Relaxed),
+        MAP_OFFSET_Y.load(std::sync::atomic::Ordering::Relaxed),
+    )
+}
+
+/// Port of sub_1003B120 as called from sub_10005E30 (the map offset table
+/// lookup); updates the map offset globals used by 0x1003A560/0x1003ABD0.
+unsafe fn update_map_offsets() {
+    let index = game_i32(GAME_MAP_INDEX);
+    let flag = game_i32(GAME_MAP_FLAG);
+    let mut ox = 7i32;
+    let mut oy = 1i32;
+    if flag != 0 {
+        if (index as u32).wrapping_sub(8) <= 3 {
+            ox = 16;
+            oy = 16;
+        }
+    } else if (index as u32) <= 8 {
+        let offset = GAME_MAP_TABLE + 80 * index.max(0) as usize;
+        let x = game_i32(offset);
+        let y = game_i32(offset + 4);
+        if (-32..=32).contains(&x) && (-32..=32).contains(&y) {
+            ox = x;
+            oy = y;
+        }
+    }
+    MAP_OFFSET_X.store(ox, std::sync::atomic::Ordering::Relaxed);
+    MAP_OFFSET_Y.store(oy, std::sync::atomic::Ordering::Relaxed);
+}
 
 fn input_debug() -> bool {
     *INPUT_DEBUG.get_or_init(|| std::env::var_os("THRASH_INPUT_DEBUG").is_some())
 }
 
 fn game_base() -> usize {
-    let name: Vec<u16> = "nfs4.exe\0".encode_utf16().collect();
-    unsafe { GetModuleHandleW(name.as_ptr()) as usize }
+    // Cached: the previous implementation called GetModuleHandleW (and
+    // allocated a UTF-16 Vec) on every game read, which made per-draw cursor/
+    // map-offset sampling in race ruinously slow.
+    static BASE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BASE.get_or_init(|| {
+        let name: [u16; 9] = [
+            b'n' as u16,
+            b'f' as u16,
+            b's' as u16,
+            b'4' as u16,
+            b'.' as u16,
+            b'e' as u16,
+            b'x' as u16,
+            b'e' as u16,
+            0,
+        ];
+        unsafe { GetModuleHandleW(name.as_ptr()) as usize }
+    })
 }
 
 unsafe fn game_i32(offset: usize) -> i32 {
@@ -106,12 +213,19 @@ unsafe fn game_i32(offset: usize) -> i32 {
 /// Port of sub_10005E30's sampling half: the engine canvas is the mouse range,
 /// and coordinates outside [-64, canvas+64] fall back to the WM position.
 pub fn sample_native_cursor() -> (i32, i32) {
+    // Retail 0x10005E30 only samples inside the sub_10004420 (race
+    // widescreen) branch; outside race it leaves the native cursor globals
+    // untouched.
+    if !crate::gpu::race_mouse_mapping() {
+        return (0, 0);
+    }
     let (mw, mh) = crate::gpu::mode_size();
     if mw == 0 || mh == 0 {
         return (0, 0);
     }
     let (mw_i, mh_i) = (mw as i32, mh as i32);
     unsafe {
+        update_map_offsets();
         let mut x = game_i32(GAME_NATIVE_X);
         let mut y = game_i32(GAME_NATIVE_Y);
         let outside = x < -64 || y < -64 || x > mw_i + 64 || y > mh_i + 64;
@@ -122,6 +236,7 @@ pub fn sample_native_cursor() -> (i32, i32) {
         if x >= -64 && y >= -64 && x <= mw_i + 64 && y <= mh_i + 64 {
             NATIVE_X.store(x, std::sync::atomic::Ordering::Relaxed);
             NATIVE_Y.store(y, std::sync::atomic::Ordering::Relaxed);
+            NATIVE_VALID.store(true, std::sync::atomic::Ordering::Relaxed);
             if input_debug() {
                 let n = NATIVE_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if n < 16 {
@@ -131,8 +246,15 @@ pub fn sample_native_cursor() -> (i32, i32) {
                     ));
                 }
             }
+            (x, y)
+        } else {
+            // Invalid sample: retail leaves dword_11096784/70 and byte_11095A9D
+            // untouched, so consumers see the last valid coordinates.
+            (
+                NATIVE_X.load(std::sync::atomic::Ordering::Relaxed),
+                NATIVE_Y.load(std::sync::atomic::Ordering::Relaxed),
+            )
         }
-        (x, y)
     }
 }
 
@@ -161,25 +283,11 @@ fn content_rect() -> Option<(i32, i32, i32, i32)> {
     Some(((cw - w) / 2, (ch - h) / 2, w, h))
 }
 
-/// sub_100065B0: only legacy race mode remaps the pointer; everywhere else the
-/// original SetCursorPos runs untouched so the game's own pointer capture works.
-extern "system" fn set_cursor_pos_hook(x: i32, y: i32) -> i32 {
-    let orig = CUR_POS_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return 0;
-    }
-    let call_orig: extern "system" fn(i32, i32) -> i32 = unsafe { std::mem::transmute(orig) };
-    if !crate::gpu::race_mouse_mapping() {
-        return call_orig(x, y);
-    }
-    if content_rect().is_none() {
-        return call_orig(x, y);
-    }
-    call_orig(x, y)
-}
-
 /// sub_10005900: call the real GetDeviceData, then rescale the relative axes by
 /// physical/logical content rect.  Front end: untouched pass-through.
+/// Retail sub_10005900 is __stdcall with five stack dwords (this,
+/// cbObjectData, data, inout, flags) and returns ret 0x14; keep
+/// extern "system" with all five parameters (do not change to thiscall).
 extern "system" fn get_device_data_hook(
     this: *mut std::ffi::c_void,
     cb_object_data: u32,
@@ -226,23 +334,30 @@ extern "system" fn get_device_data_hook(
     if hr < 0 || data.is_null() || inout.is_null() || cb_object_data < 16 {
         return hr;
     }
-    if !crate::gpu::race_mouse_mapping() {
-        // Front end: retail performs no remapping here; keep the stream as the
-        // device delivered it.
-        return hr;
-    }
-    let Some((_ox, _oy, cw, ch)) = content_rect() else {
-        return hr;
-    };
-    let (mw, mh) = crate::gpu::mode_size();
-    if cw <= 0 || ch <= 0 || mw == 0 || mh == 0 {
-        return hr;
-    }
-    let sx = mw as f64 / cw as f64;
-    let sy = mh as f64 / ch as f64;
     let frac = DINPUT_FRAC.get_or_init(|| Mutex::new((0.0, 0.0)));
+    if !crate::gpu::race_mouse_mapping() {
+        // Retail clears qword_10095750/qword_10095A40 when race mode turns off;
+        // the front end has no relative remapping.
+        if let Ok(mut f) = frac.lock() {
+            *f = (0.0, 0.0);
+        }
+        return hr;
+    }
+    let (mw, mh) = crate::gpu::mode_size();
+    if mw == 0 && mh == 0 {
+        return hr;
+    }
+    // Retail 0x10005900 native-widescreen branch (sub_10004420 true):
+    // scaleX = scaleY = logicalHeight / 480.0, ignoring the physical content
+    // rect (legacy byte_11098331==0 is unreachable in this build).
+    let logical_height = if mh != 0 { mh } else { 480 };
+    let scale = logical_height as f64 / 480.0;
+    let sx = scale;
+    let sy = scale;
     let mut f = frac.lock().unwrap();
-    let count = unsafe { *inout } as usize;
+    // Bound the event count from the driver-supplied buffer before walking
+    // the event records (a corrupted/mis-called ABI must not overrun memory).
+    let count = (unsafe { *inout }).min(0x100) as usize;
     for i in 0..count {
         let event = unsafe { data.add(i * 16) };
         let ofs = unsafe { *(event as *const u32) };
@@ -262,79 +377,7 @@ extern "system" fn get_device_data_hook(
     hr
 }
 
-/// sub_100057C0: the game's DirectInput mouse callback (0x689528).
-#[allow(clippy::too_many_arguments)]
-extern "system" fn mouse_callback_hook(
-    a1: usize,
-    a2: usize,
-    a3: usize,
-    a4: usize,
-    a5: usize,
-    a6: usize,
-) -> usize {
-    let orig = MOUSE_CALLBACK_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return 1;
-    }
-    let call_orig: extern "system" fn(usize, usize, usize, usize, usize, usize) -> usize =
-        unsafe { std::mem::transmute(orig) };
-    call_orig(a1, a2, a3, a4, a5, a6)
-}
-
-static REWRITE_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static POINTER_LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
 static DI_EVENT_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static COOP_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static COOP_LOG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static COOP_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
-
-/// Observation-only wrapper for IDirectInputDevice8::SetCooperativeLevel: logs
-/// what the game asks for (sub_46EF20 case 17 uses DISCL_EXCLUSIVE|FOREGROUND)
-/// and whether DirectInput accepts it.  It never changes the call.
-extern "system" fn set_coop_hook(this: *mut std::ffi::c_void, hwnd: HWND, flags: u32) -> i32 {
-    let orig = COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return -2147467259;
-    }
-    let call_orig: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
-        unsafe { std::mem::transmute(orig) };
-    let hr = call_orig(this, hwnd, flags);
-    let n = COOP_LOG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if n < 60 {
-        let fg = unsafe { GetForegroundWindow() };
-        crate::log_line(format!(
-            "input: SetCooperativeLevel(hwnd={hwnd:#x}, flags={flags:#x}) -> {hr:#x} fg={fg:#x} hwnd_valid={}",
-            unsafe { IsWindow(hwnd) }
-        ));
-        COOP_HWND.store(hwnd as isize, std::sync::atomic::Ordering::Relaxed);
-    }
-    hr
-}
-
-static ACQ_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static UNAQ_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-extern "system" fn acquire_hook(this: *mut std::ffi::c_void) -> i32 {
-    let orig = ACQ_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return -2147467259;
-    }
-    let f: extern "system" fn(*mut std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(orig) };
-    let hr = f(this);
-    crate::log_line(format!("input: game Acquire -> {hr:#x}"));
-    hr
-}
-
-extern "system" fn unacquire_hook(this: *mut std::ffi::c_void) -> i32 {
-    let orig = UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed);
-    if orig == 0 {
-        return -2147467259;
-    }
-    let f: extern "system" fn(*mut std::ffi::c_void) -> i32 = unsafe { std::mem::transmute(orig) };
-    let hr = f(this);
-    crate::log_line(format!("input: game Unacquire -> {hr:#x}"));
-    hr
-}
 
 unsafe fn patch_ptr(addr: *mut usize, value: usize) {
     if *addr == value {
@@ -358,10 +401,15 @@ pub fn install_input_hooks() {
         if base == 0 {
             return;
         }
-        // DirectInput device GetDeviceData (vtable +40).  Retail installs this
-        // from sub_10005E30 only during race widescreen; we also need it in the
-        // front end because this Windows DirectInput reports the mouse as
-        // absolute coordinates while the game accumulates relative deltas.
+        // Retail sub_10005E30 installs GetDeviceData only when
+        // byte_11095B26 || sub_10004420().  byte_11095B26 is unreachable in
+        // this build (byte_11098281 == byte_11098331 always), so the gate is
+        // exactly sub_10004420() = race_mouse_mapping().  The mouse callback
+        // and SetCursorPos hooks are also behind the unreachable v0 gate;
+        // retail never calls SetCooperativeLevel/Acquire itself.
+        if !crate::gpu::race_mouse_mapping() {
+            return;
+        }
         let device = *((base + GAME_DINPUT_DEVICE - IMAGE_BASE) as *const usize);
         if device != 0 {
             let vt = *(device as *const usize);
@@ -373,74 +421,7 @@ pub fn install_input_hooks() {
                     patch_ptr(slot, hook);
                     crate::log_line("input: DirectInput GetDeviceData hook installed");
                 }
-                if true {
-                    // sub_46EF20(case 17) asks for DISCL_EXCLUSIVE|DISCL_FOREGROUND
-                    // (flags 5).  The device only behaves that way when the
-                    // request is applied after the game window exists, so apply
-                    // it once per device instance exactly as the game intends.
-                    static LAST_DEVICE: std::sync::atomic::AtomicUsize =
-                        std::sync::atomic::AtomicUsize::new(0);
-                    let last = LAST_DEVICE.load(std::sync::atomic::Ordering::Relaxed);
-                    if last != device {
-                        LAST_DEVICE.store(device, std::sync::atomic::Ordering::Relaxed);
-                        COOP_ORIG.store(
-                            *((vt + 52) as *const usize),
-                            std::sync::atomic::Ordering::Relaxed,
-                        );
-                        ACQ_ORIG.store(
-                            *((vt + 28) as *const usize),
-                            std::sync::atomic::Ordering::Relaxed,
-                        );
-                        UNAQ_ORIG.store(
-                            *((vt + 32) as *const usize),
-                            std::sync::atomic::Ordering::Relaxed,
-                        );
-                        if let Some(hwnd) = find_game_window() {
-                            if UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed) != 0 {
-                                let u: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                    std::mem::transmute(
-                                        UNAQ_ORIG.load(std::sync::atomic::Ordering::Relaxed),
-                                    );
-                                let _ = u(device as *mut std::ffi::c_void);
-                            }
-                            if COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed) != 0 {
-                                let f: extern "system" fn(*mut std::ffi::c_void, HWND, u32) -> i32 =
-                                    std::mem::transmute(
-                                        COOP_ORIG.load(std::sync::atomic::Ordering::Relaxed),
-                                    );
-                                let hr = f(device as *mut std::ffi::c_void, hwnd, 5);
-                                crate::log_line(format!(
-                                    "input: SetCooperativeLevel(EXCLUSIVE|FOREGROUND) -> {hr:#x}"
-                                ));
-                            }
-                            let a: extern "system" fn(*mut std::ffi::c_void) -> i32 =
-                                std::mem::transmute(
-                                    ACQ_ORIG.load(std::sync::atomic::Ordering::Relaxed),
-                                );
-                            let hr = a(device as *mut std::ffi::c_void);
-                            crate::log_line(format!("input: DirectInput Acquire -> {hr:#x}"));
-                        }
-                    }
-                }
             }
-        }
-        if !crate::gpu::race_mouse_mapping() {
-            return;
-        }
-        let cb_slot = (base + GAME_MOUSE_CALLBACK - IMAGE_BASE) as *mut usize;
-        let hook = mouse_callback_hook as usize;
-        if *cb_slot != 0 && *cb_slot != hook {
-            MOUSE_CALLBACK_ORIG.store(*cb_slot, std::sync::atomic::Ordering::Relaxed);
-            patch_ptr(cb_slot, hook);
-            crate::log_line("input: DirectInput mouse callback hooked");
-        }
-        let iat = (base + IAT_SET_CURSOR_POS - IMAGE_BASE) as *mut usize;
-        let hook = set_cursor_pos_hook as usize;
-        if *iat != hook {
-            let orig = *iat;
-            patch_ptr(iat, hook);
-            CUR_POS_ORIG.store(orig, std::sync::atomic::Ordering::Relaxed);
-            crate::log_line("input: SetCursorPos IAT hook installed");
         }
     }
 }
@@ -488,6 +469,10 @@ extern "system" fn enum_cb(hwnd: HWND, lparam: isize) -> i32 {
 /// while the monitor is 4K.  Switch the process to per-monitor v2 before the
 /// Vulkan surface is created so the swapchain uses physical pixels.
 pub fn ensure_dpi_aware() {
+    static ONCE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if ONCE.set(()).is_err() {
+        return;
+    }
     unsafe {
         // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (HANDLE)-4
         if SetProcessDpiAwarenessContext(-4isize) != 0 {
@@ -504,8 +489,23 @@ pub fn game_hwnd() -> Option<HWND> {
     find_game_window()
 }
 
-pub fn client_size() -> Option<(u32, u32)> {
-    let hwnd = find_game_window()?;
+pub fn is_window(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { IsWindow(hwnd) != 0 }
+}
+
+/// Retail 0x10034F40 skips the entire frame when the game window is
+/// minimized; used by the CPU movie surface presenter as well.
+pub fn window_iconic(hwnd: isize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    unsafe { IsIconic(hwnd) != 0 }
+}
+
+pub fn client_size_of(hwnd: HWND) -> Option<(u32, u32)> {
+    if hwnd == 0 || unsafe { IsWindow(hwnd) == 0 } {
+        return None;
+    }
     unsafe {
         let mut r = Rect::default();
         if GetClientRect(hwnd, &mut r) == 0 {
@@ -519,6 +519,10 @@ pub fn client_size() -> Option<(u32, u32)> {
             Some((w, h))
         }
     }
+}
+
+pub fn client_size() -> Option<(u32, u32)> {
+    client_size_of(find_game_window()?)
 }
 
 fn find_game_window() -> Option<HWND> {
@@ -1061,6 +1065,159 @@ pub fn menu_key_down() -> bool {
         KEYS.iter()
             .any(|&k| (GetAsyncKeyState(k) as u16 & 0x8000) != 0)
     }
+}
+
+#[repr(C)]
+struct MonitorEnum {
+    wanted: i32,
+    index: i32,
+    found: isize,
+    first: isize,
+}
+
+fn monitor_device_index(info: &MonitorInfoEx) -> i32 {
+    let end = info
+        .sz_device
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(info.sz_device.len());
+    let mut start = end;
+    while start > 0 && info.sz_device[start - 1].is_ascii_digit() {
+        start -= 1;
+    }
+    if start == end {
+        return 0;
+    }
+    let mut value = 0i32;
+    for &b in &info.sz_device[start..end] {
+        value = value.saturating_mul(10).saturating_add((b - b'0') as i32);
+    }
+    value
+}
+
+extern "system" fn monitor_enum_cb(
+    hmonitor: isize,
+    _hdc: isize,
+    _rect: *mut Rect,
+    lparam: isize,
+) -> i32 {
+    unsafe {
+        let state = &mut *(lparam as *mut MonitorEnum);
+        state.index += 1;
+        if state.first == 0 {
+            state.first = hmonitor;
+        }
+        let mut info = MonitorInfoEx::default();
+        info.cb_size = core::mem::size_of::<MonitorInfoEx>() as u32;
+        if GetMonitorInfoA(hmonitor, &mut info) != 0 && monitor_device_index(&info) == state.wanted
+        {
+            state.found = hmonitor;
+            return 0;
+        }
+        1
+    }
+}
+
+fn chosen_monitor_rect(hwnd: HWND, wanted: i32) -> Rect {
+    unsafe {
+        let mut hmonitor = 0isize;
+        if wanted > 0 {
+            let mut state = MonitorEnum {
+                wanted,
+                index: 0,
+                found: 0,
+                first: 0,
+            };
+            let _ = EnumDisplayMonitors(
+                0,
+                ptr::null(),
+                monitor_enum_cb,
+                &mut state as *mut MonitorEnum as isize,
+            );
+            hmonitor = state.found;
+        }
+        if hmonitor == 0 {
+            hmonitor = MonitorFromWindow(hwnd, 2);
+        }
+        let mut info = MonitorInfoEx::default();
+        info.cb_size = core::mem::size_of::<MonitorInfoEx>() as u32;
+        if hmonitor != 0 && GetMonitorInfoA(hmonitor, &mut info) != 0 {
+            return info.rc_monitor;
+        }
+        Rect {
+            left: 0,
+            top: 0,
+            right: GetSystemMetrics(0),
+            bottom: GetSystemMetrics(1),
+        }
+    }
+}
+
+/// Retail 0x10023340: apply [Display] WindowMode/Monitor/Windowed* once per
+/// HWND before creating the Vulkan surface.  Mode 0 preserves the game's
+/// window; 1 = windowed frame, 2 = borderless window, 3/4 = monitor-sized
+/// borderless (FSE is not implemented, so 4 falls back to borderless).
+pub fn apply_window_mode(hwnd: HWND) {
+    use std::sync::atomic::Ordering;
+    if hwnd == 0 || !unsafe { IsWindow(hwnd) != 0 } {
+        return;
+    }
+    let last = WINDOW_MODE_APPLIED_HWND.load(Ordering::Relaxed);
+    if last == hwnd {
+        return;
+    }
+    WINDOW_MODE_APPLIED_HWND.store(hwnd, Ordering::Relaxed);
+    let mode = WINDOW_MODE.load(Ordering::Relaxed).clamp(0, 4);
+    if mode == 0 {
+        crate::log_line(
+            "[WINDOW] WindowMode=0: preserving NFS4's original window style and bounds.",
+        );
+        return;
+    }
+    let monitor = chosen_monitor_rect(hwnd, WINDOW_MONITOR.load(Ordering::Relaxed));
+    let mon_w = monitor.right - monitor.left;
+    let mon_h = monitor.bottom - monitor.top;
+    let client_w = WINDOWED_WIDTH.load(Ordering::Relaxed);
+    let client_h = WINDOWED_HEIGHT.load(Ordering::Relaxed);
+    let style: u32 = if mode == 1 { 0x14CF_0000 } else { 0x9400_0000 };
+    let exstyle: u32 = 0x0004_0000;
+    let (mut x, mut y, mut outer_w, mut outer_h) = if mode == 1 {
+        let mut r = Rect {
+            left: 0,
+            top: 0,
+            right: client_w,
+            bottom: client_h,
+        };
+        let _ = unsafe { AdjustWindowRectEx(&mut r, style, 0, exstyle) };
+        (0, 0, r.right - r.left, r.bottom - r.top)
+    } else if mode == 2 {
+        (0, 0, client_w, client_h)
+    } else {
+        (monitor.left, monitor.top, mon_w, mon_h)
+    };
+    if mode < 3 {
+        let want_x = WINDOWED_X.load(Ordering::Relaxed);
+        let want_y = WINDOWED_Y.load(Ordering::Relaxed);
+        x = if want_x < 0 {
+            monitor.left + (mon_w - outer_w) / 2
+        } else {
+            want_x
+        };
+        y = if want_y < 0 {
+            monitor.top + (mon_h - outer_h) / 2
+        } else {
+            want_y
+        };
+    }
+    unsafe {
+        let _ = SetWindowLongW(hwnd, -16, style as i32);
+        let _ = SetWindowLongW(hwnd, -20, exstyle as i32);
+        let _ = SetWindowPos(hwnd, -2, x, y, outer_w, outer_h, 0x60);
+    }
+    crate::log_line(format!(
+        "[WINDOW] WindowMode={mode} applied: client target={client_w}x{client_h} outer={outer_w}x{outer_h} at {x},{y}{}",
+        if mode == 4 { " (exclusive requested; borderless fallback)" } else { "" }
+    ));
 }
 
 pub fn enable_alt_tab(hwnd: HWND) {

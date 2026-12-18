@@ -154,6 +154,8 @@ pub struct ViewStateKey {
     pub cull: u8,
     /// 0 = blending off, 1 = alpha, 2 = additive, 3 = darken, 4 = multiply.
     pub blend: u8,
+    /// D3D/Vulkan compare op 0..7 for state 40 (default 3 = LESS_EQUAL).
+    pub zfunc: u8,
 }
 
 pub mod state {
@@ -162,12 +164,14 @@ pub mod state {
     pub const TEXTURE: u32 = 1;
     pub const CULL: u32 = 2;
     pub const ZBUFFER: u32 = 4;
+    pub const Z_FUNC: u32 = 40;
     pub const SHADE: u32 = 6;
     pub const TEXTURE_FILTER: u32 = 7;
     pub const ALPHA_BLEND: u32 = 10;
-    /// Retail accepts both 0x0A and 0x68 ("ALPHA_BLEND_PRESET") for blending;
+    /// Retail accepts 0x38 and 0x68 ("ALPHA_BLEND_PRESET") for blending;
     /// the game uses 0x68 for every in-race toggle.
     pub const ALPHA_BLEND_PRESET: u32 = 0x68;
+    pub const ALPHA_BLEND_PRESET_ALT: u32 = 0x38;
     pub const TEXTURE_ADDRESS: u32 = 13;
     pub const FOG: u32 = 21;
     /// Gamma modifier, float bit pattern (AZHS `SELECT_GAMMA_CONTROL_STATE`).
@@ -187,6 +191,36 @@ pub mod state {
     pub const GUARD_BAND: u32 = 63;
 }
 
+/// Retail `sub_100346D0`: only cull values 0..2 are used; larger values are
+/// treated as no culling.
+fn retail_cull(value: u32) -> u8 {
+    if value <= 2 {
+        value as u8
+    } else {
+        0
+    }
+}
+
+/// Retail state 0x15 keeps enable (0/1) and type (2=linear, 4=exp, 8=exp2)
+/// separate.  Translate to this renderer's 0/1/2/3 encoding.
+fn retail_fog_mode(enabled: bool, fog_type: u32) -> u32 {
+    if !enabled {
+        return 0;
+    }
+    match fog_type {
+        2 => 1,
+        4 => 2,
+        8 => 3,
+        _ => 0,
+    }
+}
+
+/// Retail state 0x18/0x66: clamp the integer raw bias to 16 and apply it in
+/// depth units (retail shader: f32(min(raw,16))/32768).
+fn retail_depth_bias(raw: u32) -> f32 {
+    raw.min(16) as f32 / 32768.0
+}
+
 pub struct ThrashDriver {
     renderer: Renderer,
     texture_slots: Vec<Option<TextureId>>,
@@ -197,15 +231,33 @@ pub struct ThrashDriver {
     states: std::collections::HashMap<u32, StateValue>,
     pub state: ThrashState,
     pub clear_color: u32,
+    /// Game gamma used for clear color gamma correction (retail 0x10034F40
+    /// uses pow(c, 1/max(gamma,0.25)), same exponent as the shader).
+    clear_gamma: f32,
     alpha_func: u32,
     alpha_ref: f32,
+    /// State 0x18/0x66 converted to NDC bias; only applied while depth test
+    /// (state 4 / byte_11095B7E) is enabled, matching sub_10034C30.
+    depth_bias: f32,
     fog_mode: u32,
+    /// Retail keeps the fog enable flag (state 21 value 0/1) separate from the
+    /// fog type (value 2/4/8).  `fog_mode` is the renderer-facing encoding.
+    fog_enabled: bool,
+    fog_type: u32,
     fog_density: f32,
     fog_near: f32,
     fog_far: f32,
     fog_depth_near: f32,
     fog_depth_far: f32,
     fog_color: [f32; 3],
+    /// Raw state 0x38/0x68 preset (0..3); the pipeline mapping in
+    /// `state.blend_mode` loses the raw value needed by the race overlay gate.
+    blend_preset_raw: u32,
+    /// Retail byte_110CF76E: split overlay render pass active.  Bit4 of the
+    /// fragment flags (overlay force opaque) is `overlay_active && !alpha_blend`.
+    state706_live: bool,
+
+    overlay_active: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -218,6 +270,8 @@ pub struct ThrashState {
     pub texture_filter_linear: bool,
     pub alpha_test: bool,
     pub blend_mode: u8,
+    /// State 40 depth compare op (0..7, default 3 = LESS_OR_EQUAL).
+    pub zfunc: u8,
 }
 
 impl Default for ThrashState {
@@ -231,8 +285,30 @@ impl Default for ThrashState {
             texture_filter_linear: true,
             alpha_test: false,
             blend_mode: 1,
+            zfunc: 3,
         }
     }
+}
+
+/// Retail 0x10034F40 clear color: state 3 stores 0x00RRGGBB, alpha is
+/// always 1.0, components are clamped to [0,1] then raised to
+/// 1/max(gamma, 0.25) (the same inverse-gamma exponent as the shader).
+pub(crate) fn gamma_clear_color(argb: u32, gamma: f32) -> [f32; 4] {
+    let g = if gamma.is_finite() && gamma > 0.0 {
+        gamma.max(0.25)
+    } else {
+        1.0
+    };
+    let inv = 1.0 / g;
+    let mut c = [
+        ((argb >> 16) & 0xFF) as f32 / 255.0,
+        ((argb >> 8) & 0xFF) as f32 / 255.0,
+        (argb & 0xFF) as f32 / 255.0,
+    ];
+    for v in &mut c {
+        *v = v.clamp(0.0, 1.0).powf(inv);
+    }
+    [c[0], c[1], c[2], 1.0]
 }
 
 impl ThrashDriver {
@@ -257,15 +333,22 @@ impl ThrashDriver {
             states: std::collections::HashMap::new(),
             state: ThrashState::default(),
             clear_color: 0,
+            clear_gamma: 1.0,
             alpha_func: 5, // D3DCMP_GREATER
             alpha_ref: 0.0,
+            depth_bias: 0.0,
             fog_mode: 0,
+            fog_enabled: false,
+            fog_type: 2, // static retail default: linear
             fog_density: 1.0,
             fog_near: 0.0,
             fog_far: 1000.0,
             fog_depth_near: 0.0,
             fog_depth_far: 1.0,
             fog_color: [0.0, 0.0, 0.0],
+            blend_preset_raw: 0,
+            state706_live: false,
+            overlay_active: false,
         }
     }
 
@@ -286,6 +369,10 @@ impl ThrashDriver {
 
     pub fn set_texture(&mut self, texture: Option<Texture>) {
         self.current_texture = texture;
+        // Retail 0x10020CA0 calls sub_100362A0 (batch flush) when the handle
+        // changes; that clears byte_11095B27 after the accumulated batch.
+        self.state706_live = false;
+        self.apply_flags();
     }
 
     /// Nearest-neighbour sampling for HUD art (retail upscales tiny HUD sprites
@@ -329,9 +416,29 @@ impl ThrashDriver {
 
     /// Drop all texture handles (`THRASH_treset`).
     pub fn reset_textures(&mut self) {
+        self.renderer.reset_textures();
         self.texture_slots.clear();
         self.current_texture = None;
         self.scratch = None;
+    }
+
+    /// Destroy one texture handle (`THRASH_tfree`).
+    pub fn free_texture(&mut self, texture: Texture) {
+        let idx = texture.0 as usize;
+        if let Some(slot) = self.texture_slots.get(idx).copied().flatten() {
+            self.renderer.free_texture(slot);
+            if let Some(s) = self.texture_slots.get_mut(idx) {
+                *s = None;
+            }
+        }
+        if self.current_texture == Some(texture) {
+            self.current_texture = None;
+        }
+        if let Some((scratch, _, _)) = self.scratch {
+            if scratch == texture {
+                self.scratch = None;
+            }
+        }
     }
 
     /// Set the 4:3 logical viewport used by the game (letterbox).
@@ -465,36 +572,68 @@ impl ThrashDriver {
     /// density) are float bit patterns, and a few (texture/palette/lambdas/
     /// guard bands) are pointers. `StateValue` keeps that distinction.
     pub fn set_state(&mut self, state: u32, value: impl Into<StateValue>) {
-        let value = value.into();
+        let stored = value.into();
         let key = state & 0xFFFF;
-        self.states.insert(key, value);
-        let value = value.as_u32();
+        self.states.insert(key, stored);
+        let value = stored.as_u32();
+        // Retail byte_11095B27 is a one-batch colour-key flag: sub_10020490
+        // sets it on setstate(0x2C2) and sub_100362A0 clears it after the
+        // flushed batch is drawn (any state change flushes).  Keeping it
+        // glued to states[0x2C2] discards dark pixels of cars for the whole
+        // race (missing car parts); the live flag matches the retail flush.
+        if key == 0x2C2 {
+            self.state706_live = value != 0;
+        } else {
+            self.state706_live = false;
+        }
         match key {
-            state::ZBUFFER => self.state.depth_test = value != 0,
+            state::ZBUFFER => {
+                self.state.depth_test = value != 0;
+                self.renderer.set_depth_bias(if self.state.depth_test {
+                    self.depth_bias
+                } else {
+                    0.0
+                });
+            }
             state::ZWRITE | state::ZWRITE_ALT => self.state.depth_write = value != 0,
+            state::Z_FUNC => {
+                // Retail state 40: values > 7 use default 3; the 0..7 value
+                // is the VkCompareOp/D3D compare code directly.
+                self.state.zfunc = if value <= 7 { value as u8 } else { 3 };
+            }
             state::ALPHA_BLEND => self.state.alpha_blend = value != 0,
-            state::ALPHA_BLEND_PRESET => {
+            state::ALPHA_BLEND_PRESET | state::ALPHA_BLEND_PRESET_ALT => {
+                self.blend_preset_raw = value;
                 // Retail (sub_100346D0 + pipeline table): the preset picks the
                 // blend factors, it does NOT enable/disable blending.  The game
                 // sends 0 for normal alpha blending most of the time, so treating
                 // 0 as "off" turned smoke and the sky haze opaque.
+                // 0x100346D0 index mapping: preset 1 -> index 2
+                // (SRC_ALPHA/ONE coloured, ONE/ONE alpha), preset 2 -> index 4
+                // (ZERO/ONE_MINUS_SRC_ALPHA, alpha ZERO/ONE_MINUS), preset 3
+                // -> index 3 (DST_COLOR/ZERO, alpha DST_ALPHA/ZERO), other ->
+                // index 1 (SRC_ALPHA/ONE_MINUS_SRC_ALPHA).
                 self.state.blend_mode = match value {
-                    1 => 2, // SRC_ALPHA / ONE            (additive)
-                    2 => 4, // DST_COLOR / ZERO            (modulate)
-                    3 => 3, // ZERO / ONE_MINUS_SRC_ALPHA  (darken)
-                    _ => 1, // SRC_ALPHA / ONE_MINUS_SRC_ALPHA (alpha)
+                    1 => 2,
+                    2 => 4,
+                    3 => 3,
+                    _ => 1,
                 };
             }
-            state::CULL => self.state.cull = value.min(2) as u8,
+            state::CULL => self.state.cull = retail_cull(value),
             state::FOG => {
-                // SELECT_FOG_STATE: 0 off, 1 vertex, 2 linear, 4 exp, 8 exp2.
-                self.fog_mode = match value {
-                    2 => 1,
-                    4 => 2,
-                    8 => 3,
-                    1 => 1,
-                    _ => 0,
-                };
+                // Retail setstate 0x15: value 0 disables fog, value 1 enables
+                // fog while preserving the previously selected type, and
+                // values 2/4/8 select the type without changing the enable
+                // flag (sub_10020490 case 0x15).  The shader compares the raw
+                // type: 2 = linear, 4 = exp, 8 = exp2.
+                match value {
+                    0 => self.fog_enabled = false,
+                    1 => self.fog_enabled = true,
+                    2 | 4 | 8 => self.fog_type = value,
+                    _ => {}
+                }
+                self.fog_mode = retail_fog_mode(self.fog_enabled, self.fog_type);
                 self.state.fog = self.fog_mode != 0;
                 self.apply_fog();
             }
@@ -522,8 +661,31 @@ impl ThrashDriver {
                 self.fog_far = f32::from_bits(value);
                 self.apply_fog();
             }
-            state::DEPTH_BIAS => self.renderer.set_depth_bias(f32::from_bits(value)),
-            state::GAMMA => self.renderer.set_gamma(f32::from_bits(value)),
+            state::DEPTH_BIAS | 0x66 => {
+                // Retail accepts both 0x18 and 0x66, clamps the integer to 16
+                // and the vertex shader adds min(raw,16)/32768 to z.  Our
+                // 64-bit host passes a float here; keep that path unchanged.
+                let bias = match stored {
+                    StateValue::F32(v) => v,
+                    _ => retail_depth_bias(value),
+                };
+                self.depth_bias = bias;
+                self.renderer
+                    .set_depth_bias(if self.state.depth_test { bias } else { 0.0 });
+            }
+            state::GAMMA => {
+                // The retail driver does not take gamma from THRASH state 46:
+                // it reads the game's global 0x7C3D60 per draw.  Keep the
+                // float spelling for our 64-bit host, which intentionally
+                // uses this state for its own gamma; the x86 retail driver
+                // polls 0x7C3D60 in gpu::ensure_frame instead.
+                #[cfg(not(all(windows, target_arch = "x86")))]
+                if let StateValue::F32(v) = stored {
+                    self.renderer.set_gamma(v);
+                }
+                #[cfg(all(windows, target_arch = "x86"))]
+                let _ = stored;
+            }
             0x4B => {
                 self.fog_depth_near = f32::from_bits(value);
                 self.renderer
@@ -537,7 +699,9 @@ impl ThrashDriver {
             state::ALPHA_TEST => {
                 // SELECT_ALPHA_TEST_STATE: 0 disables, otherwise it is the reference (0..255).
                 self.state.alpha_test = value != 0;
-                self.alpha_ref = value as f32 / 255.0;
+                // Retail stores the whole value and uses its low byte as the
+                // alpha reference (sub_10034C30).
+                self.alpha_ref = (value & 0xFF) as f32 / 255.0;
                 self.apply_alpha_test();
             }
             state::ALPHA_FUNC => {
@@ -546,13 +710,59 @@ impl ThrashDriver {
                 self.apply_alpha_test();
             }
             state::TEXTURE_FILTER => {
+                // Retail 0x10020490 state 7 (FILTER_MODE) is cache-only:
+                // the retail driver creates both repeat and clamp samplers
+                // with linear mag/min filters and never changes the sampler
+                // from this state.  Keep the cache but do not toggle point
+                // filtering here (host callers can still call
+                // set_point_filter directly for HUD art).
                 self.state.texture_filter_linear = value != 0;
-                self.renderer
-                    .set_point_filter(!self.state.texture_filter_linear);
+            }
+            state::TEXTURE_ADDRESS => {
+                // Retail sub_100337D0 / sub_100316D0: value == 1 selects
+                // REPEAT, every other value selects CLAMP_TO_EDGE.
+                self.renderer.set_texture_address_repeat(value == 1);
             }
             _ => log::trace!("THRASH state 0x{key:x} = 0x{value:x}"),
         }
         self.renderer.set_view_key(self.view_state_key());
+        self.apply_flags();
+    }
+
+    /// Retail sub_10034C30 fragment flags (bit2 perspective correction is
+    /// maintained separately by the renderer's game-global poll):
+    ///   bit0 state 706 (colour key discard)
+    ///   bit1 alpha test enable
+    ///   bit3 LIGHTING_SHADING == 2 (add specular)
+    ///   bit4 race overlay force opaque (0x10034C30: split active && !alpha blend)
+    ///   bit5 Z enable + Z write + alpha blend + blend preset != 3
+    fn apply_flags(&mut self) {
+        let mut bits = 0u32;
+        if self.state706_live {
+            bits |= 1;
+        }
+        if self.state.alpha_test {
+            bits |= 2;
+        }
+        if self
+            .states
+            .get(&state::SHADE)
+            .map(|v| v.as_u32() == 2)
+            .unwrap_or(false)
+        {
+            bits |= 8;
+        }
+        if self.overlay_active && !self.state.alpha_blend {
+            bits |= 16;
+        }
+        if self.state.depth_test
+            && self.state.depth_write
+            && self.state.alpha_blend
+            && self.state.blend_mode != 3
+        {
+            bits |= 32;
+        }
+        self.renderer.set_non_perspective_flags(bits);
     }
 
     fn apply_alpha_test(&mut self) {
@@ -587,6 +797,91 @@ impl ThrashDriver {
         self.set_state(state, value);
     }
 
+    pub fn set_overlay_active(&mut self, active: bool) {
+        if self.overlay_active != active {
+            self.overlay_active = active;
+            self.apply_flags();
+        }
+    }
+
+    pub fn overlay_active(&self) -> bool {
+        self.overlay_active
+    }
+
+    /// Retail 0x10029E80: finish the main render pass and begin the requested
+    /// overlay layer (normally layer 2).  Sets `byte_110CF76E` (overlay active)
+    /// and keeps the fragment flag bit4 in sync.
+    pub fn begin_overlay_hud(&mut self, layer: u8) -> Result<()> {
+        self.renderer.begin_overlay_hud(layer)?;
+        if !self.overlay_active {
+            self.overlay_active = true;
+            self.apply_flags();
+        }
+        Ok(())
+    }
+
+    /// Retail 0x1002A130: switch overlay layers (0 is a no-op; re-entering the
+    /// current layer is a no-op, and layer 1 is marked used).
+    pub fn switch_overlay_layer(&mut self, layer: u8) -> Result<()> {
+        self.renderer.switch_overlay_layer(layer)
+    }
+
+    /// Retail 0x1002A3A0: end the overlay pass, composite layer 1 when used
+    /// followed by layer 2, and leave the swapchain image presented.
+    pub fn composite_overlay(&mut self, layer1_used: bool) -> Result<()> {
+        let result = self.renderer.composite_overlay(layer1_used);
+        if self.overlay_active {
+            self.overlay_active = false;
+            self.apply_flags();
+        }
+        result
+    }
+
+    pub fn current_overlay_layer(&self) -> u8 {
+        self.renderer.current_overlay_layer()
+    }
+
+    pub fn overlay_layer1_used(&self) -> bool {
+        self.renderer.overlay_layer1_used()
+    }
+
+    pub fn blend_preset_raw(&self) -> u32 {
+        self.blend_preset_raw
+    }
+
+    pub fn overlay_alpha_blend(&self) -> bool {
+        self.state.alpha_blend
+    }
+
+    pub fn overlay_depth_write(&self) -> bool {
+        self.state.depth_write
+    }
+
+    pub fn overlay_alpha_test(&self) -> bool {
+        self.state.alpha_test
+    }
+
+    pub fn overlay_depth_test(&self) -> bool {
+        self.state.depth_test
+    }
+
+    pub fn overlay_fog_enabled(&self) -> bool {
+        self.fog_enabled
+    }
+
+    pub fn overlay_state706(&self) -> bool {
+        self.state706_live
+    }
+
+    /// Retail sub_100362A0 flush side effect: clears the live colour-key
+    /// flag (called from THRASH_flushwindow).
+    pub fn clear_live_state706(&mut self) {
+        if self.state706_live {
+            self.state706_live = false;
+            self.apply_flags();
+        }
+    }
+
     pub fn get_state_f32(&self, state: u32) -> f32 {
         self.states
             .get(&(state & 0xFFFF))
@@ -615,6 +910,11 @@ impl ThrashDriver {
             } else {
                 0
             },
+            zfunc: if self.state.depth_test {
+                self.state.zfunc
+            } else {
+                0
+            },
         }
     }
 
@@ -626,15 +926,17 @@ impl ThrashDriver {
         self.clear_color = argb;
     }
 
+    pub fn set_clear_gamma(&mut self, gamma: f32) {
+        self.clear_gamma = if gamma.is_finite() && (0.25..=4.0).contains(&gamma) {
+            gamma
+        } else {
+            1.0
+        };
+    }
+
     /// `_THRASH_clearwindow@0`.
     pub fn clear_window(&mut self) {
-        let c = self.clear_color;
-        self.renderer.clear_color = [
-            ((c >> 16) & 0xFF) as f32 / 255.0,
-            ((c >> 8) & 0xFF) as f32 / 255.0,
-            (c & 0xFF) as f32 / 255.0,
-            ((c >> 24) & 0xFF) as f32 / 255.0,
-        ];
+        self.renderer.clear_color = gamma_clear_color(self.clear_color, self.clear_gamma);
     }
 
     pub fn begin_frame(&mut self) -> Result<bool> {
@@ -643,7 +945,14 @@ impl ThrashDriver {
     }
 
     pub fn end_frame(&mut self) -> Result<()> {
-        self.renderer.end_frame()
+        let result = self.renderer.end_frame();
+        // end_frame auto-composites an open overlay pass; keep the driver's
+        // byte_110CF76E mirror in sync for the next frame.
+        if self.overlay_active && !self.renderer.overlay_pass_active() {
+            self.overlay_active = false;
+            self.apply_flags();
+        }
+        result
     }
 
     pub fn request_resize(&mut self, width: u32, height: u32) {
@@ -737,6 +1046,51 @@ impl ThrashDriver {
         self.draw_mesh(&verts, &indices, tint)?;
         self.set_texture(prev);
         Ok(())
+    }
+
+    /// Retail 0x10037FD0: expand a segment using the complete endpoint RVX
+    /// attributes (x/y/z/rhw/color/specular/u/v) while keeping the current
+    /// texture and render state.  Width is the caller-selected pixel width.
+    pub fn draw_line_vertices(&mut self, a: Rvx, b: Rvx, width: f32, tint: [f32; 4]) -> Result<()> {
+        if !(a.x.is_finite()
+            && a.y.is_finite()
+            && b.x.is_finite()
+            && b.y.is_finite()
+            && width.is_finite()
+            && width > 0.0
+            && tint.iter().all(|t| t.is_finite()))
+        {
+            return Ok(());
+        }
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let len = (dx * dx + dy * dy).sqrt().max(1e-4);
+        let nx = -dy / len * width * 0.5;
+        let ny = dx / len * width * 0.5;
+        let verts = [
+            Rvx {
+                x: a.x + nx,
+                y: a.y + ny,
+                ..a
+            },
+            Rvx {
+                x: b.x + nx,
+                y: b.y + ny,
+                ..b
+            },
+            Rvx {
+                x: b.x - nx,
+                y: b.y - ny,
+                ..b
+            },
+            Rvx {
+                x: a.x - nx,
+                y: a.y - ny,
+                ..a
+            },
+        ];
+        let indices = [0u32, 1, 2, 0, 2, 3];
+        self.draw_mesh(&verts, &indices, tint)
     }
 
     /// Axis-aligned textured quad in screen space (menus, HUD, fonts).
@@ -860,5 +1214,56 @@ mod tests {
         assert_eq!(state::ALPHA_BLEND, 10);
         assert_eq!(state::GAMMA, 46);
         assert_eq!(state::TOGGLE, 60);
+        assert_eq!(state::ALPHA_BLEND_PRESET, 0x68);
+        assert_eq!(state::ALPHA_BLEND_PRESET_ALT, 0x38);
+    }
+
+    #[test]
+    fn retail_state_encodings_match_vulkana() {
+        // state 13 selects repeat only when the value is exactly 1
+        assert_eq!(state::TEXTURE_ADDRESS, 13);
+        // state 0x66 is the depth-bias alias
+        assert_eq!(state::DEPTH_BIAS, 0x18);
+        // state 2 cull: values above 2 mean "no cull" in sub_100346D0
+        assert_eq!(retail_cull(0), 0);
+        assert_eq!(retail_cull(1), 1);
+        assert_eq!(retail_cull(2), 2);
+        assert_eq!(retail_cull(3), 0);
+        assert_eq!(retail_cull(255), 0);
+        // state 0x15: enable/type are independent; shader types are 2/4/8
+        assert_eq!(retail_fog_mode(false, 2), 0);
+        assert_eq!(retail_fog_mode(true, 2), 1);
+        assert_eq!(retail_fog_mode(true, 4), 2);
+        assert_eq!(retail_fog_mode(true, 8), 3);
+        assert_eq!(retail_fog_mode(true, 1), 0);
+        // state 0x18/0x66: raw integer clamp 16, /32768 depth units
+        assert_eq!(retail_depth_bias(0), 0.0);
+        assert_eq!(retail_depth_bias(12), 12.0 / 32768.0);
+        assert_eq!(retail_depth_bias(16), 16.0 / 32768.0);
+        assert_eq!(retail_depth_bias(0xFFFF), 16.0 / 32768.0);
+    }
+}
+
+#[cfg(test)]
+mod clear_color_tests {
+    use super::gamma_clear_color;
+
+    #[test]
+    fn clear_color_matches_sub_10034f40_gamma() {
+        let c = gamma_clear_color(0x00FF8000, 1.0);
+        assert!((c[0] - 1.0).abs() < 1e-6);
+        assert!((c[1] - 128.0 / 255.0).abs() < 1e-6);
+        assert!((c[2] - 0.0).abs() < 1e-6);
+        assert_eq!(c[3], 1.0);
+        // gamma=2 => pow(c, 0.5)
+        let c = gamma_clear_color(0x00408000, 2.0);
+        assert!((c[0] - (64.0f32 / 255.0).sqrt()).abs() < 1e-6);
+        assert!((c[1] - (128.0f32 / 255.0).sqrt()).abs() < 1e-6);
+        assert_eq!(c[3], 1.0);
+        // invalid/too-small gamma clamps to 0.25 or defaults to 1.0.
+        let c0 = gamma_clear_color(0x00FFFFFF, 0.0);
+        assert!((c0[0] - 1.0).abs() < 1e-6);
+        let c_lo = gamma_clear_color(0x00808080, 0.1);
+        assert!((c_lo[0] - (128.0f32 / 255.0).powf(4.0)).abs() < 1e-5);
     }
 }

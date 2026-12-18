@@ -200,6 +200,10 @@ pub struct RenderConfig {
     /// procedural streaks alone.
     #[serde(default)]
     pub cloud_alpha: Option<f32>,
+    /// Procedural value-noise cloud sheet: the shipped SKY.QFS "CH" card has a
+    /// keyed-out alpha of 0, so its quads never show; the proc sheet rebuilds
+    /// alpha from noise and the overcast structure reads.
+    pub cloud_proc: Option<bool>,
     /// Painted lane markings. Default on; the tunnel reference frames a section
     /// whose lines are on the opposite side, so drawing ours reads as an error.
     #[serde(default)]
@@ -289,6 +293,13 @@ pub struct RenderConfig {
     /// the dial tint.
     #[serde(default)]
     pub car_tint: Option<String>,
+    /// Camera-direction fill light on the car body (retail rear faces read
+    /// bright in the references); 0.35 matches the uk_hud rear panel.
+    pub car_fill: Option<f32>,
+    /// Multiplies the car's texture sheets ("r,g,b"). The paint colour is baked
+    /// into the sheet, so this is the only way to match the reference's
+    /// lavender-white body (vertex colours clip before they can reach it).
+    pub car_tex_tint: Option<String>,
     /// Multiplier on the track vertices' colours (default 1.0 = off). The
     /// retail-correct gamma/ambient leave opaque geometry ~1.6x dark; this lifts
     /// the geometry only, leaving the sky untouched.
@@ -353,6 +364,14 @@ pub struct DebugConfig {
     pub selftest: bool,
     /// Placeholder speed for HUD needles until P2 physics is wired (km/h).
     pub demo_speed_kmh: f32,
+    /// Placeholder engine RPM for the tacho needle (0 derives it from speed);
+    /// static reference frames set it to the needle angle the reference shows.
+    #[serde(default)]
+    pub demo_rpm: f32,
+    /// Gear badge text for static reference frames ("" keeps the derived one).
+    /// The uk_road reference shows "2" beside a moving car.
+    #[serde(default)]
+    pub demo_gear: String,
     /// Auto-throttle + gentle steering for the P2 preview.
     pub autodrive: bool,
     /// Start position along the VRoad centreline (metres).
@@ -452,6 +471,7 @@ impl Default for RenderConfig {
             fog_tint: None,
             rock_gain: None,
             cloud_alpha: None,
+            cloud_proc: None,
             markings: None,
             cull_distance: 20000.0,
             max_detail: true,
@@ -484,6 +504,8 @@ impl Default for RenderConfig {
             gamma: 0.68,
             sky_curve: 1.0,
             car_tint: None,
+            car_fill: None,
+            car_tex_tint: None,
             geom_gain: 1.0,
             alpha_test: None,
         }

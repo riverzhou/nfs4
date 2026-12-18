@@ -167,23 +167,23 @@
 |---:|---|---|
 | +0x00 | `0x44334438` | Signature |
 | +0x04 | `208` | Size |
-| +0x08 | `0` | 保留 |
-| +0x0C | `115` | Version |
-| +0x10 | `0x121` | Caps（LINE_WIDTH + WINDOWED + 0x100） |
-| +0x14 | `8` | MinTextureWidth |
-| +0x18 | `0x2000` | MaxTextureWidth |
-| +0x1C | `1` | MultipleTextureWidth |
-| +0x20 | `8` | MinTextureHeight |
-| +0x24 | `0x2000` | MaxTextureHeight |
-| +0x28 | `1` | MultipleTextureHeight |
-| +0x2C | `0` | ClipAlign |
-| +0x30 | `34` | ActiveTextureFormatStatesCount |
-| +0x34 | `0x10090180` | TextureFormatStates 指针 |
-| +0x38 | `10` | ActiveUnknownValuesCount |
-| +0x3C | `0x1008F888` | UnknownValues 指针 |
-| +0x40 | `44` | ModeCount |
-| +0x44 | `0x1008F120` | Mode 数组指针 |
-| +0x48 | `8` | MaximumSimultaneousTextures |
+| +0x08 | `115` | Version |
+| +0x0C | `0x121` | Caps（LINE_WIDTH + WINDOWED + 0x100） |
+| +0x10 | `8` | MinTextureWidth |
+| +0x14 | `0x2000` | MaxTextureWidth |
+| +0x18 | `1` | MultipleTextureWidth |
+| +0x1C | `8` | MinTextureHeight |
+| +0x20 | `0x2000` | MaxTextureHeight |
+| +0x24 | `1` | MultipleTextureHeight |
+| +0x28 | `0` | ClipAlign |
+| +0x2C | `34` | ActiveTextureFormatStatesCount |
+| +0x30 | `0x10090180` | TextureFormatStates 指针 |
+| +0x34 | `10` | ActiveUnknownValuesCount |
+| +0x38 | `0x1008F888` | UnknownValues 指针 |
+| +0x3C | `44` | ModeCount（dummy mode0 之外的有效条目数） |
+| +0x40 | `0x1008F120` | Mode 数组指针（45 条：index 0 全零 dummy，1..44 有效） |
+| +0x44 | `8` | MaximumSimultaneousTextures |
+| +0x48 | `0` | 保留/未使用（`THRASH_about` 清零） |
 | +0x4C | `0x20385844` | Name = `"DX8 "` |
 | +0x6C | 0 | SubType |
 | +0x70 | `0x40000000` | MemorySize |
@@ -196,6 +196,10 @@
 **32 个 `1` + 最后 2 个 `0`**。不要照抄文档里“全 1”的说法。
 **UnknownValues (`0x1008F888`, 10 个 u32)**：全 1。
 
+> 2026-12-17 审计校正：上面的字段偏移已按 `THRASH_about` 里的实际写地址
+> （`dword_110D8298` 起）和 DLL 原始字节重新核对。早先表格在 +0x08..+0x44
+> 一段整体错位了 4 字节（把 version 写成了 +0x0C），已修正。
+
 > 当前 Rust 驱动差异：
 > - `formats = vec![1u32; 34]`，最后两项应为 0；
 > - `author = 0`，零售写 `0x40000000`；
@@ -203,7 +207,12 @@
 
 ### 3.2 模式表（`0x1008F120`，stride 40 字节）
 
-44 个 `Mode { width,height,bits,format,is_active,unk[5] }`：
+`0x1008F120` 处实际有 **45 条有效记录**（index 0..44），
+`Mode { width,height,bits,format,is_active,dword5,dword6,unk[3] }`。
+descriptor 的 `ModeCount=44` 是除 dummy mode 0 之外的有效模式数；
+`THRASH_about` 的循环 `for (i=10; i<=440; i+=10) dword_1008F138[i]=3`
+正好写 mode1..mode44 的 `+0x18` 字段（dword6）。静态初值中每条有效记录
+dword5=3、dword6=2；about 把 dword6 改成 3。mode 0 整条全零。
 
 - mode 0：全零；
 - mode 1：640×480 32-bit fmt 6；
@@ -216,14 +225,15 @@
 - mode 21..40：与 1..20 对应尺寸的 16-bit fmt 4；
 - mode 41：3840×1080 32-bit；
 - mode 42：5120×1440 32-bit；
-- mode 43：3840×1080 16-bit。
+- mode 43：3840×1080 16-bit；
+- mode 44：5120×1440 16-bit。
 
 `THRASH_about` 会把 mode 1 固定为 640×480，并写 `+0x18`（dword6）为 3。
 `THRASH_setvideomode` 直接按 **mode index** 查表，因此 index 不能平移。
 早期提交 `cd9409f` 把整张表右移一格（mode0=640、mode1=800、4K 变 mode17），这是
 4K 消失、菜单从 640 变成 800 的根因；现已恢复。
 
-16-bit 条目在零售 descriptor 中确实存在（mode 21..40、43），但游戏自己构建
+16-bit 条目在零售 descriptor 中确实存在（mode 21..40、43、44），但游戏自己构建
 Screen Size UI 时只列 32-bit；不能把 16-bit 从表里删掉/改成全 32-bit，否则 index 语义
 和游戏读取都会坏。之前实测全 32-bit 会让游戏 `screen.c(563)` 崩溃。
 

@@ -34,7 +34,8 @@ render:
   map_bg: "1B3432"
   # The reference's silver body reads about (80,84,123); the raw art under our
   # lighting gives (53,50,65). This is a material correction (HUD 22.56 -> 22.47).
-  car_tint: "1.4,1.55,2.2"
+  car_tint: "1.0,1.0,1.0"
+  car_tex_tint: "1.05,1.22,2.6"
   # Retail's formula gives 1/1050 = 0.000952 here (23.12); 0.0015 measures 22.72,
   # The reference carries a bright haze the scene lacks; denser fog adds it and
   # lifts the mean toward 59.70 as well (57.94 here against 56.4 before).
@@ -73,7 +74,7 @@ debug:
   rival_spacing: 37.0
   # Rivals spawn along the camera's arc so the reference's "cars ahead" framing
   # is reproduced; the player's own car is out of shot.
-  hide_opponents: false
+  hide_opponents: true
   # Place the player's car 8 m in front of the static camera. start_s also picks
   # the fog region, so it cannot be used to change the car's size: sweeping it for
   # the car dragged the fog with it. The reference's car fills about twice the
@@ -100,3 +101,6 @@ debug:
   time_alpha: 128
   race_time_s: 3.59
   static_cam: [-36.53, 0.06, -476.21, -1.2793, -0.10, 59.0]
+
+  # uk_hud tacho needle wedge angle measures ~7k rpm (zoom of the reference).
+  demo_rpm: 7000.0

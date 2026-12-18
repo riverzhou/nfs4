@@ -26,6 +26,8 @@ render:
   # a per-channel lift (more blue) trims the frame further than a flat 1.25
   # (18.318 -> 18.310).
   rock_gain: "1.0,1.05,1.5"
+  # uk_tunnel road reads (53,55,80) against our (118,110,139): pull the road
+  # family down without touching walls or sky.
   # The reference's haze is bluer than the INI colour: its opening band reads
   # 71,74,97 against our 65,67,73. Tint and density interact, so both were swept
   # together: 1.0,1.0,1.6 with 0.0042 takes the frame from 18.73 to 18.34.
@@ -36,7 +38,7 @@ render:
   fog_tint: "1.0,1.0,1.6"
   # This section's painted lines sit on the opposite side of the road from ours, so
   # drawing them reads as an error (20.45 with them, 19.96 without).
-  markings: false
+  markings: true
   # The uk_tunnel reference was captured without a HUD: its top-left corner is pure
   # tunnel wall, and drawing our panels there costs 2.2 on the frame.
   hud: false
@@ -70,5 +72,7 @@ debug:
   car_dist: 10.0
   hide_opponents: false
   rival_spacing: 12.0
+  # uk_tunnel shows three rivals ahead of the player car, not behind it.
+  rival_arcs: [2425.0, 2441.0, 2457.0]
   skip_countdown: true
   static_cam: [-1542.19, 13.67, -460.53, 2.8612, -0.20, 62.0]

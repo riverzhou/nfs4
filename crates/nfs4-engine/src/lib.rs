@@ -933,6 +933,14 @@ impl Engine {
         }
         let sp = self.spline.clone();
         if let Some(sp) = sp {
+            if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
+                let pa = self
+                    .car
+                    .as_ref()
+                    .map(|c| sp.arc[sp.nearest_index(c.pos)])
+                    .unwrap_or(0.0);
+                log::info!("player arc {pa:.1}");
+            }
             for r in self
                 .rivals
                 .iter()
@@ -940,7 +948,7 @@ impl Engine {
                 .chain(self.police.iter())
             {
                 let (p, right, _) = sp.sample(r.s);
-                let pos = p + right * r.lane + glam::Vec3::Y * 0.05;
+                let pos = p + right * r.lane + glam::Vec3::Y * 0.55;
                 if std::env::var("NFS4_RIVAL_DEBUG").is_ok() {
                     let d = self
                         .car
@@ -949,6 +957,7 @@ impl Engine {
                         .unwrap_or(-1.0);
                     log::info!("opp {} at s={:.1} dist={:.1}", r.name, r.s, d);
                 }
+
                 let model = glam::Mat4::from_translation(pos) * glam::Mat4::from_rotation_y(r.yaw);
                 let mut rvx = Vec::with_capacity(r.mesh.vertices.len());
                 for v in &r.mesh.vertices {
@@ -1292,7 +1301,14 @@ impl Engine {
             return Ok(());
         };
         let fwd = glam::Vec3::new(car.yaw.sin(), 0.0, car.yaw.cos());
-        let world = car.pos - fwd * 2.05 + glam::Vec3::Y * (car.y_off + 0.30);
+        // Wire the plate to the rear bumper: uk_hud's plate sits low on the
+        // bumper, not up on the deck, and reads about two thirds of the width
+        // this offset used to give (NFS4_PLATE_H for A/B).
+        let plate_h: f32 = std::env::var("NFS4_PLATE_H")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.16);
+        let world = car.pos - fwd * 2.05 + glam::Vec3::Y * (car.y_off + plate_h);
         let clip = *vp * world.extend(1.0);
         if clip.w <= 0.05 {
             return Ok(());
@@ -1311,7 +1327,7 @@ impl Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1.0);
-        let pw = (0.38 / dist * lw * 0.9 * pw_scale).clamp(12.0, 200.0);
+        let pw = (0.38 / dist * lw * 0.62 * pw_scale).clamp(12.0, 200.0);
         let ph = pw * 0.26;
         self.thrash.state.depth_test = false;
         self.thrash.set_texture(None);
@@ -2063,6 +2079,11 @@ impl Engine {
                 // Clouds go back on top of the gradient.
                 if let Some(cloud) = self.cloud_texture {
                     self.thrash.set_texture(Some(cloud));
+                    // The sky quads all sit at one depth; if the gradient's depth
+                    // write is on, the cloud blend below fails the test and never
+                    // shows in the main view (it only leaked through the mirror).
+                    let dt = self.thrash.state.depth_test;
+                    self.thrash.state.depth_test = false;
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 1u32);
                     for (uv, x0, y0, w, h) in [
@@ -2083,6 +2104,7 @@ impl Engine {
                     }
                     self.thrash
                         .set_state(nfs4_gfx::thrash::state::ALPHA_BLEND, 0u32);
+                    self.thrash.state.depth_test = dt;
                     // A second band above the first was tried for the treeline the data
                     // has no geometry for; at any height it costs six points, because
                     // the panoramas are brighter and busier than the sky they replace.
@@ -2103,7 +2125,33 @@ impl Engine {
             // reference's top rows are dark but whatever covers that strip already
             // reproduces them, and at visible sizes the cap only adds error.
             let streaks_on = std::env::var("NFS4_NO_STREAKS").is_err();
+            // Second cloud band set: the reference's overcast fills the whole
+            // sky with soft mottling, not just streaks at the top. Untextured
+            // soft-alpha quads; the SKY.QFS sheet's alpha is keyed to zero so
+            // its quads never blend into the main view.
+            let band_gain: f32 = std::env::var("NFS4_CLOUD_BAND_GAIN")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.0);
+            // NFS4_STREAK_GAIN scales the overcast streak alphas; the reference
+            // cloud layers read stronger than the hand-picked 0x1E..0x3C taps.
+            let streak_gain: f32 = std::env::var("NFS4_STREAK_GAIN")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.0);
             for (x0, y0, w, h, col, a) in [
+                (0.00, 0.030, 0.50, 0.050, 0xFF9AA0B4, 0x14),
+                (0.30, 0.055, 0.45, 0.045, 0xFF8E94A8, 0x16),
+                (0.62, 0.040, 0.38, 0.050, 0xFFA2A8BC, 0x12),
+                (0.05, 0.095, 0.48, 0.045, 0xFF9096AA, 0x15),
+                (0.40, 0.115, 0.42, 0.040, 0xFF9CA2B6, 0x13),
+                (0.70, 0.090, 0.30, 0.045, 0xFF888EA2, 0x17),
+                (0.10, 0.150, 0.45, 0.040, 0xFFA6ACC0, 0x12),
+                (0.45, 0.170, 0.40, 0.038, 0xFF9298AC, 0x14),
+                (0.75, 0.145, 0.25, 0.042, 0xFF9EA4B8, 0x13),
+                (0.02, 0.205, 0.46, 0.036, 0xFFAAB0C4, 0x11),
+                (0.35, 0.225, 0.42, 0.034, 0xFF969CB0, 0x13),
+                (0.66, 0.200, 0.34, 0.038, 0xFF8A90A4, 0x15),
                 (0.00, 0.005, 0.30, 0.045, 0xFF86_8C9Eu32, 0x28),
                 (0.22, 0.020, 0.26, 0.035, 0xFF8E_94A6, 0x24),
                 (0.42, 0.008, 0.24, 0.040, 0xFF94_9AAE, 0x20),
@@ -2120,7 +2168,8 @@ impl Engine {
                 if !streaks_on {
                     continue;
                 }
-                let color = (a << 24) | (col & 0x00FF_FFFF);
+                let color = (((a as f32 * streak_gain * band_gain).min(255.0) as u32) << 24)
+                    | (col & 0x00FF_FFFF);
                 self.thrash.draw_quad(
                     lw * x0,
                     lh * y0,
@@ -2568,6 +2617,23 @@ impl Engine {
                     Some(l) => {
                         let wn = glam::Mat3::from_mat4(model) * v.normal;
                         let mut shade = l.shade(wn);
+                        // Retail's chase camera sits between the sun and the car
+                        // in the references: rear faces read bright. A camera-fill
+                        // term (NFS4_CAR_FILL) supplies that without touching the
+                        // scene lighting.
+                        let to_cam = (self.camera.position
+                            - (model * v.position.extend(1.0)).truncate())
+                        .normalize_or_zero();
+                        let fill: f32 = std::env::var("NFS4_CAR_FILL")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(0.0);
+                        if fill > 0.0 {
+                            let lam = wn.normalize_or_zero().dot(to_cam).max(0.0);
+                            for c in &mut shade {
+                                *c += fill * lam;
+                            }
+                        }
                         // Fake contact darkening: lower body sits in the car's
                         // own shadow, so fade it slightly instead of AO maps.
                         let ground = 0.72 + 0.28 * (v.position.y / 0.9).clamp(0.0, 1.0);
@@ -2594,10 +2660,7 @@ impl Engine {
                             };
                             (c & 0xFF00_0000) | ch(16, t[0]) | ch(8, t[1]) | ch(0, t[2])
                         };
-                        let view = (self.camera.position
-                            - (model * v.position.extend(1.0)).truncate())
-                        .normalize_or_zero();
-                        let half = (l.sun + view).normalize_or_zero();
+                        let half = (l.sun + to_cam).normalize_or_zero();
                         let strength = std::env::var("NFS4_CAR_SPEC")
                             .ok()
                             .and_then(|v| v.parse::<f32>().ok())
@@ -2622,6 +2685,11 @@ impl Engine {
             // Car meshes ship mixed winding and overlapping damage variants:
             // culling drops whole panels, so draw the car double-sided.
             self.thrash.state.cull = false;
+            // The retail car art is crisp pixel art at this resolution; linear
+            // filtering smears the tail lights into orange blobs.
+            if std::env::var("NFS4_CAR_POINT").unwrap_or_else(|_| "1".into()) != "0" {
+                self.thrash.set_point_filter(true);
+            }
             let skip_batch = std::env::var("NFS4_SKIP_CAR_BATCH")
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
@@ -2640,7 +2708,15 @@ impl Engine {
             // Tail lights: three nested opaque quads per lamp (dark rim, red
             // body, bright core) so they read as glowing brake lights without
             // switching the blend state.
-            if let Some((min, max)) = self.car_bounds {
+            // Off by default: the FCE art already carries the lenses, and these
+            // quads sit at the bounding box's rear plane, so they land on the
+            // rear deck rather than on the lamps (uk_hud then shows two orange
+            // rectangles the reference does not have). NFS4_CAR_LAMPS re-enables
+            // them for A/B.
+            if let Some((min, max)) = self
+                .car_bounds
+                .filter(|_| std::env::var("NFS4_CAR_LAMPS").is_ok())
+            {
                 let rear = max.z + 0.02;
                 let y = min.y + (max.y - min.y) * 0.60;
                 let half_w = (max.x - min.x) * 0.5;
@@ -2649,10 +2725,13 @@ impl Engine {
                 self.thrash.state.depth_test = false;
                 for sx in [-1.0f32, 1.0] {
                     let cx = cx0 + sx * half_w * 0.60;
+                    // uk_hud's lenses measure (135,60,38) - a warm dark red with an
+                    // orange core; the previous (0xFF806060) core was pink because
+                    // its blue channel sat far too high.
                     for (w, h, color) in [
-                        (0.135, 0.05, 0x7F10_1010u32),
-                        (0.105, 0.038, 0xE030_2020),
-                        (0.060, 0.022, 0xFF80_6060),
+                        (0.135, 0.050, 0x7F10_1010u32),
+                        (0.105, 0.038, 0xE0B0_2010),
+                        (0.060, 0.022, 0xFFF0_8030),
                     ] {
                         let mut quad = Vec::with_capacity(4);
                         for (lx, ly) in [
@@ -4390,6 +4469,13 @@ impl Engine {
         } else {
             format!("{max_kmh}H")
         };
+        // The speedometer's ring is the LSPD sheet: white ticks with no red zone,
+        // which is what the reference speedometer carries (measured on uk_hud).
+        let face_key = if dual_mph && face_key.is_empty() {
+            "LSPD".to_string()
+        } else {
+            face_key
+        };
         // The retail faces match the artwork but not yet the exact placement, so
         // they are opt-in until the geometry is calibrated (NFS4_DIAL_ART=1).
         // The retail faces are the real dial art (HUD98.QFS) and stay on: they cost
@@ -4414,10 +4500,14 @@ impl Engine {
             // numerals, but its interior is nearly black rather than see-through, so
             // paint the plate first and lay the art over it. Blending the art alone
             // washed the whole face out.
+            // The reference dial faces are transparent: the scene reads through
+            // both interiors (the road streak crosses the tacho face on uk_hud),
+            // so the navy plate is off by default and the sheet art carries the
+            // ticks/numerals/red zone at full strength.
             let plate: f32 = std::env::var("NFS4_DIAL_PLATE")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .unwrap_or(1.0);
+                .unwrap_or(0.0);
             if plate > 0.0 {
                 self.fill_disc(
                     cx,
@@ -4446,15 +4536,17 @@ impl Engine {
             // speedometer and 92 px for the tacho.
             // The `4444` atlas cell is 94 px with its ring 40 px out; the 128x64
             // sheets carry the ring at 27 or 29 px inside a 64 px cell.
+            // LSPD's bezel ring sits 31.5 px out in the 64 px cell (probed); the
+            // 400H cell's tick+rim circle measures 29.5 px.
             let ring_sheet: f32 = if face_key == "4444" {
                 std::env::var("NFS4_ATLAS_RING")
                     .ok()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(40.0)
             } else if dual_mph {
-                27.0
+                31.5
             } else {
-                29.0
+                29.5
             };
             let target: f32 = std::env::var(if dual_mph {
                 "NFS4_DIAL_SRING"
@@ -4467,11 +4559,15 @@ impl Engine {
             // 71.7; scaling the face to 74 puts it at 71.6 and takes its region from
             // 23.56 to 23.21 (uk_hud 20.5788 -> 20.5679). Shrinking further keeps
             // scoring better while collapsing the dial, so 74 is the honest stop.
-            .unwrap_or(if dual_mph { 110.0 } else { 74.0 })
+                // Measured on uk_hud at 2730x1536: speedo ring r 155, tacho ring
+                // r 103; expressed in the 1152-space the env overrides use.
+                .unwrap_or(if dual_mph { 116.0 } else { 102.0 })
                 * (self.logical_rect.3 / 1152.0);
             let sc = target / ring_sheet;
             let d = 64.0 * sc;
-            self.thrash.set_point_filter(false);
+            // The retail frame shows chunky pixel edges on the dial glyphs
+            // (nearest-neighbour upscale of the 64 px sheet), not a linear blur.
+            self.thrash.set_point_filter(true);
             self.thrash.set_texture(Some(tex));
             let off_x = (32.0 - 31.5) * sc;
             let off_y = (32.0 - 29.5) * sc;
@@ -4518,7 +4614,7 @@ impl Engine {
                     // 1.75, and shrinking the face to put the band at 71.7 still
                     // costs, so the art stays at the measured 0.55 until the tick
                     // angles themselves match.
-                    .unwrap_or(0x8CFF_FFFF),
+                    .unwrap_or(0xFFFF_FFFF),
                 {
                     // The HUD98 face art is warmer than the reference's dials
                     // (ours 47,43,50 against 43,37,53); this tint is measured, and
@@ -4530,7 +4626,7 @@ impl Engine {
                                 v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
                             (q.len() == 3).then(|| [q[0], q[1], q[2]])
                         })
-                        .unwrap_or([0.85, 0.78, 1.10]);
+                        .unwrap_or([1.0, 1.0, 1.0]);
                     [t[0], t[1], t[2], 1.0]
                 },
             )?;
@@ -4597,9 +4693,9 @@ impl Engine {
                 std::env::var("NFS4_DIAL_TSTART")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    // The tacho's numerals fit the same 110 degree start the
-                    // speedometer prefers; its region goes 24.826 -> 24.672.
-                    .unwrap_or(110.0)
+                    // The tacho needle must land on the baked-in sheet numerals:
+                    // their 0 sits at 135 degrees and 9 at 45, a 270 sweep.
+                    .unwrap_or(135.0)
             });
         let start = start_deg.to_radians();
         // uk_hud's speedometer spans ~252 degrees (0 at 135, 250 mph at ~27).
@@ -4610,12 +4706,12 @@ impl Engine {
             // (uk_hud 19.8401 -> 19.8338, uk_road 20.9022 -> 20.8960, capture
             // 19.1200 -> 19.1193); 264 had beaten 252 before the ring was resized.
             .unwrap_or(if dual_mph {
-                258.0
+                269.0
             } else {
                 std::env::var("NFS4_DIAL_TSWEEP")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or(300.0)
+                    .unwrap_or(270.0)
             });
         let sweep = sweep_deg.to_radians();
         let frac = ((value - vmin) / (vmax - vmin)).clamp(0.0, 1.0);
@@ -4660,12 +4756,14 @@ impl Engine {
                 let (px, py) = (-sa * half_w, ca * half_w);
                 let verts = [
                     nfs4_gfx::thrash::Rvx::new(ix - px, iy - py, 0.0, 1.0, ring, 0.0, 0.0),
-                    nfs4_gfx::thrash::Rvx::new(ix + px, iy + py, 0.0, 1.0, ring, 0.0, 0.0),
-                    nfs4_gfx::thrash::Rvx::new(ox + px, oy + py, 0.0, 1.0, ring, 0.0, 0.0),
-                    nfs4_gfx::thrash::Rvx::new(ox - px, oy - py, 0.0, 1.0, ring, 0.0, 0.0),
+                    nfs4_gfx::thrash::Rvx::new(ix + px, iy + py, 0.0, 1.0, ring, 1.0, 0.0),
+                    nfs4_gfx::thrash::Rvx::new(ox + px, oy + py, 0.0, 1.0, ring, 1.0, 1.0),
+                    nfs4_gfx::thrash::Rvx::new(ox - px, oy - py, 0.0, 1.0, ring, 0.0, 1.0),
                 ];
+                // Winding matches draw_quad; the old order was backface-culled
+                // and the "fallback" line below was doing all the work.
                 self.thrash
-                    .draw_mesh(&verts, &[0, 1, 2, 0, 2, 3], [1.0; 4])?;
+                    .draw_mesh(&verts, &[1, 0, 3, 1, 3, 2], [1.0; 4])?;
                 #[allow(unreachable_code)]
                 self.thrash.draw_line(
                     cx + a.cos() * r0,
@@ -4700,10 +4798,9 @@ impl Engine {
                 let rad = std::env::var("NFS4_DIAL_RADIUS")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
-                    // The capture's white numerals sit at 0.75 R of a 110 px dial,
-                    // but our dial radius is smaller, so the same absolute ring needs
-                    // 0.95 here (speedometer region 32.48 -> 31.96).
-                    .unwrap_or(0.95);
+                    // uk_hud: the white mph numerals ring at ~0.71 R of the
+                    // 155 px speedo, the orange km/h ring at ~0.5 R.
+                    .unwrap_or(0.71);
                 let ax = cx + a.cos() * r * rad - w1 * 0.5;
                 let ay = cy + a.sin() * r * rad + self.text_height(label_scale) * 0.5;
                 for (ox, oy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
@@ -4713,11 +4810,9 @@ impl Engine {
                     .ok()
                     .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
                     .map(|c| 0xFF00_0000 | (c & 0x00FF_FFFF))
-                    // The reference's numerals are cream rather than white: at
-                    // F0F0F0 the speedometer counts 1706 near-white pixels against
-                    // the reference's 1282, at D8D0A0 it counts 1327 and the region
-                    // reads 27.54 against 27.81.
-                    .unwrap_or(0xFFD8_D0A0);
+                    // The reference's mph numerals are white with a dark outline
+                    // (uk_hud zoom); the kph ring carries the orange.
+                    .unwrap_or(0xFFF2_F2F2);
                 self.draw_text_bottom(&outer_txt, ax, ay, label_scale, lc)?;
                 if inner >= 0 {
                     // uk_hud puts the orange mph figures on an inner ring (~0.54 r)
@@ -4735,16 +4830,70 @@ impl Engine {
                 }
             }
         }
+        // Retail needle: a blunt red wedge at the value end; the tacho also has
+        // a thin tail on the opposite side (uk_hud, ~0.8 R), the speedo none.
+        // Drawn as a fan around the hub: the quad-triangulation path showed a
+        // ladder of half-covered pixels on rotated slivers.
         let a = start + sweep * frac;
-        self.thrash.draw_line(
-            cx,
-            cy,
-            cx + a.cos() * r * 0.86,
-            cy + a.sin() * r * 0.86,
-            (r * 0.038).max(2.0),
-            0xFFFF_3020,
-            [1.0; 4],
-        )?;
+        let (ca, sa) = (a.cos(), a.sin());
+        let (px, py) = (-sa, ca);
+        let needle: u32 = 0xFFEC_1822;
+        let (fw, fh) = (self.logical_rect.2, self.logical_rect.3);
+        let to_v = |x: f32, y: f32| -> nfs4_gfx::thrash::Rvx {
+            let nx = (x / fw) * 2.0 - 1.0;
+            let ny = (y / fh) * 2.0 - 1.0;
+            nfs4_gfx::thrash::Rvx::from_clip(
+                glam::Vec4::new(nx, ny, 0.0, 1.0),
+                fw,
+                fh,
+                needle,
+                0.0,
+                0.0,
+            )
+        };
+        let hw_c = r * 0.055;
+        // The numeral pass leaves the font atlas bound; the needle must sample
+        // white or it inherits glyph texels (the ladder pattern).
+        self.thrash.set_texture(None);
+        if dual_mph {
+            let tip = r * 0.90;
+            let hw_t = r * 0.022;
+            let outline = [
+                (cx - px * hw_c, cy - py * hw_c),
+                (cx + px * hw_c, cy + py * hw_c),
+                (cx + ca * tip + px * hw_t, cy + sa * tip + py * hw_t),
+                (cx + ca * tip - px * hw_t, cy + sa * tip - py * hw_t),
+            ];
+            let mut verts = Vec::with_capacity(5);
+            verts.push(to_v(cx, cy));
+            for (x, y) in outline {
+                verts.push(to_v(x, y));
+            }
+            let idx: Vec<u32> = (0..4)
+                .flat_map(|k| [0u32, 1 + k, 1 + (k + 1) % 4])
+                .collect();
+            self.thrash.draw_mesh(&verts, &idx, [1.0; 4])?;
+        } else {
+            let tail = -r * 0.80;
+            let tip = r * 0.55;
+            let hw_t = r * 0.055;
+            let hw_tail = r * 0.018;
+            let outline = [
+                (cx + ca * tail + px * hw_tail, cy + sa * tail + py * hw_tail),
+                (cx + ca * tail - px * hw_tail, cy + sa * tail - py * hw_tail),
+                (cx + ca * tip - px * hw_t, cy + sa * tip - py * hw_t),
+                (cx + ca * tip + px * hw_t, cy + sa * tip + py * hw_t),
+            ];
+            let mut verts = Vec::with_capacity(5);
+            verts.push(to_v(cx, cy));
+            for (x, y) in outline {
+                verts.push(to_v(x, y));
+            }
+            let idx: Vec<u32> = (0..4)
+                .flat_map(|k| [0u32, 1 + k, 1 + (k + 1) % 4])
+                .collect();
+            self.thrash.draw_mesh(&verts, &idx, [1.0; 4])?;
+        }
         self.fill_disc(cx, cy, (r * 0.06).max(2.0), 12, 0xFF20_2020, 1.0, 1.0)?;
         Ok(())
     }
@@ -5030,8 +5179,6 @@ impl Engine {
                 )?;
             }
         }
-        let scale = h / 480.0;
-
         // Live minimap: project the VRoad centreline into the Map rect and mark
         // the player (the HUD sprite only supplies the panel frame).
         if let Some(map) = hud.layout.get("Map").filter(|_| self.hud_map) {
@@ -5525,6 +5672,10 @@ impl Engine {
                 "N".to_string(),
             )
         };
+        let gear_label = std::env::var("NFS4_DEMO_GEAR")
+            .ok()
+            .filter(|g| !g.is_empty())
+            .unwrap_or(gear_label);
         let mut needles: Vec<(f32, f32, f32, f32, f32, u32)> = Vec::new();
         let _ = &mut needles;
 
@@ -5833,15 +5984,9 @@ impl Engine {
             .layout
             .get("BigTachometer")
             .map(|r| Self::hud_rect(r, w, h));
-        if let Some((tx, ty, tw, th)) = tach_rect {
-            texts.push((
-                gear_label.clone(),
-                tx + tw * 0.48,
-                ty + th * 0.97,
-                scale * 0.6,
-                0xFFFF_FF00,
-            ));
-        }
+        // The yellow POS-rect gear numeral is gone: the reference carries the
+        // gear only as the white digit in the black badge beside the tacho.
+        let _ = tach_rect;
         self.thrash.state.depth_test = true;
         for (cx, cy, len, angle, width, color) in needles {
             self.thrash.state.depth_test = false;
@@ -5908,9 +6053,9 @@ impl Engine {
             * std::env::var("NFS4_DIAL_LABEL")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
-                // uk_hud's numerals are 37 px tall; 0.34 gives that size and lands
-                // them on the reference's rings (0.24 was visibly too small).
-                .unwrap_or(0.22);
+                // uk_hud's numerals measure ~34 px tall; 0.30 lands there while
+                // the frame MAD still prefers the smaller end (background noise).
+                .unwrap_or(0.30);
         if procedural_dials {
             // Dial art is display-ready like the rest of the HUD; A/B via
             // NFS4_DIAL_GAMMA (default: the HUD panel gamma).
@@ -5940,18 +6085,18 @@ impl Engine {
             let absf = |k: &str| -> Option<f32> {
                 std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok())
             };
-            let (spx, spy, spw, sph) = (0.840625, 0.8125, 0.154688, 0.183333);
+            let (spx, spw) = (0.840625, 0.154688);
             // HUD1.POS gives the tacho as (0.875, 0.664583) + (0.125, 0.147916), but
             // taking its x literally measures 23.26 against 22.70 for 0.855: our
             // widescreen mapping does not reproduce retail's right-alignment, so the
             // measured value stays until that mapping is modelled properly.
-            let (tpx, tpy, tpw, tph) = (0.855, 0.664583, 0.125, 0.147916);
+            let (tpx, tpw) = (0.8667, 0.125);
             // Overlay: the reference speedometer sits 20 px lower (0.013 h) with a
             // 140 px rim, both measured against uk_hud at native resolution.
-            let (mut scx, mut scy) = (
-                w - (1.0 - spx - spw * 0.5) * hw,
-                (spy + sph * 0.5) * h + h * 0.013,
-            );
+            // Measured on uk_hud at 2730x1536: speedo centre (2570,1400)
+            // r 155, tacho centre (2560,1127) r 103, gear badge (2655,1255)
+            // r 28. Fractions of the frame height keep the right-edge anchoring.
+            let (mut scx, mut scy) = (w - (1.0 - spx - spw * 0.5) * hw, 0.9115 * h);
             if let (Some(x), Some(y)) = (absf("NFS4_DIAL_SCX"), absf("NFS4_DIAL_SCY")) {
                 scx = x * (h / 1152.0);
                 scy = y * (h / 1152.0);
@@ -5959,19 +6104,15 @@ impl Engine {
             // The capture's two dials touch: the tacho's ring ends at y 999 and the
             // speedo's starts at y 1000, with centres at y 882 and 1071 and radii of
             // about 103 and 115. Ours sat 77 px higher with a visible gap.
-            let (mut tcx, mut tcy) = (
-                w - (1.0 - tpx - tpw * 0.5) * hw,
-                (tpy + tph * 0.5) * h + h * 0.026,
-            );
+            let (mut tcx, mut tcy) = (w - (1.0 - tpx - tpw * 0.5) * hw, 0.7533 * h);
             // Absolute-centre overrides measured from the capture (1152-space):
             // tacho (1952,858), speedo (1922,1050).
             if let (Some(x), Some(y)) = (absf("NFS4_DIAL_TCX"), absf("NFS4_DIAL_TCY")) {
                 tcx = x * (h / 1152.0);
                 tcy = y * (h / 1152.0);
             }
-            let sr = (spw * hw).min(sph * h) * 0.5 * 1.08 * dscale;
-            // The capture's rings measure r~103 (tacho) and r~115 (speedo).
-            let tr = (tpw * hw).min(tph * h) * 0.5 * 1.21 * dscale;
+            let sr = 0.1117 * h * dscale;
+            let tr = 0.0885 * h * dscale;
             // Outer scale is mph 0..250 (inner km/h 0..400), measured from uk_hud.
             // Draw order matches retail: the large speedometer is complete and the
             // smaller tacho sits behind it, so its lower edge is occluded.
@@ -5991,11 +6132,11 @@ impl Engine {
             // 4:3 (1024x768). Scale them with the frame height, which leaves the
             // acceptance resolution untouched.
             let kd = h / 1536.0;
-            let tdx = envf("NFS4_DIAL_TDX", -24.0) * kd;
-            let tdy = envf("NFS4_DIAL_TDY", 36.0) * kd;
-            let ts = envf("NFS4_DIAL_TS", 0.85);
+            let tdx = envf("NFS4_DIAL_TDX", 0.0) * kd;
+            let tdy = envf("NFS4_DIAL_TDY", 0.0) * kd;
+            let ts = envf("NFS4_DIAL_TS", 1.0);
             let sdx = envf("NFS4_DIAL_SDX", 0.0) * kd;
-            let sdy = envf("NFS4_DIAL_SDY", -2.0) * kd;
+            let sdy = envf("NFS4_DIAL_SDY", 0.0) * kd;
             let ss = envf("NFS4_DIAL_SS", 1.0);
             self.draw_dial(
                 tcx + tdx,
@@ -6026,7 +6167,11 @@ impl Engine {
             // withdrawn: it costs uk_hud a hundredth and uk_road five hundredths,
             // because both views place their dials differently and this single
             // offset cannot serve both.
-            let (gx, gy, gr) = (tcx + tr * 1.35, tcy + tr * 0.85, tr * 0.62);
+            let (gx, gy, gr) = (
+                tcx + tdx + tr * ts * 0.92,
+                tcy + tdy + tr * ts * 1.24,
+                tr * ts * 0.20,
+            );
             self.thrash.set_texture(None);
             self.thrash.state.depth_test = false;
             self.fill_disc(gx, gy, gr, 20, 0xFF10_1010, w, h)?;
@@ -6041,8 +6186,11 @@ impl Engine {
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(270.0);
             let sweep = sweep_deg.to_radians();
-            // Red zone 7k..9k on the tacho.
-            for i in 0..=16 {
+            // Red zone 7k..9k on the tacho: baked into the 400H sheet, so the
+            // procedural arc only runs when the sheet face is off.
+            let tacho_face_on =
+                std::env::var("NFS4_DIAL_ART").unwrap_or_else(|_| "1".into()) != "0";
+            for i in 0..=(if tacho_face_on { -1 } else { 16 }) {
                 let f0 = 7.0 / 9.0 + (2.0 / 9.0) * i as f32 / 16.0;
                 let a = start + sweep * f0;
                 let b = start + sweep * (f0 + 0.004);
@@ -6066,20 +6214,17 @@ impl Engine {
             // The reference sets these two in orange, not white, and they are the
             // only speed readout it has - so they carry the live value and the
             // separate white numeral is gone.
-            let kph = format!("{} kph", hud_speed.round() as i32);
-            let mph = format!("{} mph", (hud_speed * 0.621_371).round() as i32);
-            for (dx, dy, txt) in [
-                (-0.13f32, 0.62f32, kph.as_str()),
-                (-0.13f32, 0.76f32, mph.as_str()),
+            // uk_hud: "0 kph" is orange and "0 mph" is white, and they are baked
+            // into the retail dial face: they stay at 0 while the needle moves
+            // (uk_road's needle sits near 65 mph over a printed "0 kph/0 mph").
+            let kph = "0 kph";
+            let mph = "0 mph";
+            for (dx, dy, txt, col) in [
+                (-0.13f32, 0.62f32, kph, 0xFFF0_7828u32),
+                (-0.13f32, 0.76f32, mph, 0xFFF2_F2F2u32),
             ] {
                 let tw = self.text_width(txt, unit);
-                self.draw_text_bottom(
-                    txt,
-                    scx + sr * dx - tw * 0.5,
-                    scy + sr * dy,
-                    unit,
-                    0xFFF0_7828,
-                )?;
+                self.draw_text_bottom(txt, scx + sr * dx - tw * 0.5, scy + sr * dy, unit, col)?;
             }
         }
 
@@ -6229,11 +6374,40 @@ impl Engine {
         yaw: f32,
     ) -> Result<()> {
         let car = nfs4_assets::car::load(data, name)?;
+        // The paint colour lives in the texture, not the vertex colours: the
+        // vertex path already clips (a 2.2x blue multiplier saturates at the
+        // same 186 the 1.4x one produces). NFS4_CAR_TEX_TINT scales the sheet
+        // itself, which is what the reference's lavender-white paint needs.
+        let tex_tint: [f32; 3] = std::env::var("NFS4_CAR_TEX_TINT")
+            .ok()
+            .and_then(|v| {
+                let q: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                (q.len() == 3).then(|| [q[0], q[1], q[2]])
+            })
+            .unwrap_or([1.0, 1.0, 1.0]);
         for (page, image) in &car.textures {
-            match self
-                .thrash
-                .alloc_texture(image.width, image.height, &image.rgba)
-            {
+            let tinted;
+            let rgba = if tex_tint != [1.0, 1.0, 1.0] {
+                let mut px = image.rgba.clone();
+                for c in px.chunks_mut(4) {
+                    // Leave the saturated lenses alone: the tint exists to move
+                    // the grey paint towards the reference's lavender-white, and
+                    // applying it to the tail-light art turned them pink.
+                    let (r, g, b) = (c[0] as i32, c[1] as i32, c[2] as i32);
+                    let saturated = (r - g).max(r - b) > 30;
+                    if saturated {
+                        continue;
+                    }
+                    for (i, k) in tex_tint.iter().enumerate() {
+                        c[i] = ((c[i] as f32) * k).clamp(0.0, 255.0) as u8;
+                    }
+                }
+                tinted = px;
+                &tinted[..]
+            } else {
+                &image.rgba[..]
+            };
+            match self.thrash.alloc_texture(image.width, image.height, rgba) {
                 Ok(tex) => {
                     self.textures.insert(format!("car:{page}"), tex);
                 }
@@ -6394,22 +6568,37 @@ impl Engine {
             if !lod_ok {
                 continue;
             }
-            if flag_filter.is_none()
-                && std::env::var("NFS4_CAR_ALL_TRIS").is_err()
-                && tri.flags & 3 != 0
-                && !part_idx
-                    .and_then(|pi| car.fce.parts.get(pi))
-                    .map(|p| p.name.ends_with('W'))
-                    .unwrap_or(false)
-            {
-                continue;
-            }
-            if let Ok(mode) = std::env::var("NFS4_CAR_FLAGS_MODE") {
+            // Damage classes: the FCE splits every body into undamaged (flags&3
+            // == 0), damage-level-1 (1) and damage-level-2 (2) triangle sets.
+            // Drawing all three stacked the variants, but drawing only the flag-0
+            // set dropped the rear wing, which ships in the flag-1 group - the
+            // "boxy" car this view had. f01 keeps the undamaged body plus the
+            // wing and leaves the flag-2 damage decals (black seams) out.
+            let wheels = part_idx
+                .and_then(|pi| car.fce.parts.get(pi))
+                .map(|p| p.name.ends_with('W'))
+                .unwrap_or(false);
+            if flag_filter.is_none() && !wheels {
+                let mode = std::env::var("NFS4_CAR_FLAGS_MODE").unwrap_or_else(|_| {
+                    if std::env::var("NFS4_CAR_ALL_TRIS").is_ok() {
+                        "all".to_string()
+                    } else {
+                        "f01".to_string()
+                    }
+                });
                 let keep = match mode.as_str() {
                     "even" => tri.flags & 3 == 0,
                     "odd" => tri.flags & 3 != 0,
                     "low0" => tri.flags & 0x0F == 0,
                     "b16" => tri.flags & 0x10 != 0,
+                    // Undamaged body plus one damage-class subset: the rear wing
+                    // ships in the flag-1 triangles while the flag-2 set carries
+                    // the damage decals that show as black seams.
+                    "f01" => tri.flags & 3 != 2,
+                    "f0" => tri.flags & 3 == 0,
+                    "f1" => tri.flags & 3 == 1,
+                    "f2" => tri.flags & 3 == 2,
+                    "all" => true,
                     "nob16" => tri.flags & 0x10 == 0,
                     _ => true,
                 };
@@ -6495,6 +6684,11 @@ impl Engine {
             }
             added += 1;
         }
+        log::debug!(
+            "car mesh: {added} of {} triangles drawn, {} verts",
+            car.fce.triangles.len(),
+            mesh.vertices.len()
+        );
         self.last_car = Some((position, yaw));
         let spec = car
             .carp
@@ -6538,7 +6732,14 @@ impl Engine {
                 // does show a yellow and a red car: at 49 m the change is 0.003 on
                 // the frame and needs the cars moved from their default 247 m, so
                 // the neutral greys stay.
-                tint: [0xFFC8_C8C8, 0xFFB0_B0B8, 0xFFD0_D0D0, 0xFFA8_A8B0][i % 4],
+                tint: [
+                    // uk_tunnel's three rivals are a yellow, a grey and a blue
+                    // car; the neutral greys washed them into the fog.
+                    0xFFB0_8020,
+                    0xFF88_8890,
+                    0xFF50_68A8,
+                    0xFFA8_A8B0,
+                ][i % 4],
                 finished: false,
             });
         }
@@ -7183,6 +7384,10 @@ impl Engine {
             self.camera.position = p + glam::Vec3::Y * 1.2;
             self.camera.yaw = yaw;
             self.camera.pitch = 0.0;
+            log::info!(
+                "cam arc {arc:.1}: pos {:?} yaw {yaw:.4}",
+                self.camera.position
+            );
         }
     }
 
@@ -7196,6 +7401,19 @@ impl Engine {
     /// Place the player's car a fixed distance in front of the (static) camera,
     /// independent of `start_s`. `start_s` also selects the fog region, so using it
     /// to change the car's on-screen size drags the fog along with it.
+    /// Park the camera beside the player car for mesh/shading inspection.
+    pub fn car_side_view(&mut self, dist: f32) {
+        let (Some(sp), Some(car)) = (self.spline.clone(), self.car.as_ref()) else {
+            return;
+        };
+        let idx = sp.nearest_index(car.pos);
+        let (_p, right, _f) = sp.sample(sp.arc[idx]);
+        self.camera.position = car.pos + right * dist + glam::Vec3::Y * 1.4;
+        let d = (car.pos - self.camera.position).normalize_or_zero();
+        self.camera.yaw = d.x.atan2(-d.z);
+        self.camera.pitch = -0.08;
+    }
+
     pub fn set_car_dist(&mut self, dist: f32) {
         self.car_dist = dist;
     }

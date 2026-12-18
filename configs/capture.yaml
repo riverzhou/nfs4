@@ -114,3 +114,6 @@ debug:
   time_alpha: 112
   race_time_s: 171.54
   static_cam: [42.66,-3.99,-346.55,0.0,-0.13,62.0]
+
+  # The dump capture holds the tacho near 5.2k with the speedo at 0.
+  demo_rpm: 5200.0

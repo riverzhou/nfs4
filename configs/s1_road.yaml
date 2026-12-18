@@ -59,7 +59,8 @@ render:
   # Fitted, not derived - recorded as such.
   # Our SKY.QFS cloud cards are hard rectangles; the reference's soft overcast is
   # better served by the procedural streaks alone (28.93 vs 28.94 with the cards).
-  cloud_alpha: 0.0
+  cloud_proc: true
+  cloud_alpha: 0.3
   # uk_road's asphalt measures ~12 levels brighter than the raw WEL* art; with the
   # fog re-fit the optimum moved from 1.20 to 1.32 (28.44 against 28.70 at 1.20).
   # Per-channel: the reference asphalt is bluer than the raw WEL art, and a flat
@@ -111,3 +112,8 @@ debug:
   race_time_s: 25.29
   best_lap_s: 93.84
   static_cam: [71.11, -4.48, -336.22, 2.0309, -0.01, 52]
+
+  # uk_road reference: needle near 65 mph / 5.5k rpm, gear badge "2".
+  demo_speed_kmh: 105.0
+  demo_rpm: 5500.0
+  demo_gear: "2"

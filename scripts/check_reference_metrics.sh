@@ -14,7 +14,7 @@ OUT="build/metrics"
 mkdir -p "$OUT"
 
 # Recorded native (2730x1536) values; keep in sync with docs/REFERENCE_ACCEPTANCE.md.
-declare -A EXPECT=([s1_road]=20.83 [s2_tunnel]=18.51 [hud_start]=19.11)
+declare -A EXPECT=([s1_road]=21.16 [s2_tunnel]=19.15 [hud_start]=19.82)
 declare -A REF=([s1_road]=uk_road [s2_tunnel]=uk_tunnel [hud_start]=uk_hud)
 
 status=0

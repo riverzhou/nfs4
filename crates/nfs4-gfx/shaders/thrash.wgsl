@@ -41,10 +41,17 @@ struct VsIn {
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-    /// View-space distance (clip w) for GPU fog.
-    @location(2) fog_w: f32,
-    @location(3) spec: vec3<f32>,
+    /// Retail vertex shader has gl_Position.w = 1, so color/specular are
+    /// linearly interpolated in screen space.  Keep clip.w=1/rhw for the
+    /// project's negative-rhw near-plane clipping convention, but mark these
+    /// outputs linear to reproduce retail interpolation.
+    @location(1) @interpolate(linear) color: vec4<f32>,
+    /// Linearly interpolated rhw (retail fragUvRhw.z); fogCoordinate is
+    /// 1 / max(abs(interpolatedRhw), 1e-6).
+    @location(2) @interpolate(linear) fog_w: f32,
+    @location(3) @interpolate(linear) spec: vec3<f32>,
+    /// Screen-space (affine) UV when retail flag bit 2 is clear.
+    @location(4) @interpolate(linear) uv_linear: vec2<f32>,
 };
 
 @vertex
@@ -54,10 +61,13 @@ fn vs_main(in: VsIn) -> VsOut {
     let ndc_x = in.pos.x / push.viewport.x * 2.0 - 1.0;
     let ndc_y = in.pos.y / push.viewport.y * 2.0 - 1.0;
     let w = select(1.0, 1.0 / in.rhw, abs(in.rhw) > 0.000000001);
-    let z = (in.pos.z + push.params.x) * w;
+    // Retail expands z with fmax(0,z) then fmin(1,z) before the vertex
+    // shader adds the depth-bias term.
+    let z = (clamp(in.pos.z, 0.0, 1.0) + push.params.x) * w;
     out.clip = vec4<f32>(ndc_x * w, ndc_y * w, z, w);
     out.uv = in.uv;
-    out.fog_w = w;
+    out.uv_linear = in.uv;
+    out.fog_w = in.rhw;
     let a = f32((in.color >> 24u) & 255u) / 255.0;
     let r = f32((in.color >> 16u) & 255u) / 255.0;
     let g = f32((in.color >> 8u) & 255u) / 255.0;
@@ -90,14 +100,21 @@ fn alpha_pass(func: u32, a: f32, reference: f32) -> bool {
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let t = textureSample(tex, samp, in.uv);
     let flags = push.flags;
+    // Retail flag bit 2: 1 = perspective-correct UV, 0 = affine (screen-space)
+    // UV.  The default perspective input is hardware-corrected; uv_linear is
+    // explicitly interpolated without perspective division.
+    let uv = select(in.uv_linear, in.uv, (flags & 4u) != 0u);
+    let t = textureSample(tex, samp, uv);
 
     // Retail flag bit 0: black/transparent colour key.
     if (flags & 1u) != 0u {
+        // Retail 0x100316D0/SPIR-V (shader.frag.spvasm:203-242): the colour
+        // key discards only pure black (r <= eps AND g <= eps AND b <= eps),
+        // not pixels whose red/green/blue channel alone is near zero.
         let black = t.r <= 0.00196078443
-            || t.g <= 0.00196078443
-            || t.b <= 0.00196078443;
+            && t.g <= 0.00196078443
+            && t.b <= 0.00196078443;
         if t.a <= 0.001 || black {
             discard;
         }
@@ -126,10 +143,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         rgb = min(rgb + in.spec, vec3<f32>(1.0));
     }
 
-    if a < 0.005 && (rgb.r + rgb.g + rgb.b) < 0.005 {
-        discard;
-    }
-
     // GPU fog (vulkana modes: 1 linear, 2 exp, 3 exp2).
     let fog_mode = u32(push.fog_params.x);
     if fog_mode != 0u {
@@ -144,15 +157,19 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let density = push.fog_params.y;
         var vis = 0.0;
         if fog_mode == 1u {
-            // Retail FogVisibility(): clamp((far - fogCoord) / (far - near)).
-            vis = 1.0
-                - clamp(
-                    (d - push.fog_params.z) / max(push.fog_params.w - push.fog_params.z, 1.0),
-                    0.0,
-                    1.0,
-                );
+            // Retail FogVisibility() linear branch: if
+            // (near != 0 || far != 1) && (far - near) > 0, visibility =
+            // clamp((far - fogCoordinate) / (far - near), 0, 1); otherwise 1.
+            let near = push.fog_params.z;
+            let far = push.fog_params.w;
+            var clear = 1.0;
+            if (near != 0.0 || far != 1.0) && (far - near) > 0.0 {
+                clear = clamp((far - d) / (far - near), 0.0, 1.0);
+            }
+            vis = 1.0 - clear;
         } else if fog_mode == 2u {
-            vis = 1.0 - exp(-density * d);
+            // exp(-max(density * d, 0)); vis is the fog amount in our mix.
+            vis = 1.0 - exp(-max(density * d, 0.0));
         } else if fog_mode == 3u {
             let x = density * d;
             vis = 1.0 - exp(-x * x);
