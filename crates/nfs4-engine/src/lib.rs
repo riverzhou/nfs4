@@ -164,6 +164,10 @@ struct Rival {
     yaw: f32,
     tint: u32,
     finished: bool,
+    /// sub_52B400 lap timing for every racer (racer+560/+568): sim tick at
+    /// which the current lap started and the per-lap tick times.
+    lap_start_tick: u64,
+    lap_times_ticks: Vec<u32>,
 }
 
 struct CarInstance {
@@ -1512,7 +1516,22 @@ impl Engine {
             let target = player_speed + (60.0 - rel).clamp(-12.0, 12.0) * 0.6;
             r.speed += (target - r.speed).clamp(-20.0, 20.0) * dt.min(0.1);
             r.speed = r.speed.clamp(20.0, 95.0);
+            let prev_s = r.s;
             r.s = (r.s + r.speed * dt).rem_euclid(sp.total());
+            // sub_52B400 applies the lap-tick update to *every* racer: a wrap of
+            // the racer's arc increments its lap, pushes sim_tick-lap_start_tick
+            // into racer+568 and resets racer+560. Previously rival laps were
+            // never counted (progress wrapped back to 0 after one lap).
+            if lap_wrapped(prev_s, r.s, sp.total()) {
+                let now_tick = self.sim_clock.ticks();
+                let lap_ticks = now_tick.saturating_sub(r.lap_start_tick) as u32;
+                r.lap_times_ticks.push(lap_ticks);
+                r.lap_start_tick = now_tick;
+                r.laps += 1;
+                if r.laps >= self.race.laps {
+                    r.finished = true;
+                }
+            }
             let (p, right, f) = sp.sample(r.s);
             r.yaw = f.x.atan2(-f.z);
             // Basic contact: if the rival overlaps the player, back off and
@@ -1821,7 +1840,11 @@ impl Engine {
                 self.race.go_timer = 0.7;
                 // GO tick: the current lap starts counting from here (sub_52B400
                 // racer+560 = sim tick at the lap boundary; at the grid = start_tick).
-                self.race.lap_start_tick = self.sim_clock.ticks();
+                let go_tick = self.sim_clock.ticks();
+                self.race.lap_start_tick = go_tick;
+                for r in &mut self.rivals {
+                    r.lap_start_tick = go_tick;
+                }
                 log::info!("race start");
             }
             return;
@@ -6791,6 +6814,8 @@ impl Engine {
                 mesh,
                 name: RIVAL_NAMES[i % RIVAL_NAMES.len()].to_string(),
                 laps: 0,
+                lap_start_tick: self.sim_clock.ticks(),
+                lap_times_ticks: Vec::new(),
                 // The capture's opponents sit behind the player on the minimap, so
                 // they are placed back along the arc rather than ahead of it.
                 // Retail start grid (pairfinal Racer at 0x661D98: road_node
@@ -6834,6 +6859,8 @@ impl Engine {
                 mesh,
                 name: format!("Traffic {}", i + 1),
                 laps: 0,
+                lap_start_tick: self.sim_clock.ticks(),
+                lap_times_ticks: Vec::new(),
                 s: arc0 + 60.0 * (i as f32 + 1.0),
                 speed: 18.0 + (i % 3) as f32 * 3.0,
                 lane: [-1.75, 1.75][i % 2],
@@ -6860,6 +6887,8 @@ impl Engine {
                 mesh: police_mesh,
                 name: "Police".into(),
                 laps: 0,
+                lap_start_tick: self.sim_clock.ticks(),
+                lap_times_ticks: Vec::new(),
                 s: (arc0 - 25.0).rem_euclid(1.0e6),
                 speed: 60.0,
                 lane: -1.75,

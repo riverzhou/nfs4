@@ -58,3 +58,10 @@
   圈回绕时 `lap_ticks = now_tick - lap_start_tick` 存入 `race.lap_times_ticks: Vec<u32>`，
   `best` 由 `lap_ticks / 64` 计算。对应 sub_52B400 的 `racer+560`（lap_start_tick）
   与 `racer+568`（lap_times u32 数组）。
+
+
+- round 17：`sub_52B400` 的每 racer 圈数/圈时更新也接到对手：`Rival` 新增
+  `lap_start_tick` / `lap_times_ticks`；GO 时把全部 rivals 的 `lap_start_tick`
+  设为 GO tick；`update_rivals` 用 `lap_wrapped(prev_s,new_s)` 检测回绕 → 
+  `laps += 1`、push `sim_tick−lap_start_tick` 到 `lap_times_ticks`、`laps>=race.laps`
+  置 `finished`。之前 rivals 的 `laps` 从不增加（progress 一圈后回绕成 0）。
