@@ -356,9 +356,16 @@ main 重新构建的真实基线：
 - 只回退 `thrash.wgsl`（到 75248b0）→ 仍 69.076；只回退 `thrash.rs`（到 5078634）
   → 编译失败（renderer/memjournal 已用 zfunc 等新字段）。对 5078634 截图与 main
   截图做相关：Pearson **0.512** → 不是单纯 gamma/亮度，是真实的几何/状态差异。
+- **已试并排除的假设（round 6）**（都在 main + gamma1.47，基线 69.152）：
+  - 新 `retail_mip_levels`（≤64 只 1 级）→ 改回旧 `32-leading_zeros` 链：69.145，不变。
+  - shader 的 perspective-UV flag 选择恢复 `uv=in.uv`：69.152，不变；z clamp 去掉：69.152，不变。
+  - `ThrashDriver::set_alpha_test` 便利路径没同步 `state.alpha_test`（shader flag bit1
+    由它来）→ 同步后 69.775（微差），再把 `apply_flags` 固定成旧默认 2 也是 69.775
+    → **alpha flag 不是根因**（这个 state 同步可能仍是独立 bug，根因修后再评估）。
+  - `render.widescreen=false` 66.151、`hud_43=false` 70.788 都是小改。
 - 下一步：把 `2d5a305` 的 nfs4-gfx diff 拆成可编译的子集（先 renderer 的
-  view_key/zfunc/pipeline 与 sampler/mip 部分，后 overlay/widescreen），逐块
-  切回 5078634 版本定位；目前 `check_reference_metrics.sh` 仍红。
+  view_key/zfunc/pipeline 与 sampler/mip 部分，后 overlay/widescreen/upload ring），
+  逐块切回 5078634 版本定位；目前 `check_reference_metrics.sh` 仍红。
 **下一步（未完成）**：对 2d5a305 的 gfx diff 做逐 hunk 审核（先看 shader 之外的
 renderer/thrash 状态与采样路径），或者让 64 位 host 的静态路径保留旧 shader
 行为、32 位 retail 驱动用新行为，再重标定参考配置。`check_reference_metrics.sh`
