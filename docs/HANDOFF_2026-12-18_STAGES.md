@@ -121,3 +121,21 @@ cargo test --workspace
   画文字 "1" → MAE 34.25 (略差)；画实心方块 →35.49 更差（retail 是圆灯 art，
   HUD98.QFS 40 张里没有 slot219 exact match）→ 已回滚。
 - 最新 HEAD 09ab922，工作树干净，oracle 3/3 0-diff，234 tests。
+
+
+## Round 100 里程碑（200 轮会话中段）
+
+- 阶段3 最佳 4K：**MAE 33.947 / mean ~55.2**（target 57.5）；99 轮恢复 chunk2/6 默认过滤后
+  33.99→33.947。全部 MAE 轨迹 67.97→68.05→48.48→43.12→34.28→33.99→33.947。
+- 阶段2 新增（在原有 15 个 verified 基础上）：sub_432230 ambient → scene::ambient_scale_argb
+  +tests；sub_41C850 time limit → timing::retail_time_limit_ticks +test；sub_4CE720 HUD
+  scale → hud_scales() +test；sub_402A70 加台账表行 → verified 16。
+- inventory 修正：verified 只统计含 "verified" 的行 → 15→(加 402A70)16；去掉误标 rand_。
+- 阶段3 新结论：chunk7 = 中景植被带；MU11(=tr:77)/OVR2（chunk7，lod3）盖住天空带；
+  NFS4_PROBE=1920,400 射线探针命中 MU11 t=10.02；z>1 clamp 假说已排除；剔除 chunk7
+  → 中心变 sky2 但 MAE 39.8。恢复默认 chunk2/6 skip（33.947）。
+- 台账：docs/FUNCTION_ALIGNMENT.md（~16 verified）；docs/STAGE3_COUNTDOWN.md 到 round 99；
+  docs/FUNCTION_INVENTORY.md（hint 2686/4240；verified 16）。
+- 调试 knob：NFS4_SKIP_TEX(逗号)/ONLY_TEX/BATCH_BBOX/BATCH_COVER/BATCH_VERT/NO_SCENE；
+  debug.countdown_s；NFS4_CULL_ZGT1 已回滚。
+- 测试：237 passed→（无新 test 之后）237; 未动 nfs4-gfx 内存 oracle 3 journal 0-diff。
