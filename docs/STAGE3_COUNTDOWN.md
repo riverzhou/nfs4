@@ -112,3 +112,20 @@ key4=0 时不改 106(0x6A ZWRITE_ALT)（仍为 1）→ retail 自己也在 depth
 下一步：在 view_key 路径下给 sky 选一个能真正通过深度测试的 z（或修
 depth=false pipeline 的 zwrite/depthTestEnable 组合，使 retail 的
 `key4=0 时 106 仍=1` 语义与引擎屏幕空间 quad 兼容）。
+
+
+## round 29：深度无关 pipeline 确实存在 —— z=.999 仍不显示，待查
+
+读 `create_pipelines` 的枚举（renderer.rs ~6315）：主 pipeline map 注册了
+`depth ∈ {true,false} × zwrite ∈ {true,false} × cull 0..2 × blend 0..4`，
+depth=false 时 zfunc 固定 0。所以 `(depth=false, zwrite=true, cull=0, blend=1, zfunc=0)`
+是**真实注册的 depthless pipeline**（不是 fallback；compare_op 在 !depth 时为 ALWAYS），
+`depthTestEnable=false`、`depthWriteEnable=true`。
+
+因此 round 28 的观察更奇怪：给 sky quad z=.999 / 1.0 后 sky 完全不见（≈nosky）。
+可能的方向（下一轮）：
+1. z=.999 时 sky 被深度范围裁掉/精度问题（需试 z=0.5 等中间值）；
+2. `Rvx::from_clip` 路径对 z 的处理（screen-space z 是否直接进 depth）；
+3. 用一个 RenderDoc/帧抓看 sky 的 pipeline/depth attachment。
+
+本轮未改代码（探针全部回滚，工作树干净）。
