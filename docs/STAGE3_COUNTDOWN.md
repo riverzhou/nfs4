@@ -684,3 +684,11 @@ fmax/fmin 夹到 0..1，所以如果 retail 的相同几何 z 也>1 也会画）
 Rvx（无世界坐标），无法直接对。下一步可以做：在 engine 的 `scene.transform_into` 里
 对 MU11 的这 6 个顶点打印 world/clip/z 并找出它们的来源 FRD chunk，再与 retail 的
 frd 几何对照。
+
+
+## round 88：z>1 过滤探针（NFS4_CULL_ZGT1）—— 无变化，clamp 假说不是主因
+
+在 engine 的 scene batch 循环里临时按 `rvx.z` 过滤三角形：
+- 过滤掉「3 个顶点都 z>1」的三角形 → 4K MAE 33.99、mean 55.2、center400 (40,43,61) **不变**
+→ 覆盖中心的那块 MU11 三角形至少有一个顶点 z≤1（被滤波保留）→ 不是 “整块 z>1 被 clamp”
+导致的遮挡。假说排除。探针已回滚（lib.rs 回 lib_pre_zcull）。
