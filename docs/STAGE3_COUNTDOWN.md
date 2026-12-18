@@ -516,3 +516,17 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
 （overlay 层 render pass?）、或 tint 没进时实际用的 paint；下一步读 `draw_indices` 的
 tint/混合路径或看 overlay 是否在别的地方又被画一遍。
 探针已回滚（`git checkout lib.rs` → HEAD dfe7c6d）。
+
+
+## round 62：重大更正 —— MU11/OVR2 不是 overlay（overlay=false, lod=3）
+
+在 `NFS4_DUMP_BATCHES` 日志里加上 `overlay/lod` 后：
+
+- `MU11` 3 个 batch: tris2/88/100，**overlay false，lod 3**（center −72.7,10.2,60.2 的那个=dist 8 的近景）
+- `OVR2` 2 个 batch: tris32/28，**overlay false，lod 3**
+
+→ 上 round 60–61 关于 “overlay tint alpha / alpha_blend” 的探针**测的不是它们**
+（`batch.overlay` 那个分支根本没走到），所以“alpha 无效果”也不奇怪。
+正确描述：MU11/OVR2 是 **lod3 的普通地面 detail batch**（不是 chunk6 overlay 标志），
+它们用普通 batch_tint 被画成深色并盖住天空带。下一步：查 lod3 几何/贴图的颜色与范围
+（为什么它盖到 y400）。

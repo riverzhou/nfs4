@@ -3695,11 +3695,13 @@ impl Engine {
                     .unwrap_or_default();
                 if name.starts_with(&prefix) {
                     log::info!(
-                        "batch {name} center {:.1},{:.1},{:.1} tris {}",
+                        "batch {name} center {:.1},{:.1},{:.1} tris {} overlay {} lod {}",
                         b.center.x,
                         b.center.y,
                         b.center.z,
-                        b.indices.len() / 3
+                        b.indices.len() / 3,
+                        b.overlay,
+                        b.lod
                     );
                 }
             }
