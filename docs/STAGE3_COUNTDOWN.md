@@ -280,3 +280,15 @@ y600–1000 引擎 96 vs 65.7（太亮：sky 渐变的分布/范围与 retail �
 - `NFS4_PANORAMA` 是按图片名前缀在 `assets.sky.images` 里找；需要先列出 QFS 条目名
   才知道真正的 HD* panorama 名（本机无现成 list 命令，`tools/research/qfs.py` 只能
   解出 bin）。下一步：写个小脚本/用 nfs4-assets 列 SKY.QFS 名，再试 NFS4_PANORAMA。
+
+
+## round 40：HILLS SKY.QFS 全是 64×64 色图 —— 没有 panorama
+
+用 `nfs4-tools fsh-png HILLS/SKY.QFS` 解出 44 项：HDC0..7 / HDW0..7 / HNC0..7 /
+HNW0..7 全是 **64×64** 的色图，加 SNNW/SUND/SUNN(128)/SUNW 太阳贴图 →
+**没有大图 panorama**。所以 `NFS4_PANORAMA` 在 HILLS 补不了远景；
+retail 帧里的亮天空 + 山丘 + 城堡是 **FRD/场景 3D 几何**。
+→ y300–600 的 83.8 差异只能从**场景几何**解决（hill/建筑是否未被载入/太黑/被裁），
+不是 sky 贴图或 panorama。
+
+(解出的 PNG 仅在 build/tmp/skyout，未入库。)
