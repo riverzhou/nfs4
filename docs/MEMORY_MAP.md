@@ -340,6 +340,20 @@ main 重新构建的真实基线：
 `nfs4-gfx`（shader 是 build.rs 编进 out 的）；切换/回退 commit 后必须
 `cargo clean -p nfs4-gfx` 再测，否则会测到虚假的"修复"。
 
+**round 5 追加（第二层定位）**：
+
+- 临时 worktree 构建 `5078634`（revert 到 3edd41c 的"最后确认可用"驱动状态，
+  补 cull 编译修复）后 s1 gamma1.47 = **21.776**（mean 75.7，正常画面）；
+  main = 69.152（mean 139.7）→ 第二层确实在 **`2d5a305` 的 nfs4-gfx diff**
+  （renderer.rs 6323 行、thrash.rs 469 行、shader），不是 engine。
+- main 上再试开关：`render.widescreen=false` → 66.151（改善但仍坏）；
+  `hud_43=false` → 70.788；`hud_16x9=false` → 69.152；`render.fog=false` → 不变。
+- 只回退 `thrash.wgsl`（到 75248b0）→ 仍 69.076；只回退 `thrash.rs`（到 5078634）
+  → 编译失败（renderer/memjournal 已用 zfunc 等新字段）。对 5078634 截图与 main
+  截图做相关：Pearson **0.512** → 不是单纯 gamma/亮度，是真实的几何/状态差异。
+- 下一步：把 `2d5a305` 的 nfs4-gfx diff 拆成可编译的子集（先 renderer 的
+  view_key/zfunc/pipeline 与 sampler/mip 部分，后 overlay/widescreen），逐块
+  切回 5078634 版本定位；目前 `check_reference_metrics.sh` 仍红。
 **下一步（未完成）**：对 2d5a305 的 gfx diff 做逐 hunk 审核（先看 shader 之外的
 renderer/thrash 状态与采样路径），或者让 64 位 host 的静态路径保留旧 shader
 行为、32 位 retail 驱动用新行为，再重标定参考配置。`check_reference_metrics.sh`
