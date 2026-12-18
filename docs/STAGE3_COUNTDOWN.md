@@ -671,3 +671,16 @@ z .997,rhw .004；uv 0..1）→ 零面积三角形，实际画不出东西。
 与 journal `slot_0219_256x256.png` 比较 RGBA 像素（size+getdata）→ **无 exact match**。
 → 灯 art 可能来自别的 QFS（FEART/MENUS…）或由多张合成/经调色板变换；下一步可从
 retail 的 HUD 绘制代码找纹理名，而不是猜 QFS。
+
+
+## round 86：MU11 z>1 的 clamp 假说（待验证）
+
+MU11 的 in-band 顶点 ndc.z = 1.021/1.036 >1，`vs_main` 的 `clamp(z,0,1)` 会把它们
+压成 z=1（far 平面）→ 本来 Vulkan 会裁掉的几何仍被画出来（shader 注释说 retail 也
+fmax/fmin 夹到 0..1，所以如果 retail 的相同几何 z 也>1 也会画）。
+区别可能在于：retail 的这些顶点 z 并未>1（相机/投影/几何略有不同），或 retail 的
+该 detail 几何在该处不存在。
+验证需要把 MU11 的 6 顶点深度与 retail 对应几何对比——目前 journal 只有屏幕空间
+Rvx（无世界坐标），无法直接对。下一步可以做：在 engine 的 `scene.transform_into` 里
+对 MU11 的这 6 个顶点打印 world/clip/z 并找出它们的来源 FRD chunk，再与 retail 的
+frd 几何对照。
