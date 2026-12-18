@@ -84,3 +84,31 @@ rgb_exact**（以及 gstatecheck 1433、gstatecheck2 1435 两套 live 对照）�
 686 个 SetState 终于可见。retail 序列：`key4(ZBUFFER)=0 → DrawMesh → key4=1`，
 key4=0 时不改 106(0x6A ZWRITE_ALT)（仍为 1）→ retail 自己也在 depth-test off 时
 保留 zwrite=1。这解释了为什么上面的 depth_write 探针无效也不该乱改。
+
+
+## round 28：根因方向 —— view key 不再跟随 `thrash.state` 的直接修改
+
+读 `renderer.rs::draw_range` 发现 2d5a305 之后它 **忽略 `ui`（=`!depth_test`）参数**
+（`let _ = ui;`），只用 `self.view_key`（由 `ThrashDriver::set_state` 推给
+`renderer.set_view_key(view_state_key())`）。但引擎大量直接改 `self.thrash.state.*`
+（`depth_test=false`、`cull=0`…）→ **renderer 的 view_key 停留在最后一次 set_state 的值**。
+
+修复：`ThrashDriver::draw_indices` / `draw_mesh` 在调用 renderer 前
+`self.renderer.set_view_key(self.view_state_key())`，让直接修改生效。
+**memory oracle 三个 journal 仍 0-diff**（`pass=3 fail=0`）。
+
+日志确认首 12 个 draw（idx=6，即 sky 四边带）的 key 是
+`ViewStateKey { depth:false, zwrite:true, cull:0, blend:1, zfunc:0 }`。
+这些 sky quad 是屏幕空间 `Rvx z=0` + zwrite=true → 写最近深度，后续 3D 场景
+（depth test）被挡掉——这就是画面只剩 HUD/backdrop 的原因。
+
+进一步试探（都随后回滚，未提交）：
+- sync + sky 期间 `state.depth_write=false` → sky 完全不见（均值 101.5→13.8，等同 sky off）
+  → 这个 `(depth=false, zwrite=false)` 的 pipeline 没有画出东西（可能未注册/未选择）。
+- sync + sky quad z 改 1.0 / 0.999 → 同样 sky 不见（MAE≈sky off）→ 该 pipeline 下 z≈1
+  的顶点很可能仍被深度测试剔掉。
+- 保留提交的只有 view-key sync（单独对成图无变化，但这是正确性修复）。
+
+下一步：在 view_key 路径下给 sky 选一个能真正通过深度测试的 z（或修
+depth=false pipeline 的 zwrite/depthTestEnable 组合，使 retail 的
+`key4=0 时 106 仍=1` 语义与引擎屏幕空间 quad 兼容）。

@@ -1164,6 +1164,10 @@ impl ThrashDriver {
         let Some(first_index) = self.renderer.push_indices(indices) else {
             return Ok(());
         };
+        // 2d5a305: the renderer's pipeline key is whatever `set_state` pushed;
+        // engine callers mutate `state.*` directly (legacy API), so reflect the
+        // current struct here or those changes are silently ignored.
+        self.renderer.set_view_key(self.view_state_key());
         self.renderer.draw_range(
             first_vertex,
             first_index,
@@ -1179,9 +1183,8 @@ impl ThrashDriver {
             .current_texture
             .and_then(|t| self.texture_slots.get(t.0 as usize).copied().flatten())
             .unwrap_or_else(|| self.renderer.white_texture());
-        let result = self
-            .renderer
-            .draw(vertices, indices, tex, tint, !self.state.depth_test);
+        self.renderer.set_view_key(self.view_state_key());
+        let result = self.renderer.draw(vertices, indices, tex, tint, !self.state.depth_test);
         if result.is_ok() {
             crate::memjournal::record(crate::memjournal::Event::DrawMesh {
                 vertices: vertices.to_vec(),
