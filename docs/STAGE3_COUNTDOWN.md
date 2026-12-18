@@ -315,3 +315,12 @@ hill/城堡不是从这条路径丢失的。
 没有 per-batch 屏幕包围盒/贴图信息；下一步需要在 scene 批处理循环里加一个
 （env 门控）调试输出：batch 的 texture / lod / 屏幕 bbox / 顶点数，看 y300–600
 里那片深色 hill 是哪个 texture/batch，再决定是缺贴图、被裁还是几何错。
+
+
+## round 44：NFS4_BATCH_STATS 给出近景 batch 名单（960p）
+
+`NFS4_BATCH_STATS=1` 输出 dist<120 的 batch：最多的是 118 m 的 **BID1/FLG1/FNC1/
+GRB1/GRC1/GRD1/IGAT/INF2/RN01/SN05/SHDB/SHDL/SHDN** 等，以及**紧贴相机的**
+`MU11 dist 8 idx 300`、`OVR1 dist 8 idx 108`、`OVR2 dist 8 idx 84`（OVR3 27、OVR4 65）。
+MU11/OVR* 是 ground overlay 类（chunk-6 overlay flag / ground detail）；它们 dist≈8
+很可能是画面里那大片地面/深色块的主要候选。下一步可单独跳过 OVR/MU11 看 MAE。
