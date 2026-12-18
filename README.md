@@ -305,6 +305,7 @@ MoltenVK 仅作旧系统回退。详见 [docs/PLATFORMS.md](docs/PLATFORMS.md)�
 | [docs/FRAME_LOOP.md](docs/FRAME_LOOP.md) | 原版呈现/同步/读回序列与 Rust 映射 |
 | [docs/AUDIO_SYNC.md](docs/AUDIO_SYNC.md) | 音画同步要求、原版证据与 AudioClock/FramePacer 设计 |
 | [docs/MAIN_LOOP.md](docs/MAIN_LOOP.md) | 每帧入口 0x5113E0、状态块与渲染入口 |
+| [docs/FUNCTION_ALIGNMENT.md](docs/FUNCTION_ALIGNMENT.md) | 阶段2 函数对齐台账：反编译地址 → Rust 实现 → dump 数值证据（14 个 verified 条目） |
 | [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) | 语义内存字典：dump 寻址、28 个 scalar、Racer/CameraPose 字段与证据、UNKNOWN 清单、`dump_state` 用法 |
 | [docs/MEMORY_REPLAY.md](docs/MEMORY_REPLAY.md) | 内存回放器：地址空间审计、双顶点环、内存 draw/push 记录、纹理源缺口与新快照设计 |
 | [docs/KEYBOARD_AUTOMATION.md](docs/KEYBOARD_AUTOMATION.md) | 自动进 HILLS 比赛的可用键盘序列（历史 keybd_event 路径）、时间表、脚本用法与易错点 |
