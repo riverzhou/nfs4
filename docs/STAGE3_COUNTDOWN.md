@@ -728,3 +728,12 @@ probe (1920,400) -> MU11 t=10.02
 git 历史 00a792d 曾是 `(0..11).filter(|c| *c != 2 && *c != 6)` → 后来被改回全含（回归）。
 改回注释/00a792d 的默认（skip 2、6；`NFS4_TRACK_CHUNKS` 仍可覆盖）→ 4K MAE **33.947**
 （略好 0.04），中心还是 (40,43,61)（chunk7 的 MU11 不受影响）。
+
+
+## round 102：chunk7 可见性候选 —— FRD polygon 的 texflags/animflags 引擎从未使用
+
+`nfs4_assets::frd::Polygon` 有 `texflags: u16`、`animflags: u8`，但 track.rs 只在
+一处 debug 打印里读它们（`NFS4_LANE_DEBUG`），**渲染路径完全没用** → 可能 retail 用
+这些标志（或 animflags 动画）决定 chunk7 植被是否/何时画。
+下一步：把 chunk7 的 MU11/OVR2 多边形的 texflags/animflags 分布打出来（或与其它已正常
+绘制的 chunk 对比），看是否有 bit 能解释“不该画在 sky 带上”。
