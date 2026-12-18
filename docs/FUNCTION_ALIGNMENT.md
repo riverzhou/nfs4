@@ -83,3 +83,10 @@
   反推 `fov_y=2·atan(1080/1446.8259)=73.47985°`，引擎 `Camera::projection(16/9)`
   回读 `x_axis.x·1920=+1446.83`、`y_axis.y·1080=−1446.83`（Vulkan y-down）。
   测试 `projection_scale_matches_the_dumped_hills_frame` 通过。
+
+
+- round 25：倒计时相机 fov 也按 dump 设：`projection.v=-1446.8259 @2160p` →
+  `fov_y=73.47985°`；`spawn_car_at_start` 现在 `camera.fov_y = DUMP_COUNTDOWN_FOV_Y_DEG`
+  （之前 default 60°）。**但实测**：把常量改 30° 重编，960p/4K 截图与 73.48° **逐像素
+  相同**（MAE 0）→ 当前 render 路径对 camera.fov_y 不敏感（scene.transform_into 用了 vp；
+  可疑，下一轮查）。stage3 MAE 仍是 68.051。

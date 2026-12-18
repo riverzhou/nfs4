@@ -118,6 +118,10 @@ fn format_time(t: f32) -> String {
     format_time_ticks((t.max(0.0) * 64.0).round() as u32)
 }
 
+/// Countdown camera vertical fov derived from the dumped projection.v
+/// (-1446.825927734375 at 3840x2160): 2*atan(1080/1446.8259) = 73.47985 deg.
+const DUMP_COUNTDOWN_FOV_Y_DEG: f32 = 73.47985;
+
 // Spawn order is from the back of the field to the front, and the HUD lists
 // leader-first, so this array is stored reversed to reproduce the reference's
 // standings order (Ace, Wild 1, Bogey, Sleepy, Bully, Scream, Gotcha, River).
@@ -7045,6 +7049,9 @@ impl Engine {
         self.camera.position = position + fwd * 1.2325 + up * 0.4999;
         self.camera.yaw = forward.x.atan2(-forward.z);
         self.camera.pitch = 0.0;
+        // NFS4GST1 frame1435 / pairfinal: projection.v = -1446.8259 at 2160p
+        // -> fov_y = 2*atan(1080/1446.8259) = 73.47985 deg (tested in camera.rs).
+        self.camera.fov_y = DUMP_COUNTDOWN_FOV_Y_DEG.to_radians();
         Ok(())
     }
 
