@@ -1075,7 +1075,7 @@ impl Engine {
                         let q: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
                         (q.len() == 3).then(|| glam::Vec3::new(q[0], q[1], q[2]))
                     })
-                    .unwrap_or(glam::Vec3::new(-0.5831505, 0.8090170, 0.07366879));
+                    .unwrap_or(glam::Vec3::new(-0.5831505, 0.809017, 0.07366879));
                 dump_dir.normalize_or_zero()
             },
             // Sky bounce: tint the ambient towards the authored sky bottom so
@@ -1233,7 +1233,7 @@ impl Engine {
             for b in &self.scene.batches {
                 let mut hit = 0usize;
                 let mut first_world = [glam::Vec3::ZERO; 3];
-                for tri in b.indices.chunks_exact(3) {
+                for tri in b.indices.as_chunks::<3>().0 {
                     let mut pts = [(0.0f32, 0.0f32); 3];
                     let mut ok = true;
                     for k in 0..3 {
@@ -1261,12 +1261,12 @@ impl Engine {
                 }
                 if hit > 0 {
                     let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
-                        .and_then(|i| self.track_texture_names.get(i)).map(|s| s.clone())
+                        .and_then(|i| self.track_texture_names.get(i)).cloned()
                         .unwrap_or_default();
                     hits.push((hit, format!("{} = {}", b.texture, nm), b.indices.len(), first_world));
                 }
             }
-            hits.sort_by(|a, b| b.0.cmp(&a.0));
+            hits.sort_by_key(|h| std::cmp::Reverse(h.0));
             for (hit, name, n, w) in hits.iter().take(20) {
                 log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n} world {:?}", w);
             }

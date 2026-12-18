@@ -79,7 +79,7 @@ mod projection_dump_tests {
     fn projection_scale_matches_the_dumped_hills_frame() {
         let half_h = 1080.0f32;
         let half_w = 1920.0f32;
-        let dumped_v = 1446.825927734375f32;
+        let dumped_v = 1446.8259f32;
         // tan(fov/2) = half_height / projection.v
         let fov_y = 2.0 * (half_h / dumped_v).atan();
         let cam = Camera {
