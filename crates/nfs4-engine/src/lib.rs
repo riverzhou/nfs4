@@ -2606,6 +2606,51 @@ impl Engine {
             self.billboards_enabled,
             &mut self.rvx,
         );
+        // Debug: dump the CPU-transformed scene triangles (screen-space Rvx +
+        // world position) so draw-level alignment can be checked against the
+        // memory journal's NFS4JSTR stream. Off unless NFS4_RVX_DUMP is set.
+        if let Ok(path) = std::env::var("NFS4_RVX_DUMP") {
+            use std::io::Write;
+            if let Ok(mut file) = std::fs::File::create(&path) {
+                let _ = writeln!(
+                    file,
+                    "# NFS4RVXD1 lw={lw} lh={lh} verts={} batches={}",
+                    self.rvx.len(),
+                    self.scene.batches.len()
+                );
+                for (bi, batch) in self.scene.batches.iter().enumerate() {
+                    let name = batch
+                        .texture
+                        .strip_prefix("tr:")
+                        .and_then(|n| n.parse::<usize>().ok())
+                        .and_then(|i| self.track_texture_names.get(i))
+                        .map(|s| s.as_str())
+                        .unwrap_or("");
+                    for tri in batch.indices.as_chunks::<3>().0 {
+                        let _ = write!(
+                            file,
+                            "{bi}\t{}\t{name}\t{}\t{}\t{}\t{}",
+                            batch.texture,
+                            batch.lod,
+                            batch.alpha_test as u8,
+                            batch.overlay as u8,
+                            batch.decal as u8
+                        );
+                        for &i in tri {
+                            let r = self.rvx[i as usize];
+                            let w = self.scene.vertices[i as usize].position;
+                            let _ = write!(
+                                file,
+                                "\t{:.6}\t{:.6}\t{:.6}\t{:.6}\t{:.6}\t{:.6}",
+                                r.x, r.y, r.z, w.x, w.y, w.z
+                            );
+                        }
+                        let _ = writeln!(file);
+                    }
+                }
+                log::info!("rvx dump: {path}");
+            }
+        }
         self.thrash
             .set_state(nfs4_gfx::thrash::state::GAMMA, self.gamma);
         match self.alpha_test {

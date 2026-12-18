@@ -48,6 +48,14 @@ palette[2..]+[palette[-1]]、`sky.band_scale[16]` 是未初始化栈值不入表
 - [ ] 把逐函数对齐的结果接进引擎，重测 4K MAE
 - [ ] 目标：几何 / 光照 / HUD 逐项可量化收敛；不以调参掩盖算法差异
 
+draw 级对账已落地：`NFS4_RVX_DUMP` + `tools/memory_recon/journal_cover.py`。
+`(1920,400)` 实测 retail 只有 2 个 sky 三角形覆盖，engine 有 8 个（GRB1 ×6、
+MU11、OVR2）。关键新事实：retail NFS4JSTR 的 25,404 个顶点全部在屏幕内且
+z∈[0,1)，engine 的 159,888 个顶点有 58,284 个 x 越界、z∈[−0.915,1.717]——
+**retail 的 Rvx 是 CPU 裁剪后的顶点，engine 直接把未裁剪 clip-space 交给
+THRASH**。下一步：实现引擎的 clip-space 三角形裁剪（shader 的 z clamp 不能
+代替）。
+
 ## 阶段 4 —— 最后核对参考图
 
 - 入口：`docs/REFERENCE_ACCEPTANCE.md`、`scripts/check_reference_metrics.sh`

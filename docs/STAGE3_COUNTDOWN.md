@@ -825,3 +825,39 @@ engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 t
 `ambient.r/g/b=100`。试 NFS4_AMBIENT：0.39216 (=100/255) → MAE 37.75、1.0 → 35.23、
 0.75（默认）→ **33.96 最好**。
 → 100 不是线性 /255 映射到 ambient；可能还有 ambient_color/sun 等耦合，先不改。
+
+
+## round 140：draw 级对账工具 + 零售 Rvx 是 **CPU clip 之后**的顶点（新发现）
+
+新增 `NFS4_RVX_DUMP=<tsv>`（`crates/nfs4-engine/src/lib.rs`，默认关闭）导出引擎
+CPU 变换后的全部场景三角形：batch/texture/name/lod + 3 个 (screen x,y,z, world)。
+新增 [tools/memory_recon/journal_cover.py](../tools/memory_recon/journal_cover.py)
+读 NFS4JSTR + events.json，列出覆盖任意像素的 retail draw；加 `--rvx` 时并列引擎
+三角形。4K 实测（`--x 1920 --y 400`）：
+
+| 来源 | 覆盖该点的三角形 |
+|---|---|
+| retail journal | **2** 个：draw 8 天空（z 0.99930，tex None）、draw 53 tex 205（z 0.99847） |
+| engine rvx | **8** 个：GRB1 tr:65（2，z 1.00018/1.00018）、GRB1（4，z 0.9919–0.9921）、MU11 tr:77 lod3（z 0.98911）、OVR2 tr:79 lod3（z 0.99079） |
+
+→ 之前只盯 MU11；其实 **GRB1 的 6 个三角形也盖住该点**。retail 连 GRB1 都没画在这里。
+→ 全量顶点边界对比（同帧 3840×2160）：
+
+| 顶点集 | 数量 | x 越界 | y 越界 | z 范围 |
+|---|---:|---:|---:|---|
+| retail NFS4JSTR | 25,404 | **0** | **0** | 0.0 .. 0.999782 |
+| engine NFS4_RVX_DUMP | 159,888 | 58,284 | 3,377 | −0.9151 .. 1.7170 |
+
+**结论：零售 journal 里的 Rvx 已经过 CPU 视锥裁剪**（全部 x∈[0,3840]、y∈[0,2160]、
+z∈[0,1)），我们的引擎却把未裁剪的 clip-space 结果直接交给 THRASH；结合
+`thrash.wgsl` 的 `clamp(z,0,1)`，z>1 的几何不会被 GPU far-plane 裁掉。这是与
+retail 的结构性差异（此前无剔除与 z>1 过滤探针都只是局部近似）。
+
+本轮两个负结果（已回滚 probe，未改渲染行为）：
+
+- `NFS4_NDC_Z_CULL` 按三角形「任一顶点 z∉[-1,1] 或 x/y 出屏即丢」过滤：仅 z
+  条件时 4K MAE 仍 33.962757（z>1 的三角形被丢后画面不变：它们在屏外或被更近
+  几何遮挡）；x/y 也加入后 33.9628→**80.39**（大量横跨屏幕边缘的合法几何被
+  误伤）。→ 不能简单丢三角形，必须做真正的多边形裁剪。
+- 下一步：按 retail 的裁剪语义在引擎里实现 clip-space 三角形裁剪（z∈[0,1] 等
+  平面），然后用本工具对账 `(1920,400)` 的 8 个引擎三角形哪些应裁掉/缩减。
