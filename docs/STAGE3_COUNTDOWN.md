@@ -780,3 +780,12 @@ batch 跳过）。试 `NFS4_NEAR_DIST=50 NFS4_NEAR_TEX=MU11,OVR2`：
 临时 `NFS4_ALPHA_TEX=MU11,OVR2` → batch.alpha_test 强制 true（`set_alpha_test(7, ref)`）：
 4K MAE 33.95（不变）、中心仍 (40,43,61) → 贴图 alpha 可能全不透明（或无 cutout）；
 alpha-test 不是差异来源。探针已回滚。
+
+
+## round 118：新假说 —— engine 忽略 texflags 的 mirror 位（0x10），可能采到暗的部分
+
+之前只把 texflags bit4 当“可见性”排除；但 docs/ASSET_FORMATS 说它是 **mirror**（UV 镜像）。
+engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 texflags=16 的 MU11
+多边形，retail 可能镜像采样，而 engine 照原样采样，采到了贴图的暗部 → 看着“深色”。
+（MU11 的 64 个 texflags=16 / 30 个 texflags=0 正好可以 A/B 验证）
+下一步：在 track loader 把 texflags 传给 batch/UV（u→1-u when 0x10），对比 MAE。
