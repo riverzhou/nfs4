@@ -10,9 +10,10 @@
 
 > **2026-12-18 清理记录**：旧的不完整产物 `build/rdc/ready1.*`、`thumb*.png`、
 > `framecapture.bin`、`build/frame/`、旧 `menu/race/raceauto/raceold/rawrace`
-> 快照，以及 `full_menu`/`full_race`/`full_retail_race` 都已删除。现在只保留
-> 最新完整一套：`build/rdc/livecheck.full.bin`（+ ranges/meta/modules）和
-> `build/recon/journals/livecheck.*`（mfs/live PNG/replay PNG/metrics）。
+> 快照，以及 `full_menu`/`full_race`/`full_retail_race`/`livecheck`/旧 `vulkancap*`
+> 实验都已删除。现在只保留最终配对一套：
+> `build/rdc/pairfinal.full.bin`、`pairfinal.rdc`、`pairfinal.xml` 和
+> `build/recon/journals/pairfinal.*`。
 > 下文 §1–§10 的 `ready1` 数字是清理前审计的历史证据。
 
 ## 0. 已落地工具
@@ -23,6 +24,8 @@
 | `tools/memory_recon/analyze_ready1.py` | 对 dump 做内存取证：推断驱动基址、验证双顶点环、扫描内存中的 draw/push 记录、检验内存 FSH 与贴图来源；输出 `build/recon/ready1_memory_audit.json` |
 | `crates/nfs4-tools/src/bin/memory_replay.rs` | 只读 `NFS4MEMJ` 帧快照，在隐藏 Win32 窗口的 `ThrashDriver` 上重放并写 4K PNG |
 | `tools/memory_recon/auto_race.py` | 用历史可用的 `keybd_event` 序列自动进入 HILLS 起跑格，等待加载后触发快照 |
+| `tools/memory_recon/live_capture.py` | 一条命令完成 live 驱动进比赛→触发→完整进程 dump→memory_replay→对比（非 RenderDoc） |
+| `tools/memory_recon/vulkan_capture.py` | 一条命令完成历史键盘进比赛→**同帧 RenderDoc Vulkan 绘制抓帧**→完整进程 dump→只读内存重放→与 Vulkan present 4K 对比 |
 | `tools/memory_recon/compare_replay.py` | 比较同帧 live PNG 与 memory_replay PNG；输出 MAE/max/差异像素数并可设阈值 |
 | `tools/memory_recon/scan_draw_tokens.py` | 扫描 dump 中零售驱动的 draw token，报告最长的连续主 pass 帧流 |
 | `tools/research/retail_snap.py` | 旧的 `snap` 路径已改为完整地址空间 dump（不再止步于 `base+256MB`） |
@@ -428,3 +431,58 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 - 或提供一张**采集时就启用 CPU shadow 的完整同帧 dump**（不是事后抓）；
 - 或接受当前已完成的替代验收：项目驱动在内存里保留 baseline + texture
   shadow + 事件，`memory_replay` 只读 raw dump 重建 3840×2160，MAE 0.0134–0.0138。
+
+## 11. R6：同帧完整内存 dump + RenderDoc Vulkan 绘制抓帧（最终配对）
+
+用户要求“完整抓内存的完整版，同帧抓 vulkan 绘制”。已用新增的
+`tools/memory_recon/vulkan_capture.py` 一条命令完成（`--name pairfinal`）：
+
+1. 通过 `renderdoccmd capture` 启动测试副本，进程级设置 RenderDoc Vulkan layer
+   （`ENABLE_VULKAN_RENDERDOC_CAPTURE=1` + `VK_LAYER_PATH`，不改系统注册表）；
+2. 用历史按键序列进入 HILLS 起跑格，发送 F12；**等 RenderDoc 日志出现
+   `Starting capture` 后立即写 NFS4MEMJ trigger**，让内存快照与 Vulkan 抓帧
+   落在同一呈现帧；
+3. 等 `.mfs.done` 与 `Written to disk` 的 `.rdc`，抓取完整进程内存；
+4. 从 capture XML 的 `vkQueuePresentKHR` 取得 **event 31724 / PresentedImage
+   15038**，在 qrenderdoc 的 RenderDoc Python 中保存该呈现 image 的 3840×2160
+   PNG（`pairfinal.rdc_4k.png`）；
+5. 只把 `pairfinal.full.bin` 交给 `memory_replay`（它扫描到 offset
+   `0xF27C020` 的 NFS4MEMJ）；最后用 `compare_replay.py` 与 Vulkan present
+   PNG 对比。
+
+最终保留的一套产物：
+
+| 产物 | 内容 |
+|---|---|
+| `build/rdc/pairfinal.full.bin` + sidecars | 完整进程内存：**838,379,008 B / 1060 ranges / 114 modules** |
+| `build/rdc/pairfinal.rdc` + `pairfinal.xml` | RenderDoc Vulkan 抓帧 150 MB / 25 MB XML，present event 31724，PresentedImage 15038 |
+| `build/recon/journals/pairfinal.mfs` | NFS4MEMJ 快照（MSAA=8、anisotropy=16；frame 1392） |
+| `build/recon/journals/pairfinal.rdc_4k.png` | Vulkan 抓帧的 present 4K PNG |
+| `build/recon/journals/pairfinal.replay.png` | 只读 raw dump 的 memory_replay 4K PNG |
+| `build/recon/journals/pairfinal.metrics.json`、`pairfinal.pair.json` | 对比和配对坐标 |
+
+实测（`memory_replay` 只读 `pairfinal.full.bin`，找到 NFS4MEMJ offset
+`0xF27C020`）：
+
+| 指标 | 值 |
+|---|---|
+| 分辨率 | 3840×2160 |
+| 事件重放 | 7,758 draw / 26,465 顶点 |
+| MAE（8-bit 全通道） | **0.0176095** |
+| 最大通道差 | 128 |
+| 非零差像素 | **138,169 / 8,294,400 = 1.6658%**（98.3342% 逐字节同） |
+| 非零差中幅度 | 91.1% 的差像素最大通道差 ≤2，96.1% ≤8 |
+
+这是**完整 4K 同帧 Vulkan 绘制抓帧 + 完整进程内存 dump 的配对验收**；不再依赖
+旧 `ready1` 的截断子集。残留 1.67% 差像素仍未清零（主要是抗锯齿边缘的 1–2 级
+差；此前 live-readback vs replay 在 MSAA8 下为 0.58% 非零），下一步继续把
+RenderDoc capture 与 replay 的差收窄到 0。
+
+### 11.1 32 位 RenderDoc 抓帧的 LAA 注意点
+
+在 MSAA 8x / 16x anisotropy 下抓帧会触发 32 位进程 2 GB 地址空间耗尽
+（RenderDoc 日志 `Allocation failed for 7077888 bytes`）；`vulkan_capture.py`
+会自动给测试副本 `nfs4.exe` 设置 `IMAGE_FILE_LARGE_ADDRESS_AWARE`（备份
+`build/tmp/nfs4_before_laa.exe`）。没有 LAA 时把 MSAA/aniso 改成 0 可以抓，
+但画面质量降低且 replay 与抓帧差更大（MAE 0.116 / 8.0% 非零）。有 LAA 后
+MSAA8/Aniso16 的全质量 4K Vulkan capture 正常完成（150 MB .rdc）。
