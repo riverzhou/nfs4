@@ -292,3 +292,10 @@ retail 帧里的亮天空 + 山丘 + 城堡是 **FRD/场景 3D 几何**。
 不是 sky 贴图或 panorama。
 
 (解出的 PNG 仅在 build/tmp/skyout，未入库。)
+
+
+## round 41：shading 不是“太黑”的元凶
+
+- `NFS4_IGNORE_SHADING=1`（unlit）4K 图：MAE 34.28→**55.61**，mean 52.1→94.1（过亮）
+  → 现在 lighting/shading 是帮忙的，不能去掉；问题仍在 hill/远景几何的覆盖与颜色。
+- `render.max_detail` 默认 true、lod_far 4000 已确认（不是 LOD 裁剪）。
