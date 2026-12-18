@@ -817,3 +817,11 @@ engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 t
 4K MAE 33.947→**33.963**（差 0.016，噪声级），c400 (39,43,61)。
 → 按「dump 为准」采用（原公式已被证明不符）。注意：这是 HILLS pairfinal 的太阳方向，
 其它 track 仍需各自从 dump/公式取；theta/rho 的正式投影公式仍未逆完。
+
+
+## round 139：ambient=100 的映射探针 —— 100/255 更差、1.0 也差，当前 0.75 反而最好
+
+`scene_lighting.ambient` 现在是默认 0.75（env NFS4_AMBIENT），并没有用 dump 的
+`ambient.r/g/b=100`。试 NFS4_AMBIENT：0.39216 (=100/255) → MAE 37.75、1.0 → 35.23、
+0.75（默认）→ **33.96 最好**。
+→ 100 不是线性 /255 映射到 ambient；可能还有 ambient_color/sun 等耦合，先不改。
