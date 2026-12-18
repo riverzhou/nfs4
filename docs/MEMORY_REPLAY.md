@@ -8,6 +8,13 @@
 > 本文记录“彻底吃透”现有 `ready1.bin` 的可复现结果，以及当前缺口。
 > 不把“工具能构建”写成“回放已完成”。
 
+> **2026-12-18 清理记录**：旧的不完整产物 `build/rdc/ready1.*`、`thumb*.png`、
+> `framecapture.bin`、`build/frame/`、旧 `menu/race/raceauto/raceold/rawrace`
+> 快照，以及 `full_menu`/`full_race`/`full_retail_race` 都已删除。现在只保留
+> 最新完整一套：`build/rdc/livecheck.full.bin`（+ ranges/meta/modules）和
+> `build/recon/journals/livecheck.*`（mfs/live PNG/replay PNG/metrics）。
+> 下文 §1–§10 的 `ready1` 数字是清理前审计的历史证据。
+
 ## 0. 已落地工具
 
 | 工具 | 作用 |
