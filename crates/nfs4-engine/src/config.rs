@@ -404,6 +404,10 @@ pub struct DebugConfig {
     pub rival_arcs: Vec<f32>,
     /// Skip the 3-2-1 countdown for static reference screenshots.
     pub skip_countdown: bool,
+    /// Override the remaining countdown in seconds (debug; align a screenshot
+    /// with a dump-frame countdown phase, e.g. 0.9 -> light state 1).
+    #[serde(default)]
+    pub countdown_s: Option<f32>,
     /// Rotate the spawned car 180° (reference shots look back along the track).
     pub flip_car: bool,
     /// Demo best-lap time in seconds (reference HUD shows the recorded best lap).

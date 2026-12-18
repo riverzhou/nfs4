@@ -357,6 +357,9 @@ fn main() -> Result<()> {
     if cfg.debug.static_cam.is_some() || cfg.debug.skip_countdown {
         engine.skip_countdown();
     }
+    if let Some(secs) = cfg.debug.countdown_s {
+        engine.set_countdown_remaining(secs);
+    }
     if let Some(cam) = cfg.debug.static_cam {
         engine.set_camera_pose(
             glam::Vec3::new(cam[0], cam[1], cam[2]),

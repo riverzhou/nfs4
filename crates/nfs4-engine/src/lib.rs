@@ -7668,6 +7668,12 @@ impl Engine {
         self.race.go_timer = 0.0;
     }
 
+    /// Debug: set the remaining race-start countdown (seconds) so a screenshot
+    /// can be taken at a specific dump-frame countdown light phase.
+    pub fn set_countdown_remaining(&mut self, secs: f32) {
+        self.race.countdown = secs.max(0.0);
+    }
+
     pub fn set_widescreen(&mut self, on: bool) {
         self.widescreen = on;
     }

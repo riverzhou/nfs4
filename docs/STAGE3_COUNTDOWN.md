@@ -604,3 +604,15 @@ camera = 7.7006 + (-0.1267*1.2325) + (.99194*.4999) = **8.0402** ✓ → 公式�
 4K MAE 33.99 / mean 55.2 / center400 (40,43,61) **完全不变**。
 读代码：LOD 过滤只处理 `lod 1/2`，`_ => {}`（lod0 和 **lod3**）永远不被裁。
 所以 MU11/OVR2（lod3）不受 max_detail/lod_far 影响，这条路也排除。
+
+
+## round 72：dump 帧是倒计时灯状态 1（不是“静默期”）—— 新增 debug.countdown_s
+
+- gstate 1435 sim=452/512（light 1 阈值 448）；向后 ~20 帧到 frame1455 ≈ sim 462，
+  仍 <512 且 ≥448 → **pairfinal 帧的灯态 = light 1**（retail 画面：三个红灯+最右绿灯）。
+- 我们的 baseline 截图 countdown=7.92s（elapsed≈5 tick，light 0 静默）→ **相位不同**。
+- 新增 `debug.countdown_s: Option<f32>`（main 里 `engine.set_countdown_remaining(s)`）：
+  设 0.9 → 2 帧后 countdown≈0.82 → elapsed≈459 → light1。
+- 4K 试 countdown_s = 0.9 / 1.5 / 2.1 / 0.5 → MAE 全是 **34.25**（比 baseline 33.99 略差）
+  → 相位对齐后引擎显示数字 "1"（原本无字），retail 是绿灯图形，文字反而多差 0.26。
+  采用：字段保留，默认 None（不改 state_bridge_grid）。
