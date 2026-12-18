@@ -156,8 +156,31 @@ fn destroy_window(hwnd: isize) {
 }
 
 fn run(args: Args) -> Result<()> {
-    let snap = memjournal::load_snapshot(&args.snapshot)
-        .with_context(|| format!("loading memory snapshot {}", args.snapshot.display()))?;
+    // Accept either a standalone NFS4MEMJ file or a full raw process memory
+    // dump with the NFS4MEMJ block still live in the recorder's heap buffer.
+    let snap = match memjournal::load_snapshot(&args.snapshot) {
+        Ok(snap) => snap,
+        Err(direct_err) => {
+            let blob = std::fs::read(&args.snapshot)
+                .with_context(|| format!("reading memory dump {}", args.snapshot.display()))?;
+            match memjournal::find_snapshot_in_dump(&blob) {
+                Some((offset, snap)) => {
+                    println!(
+                        "embedded NFS4MEMJ found in raw memory dump at file offset {offset:#x}"
+                    );
+                    snap
+                }
+                None => {
+                    return Err(direct_err).with_context(|| {
+                        format!(
+                            "{} is neither a NFS4MEMJ snapshot nor a memory dump containing one",
+                            args.snapshot.display()
+                        )
+                    });
+                }
+            }
+        }
+    };
     let Snapshot {
         width,
         height,

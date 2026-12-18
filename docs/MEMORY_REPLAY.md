@@ -330,3 +330,27 @@ SendInput scancode 版本。
    区域做成可扫描的 dump embedded block；
 4. 对 ready1 补充一个完整 dump / 合成帧采集，或者诚实保留 `ready1` 的覆盖缺口为
    blocked-by-input 而不伪造结果。
+
+### 9.6 R2 追加：直接从完整进程内存 dump 读取
+
+驱动在写完便利文件 `.mfs` 后，把同一份 `NFS4MEMJ` 字节保留在进程堆
+（`LAST_SNAPSHOT`）。用 [full_dump.py](../tools/memory_recon/full_dump.py)
+在同一次比赛快照之后抓取完整进程内存：
+
+| 项 | 值 |
+|---|---|
+| 原始 dump | `build/rdc/full_race.bin`，**719,847,424 B**，887 ranges，105 modules，1.4 s |
+| `NFS4MEMJ` | dump 内 offset `0xEF85020`，命中 1 次 |
+| dump 内重放 | 帧 1435，7,576 draw，25,920 顶点，3840×2160 |
+| 与 live 4K 对比 | **MAE 0.01378**，48,250 个非零差像素（0.582%），max 128 |
+
+命令（`memory_replay` 自动识别独立 `.mfs` 或大内存 dump，并在 dump 中扫描
+`NFS4MEMJ`）：
+
+```bash
+target/release/memory_replay.exe build/rdc/full_race.bin \
+    --out build/recon/journals/rawrace.replay.png
+```
+
+这一次输入只有**完整进程内存 dump**；`rawrace.mfs.live.png` 仅作为同帧验收 oracle
+参与 `compare_replay.py`，没有参与重放。其余残余边缘误差与 §9.2 一致（0.58%）。
