@@ -1207,9 +1207,10 @@ impl Engine {
             let px: f32 = std::env::var("NFS4_COVER_X").ok().and_then(|v| v.parse().ok()).unwrap_or(1440.0);
             let py: f32 = std::env::var("NFS4_COVER_Y").ok().and_then(|v| v.parse().ok()).unwrap_or(400.0);
             let cross = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
-            let mut hits: Vec<(usize, String, usize)> = Vec::new();
+            let mut hits: Vec<(usize, String, usize, [glam::Vec3; 3])> = Vec::new();
             for b in &self.scene.batches {
                 let mut hit = 0usize;
+                let mut first_world = [glam::Vec3::ZERO; 3];
                 for tri in b.indices.chunks_exact(3) {
                     let mut pts = [(0.0f32, 0.0f32); 3];
                     let mut ok = true;
@@ -1225,18 +1226,27 @@ impl Engine {
                     let d3 = cross((px, py), pts[2], pts[0]);
                     let neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
                     let pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
-                    if !(neg && pos) { hit += 1; }
+                    if !(neg && pos) {
+                        hit += 1;
+                        if hit == 1 {
+                            for k in 0..3 {
+                                if let Some(v) = self.scene.vertices.get(tri[k] as usize) {
+                                    first_world[k] = v.position;
+                                }
+                            }
+                        }
+                    }
                 }
                 if hit > 0 {
                     let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
                         .and_then(|i| self.track_texture_names.get(i)).map(|s| s.clone())
                         .unwrap_or_default();
-                    hits.push((hit, format!("{} = {}", b.texture, nm), b.indices.len()));
+                    hits.push((hit, format!("{} = {}", b.texture, nm), b.indices.len(), first_world));
                 }
             }
             hits.sort_by(|a, b| b.0.cmp(&a.0));
-            for (hit, name, n) in hits.iter().take(20) {
-                log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n}");
+            for (hit, name, n, w) in hits.iter().take(20) {
+                log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n} world {:?}", w);
             }
         }
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
