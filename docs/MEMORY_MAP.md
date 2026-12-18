@@ -231,6 +231,30 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 `s2_tunnel` 显式给 `rival_arcs`，`s3_start` 给 `rival_spacing`；改默认值后仍要
 跑 `scripts/check_reference_metrics.sh` 守门（见本次提交的验收记录）。
 
+### 本轮验收实跑（2026-12-18）
+
+- `cargo test --workspace`：**220 passed / 0 failed**（含 `nfs4-memory` 15 个新单测、
+  `state_bridge` 3 个、`dump_state` 无）。
+- `cargo clippy -p nfs4-memory -p nfs4-tools -p nfs4-engine -p nfs4 --all-targets --no-deps -- -D warnings`：
+  **通过**（新代码 0 warning）。
+- `cargo clippy --workspace --all-targets -- -D warnings`：**失败**——29 条既有的
+  `nfs4-gfx` lint（`renderer.rs`/`memjournal.rs`：map_err→inspect_err、
+  field_reassign_with_default、too_many_arguments 等），非本次引入，已在
+  `docs/HANDOFF` 的“逐步收紧”范围内如实记录，未用 allow 压掉。
+- `dump_state --check docs/data/pairfinal_state.json`：OK（28 scalars / 4 arrays /
+  2 instance groups，0 missing）。
+- `state_bridge`：3 项 strict PASS（见 §8）。
+- `scripts/check_reference_metrics.sh`：**当前失败**。s1_road 53.327（期望 21.16）、
+  s2_tunnel 46.716（19.15）、hud_start 36.130（19.82）。**不是本轮改动造成的**：
+  把对手发车位置改回旧写法后 s1 仍是 53.332。在临时 worktree 里给旧提交补上
+  `state.cull: u8` 的编译修复后做二分，首个坏提交是 **75248b0**
+  (“match retail's fragment shader - inverse gamma exponent and linear fog
+  direction”)：参考配置的 `render.gamma` 是为旧 shader 方向标定的，新 shader 是
+  零售的 `pow(rgb, 1/max(gamma,0.25))`。只把三个配置的 gamma 取倒数做探针：
+  s1 20.81 / s2 18.84 / hud 20.47（从 53.3/46.7/36.1 回来），接近但不等于文档基线
+  （20.833/18.518/19.113），说明还要连同 fog 等一起重标定——留下一个明确的、
+  可复现的下一轮任务，**不要**把这组探针数字当验收通过。
+
 ## 9. 下一步
 
 1. 把 `race.sim_tick/start_tick` 接进引擎的固定 64 Hz tick 时钟（现在是

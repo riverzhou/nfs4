@@ -420,6 +420,14 @@ cargo run --release -- --config configs/4k_road.yaml --width 3840 --height 2160 
   [docs/REFERENCES.md](docs/REFERENCES.md) 的许可章节。
 
 
+> **2026-12-18 备注（回归）**：`75248b0` 把 shader gamma 改成零售的逆指数
+> `pow(rgb, 1/max(gamma,0.25))` 后，下面这些为旧 shader 方向标定的参考配置
+> 尚未重标定；`scripts/check_reference_metrics.sh` 当前实测 s1 53.327 /
+> s2 46.716 / hud 36.130（期望 21.16/19.15/19.82）。已二分确认到该提交，说明与
+> 本次 P0/P1 改动无关；把 gamma 取倒数的探针可回到 20.81/18.84/20.47。详见
+> [docs/MEMORY_MAP.md](docs/MEMORY_MAP.md) §8「本轮验收实跑」。**不要把这些旧
+> 数字当作当前通过值。**
+
 ## 静态渲染验收现状（R560）
 
 | 参考 | 平均绝对差（0–255）| 说明 |
