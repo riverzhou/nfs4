@@ -789,3 +789,10 @@ engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 t
 多边形，retail 可能镜像采样，而 engine 照原样采样，采到了贴图的暗部 → 看着“深色”。
 （MU11 的 64 个 texflags=16 / 30 个 texflags=0 正好可以 A/B 验证）
 下一步：在 track loader 把 texflags 传给 batch/UV（u→1-u when 0x10），对比 MAE。
+
+
+## round 119：texflags mirror(0x10) 的 UV 翻转探针 —— 只把中心从 (40,43,60) 变 (41,44,66)，无济于事
+
+临时在 track loader 对 `poly.texflags & 0x10` 的 MU11 多边形做 `u=1-u`：
+4K MAE **33.98**（≈33.947），mean 55.5，c400 (41,44,66) → 镜像采样不是“暗成 40”的原因。
+探针已回滚。mirror 假说也排除。
