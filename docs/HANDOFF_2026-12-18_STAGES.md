@@ -151,3 +151,15 @@ cargo test --workspace
   inventory verified=16（修正后）。——
 - **重要**：如果后续没有新的证据/思路，不要再盲试 env 参数；读 `docs/STAGE3_COUNTDOWN.md`
   round 59–112 已列完所有排除项。
+
+
+## Round 128–142 追加
+
+- 阶段2：`sub_4C70A0` TR.INI clamp 全对齐（scene::retail_clamp_fog_fields / fog_horizon
+  / fog_color / clamp_ambient / clamp_light_rho；flt_5994C3=0.5 从 dump 读）。
+- **dump 读出太阳方向**：`light.sun_x/y/z` = (-0.5831505,0.8090170,0.07366879)
+  （sub_4C9C30 → unk_5BA2FC..304）；scalars 41→**44**。engine `scene_lighting.sun`
+  原 θ/ρ 公式错了 → 改用 dump 向量（NFS4_SUN_DIR 覆盖），MAE 33.947→33.963。
+- ambient=100 映射探针：100/255→37.75、1.0→35.23、默认0.75→33.96 最好 → 不改。
+- θ/ρ→sun 的公式没逆出（旋转组合数值搜索最佳 err 0.074，不干净）。
+- 当前：239 tests passed，HEAD 37dee53，oracle 3/3 0-diff，stage3 33.963/55.2。
