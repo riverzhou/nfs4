@@ -90,3 +90,12 @@
   （之前 default 60°）。**但实测**：把常量改 30° 重编，960p/4K 截图与 73.48° **逐像素
   相同**（MAE 0）→ 当前 render 路径对 camera.fov_y 不敏感（scene.transform_into 用了 vp；
   可疑，下一轮查）。stage3 MAE 仍是 68.051。
+
+
+- round 26（承接 round 25 的 fov 不敏感）：日志确认 fov 30° / 73.48° 时
+  `projection.x=2.099/0.7536`、`vp.x=1.204/0.4323`、`vp.y=-3.732/-1.3397` 确实不同，
+  但截图仍逐像素相同；在 `s1_road` 的 static_cam 把 fov 52→30 也一样（MAE 0）。
+  查看截图：**引擎当前帧几乎只有 HUD、屏幕空间 sky/backdrop 横条**，真正的 3D 场景
+  基本不可见（s1 只剩一条绿色地形带+白横条）→ 说明 stage3 的 MAE 68 不是“场景没调
+  参数”，而是引擎自己的场景渲染路径在 memory-verified gfx 下几乎是坏的。
+  下一步应优先修“引擎 3D 场景为什么不出现在帧里”，而不是继续调 fov。

@@ -50,3 +50,14 @@ rgb_exact**（以及 gstatecheck 1433、gstatecheck2 1435 两套 live 对照）�
 数值逐字段对上，再回来测 MAE。
 
 （未改任何配置；探针只写临时 `build/tmp/stage3_try.yaml`。）
+
+
+## round 26：fov 测试的意外发现 —— 引擎 3D 场景当前几乎不可见
+
+- countdown 配置：fov_y 30° vs 73.48° 的投影矩阵确实不同（vp.y −3.732 vs −1.3397），
+  但成图**逐像素相同**（MAE 0）。
+- `s1_road` static_cam fov 52°→30° 也 MAE 0。
+- 看 960×540 成图：画面主要是 **HUD + 屏幕空间 sky/backdrop 横条**，3D 道路/车几乎
+  不见（一条绿色带 + 白横条）→ **引擎当前场景几何没有被正常画出**（与 memory-verified
+  nfs4-gfx 的基线状态不一致）。所以 stage3 的 68.05 不是靠 fov/相机调出来的差距；
+  下一优先级是修引擎场景渲染路径（从 2d5a305 之后 shader 期望的 state/顶点语义查）。
