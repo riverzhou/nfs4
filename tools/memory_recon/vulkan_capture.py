@@ -5,8 +5,12 @@ The run:
   1. launches the test copy through RenderDoc 1.47's capture executable,
      with RenderDoc's Vulkan layer forced on for this process;
   2. replays the historical keyboard sequence into HILLS;
-  3. presses F12, waits for RenderDoc's *Starting capture* log line, then
-     writes the NFS4MEMJ trigger so both land in the same presented frame;
+  3. presses F12, waits for RenderDoc's *Starting capture* log line, writes
+     the NFS4MEMJ trigger, then takes one extra snapshot on the immediately
+     following frame.  The first trigger lands one frame before RenderDoc's
+     capture (observed as a tiny 1-LSB sky difference); advancing exactly
+     once with the existing .done handshake puts snapshot and .rdc on the
+     same frame.  `--advance-frames 0` disables this calibration;
   4. dumps the complete process memory while the journal is still in heap;
   5. extracts the presented swapchain image from the .rdc at 3840x2160;
   6. replays the frame from the raw memory dump only and compares it with
@@ -78,6 +82,18 @@ def main() -> int:
     ap.add_argument("--game-dir", type=Path, default=ROOT / "build" / "game_test")
     ap.add_argument("--menu-settle", type=float, default=5.0)
     ap.add_argument("--race-load", type=float, default=15.0)
+    ap.add_argument(
+        "--trigger-delay",
+        type=float,
+        default=0.0,
+        help="seconds to wait after RenderDoc reports 'Starting capture' before writing the first memory trigger",
+    )
+    ap.add_argument(
+        "--advance-frames",
+        type=int,
+        default=1,
+        help="after the first snapshot.done, take this many immediately following snapshots (default 1; aligns with RenderDoc frame)",
+    )
     ap.add_argument("--max-mae", type=float, default=0.05)
     args = ap.parse_args()
     game = args.game_dir.resolve()
@@ -158,12 +174,20 @@ def main() -> int:
                 pass
             time.sleep(0.01)
         print("RenderDoc starting capture:", started, flush=True)
-        (mfs.parent / (mfs.name + ".trigger")).write_text("go\n")
-        t0 = time.time()
-        while time.time() - t0 < 20 and not (mfs.parent / (mfs.name + ".done")).exists():
-            time.sleep(0.05)
-        if not (mfs.parent / (mfs.name + ".done")).exists():
-            raise SystemExit("NFS4MEMJ snapshot was not written")
+        if args.trigger_delay > 0:
+            time.sleep(args.trigger_delay)
+        done = mfs.parent / (mfs.name + ".done")
+        trigger = mfs.parent / (mfs.name + ".trigger")
+        for advance in range(args.advance_frames + 1):
+            if advance > 0 and done.exists():
+                done.unlink()
+            trigger.write_text("go\n")
+            t0 = time.time()
+            while time.time() - t0 < 20 and not done.exists():
+                time.sleep(0.05)
+            if not done.exists():
+                raise SystemExit("NFS4MEMJ snapshot was not written")
+            print("snapshot", done.read_text().strip(), flush=True)
 
         # Let RenderDoc finish serialising its frame, then take the complete
         # process dump while LAST_SNAPSHOT still holds the same frame.

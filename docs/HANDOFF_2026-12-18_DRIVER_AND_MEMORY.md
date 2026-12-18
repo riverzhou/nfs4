@@ -20,11 +20,10 @@
 2. **内存数据重建**：已经做到同帧的
    **完整进程内存 dump + RenderDoc Vulkan 绘制 4K 抓帧 → 仅读 raw dump
    重放 → 4K 对比**。
-   最终配对是 `pairfinal`：3840×2160、7,758 draw / 26,465 顶点、
-   MAE **0.0042478 / 255**、**98.9047%** 像素逐字节同、1.0953% 非零差，
-   最大通道差 **1**，且差异全部只在天空区域。修复 `memory_replay` 的
-   MSAA 初始化顺序后，同配置独立实跑的 **live 4K readback vs replay 为
-   MAE 0 / diff 0 / rgb_exact=true**（详见 §3.5 后记）。
+   最终配对是 `pairfinal`：3840×2160、7,404 draw / 25,404 顶点、
+   **MAE 0.0 / max 0 / 0 个不同像素 / rgb_exact=true**（8,294,400 像素完全一致）。
+   最终 snapshot frame **1455 == RenderDoc frame1455**；同配置独立实跑的
+   **live 4K readback vs replay 也为 MAE 0 / diff 0**。
    对比对象是 RenderDoc 从同帧 present image 保存出来的 4K PNG，
    不是缩放缩略图。原始产物在 `build/rdc/pairfinal.*` 与
    `build/recon/journals/pairfinal.*`（这些目录被 gitignore，不提交游戏数据）。
@@ -42,11 +41,11 @@
 
 | 工件 | 位置 / 大小 | 作用 |
 |---|---|---|
-| 完整进程内存 dump | `build/rdc/pairfinal.full.bin`，838,379,008 B，1060 ranges，114 modules | **唯一最终内存输入**；内嵌 NFS4MEMJ 位于 offset `0xF27C020` |
-| 同帧 Vulkan 抓帧 | `build/rdc/pairfinal.rdc`，150 MB | RenderDoc Vulkan 抓帧 |
-| 抓帧 XML | `build/rdc/pairfinal.xml`，25 MB | present event `31724` / PresentedImage `15038` |
+| 完整进程内存 dump | `build/rdc/pairfinal.full.bin`，877,256,704 B，1064 ranges，114 modules | **唯一最终内存输入**；内嵌 NFS4MEMJ 位于 offset `0x1D557020` |
+| 同帧 Vulkan 抓帧 | `build/rdc/pairfinal.rdc`，153 MB (159,640,599 B) | RenderDoc Vulkan 抓帧，frame 1455 |
+| 抓帧 XML | `build/rdc/pairfinal.xml`，24 MB | present event `30308` / PresentedImage `15521` |
 | 4K Vulkan 画面 | `build/recon/journals/pairfinal.rdc_4k.png` | 同帧 present image 的 4K PNG |
-| 内存快照 | `build/recon/journals/pairfinal.mfs`，6.1 MB | 仅内存派生的 `NFS4MEMJ` baseline+events |
+| 内存快照 | `build/recon/journals/pairfinal.mfs`，6.0 MB | 仅内存派生的 `NFS4MEMJ` baseline+events（frame 1455） |
 | 内存重建画面 | `build/recon/journals/pairfinal.replay.png` | 只读 raw dump 重建的 4K PNG |
 | 对比与配对 | `pairfinal.metrics.json`、`pairfinal.pair.json` | MAE、像素差、event/image 映射 |
 | 配对图 | [docs/images/memory_replay_ab_final.png](images/memory_replay_ab_final.png) | A=RenderDoc Vulkan；B=只读内存重放 |
@@ -262,7 +261,7 @@ minidump，没有 CPU 寄存器/线程上下文/句柄表，也不含 GPU 显存
 | 旧 ready1（截断） | 178,159,616 B / 170 / — |
 | 新驱动主菜单冒烟 | 511,741,952 B / 835 / 105 |
 | 测试副本零售 `vulkana.dll` 全量 dump | 524,357,632 B / 842 / 104 |
-| 最终 pairfinal（RenderDoc 抓帧同时） | 838,379,008 B / 1060 / 114 |
+| 最终 pairfinal（RenderDoc 抓帧同时，frame 1455） | 877,256,704 B / 1064 / 114 |
 
 **读地址空间的方法：** 先按 ranges 把 VA 映射到 file offset；
 不是所有 VA 连续，也不保证页可读；跨 range 的读要按实际数据切分。
@@ -422,24 +421,33 @@ event 顺序就是 driver 调用顺序，不能用 hash map 重排。
 
 | 样本 | 结果 |
 |---|---|
-| 最终 pairfinal vs 同帧 RenderDoc Vulkan present（**修复后**） | **MAE 0.0042478；98.9047% 逐字节同；1.0953% 非零差；max 1** |
+| 最终 pairfinal vs 同帧 RenderDoc Vulkan present（**修复后**） | **MAE 0.0；max 0；不同像素 0；rgb_exact=true**（snapshot frame 1455 == rdc frame1455） |
 | 独立 `live_capture` 同配置对照（修复后，name=`msaa8check`） | **MAE 0.0；diff 0；rgb_exact=true**（3840×2160） |
+| 比赛 32 s 对齐测试（name=`racetest2`，snapshot frame 2296 == rdc frame2296） | **MAE 0.0；diff 0**；证明对齐手段本身不是 countdown 偶然 |
 
-**后记（为什么最初不是 100%）：** 第一次 `pairfinal` 得到
+**后记（为什么曾经不是 100%，两个真实 bug）：** 第一次 `pairfinal` 得到
 MAE 0.0176095 / 1.6658% / max 128，差集中在几何和 HUD 边缘。根因是
 `memory_replay` 的代码顺序：`ThrashDriver::new_win32` 创建 Renderer 时
 **已经冻结 pipeline 的 sample count**，而 `apply_baseline()` 里才调用
 `set_msaa_config(8)`；重放实际用了默认 **MSAA 4x**，live 是 **8x**。
 把 `set_msaa_config(baseline.msaa_config)` 和
 `set_anisotropy_config(...)` 移到 `new_win32` 之前后，边缘差全部消失。
-同一 baseline、同配置独立运行 `live_capture.py` 验证为 0 差。
 
-剩余相对 RenderDoc present 的 1.0953% **全部在天空（y=333..762）**、
-全部恰好差 1 个 8-bit 级、正负号大致各半，没有任何 ≥2 级差；因为
-同一帧/同一 baseline 的 in-process readback 与重放已经 0 差，所以这 1 LSB
-不是内存数据或状态缺失，现阶段判断为 RenderDoc capture/replay/保存纹理
-路径的数值舍入（具体环节未再二分）。不要用早期 MSAA=0 实验（MAE 0.1027 /
-5.4%）的差来判断最终全质量验收。
+修完 MSAA 后还剩 **90,845 像素（1.0953%）全在天空 (y=333..762)、恰好差 1 级**
+（MAE 0.0042478，max 1）。后来用两个实验证明它是**快照与 RenderDoc 差一帧**，
+不是 RenderDoc 舍入：
+
+- 连续两帧内存快照（frame 1417→1418）重放：仅天空不同，99,024 像素
+  (1.194%)，max 2，MAE 0.01194 → 天空云/渐变本身每帧变 1–2 LSB；
+- 比赛 32 s 的旧同步配对：RenderDoc `TIME 0:16.43` vs replay `0:16.42`；
+  snapshot frame2350、RDC frame2351（差1），全图差 10.13%；trigger 延后
+  20 ms 后 snapshot frame2296 == RDC frame2296，**MAE 0 / diff 0**。
+
+正确同步：F12 → 等 `Starting capture` → 写第一次 trigger（得到 RDC 前一帧）
+→ 等 `.mfs.done` 后**立即再写一次 trigger**（默认 `--advance-frames 1`）取下一帧
+快照覆盖同路径 mfs；等 `.mfs.done` 后抓 full dump。最终 snapshot frame1455
+与 RDC frame1455 相同，所有像素 0 差。之前文档里“RenderDoc 舍入”的推测是
+错的，已删除。不要用早期 MSAA=0 实验（MAE 0.1027 / 5.4%）的差来判断最终全质量。
 
 ### 3.6 最终同帧 Vulkan 抓帧链路（`vulkan_capture.py`）
 
@@ -454,10 +462,12 @@ MAE 0.0176095 / 1.6658% / max 128，差集中在几何和 HUD 边缘。根因是
    32-bit RenderDoc DLL）；
 3. 找到新 `nfs4.exe` PID，等菜单 → 聚焦 → 历史键盘序列进 HILLS；
 4. 发 F12；读最新 `RenderDoc_app_*.log`，等出现
-   `Starting capture` 后再立即写 NFS4MEMJ `.trigger`（这样内存
-   帧与 Vulkan 抓帧落在同一 present；不要发 F12 后盲目 sleep）；
-5. 等 `.mfs.done` 与 capture 的 `Written to disk`；在该 dump 仍含
-   `LAST_SNAPSHOT` 时运行 `full_dump.py <pid> --out build/rdc/<name>.full`；
+   `Starting capture` 后写第一次 NFS4MEMJ `.trigger`；等 `.mfs.done` 后
+   **立即再写一次 `.trigger`**（默认 `--advance-frames 1`），等第二次
+   `.done`。第一次会得 RDC 前一帧，第二次才是同帧；必须核对
+   `done.frame == RDC file/frameNumber`（本轮 1455==1455）；
+5. 等 `Written to disk`；在该 dump 仍含 `LAST_SNAPSHOT` 时运行
+   `full_dump.py <pid> --out build/rdc/<name>.full`；
 6. 杀 game/renderdoccmd，复制 `.rdc` 到 `build/rdc/<name>.rdc`；
    `renderdoccmd convert -c xml` 找最后一个 `vkQueuePresentKHR` 的
    `chunkIndex` 与 `PresentedImage ResourceId`；
@@ -475,7 +485,7 @@ MAE 0.0176095 / 1.6658% / max 128，差集中在几何和 HUD 边缘。根因是
   `Allocation failed for 7077888 bytes`，生成不了 .rdc。
 - 把 `nfs4.exe` PE characteristics 的 bit 0x20 置位
   （实测 `0x182 -> 0x1A2`，备份 `build/tmp/nfs4_before_laa.exe`）后，
-  MSAA8/Aniso16 全质量 4K 抓帧成功（150 MB `.rdc`）。
+  MSAA8/Aniso16 全质量 4K 抓帧成功（当前 `pairfinal.rdc` 153 MB）。
 - 若把 `vulkan.yaml` 的 MSAA 改成 0，也能抓但会改变画质、且
   live-vs-replay 差更大；**当前测试副本已经恢复 MSAA8/Aniso16**。
 
@@ -676,10 +686,9 @@ machine-readable `memory_symbols.yaml`**：
 - 把过时文档数字标注历史（README 完成度里 “76 tests” 等已随
   新增测试漂移）；每次改完跑全量 `cargo test --workspace` /
   clippy，以实际结果更新。
-- 如还要追相对 RenderDoc 的 1.0953% 天空 1-LSB 差：优先二分
-  `RenderDoc capture/replay/SaveTexture` 的哪一步引入舍入；内存重建
-  已与 in-process live readback 0 差。**不要**为此阻塞 P0–P3 的游戏
-  逻辑重写。
+- 最终验收已 0 差；后续每次 capture 都验证 `mfs.done` 的 `frame=` 与
+  RenderDoc `.rdc` 文件名里的 frame 号相等（本轮 1455==1455）。不等就重抓，
+  不要又用旧的手动 sleep 或旧 `--advance-frames 0` 解释成“舍入差”。
 
 ### 5.4 不要这样走
 
@@ -703,13 +712,13 @@ machine-readable `memory_symbols.yaml`**：
 再读 docs/MEMORY_REPLAY.md 与 docs/KEYBOARD_AUTOMATION.md。
 当前最终配对是 build/rdc/pairfinal.full.bin + pairfinal.rdc + pairfinal.xml；
 Replay 输入只有 pairfinal.full.bin，与同帧 RenderDoc 4K present 对比
-MAE 0.0042478、98.9047% 像素逐字节同（1.0953% 天空像素只差 1 级，max=1）。
-修复 MSAA 初始化顺序后，同配置独立 live readback vs replay 已经 0 差。
+**MAE 0.0、0 个不同像素、rgb_exact=true**（snapshot frame1455 == RDC frame1455）。
+MSAA 初始化顺序与一帧 trigger 错位两个 bug 都已修；独立 live readback vs replay 也 0 差。
 不要把旧 ready1 数字或 capture-driven frame_replay 当内存回放。
 接下来的 P0：先建 memory_symbols/MEMORY_MAP（RVA、类型、字段、
 读时阶段、证据、置信度），然后用 Rust/tool 验证一份可复现的
 状态提取；目标是把 simulation 状态对齐推进到玩家车/赛道/圈数/AI，
-而不是继续只追 RenderDoc 的 1 LSB 天空差。全量 cargo test/clippy 必须实跑。
+不要再追已解决的像素差。全量 cargo test/clippy 必须实跑。
 ```
 
 ---
@@ -720,12 +729,11 @@ MAE 0.0042478、98.9047% 像素逐字节同（1.0953% 天空像素只差 1 级�
    的 478 个标注样本推导，再验证完整 retail dump 的 538-draw 帧流）。
 2. 32 位 game 状态里最核心的 `GameState` 结构字段级定义（车/相机/
    对手/输入/计时/RNG/AI 表），目前许多只有局部/间接证据。
-3. 同帧 pair `frame_index` 与 RenderDoc frame 编号差 1 的严格
-   对应（日志同步已给出同场景，但没在同一份 snapshot 里存
-   RenderDoc frame identity；可在 pair.json/触发中补）。
-4. RenderDoc 侧天空 1-LSB：内存重建已和 live readback 0 差；剩余的
-   1.0953% 天空像素差属于 RenderDoc capture/replay/保存路径数值舍入
-   （具体环节未二分）；不影响逻辑对齐优先级。
+3. 帧对齐规则已确认：`mfs.done` 的 `frame=` 必须等于 RenderDoc `.rdc`
+   文件名/frameNumber；默认 `--advance-frames 1` 是当前可靠的两次 `.done`
+   握手。后续换机器/换 fps 仍要检查这一点（两次都可能落同一帧吗？若
+   首次 trigger 已同帧，第二次会晚一帧，需按 frame 号重抓）。
+4. 最终 pixel 差为 0；不要回到“天空 1 LSB 是 RenderDoc 舍入”的旧错误。
 5. `race_state`/`HUD` 的动态数值仍是 demo；玩法对齐从玩家车物理与
    VRoad 边界开始，不能只做静态画面。
 

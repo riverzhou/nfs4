@@ -443,44 +443,46 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 
 1. 通过 `renderdoccmd capture` 启动测试副本，进程级设置 RenderDoc Vulkan layer
    （`ENABLE_VULKAN_RENDERDOC_CAPTURE=1` + `VK_LAYER_PATH`，不改系统注册表）；
-2. 用历史按键序列进入 HILLS 起跑格，发送 F12；**等 RenderDoc 日志出现
-   `Starting capture` 后立即写 NFS4MEMJ trigger**，让内存快照与 Vulkan 抓帧
-   落在同一呈现帧；
+2. 用历史按键序列进入 HILLS 起跑格，发送 F12；等 RenderDoc 日志出现
+   `Starting capture` 后写第一次 NFS4MEMJ trigger。第一次 fast-trigger 的
+   snapshot 会落在 RenderDoc 捕获帧的前一帧；等 `.mfs.done` 后立即再写一次
+   trigger，第二次 snapshot 才与 RenderDoc 捕获帧对齐（脚本默认
+   `--advance-frames 1`；最终实测 snapshot `frame=1455` == `.rdc` 文件名
+   `frame1455`）。这一步是必须的，见 §11.1；
 3. 等 `.mfs.done` 与 `Written to disk` 的 `.rdc`，抓取完整进程内存；
-4. 从 capture XML 的 `vkQueuePresentKHR` 取得 **event 31724 / PresentedImage
-   15038**，在 qrenderdoc 的 RenderDoc Python 中保存该呈现 image 的 3840×2160
+4. 从 capture XML 的 `vkQueuePresentKHR` 取得 **event 30308 / PresentedImage
+   15521**，在 qrenderdoc 的 RenderDoc Python 中保存该呈现 image 的 3840×2160
    PNG（`pairfinal.rdc_4k.png`）；
 5. 只把 `pairfinal.full.bin` 交给 `memory_replay`（它扫描到 offset
-   `0xF27C020` 的 NFS4MEMJ）；最后用 `compare_replay.py` 与 Vulkan present
+   `0x1D557020` 的 NFS4MEMJ）；最后用 `compare_replay.py` 与 Vulkan present
    PNG 对比。
 
 最终保留的一套产物：
 
 | 产物 | 内容 |
 |---|---|
-| `build/rdc/pairfinal.full.bin` + sidecars | 完整进程内存：**838,379,008 B / 1060 ranges / 114 modules** |
-| `build/rdc/pairfinal.rdc` + `pairfinal.xml` | RenderDoc Vulkan 抓帧 150 MB / 25 MB XML，present event 31724，PresentedImage 15038 |
-| `build/recon/journals/pairfinal.mfs` | NFS4MEMJ 快照（MSAA=8、anisotropy=16；frame 1392） |
+| `build/rdc/pairfinal.full.bin` + sidecars | 完整进程内存：**877,256,704 B / 1064 ranges / 114 modules** |
+| `build/rdc/pairfinal.rdc` + `pairfinal.xml` | RenderDoc Vulkan 抓帧，present event 30308，PresentedImage 15521，frame 1455 |
+| `build/recon/journals/pairfinal.mfs` | NFS4MEMJ 快照（MSAA=8、anisotropy=16；frame 1455） |
 | `build/recon/journals/pairfinal.rdc_4k.png` | Vulkan 抓帧的 present 4K PNG |
 | `build/recon/journals/pairfinal.replay.png` | 只读 raw dump 的 memory_replay 4K PNG |
 | `build/recon/journals/pairfinal.metrics.json`、`pairfinal.pair.json` | 对比和配对坐标 |
 
 实测（`memory_replay` 只读 `pairfinal.full.bin`，找到 NFS4MEMJ offset
-`0xF27C020`）：
+`0x1D557020`）：
 
 | 指标 | 值 |
 |---|---|
 | 分辨率 | 3840×2160 |
-| 事件重放 | 7,758 draw / 26,465 顶点 |
-| MAE（8-bit 全通道） | **0.0042478** |
-| 最大通道差 | **1** |
-| 非零差像素 | **90,845 / 8,294,400 = 1.0953%**（98.9047% 逐字节同） |
-| 非零差中幅度 | 全部差像素都是恰好 1 级；全部位于天空区域（y=333..762） |
+| 事件重放 | 7,404 draw / 25,404 顶点 |
+| MAE（8-bit 全通道） | **0.0** |
+| 最大通道差 | **0** |
+| 非零差像素 | **0 / 8,294,400**（rgb_exact=true） |
+| 非零差中幅度 | 无；3840×2160 全部像素逐字节相同 |
 
 这是**完整 4K 同帧 Vulkan 绘制抓帧 + 完整进程内存 dump 的配对验收**；不再依赖
-旧 `ready1` 的截断子集。修复 MSAA 初始化顺序之后（§11.1），同一份内存重放与
-同帧 in-process Vulkan live readback 已 **逐字节 0 差**；与 RenderDoc 抓帧
-只剩天空区域的 1 LSB 差（不是内存重建误差）。
+旧 `ready1` 的截断子集。最终只读 `pairfinal.full.bin` 的 memory_replay 与
+同帧 RenderDoc Vulkan present **逐字节 100% 一致**（MAE 0，最大差 0）。
 
 最终 A/B 图（上排为 4K 全帧缩略，下排为相同坐标的 4K 裁切放大）：
 [docs/images/memory_replay_ab_final.png](images/memory_replay_ab_final.png)
@@ -494,43 +496,54 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 
 ![A/B/D 合成总图](images/memory_replay_ab_combined.png)
 
-注意：D 图里的暗灰场景只是位置参照，**不是差异**；橙红色才是差像素。
-如果不想看参照，下面是纯黑底二值掩码（非零像素全部只在天空）：
+最终 D 图为零差异（全黑；底部带说明文字）。纯黑底二值掩码同样为全黑
+（0 个差异像素）：
 [images/memory_replay_ab_D_difference_mask.png](images/memory_replay_ab_D_difference_mask.png)
 
-### 11.1 为什么不是 100%：MSAA 初始化顺序 bug 与剩余 1 LSB
+### 11.1 为什么曾经不是 100%：两个真实 bug（一个 MSAA，一个帧错位）
 
-**之前 1.6658% 的“边缘差”根因已找到并修好。** `memory_replay` 旧代码在
-`ThrashDriver::new_win32(...)`（内部创建 Renderer、冻结 pipeline 的
-sample count）之后，才在 `apply_baseline` 里调用 `set_msaa_config(8)`。
-因此 live 用 **MSAA 8x**，重放却用默认 **MSAA 4x**；所有几何/HUD 边缘的
-覆盖差异都来自这里。修复是把 `set_msaa_config(baseline.msaa_config)` 和
-`set_anisotropy_config(...)` 移到 `new_win32` **之前**，先于 Renderer 创建。
+**最后 100% 一致不是一开始就有。** 两次小差分别来自两个非渲染算法 bug，
+都已在代码里修掉；没有“RenderDoc 舍入”这回事。
 
-修复后重新 `memory_replay pairfinal.full.bin` 的实测：
+#### bug 1：MSAA 设置晚于 Renderer 创建（1.6658% 几何/HUD 边缘差）
 
-| 指标 | 修复后 |
-|---|---|
-| MAE（8-bit 全通道） | **0.0042478** |
-| 最大通道差 | **1** |
-| 非零差像素 | **90,845 / 8,294,400 = 1.0953%**（98.9047% 逐字节同） |
-| 差幅度 | 只有 0 与 1，无任何 ≥2 级差 |
-| 差的位置 | 仅天空 y=333..762；HUD、车辆、护栏、建筑轮廓 0 差 |
+`memory_replay` 旧代码在 `ThrashDriver::new_win32(...)`（内部创建 Renderer、
+冻结 pipeline 的 sample count）之后，才在 `apply_baseline` 里调用
+`set_msaa_config(8)`。因此 live 用 **MSAA 8x**，重放却用默认 **MSAA 4x**；
+所有几何/HUD 边缘的覆盖差异都来自这里。修复是把
+`set_msaa_config(baseline.msaa_config)` 和 `set_anisotropy_config(...)`
+移到 `new_win32` **之前**，先于 Renderer 创建。修复后与 in-process
+live readback 做了一个独立实跑（`live_capture.py`，MSAA8/aniso16）：
+**MAE 0.0，max 0，不同像素 0，rgb_exact=true**。
 
-再做一次**不挂 RenderDoc**的独立实跑（name=`msaa8check`），同配置 MSAA8 /
-aniso16 的 `live_capture.py` 对比：
+#### bug 2：内存快照与 RenderDoc 抓帧差一帧（天空 1 LSB）
 
-- 3840×2160，MAE **0.0**，max **0**，不同像素 **0**，`rgb_exact=true`；
-- 即修复后的内存重放与同帧 **in-process Vulkan swapchain readback** 逐字节
-  完全一致。
+修完 MSAA 后，与 RenderDoc present 的 4K 对比仍剩 **90,845 像素（1.0953%）**，
+全在天空 (y=333..762)、全部差 **1 级**，MAE 0.0042478。当时误猜是 RenderDoc
+舍入；进一步做了两个判别实验，证明它是**抓帧帧号错一位**：
 
-因此相对 RenderDoc present 图剩下的 1 LSB 已经不来自内存数据/状态重建：
-它只在天空这一片平滑渐变上出现、正负号大致各半、无 ≥2 级差；同一帧/同一
-baseline 的 in-process readback 与重放是 0 差。当前判断是 **RenderDoc
-capture/replay/保存纹理时的数值舍入（1 LSB）**；RenderDoc 内部的哪一步
-（replay shader 改写、MSAA resolve readback、PNG 导出）尚未再做二分实验。
-这个残余不影响“内存重建与 live Vulkan 画面 100% 一致”的结论，也不影响
-游戏逻辑重写。
+- **连续两帧内存快照**（frame 1417 → 1418，同 baseline 重放）：仅天空不同，
+  99,024 像素（1.194%），max 2，MAE 0.01194 → 天空的云/渐变每帧本身在变
+  1–2 个 LSB；
+- **比赛中（32 s）抓配对**：旧同步得到 RenderDoc HUD `TIME 0:16.43`，内存
+  replay `0:16.42`；snapshot 写的是 `frame=2350`，而 RenderDoc 文件名
+  `frame2351.rdc`（差 1）；全图差 10.13%。把 trigger 延后 20 ms 后，
+  snapshot `frame=2296` == RenderDoc `frame2296.rdc`，对比 **MAE 0 / diff 0**。
+
+原因：F12 → `Starting capture` 后立刻写 trigger，`NFS4MEMJ` 的 `.done`
+握手确认的是捕获帧的前一帧。正确同步是：**第一次 `.done` 后立即再写一次
+trigger，取紧接着的下一帧 snapshot**（`.mfs` 同路径覆盖；默认
+`--advance-frames 1`）。最终 countdown 重跑：
+
+```
+snapshot events=8684 frame=1454   # 第一次（未用）
+snapshot events=8684 frame=1455   # 第二次，与 RenderDoc frame1455 对齐
+memory replay: frame=1455 size=3840x2160 draws=7404 verts=25404
+MAE 0.0 / max_abs 0 / different_pixels 0 / rgb_exact=true
+```
+
+所以最终同帧同一对图的差为 **0 / 8,294,400**；A/B 像素完全一样，D 全黑。
+之前文档中“RenderDoc 舍入”的判断是错的，已更正。
 
 ### 11.2 32 位 RenderDoc 抓帧的 LAA 注意点
 
@@ -539,4 +552,4 @@ capture/replay/保存纹理时的数值舍入（1 LSB）**；RenderDoc 内部的
 会自动给测试副本 `nfs4.exe` 设置 `IMAGE_FILE_LARGE_ADDRESS_AWARE`（备份
 `build/tmp/nfs4_before_laa.exe`）。没有 LAA 时把 MSAA/aniso 改成 0 可以抓，
 但画面质量降低且 replay 与抓帧差更大（MAE 0.116 / 8.0% 非零）。有 LAA 后
-MSAA8/Aniso16 的全质量 4K Vulkan capture 正常完成（150 MB .rdc）。
+MSAA8/Aniso16 的全质量 4K Vulkan capture 正常完成（当前 `pairfinal.rdc` 153 MB）。
