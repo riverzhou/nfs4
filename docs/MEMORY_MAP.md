@@ -276,7 +276,12 @@ cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --hei
 （`build/spline_world.json` 的欧氏距离：1065→1068 = 13.85 m，…，1083→1086 =
 14.57 m）。修复：默认 `rival_spacing = 13.85` 且改成 `arc0 + spacing*(i+1)`
 （7 台对手在玩家前方，玩家第 8）；`rival_arcs` 的显式绝对位置覆盖保持原样。
-修复后 `state_bridge` 三项全 PASS。
+修复后 `state_bridge` 三项全 PASS。对应的起跑格引擎截图（960×540，
+`configs/state_bridge_grid.yaml --frames 2`，画面显示 `LAP 1/2`、`POSITION 8/8`、
+倒计时 3）见下；它的颜色受 §8「参考门」的既有 gamma 回归影响，**只作状态证据，
+不作视觉验收**：
+
+![state bridge grid](images/state_bridge_grid.png)
 
 注意：`hud_start/capture/s1_road` 这些参考配置本来就用 `list_rows` 覆盖榜单，
 `s2_tunnel` 显式给 `rival_arcs`，`s3_start` 给 `rival_spacing`；改默认值后仍要
