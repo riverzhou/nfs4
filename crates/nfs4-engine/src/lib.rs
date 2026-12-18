@@ -48,6 +48,10 @@ pub struct RaceState {
     pub countdown: f32,
     /// "GO!" flash timer.
     pub go_timer: f32,
+    /// `sub_52B400`: sim tick at which the current lap started (racer+560).
+    pub lap_start_tick: u64,
+    /// `sub_52B400`: per-lap times in 1/64 s ticks (racer+568 u32 array).
+    pub lap_times_ticks: Vec<u32>,
 }
 
 /// HUD-visible projection of the race state. This is the engine-side oracle
@@ -86,6 +90,8 @@ impl Default for RaceState {
             // sub_51B890: sim_tick=0 at race setup, start_tick=512 (8 s @64Hz)
             countdown: crate::timing::RETAIL_START_SECONDS,
             go_timer: 0.0,
+            lap_start_tick: 0,
+            lap_times_ticks: Vec::new(),
         }
     }
 }
@@ -1754,8 +1760,14 @@ impl Engine {
             let total = sp.total().max(1.0);
             let s = sp.arc[sp.nearest_index(car.pos)];
             if lap_wrapped(self.last_player_s, s, total) && self.race.lap <= self.race.laps {
+                // sub_52B400: lap time = sim_tick - lap_start_tick (1/64 s ticks,
+                // stored per lap at racer+568). Keep the exact tick value too.
+                let now_tick = self.sim_clock.ticks();
+                let lap_ticks = now_tick.saturating_sub(self.race.lap_start_tick) as u32;
+                self.race.lap_times_ticks.push(lap_ticks);
+                self.race.lap_start_tick = now_tick;
                 self.race.lap += 1;
-                let lap_time = self.race.time - self.race.lap_start;
+                let lap_time = lap_ticks as f32 / crate::timing::RETAIL_SIM_HZ as f32;
                 self.race.best = Some(self.race.best.map_or(lap_time, |b| b.min(lap_time)));
                 self.race.lap_start = self.race.time;
                 if self.race.lap > self.race.laps {
@@ -1807,6 +1819,9 @@ impl Engine {
             if self.race.countdown <= 0.0 {
                 self.race.countdown = 0.0;
                 self.race.go_timer = 0.7;
+                // GO tick: the current lap starts counting from here (sub_52B400
+                // racer+560 = sim tick at the lap boundary; at the grid = start_tick).
+                self.race.lap_start_tick = self.sim_clock.ticks();
                 log::info!("race start");
             }
             return;
