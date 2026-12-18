@@ -3,6 +3,38 @@
 > 回答「内存 dump 彻底解析完整透彻了吗？」：**没有**。这是台账式审计：哪些已进
 > YAML/JSON/BIN，哪些没有。只有来自反编译/数值证据的才写 verified。
 
+## 一条命令全量导出（round 1 of 2026-12-18 重设目标）
+
+```bash
+bash scripts/extract_memory_dump.sh build/rdc/pairfinal.full.bin \
+     build/recon/extracted/pairfinal_phase1
+```
+
+实际跑通结果：**226 个产物、2,711,730 B**（不含 877 MB 输入 dump），
+`extract_manifest.json` 记录输入 sha256、每个产物 sha256/字节数以及关键计数：
+1064 ranges、114 modules、44 scalars、8 racers、8684 events、7404 draws、
+25,404 verts、29,700 indices、220 张纹理 PNG、stream.bin 1,109,456 B。
+`dump_state --check` 与 `docs/data/pairfinal_state.json` 逐字段相等；
+新导出的 `stream.bin/events.json/baseline.json` sha256 与旧
+`build/recon/extracted/pairfinal/` 完全一致（可复现）。
+
+导出物结构：
+
+| 文件 | 内容 |
+|---|---|
+| `overview.json` | dump 字节数、module_table、ranges、内嵌 NFS4MEMJ（offset 0x1D557020）/ NFS4GST1 |
+| `state.json` | 44 scalars + 4 pointer arrays + 8 Racer + CameraPose（numbers only） |
+| `journal/manifest.json` | frame 1455、事件种类计数、220 纹理清单 |
+| `journal/events.json` | 8684 条有序 THRASH 事件（payload 大小） |
+| `journal/baseline.json` | 19 条 THRASH state + VisualBaseline（gamma/flags/view_key） |
+| `journal/stream.bin` | NFS4JSTR v1：7404 draw、25,404 顶点（32 B）、29,700 索引 |
+| `journal/textures/` | 220 张 CPU shadow RGBA PNG |
+| `extract_manifest.json` | 上述全部产物的 sha256 + 完整性不变量断言 |
+
+`scripts/extract_memory_dump.sh` 末尾断言 frame/draw/顶点/纹理/标量数，避免
+静默解析到别的帧或空产物。未解析域的边界仍见下表；GPU-only 纹理属于输入性
+缺口（零售驱动在 tupdate 后释放 CPU staging，见 MEMORY_REPLAY §10.1）。
+
 ## 已解析（语义符号表，docs/memory_symbols.yaml）
 
 | 组 | 数量 | confidence |
