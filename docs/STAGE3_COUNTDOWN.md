@@ -400,3 +400,13 @@ scene batch）——调试工具，永久保留。
   不同贴图的几何叠在一起。
 - 下一步：直接读 sky block（1974..2320）里所有非梯度带的绘制（sky dome，sun，
   streaks）以及它用到的 z/深度写入；或把 sky block 整个跳过看画面（估计变黑）。
+
+
+## round 53：batch.center 投到屏幕 → 只有 8 个落在 y300–650，且全在屏外
+
+- 临时 log `vp * batch.center` 的 ndc→屏幕（960→4K 用 lw/lh=logical）：
+  只有 8 个 batch 的 center 投到 y∈[300,650]，screen x 全是 −7983 / −11665 等远离屏外
+  → `batch.center` 不是视觉包围中心（很多 batch 的 center 是几何质心/整体中心），
+  不能用它来判定屏幕覆盖。
+- 探针已回滚（`git checkout lib.rs` → HEAD a30884e）。
+- 下一步：要给 batch 的**顶点**做真屏幕 bbox（在 transform_into 之后统计），而不是 center。
