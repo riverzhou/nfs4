@@ -139,3 +139,15 @@ cargo test --workspace
 - 调试 knob：NFS4_SKIP_TEX(逗号)/ONLY_TEX/BATCH_BBOX/BATCH_COVER/BATCH_VERT/NO_SCENE；
   debug.countdown_s；NFS4_CULL_ZGT1 已回滚。
 - 测试：237 passed→（无新 test 之后）237; 未动 nfs4-gfx 内存 oracle 3 journal 0-diff。
+
+
+## Round 101–113 追加
+
+- 阶段3 最佳仍 **33.947**（chunk2/6 默认过滤恢复后）；chunk7 植被带（MU11/OVR2）假说链
+  已排除：全局/近距 cull、texflags(mirror)、z-clamp、alpha/tint、cloud/streak、backdrop、
+  LOD/max_detail。`NFS4_PROBE=1920,400` 命中 MU11 t=10.02 确认三角形。
+- 新 debug knob: NFS4_NEAR_DIST/NFS4_NEAR_TEX（近距 skip）。
+- 阶段2 新增 helpers/tests：hud_scales、ambient_scale_argb、retail_time_limit_ticks；
+  inventory verified=16（修正后）。——
+- **重要**：如果后续没有新的证据/思路，不要再盲试 env 参数；读 `docs/STAGE3_COUNTDOWN.md`
+  round 59–112 已列完所有排除项。
