@@ -398,3 +398,26 @@ python tools/memory_recon/live_capture.py --name livecheck
 仍未完成的是把该 token/状态编码翻译成带 pipeline/descriptor/push 语义的
 可执行重放列表，以及取得该帧的全部纹理像素（GPU image 仍不在 CPU 内存）。
 因此下一步不是再“猜 ready1 重放”，而是解码这份完整 retail dump 的内存帧流。
+
+### 10.1 完整 retail dump 的纹理上限
+
+用同一份完整 `full_retail_race.bin` 再搜 `ready1` 的 76 张内容贴图 mip0 原始
+字节，只命中 **1579、6034、7062** 三张（16.1 s 全内存扫描）；高地址段的
+driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump 的地址截断被
+修复，零售驱动在 `tupdate` 后释放 CPU staging、保留的 GPU image 不在 CPU
+可读堆里——**只读零售内存 dump 仍无法让 76 张纹理全回来**。
+
+因此当前目标的剩余阻塞是输入性的：
+
+1. 现有 `ready1.bin`（178 MB 子集）缺零售驱动 `.bss`、97 个 draw command 记录
+   和 73 张纹理像素；
+2. 事后抓一份完整 `ready1` 同帧的进程 dump 已不可能（进程/帧早已不存在）；
+3. 新采集的完整 retail dump 仍缺 73 张 GPU-only 纹理，除非在抓帧前就用 hook
+   增加 CPU shadow（那就不是对旧 `ready1` 的事后重建）。
+
+要继续达成“ready1 4K 逐像素一致”，需要操作者提供以下之一：
+
+- 允许把 `ready1.rdc` 的纹理像素/命令/状态作为输入（当前约束明确禁止）；
+- 或提供一张**采集时就启用 CPU shadow 的完整同帧 dump**（不是事后抓）；
+- 或接受当前已完成的替代验收：项目驱动在内存里保留 baseline + texture
+  shadow + 事件，`memory_replay` 只读 raw dump 重建 3840×2160，MAE 0.0134–0.0138。
