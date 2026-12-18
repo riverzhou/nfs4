@@ -21,8 +21,10 @@
    **完整进程内存 dump + RenderDoc Vulkan 绘制 4K 抓帧 → 仅读 raw dump
    重放 → 4K 对比**。
    最终配对是 `pairfinal`：3840×2160、7,758 draw / 26,465 顶点、
-   MAE **0.0176095 / 255**、**98.3342%** 像素逐字节同、1.6658% 非零差
-   （其中 91.1% 的差异像素最大通道差 ≤2，96.1% ≤8），max 128。
+   MAE **0.0042478 / 255**、**98.9047%** 像素逐字节同、1.0953% 非零差，
+   最大通道差 **1**，且差异全部只在天空区域。修复 `memory_replay` 的
+   MSAA 初始化顺序后，同配置独立实跑的 **live 4K readback vs replay 为
+   MAE 0 / diff 0 / rgb_exact=true**（详见 §3.5 后记）。
    对比对象是 RenderDoc 从同帧 present image 保存出来的 4K PNG，
    不是缩放缩略图。原始产物在 `build/rdc/pairfinal.*` 与
    `build/recon/journals/pairfinal.*`（这些目录被 gitignore，不提交游戏数据）。
@@ -420,14 +422,24 @@ event 顺序就是 driver 调用顺序，不能用 hash map 重排。
 
 | 样本 | 结果 |
 |---|---|
-| 菜单快照 vs 同帧 live | MAE 0.000392；差 0.058% |
-| 旧 live-vs-replay（HILLS，MSAA8，live PNG） | MAE 0.0134–0.0138；差 ~0.58% |
-| 最终 pairfinal vs 同帧 RenderDoc Vulkan present | **MAE 0.0176095；98.3342% 逐字节同；1.6658% 非零差** |
+| 最终 pairfinal vs 同帧 RenderDoc Vulkan present（**修复后**） | **MAE 0.0042478；98.9047% 逐字节同；1.0953% 非零差；max 1** |
+| 独立 `live_capture` 同配置对照（修复后，name=`msaa8check`） | **MAE 0.0；diff 0；rgb_exact=true**（3840×2160） |
 
-已知差异主要是抗锯齿边缘的 1–2 级差（91.1% 的差像素最大通道差≤2，
-96.1%≤8，max 128）；未做到逐字节 0。此前在 MSAA=0 试验里
-live-vs-replay 差扩到 5.4%（MAE 0.1027），说明边差对质量设置很敏感；
-不要用 MSAA=0 的差来判断最终全质量验收。
+**后记（为什么最初不是 100%）：** 第一次 `pairfinal` 得到
+MAE 0.0176095 / 1.6658% / max 128，差集中在几何和 HUD 边缘。根因是
+`memory_replay` 的代码顺序：`ThrashDriver::new_win32` 创建 Renderer 时
+**已经冻结 pipeline 的 sample count**，而 `apply_baseline()` 里才调用
+`set_msaa_config(8)`；重放实际用了默认 **MSAA 4x**，live 是 **8x**。
+把 `set_msaa_config(baseline.msaa_config)` 和
+`set_anisotropy_config(...)` 移到 `new_win32` 之前后，边缘差全部消失。
+同一 baseline、同配置独立运行 `live_capture.py` 验证为 0 差。
+
+剩余相对 RenderDoc present 的 1.0953% **全部在天空（y=333..762）**、
+全部恰好差 1 个 8-bit 级、正负号大致各半，没有任何 ≥2 级差；因为
+同一帧/同一 baseline 的 in-process readback 与重放已经 0 差，所以这 1 LSB
+不是内存数据或状态缺失，现阶段判断为 RenderDoc capture/replay/保存纹理
+路径的数值舍入（具体环节未再二分）。不要用早期 MSAA=0 实验（MAE 0.1027 /
+5.4%）的差来判断最终全质量验收。
 
 ### 3.6 最终同帧 Vulkan 抓帧链路（`vulkan_capture.py`）
 
@@ -664,9 +676,10 @@ machine-readable `memory_symbols.yaml`**：
 - 把过时文档数字标注历史（README 完成度里 “76 tests” 等已随
   新增测试漂移）；每次改完跑全量 `cargo test --workspace` /
   clippy，以实际结果更新。
-- 如还要追 1.67% 像素差：优先做 `pairfinal` 的 state→draw 级
-  hash/逐 draw 比对，查 Renderer 未存入 baseline 的持久字段/采样
-  参数；**不要**为此阻塞 P0–P3 的游戏逻辑重写。
+- 如还要追相对 RenderDoc 的 1.0953% 天空 1-LSB 差：优先二分
+  `RenderDoc capture/replay/SaveTexture` 的哪一步引入舍入；内存重建
+  已与 in-process live readback 0 差。**不要**为此阻塞 P0–P3 的游戏
+  逻辑重写。
 
 ### 5.4 不要这样走
 
@@ -674,7 +687,7 @@ machine-readable `memory_symbols.yaml`**：
   搬进跨平台引擎——它只是原版 ABI/测试 oracle。
 - 不要把 `NFS4MEMJ` 当“零售内存格式”；它是我们 32 位驱动的
   in-memory journal snapshot；原版零售内存 token 流尚未解完。
-- 不要因为“同帧 MAE 0.0176”就说“全部画面/所有场景 100% 一致”。
+- 不要因为“最终同帧 MAE 0.00425”就说“所有场景/所有游戏状态都 100% 一致”。
 - 不要在旧的 `ready1.rdc`/`ready1.bin` 上继续挖（文件已删，
   旧结论已记录；完整含驱动状态的 dump 另抓了，但 GPU-only 纹理
   仍不在 CPU）。
@@ -690,12 +703,13 @@ machine-readable `memory_symbols.yaml`**：
 再读 docs/MEMORY_REPLAY.md 与 docs/KEYBOARD_AUTOMATION.md。
 当前最终配对是 build/rdc/pairfinal.full.bin + pairfinal.rdc + pairfinal.xml；
 Replay 输入只有 pairfinal.full.bin，与同帧 RenderDoc 4K present 对比
-MAE 0.0176095、98.3342% 像素逐字节同（1.6658% 边缘差）。
+MAE 0.0042478、98.9047% 像素逐字节同（1.0953% 天空像素只差 1 级，max=1）。
+修复 MSAA 初始化顺序后，同配置独立 live readback vs replay 已经 0 差。
 不要把旧 ready1 数字或 capture-driven frame_replay 当内存回放。
 接下来的 P0：先建 memory_symbols/MEMORY_MAP（RVA、类型、字段、
 读时阶段、证据、置信度），然后用 Rust/tool 验证一份可复现的
 状态提取；目标是把 simulation 状态对齐推进到玩家车/赛道/圈数/AI，
-而不是继续只追 1.67% 像素差。全量 cargo test/clippy 必须实跑。
+而不是继续只追 RenderDoc 的 1 LSB 天空差。全量 cargo test/clippy 必须实跑。
 ```
 
 ---
@@ -709,9 +723,9 @@ MAE 0.0176095、98.3342% 像素逐字节同（1.6658% 边缘差）。
 3. 同帧 pair `frame_index` 与 RenderDoc frame 编号差 1 的严格
    对应（日志同步已给出同场景，但没在同一份 snapshot 里存
    RenderDoc frame identity；可在 pair.json/触发中补）。
-4. 1.6658% 差的根因：比较 baseline 所有 Renderer 持久字段、逐 draw
-   的 UBO/纹理/管线 hash；也可能与 RenderDoc capture 末尾的 readback
-   细节有关；不影响逻辑对齐优先级。
+4. RenderDoc 侧天空 1-LSB：内存重建已和 live readback 0 差；剩余的
+   1.0953% 天空像素差属于 RenderDoc capture/replay/保存路径数值舍入
+   （具体环节未二分）；不影响逻辑对齐优先级。
 5. `race_state`/`HUD` 的动态数值仍是 demo；玩法对齐从玩家车物理与
    VRoad 边界开始，不能只做静态画面。
 

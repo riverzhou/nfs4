@@ -280,7 +280,11 @@ cargo run -p nfs4-tools --bin frame_replay -- \
 因此 4K 纹理、全部 draw 顶点/索引、状态和顺序都来自内存快照，不需要
 `ready1.xml`/`ready1.rdc`/`frame.json`/`manifest.json`。
 
-### 9.2 实测结果
+### 9.2 实测结果（历史；MSAA 初始化顺序修复前）
+
+> **后记（2026-12-18）**：下表是 §11.2 修复之前的结果。当时 `memory_replay`
+> 在创建 Renderer 之后才设置 MSAA，实际以默认 4x 重放而 live 是 8x；修复后
+> 同帧 live-vs-replay 为 **0 差**。本表保留为历史记录，不是当前验收值。
 
 在 `build/game_test` 测试副本、项目自己的 32 位 `vulkana.dll` 下实测：
 
@@ -468,15 +472,15 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 |---|---|
 | 分辨率 | 3840×2160 |
 | 事件重放 | 7,758 draw / 26,465 顶点 |
-| MAE（8-bit 全通道） | **0.0176095** |
-| 最大通道差 | 128 |
-| 非零差像素 | **138,169 / 8,294,400 = 1.6658%**（98.3342% 逐字节同） |
-| 非零差中幅度 | 91.1% 的差像素最大通道差 ≤2，96.1% ≤8 |
+| MAE（8-bit 全通道） | **0.0042478** |
+| 最大通道差 | **1** |
+| 非零差像素 | **90,845 / 8,294,400 = 1.0953%**（98.9047% 逐字节同） |
+| 非零差中幅度 | 全部差像素都是恰好 1 级；全部位于天空区域（y=333..762） |
 
 这是**完整 4K 同帧 Vulkan 绘制抓帧 + 完整进程内存 dump 的配对验收**；不再依赖
-旧 `ready1` 的截断子集。残留 1.67% 差像素仍未清零（主要是抗锯齿边缘的 1–2 级
-差；此前 live-readback vs replay 在 MSAA8 下为 0.58% 非零），下一步继续把
-RenderDoc capture 与 replay 的差收窄到 0。
+旧 `ready1` 的截断子集。修复 MSAA 初始化顺序之后（§11.1），同一份内存重放与
+同帧 in-process Vulkan live readback 已 **逐字节 0 差**；与 RenderDoc 抓帧
+只剩天空区域的 1 LSB 差（不是内存重建误差）。
 
 最终 A/B 图（上排为 4K 全帧缩略，下排为相同坐标的 4K 裁切放大）：
 [docs/images/memory_replay_ab_final.png](images/memory_replay_ab_final.png)
@@ -490,7 +494,41 @@ RenderDoc capture 与 replay 的差收窄到 0。
 
 ![A/B/D 合成总图](images/memory_replay_ab_combined.png)
 
-### 11.1 32 位 RenderDoc 抓帧的 LAA 注意点
+### 11.1 为什么不是 100%：MSAA 初始化顺序 bug 与剩余 1 LSB
+
+**之前 1.6658% 的“边缘差”根因已找到并修好。** `memory_replay` 旧代码在
+`ThrashDriver::new_win32(...)`（内部创建 Renderer、冻结 pipeline 的
+sample count）之后，才在 `apply_baseline` 里调用 `set_msaa_config(8)`。
+因此 live 用 **MSAA 8x**，重放却用默认 **MSAA 4x**；所有几何/HUD 边缘的
+覆盖差异都来自这里。修复是把 `set_msaa_config(baseline.msaa_config)` 和
+`set_anisotropy_config(...)` 移到 `new_win32` **之前**，先于 Renderer 创建。
+
+修复后重新 `memory_replay pairfinal.full.bin` 的实测：
+
+| 指标 | 修复后 |
+|---|---|
+| MAE（8-bit 全通道） | **0.0042478** |
+| 最大通道差 | **1** |
+| 非零差像素 | **90,845 / 8,294,400 = 1.0953%**（98.9047% 逐字节同） |
+| 差幅度 | 只有 0 与 1，无任何 ≥2 级差 |
+| 差的位置 | 仅天空 y=333..762；HUD、车辆、护栏、建筑轮廓 0 差 |
+
+再做一次**不挂 RenderDoc**的独立实跑（name=`msaa8check`），同配置 MSAA8 /
+aniso16 的 `live_capture.py` 对比：
+
+- 3840×2160，MAE **0.0**，max **0**，不同像素 **0**，`rgb_exact=true`；
+- 即修复后的内存重放与同帧 **in-process Vulkan swapchain readback** 逐字节
+  完全一致。
+
+因此相对 RenderDoc present 图剩下的 1 LSB 已经不来自内存数据/状态重建：
+它只在天空这一片平滑渐变上出现、正负号大致各半、无 ≥2 级差；同一帧/同一
+baseline 的 in-process readback 与重放是 0 差。当前判断是 **RenderDoc
+capture/replay/保存纹理时的数值舍入（1 LSB）**；RenderDoc 内部的哪一步
+（replay shader 改写、MSAA resolve readback、PNG 导出）尚未再做二分实验。
+这个残余不影响“内存重建与 live Vulkan 画面 100% 一致”的结论，也不影响
+游戏逻辑重写。
+
+### 11.2 32 位 RenderDoc 抓帧的 LAA 注意点
 
 在 MSAA 8x / 16x anisotropy 下抓帧会触发 32 位进程 2 GB 地址空间耗尽
 （RenderDoc 日志 `Allocation failed for 7077888 bytes`）；`vulkan_capture.py`

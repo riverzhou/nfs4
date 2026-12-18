@@ -23,8 +23,6 @@ struct Args {
 }
 
 fn apply_baseline(driver: &mut ThrashDriver, baseline: &memjournal::DriverBaseline) -> Result<()> {
-    nfs4_gfx::set_msaa_config(baseline.msaa_config);
-    nfs4_gfx::set_anisotropy_config(baseline.anisotropy_config);
     driver
         .journal_apply_baseline(baseline)
         .context("reconstructing driver baseline from memory snapshot")
@@ -196,6 +194,11 @@ fn run(args: Args) -> Result<()> {
     {
         let hwnd = hidden_window(width, height)?;
         nfs4_gfx::set_frame_limit_fps(0);
+        // Renderer::new freezes sample count / anisotropy into its pipelines.
+        // These process-global settings must therefore be primed *before*
+        // creating the fresh driver; setting them in apply_baseline is too late.
+        nfs4_gfx::set_msaa_config(baseline.msaa_config);
+        nfs4_gfx::set_anisotropy_config(baseline.anisotropy_config);
         let mut driver = ThrashDriver::new_win32(hwnd, width, height)
             .context("creating Vulkan renderer for memory replay")?;
         apply_baseline(&mut driver, &baseline)?;
