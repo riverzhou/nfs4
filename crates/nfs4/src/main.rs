@@ -76,6 +76,11 @@ struct Args {
     /// YAML configuration file (default: nfs4.yaml next to the executable/CWD).
     #[arg(long)]
     config: Option<String>,
+    /// Write the engine's HUD-visible race numbers (lap/position/racers/time/
+    /// speed) as JSON at exit. This is the engine-side oracle for
+    /// `nfs4-tools --bin state_bridge`; numbers only, no game data.
+    #[arg(long)]
+    state_json: Option<String>,
 }
 
 /// Apply `NFS4_MENU_SIM` (e.g. "confirm,down,confirm") to the current menu.
@@ -892,6 +897,29 @@ fn main() -> Result<()> {
                 cfg.sync.max_drift_ms
             );
         }
+    }
+    if let Some(path) = &args.state_json {
+        let view = engine.hud_race_view();
+        if let Some(parent) = std::path::Path::new(path).parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("creating {}", parent.display()))?;
+            }
+        }
+        let mut text = serde_json::to_string_pretty(&view)?;
+        text.push('\n');
+        std::fs::write(path, text).with_context(|| format!("writing engine state to {path}"))?;
+        log::info!(
+            "engine state: lap {}/{} position {}/{} time {:.2}s countdown {:.2}s speed {:.1} km/h -> {}",
+            view.lap,
+            view.laps,
+            view.position,
+            view.racers,
+            view.time_s,
+            view.countdown_s,
+            view.speed_kmh,
+            path
+        );
     }
     if let Some(bytes) = engine.config_dat_bytes() {
         if std::fs::create_dir_all(&save_dir).is_ok() {

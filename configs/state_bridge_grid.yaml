@@ -1,0 +1,17 @@
+# P1 state-bridge oracle: engine on the HILLS start grid during the countdown.
+# Counterpart: docs/data/pairfinal_state.json (retail full dump, HILLS grid,
+# frame 1455). Run:
+#   nfs4 --config configs/state_bridge_grid.yaml --width 960 --height 540 \
+#        --frames 2 --state-json build/state_bridge/engine_grid.json
+# and then nfs4-tools --bin state_bridge -- <retail> --engine <engine json>.
+# Automated runs stay static (no driving), the countdown is NOT skipped.
+game: "E:/NFS4"
+track: HILLS
+car: LDIA
+window:
+  width: 960
+  height: 540
+render:
+  hud: true
+debug:
+  skip_countdown: false

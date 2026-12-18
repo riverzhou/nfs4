@@ -17,6 +17,7 @@ use anyhow::Result;
 use glam::Mat4;
 use nfs4_gfx::thrash::{Rvx, Texture, ThrashDriver};
 use nfs4_vfs::GameData;
+use serde::{Deserialize, Serialize};
 
 use crate::camera::Camera;
 use crate::scene::{Batch, Fog, Mesh, SceneVertex};
@@ -47,6 +48,25 @@ pub struct RaceState {
     pub countdown: f32,
     /// "GO!" flash timer.
     pub go_timer: f32,
+}
+
+/// HUD-visible projection of the race state. This is the engine-side oracle
+/// written by `nfs4 --state-json <path>` and compared field by field with the
+/// retail memory view (`nfs4-tools --bin state_bridge`).
+///
+/// `time_s` is the running lap clock (not the retail race clock, which is
+/// `race.sim_tick - race.start_tick` in the memory map).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HudRaceView {
+    pub lap: u32,
+    pub laps: u32,
+    pub position: u32,
+    pub racers: u32,
+    pub time_s: f32,
+    pub best_s: Option<f32>,
+    pub finished: bool,
+    pub countdown_s: f32,
+    pub speed_kmh: f32,
 }
 
 impl Default for RaceState {
@@ -472,7 +492,7 @@ impl Engine {
             hide_opponents: false,
             car_bounds: None,
             player_name: "RIVER".into(),
-            rival_spacing: 30.0,
+            rival_spacing: 13.85,
             rival_arcs: Vec::new(),
             car_dist: 0.0,
             car_scale: 1.0,
@@ -2684,9 +2704,9 @@ impl Engine {
             let first_vertex = self.thrash.upload_vertices(&car_rvx);
             // Car meshes ship mixed winding and overlapping damage variants:
             // culling drops whole panels, so draw the car double-sided.
-            self.thrash.state.cull = false;
-            // The retail car art is crisp pixel art at this resolution; linear
-            // filtering smears the tail lights into orange blobs.
+            self.thrash.state.cull = 0; // off: retail cull is a u8 state (0 = none)
+                                        // The retail car art is crisp pixel art at this resolution; linear
+                                        // filtering smears the tail lights into orange blobs.
             if std::env::var("NFS4_CAR_POINT").unwrap_or_else(|_| "1".into()) != "0" {
                 self.thrash.set_point_filter(true);
             }
@@ -2704,15 +2724,15 @@ impl Engine {
             }
             // Retail pipelines use VK_CULL_MODE_NONE (verified in the RenderDoc
             // capture), so keep everything double-sided.
-            self.thrash.state.cull = false;
-            // Tail lights: three nested opaque quads per lamp (dark rim, red
-            // body, bright core) so they read as glowing brake lights without
-            // switching the blend state.
-            // Off by default: the FCE art already carries the lenses, and these
-            // quads sit at the bounding box's rear plane, so they land on the
-            // rear deck rather than on the lamps (uk_hud then shows two orange
-            // rectangles the reference does not have). NFS4_CAR_LAMPS re-enables
-            // them for A/B.
+            self.thrash.state.cull = 0; // off: retail cull is a u8 state (0 = none)
+                                        // Tail lights: three nested opaque quads per lamp (dark rim, red
+                                        // body, bright core) so they read as glowing brake lights without
+                                        // switching the blend state.
+                                        // Off by default: the FCE art already carries the lenses, and these
+                                        // quads sit at the bounding box's rear plane, so they land on the
+                                        // rear deck rather than on the lamps (uk_hud then shows two orange
+                                        // rectangles the reference does not have). NFS4_CAR_LAMPS re-enables
+                                        // them for A/B.
             if let Some((min, max)) = self
                 .car_bounds
                 .filter(|_| std::env::var("NFS4_CAR_LAMPS").is_ok())
@@ -6718,11 +6738,16 @@ impl Engine {
                 laps: 0,
                 // The capture's opponents sit behind the player on the minimap, so
                 // they are placed back along the arc rather than ahead of it.
+                // Retail start grid (pairfinal Racer at 0x661D98: road_node
+                // 1065 for the player, then 1068, 1071, ..., 1086 for the
+                // opponents = 7 slots ahead, 13.85 m each on HILLS). The player
+                // starts last (HUD POSITION 8/8); `rival_arcs` overrides the
+                // default when a reference view needs absolute placements.
                 s: self
                     .rival_arcs
                     .get(i)
                     .copied()
-                    .unwrap_or(arc0 - self.rival_spacing * (i as f32 + 1.0)),
+                    .unwrap_or(arc0 + self.rival_spacing * (i as f32 + 1.0)),
                 speed: 52.0 + (i % 3) as f32 * 4.0,
                 lane: [-1.75, 1.75, 0.0][i % 3],
                 yaw: 0.0,
@@ -8797,6 +8822,24 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
         (slots - 1, 1.0, 0.0)
     } else {
         (i, 1.0 - frac, frac)
+    }
+}
+
+impl Engine {
+    /// Snapshot of the numbers the HUD draws from `RaceState`. Used by the
+    /// state bridge: `nfs4 --state-json out.json` writes this at exit.
+    pub fn hud_race_view(&self) -> HudRaceView {
+        HudRaceView {
+            lap: self.race.lap,
+            laps: self.race.laps,
+            position: self.race.position,
+            racers: self.race.racers,
+            time_s: self.race.time,
+            best_s: self.race.best,
+            finished: self.race.finished,
+            countdown_s: self.race.countdown,
+            speed_kmh: self.demo_speed_kmh,
+        }
     }
 }
 

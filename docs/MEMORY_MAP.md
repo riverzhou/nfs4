@@ -1,0 +1,241 @@
+# 语义内存地图（MEMORY_MAP）— 原版 4.50 运行态
+
+> P0 产物。本文是 `docs/memory_symbols.yaml` 的可读版本；YAML 是机器唯一
+> 事实源，`crates/nfs4-memory` 只按它读取内存，`nfs4-tools dump_state`
+> 生成 numbers-only 快照。**没有任何一项是从猜测写进提取器的**：证据不足的
+> 候选留在本文 §8 的 UNKNOWN/被否证清单里。
+>
+> 当前 oracle：`docs/data/pairfinal_state.json`（`build/rdc/pairfinal.full.bin`，
+> 877,256,704 B，1064 ranges，114 modules，HILLS 起跑格）。
+> 上游：[HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md](HANDOFF_2026-12-18_DRIVER_AND_MEMORY.md) §5.3 P0/P1。
+
+## 0. 怎么用（一条命令）
+
+```bash
+# 1) 从完整 dump 重建语义状态（跳 ASLR、只输出数字，不输出游戏字节）
+cargo run -p nfs4-tools --bin dump_state -- \
+  build/rdc/pairfinal.full.bin --out docs/data/pairfinal_state.json
+
+# 2) 回归：与已入库的 oracle 逐字段对账（完全相等才退出 0）
+cargo run -p nfs4-tools --bin dump_state -- \
+  build/rdc/pairfinal.full.bin --check docs/data/pairfinal_state.json
+```
+
+当前结果：**28 个 scalar、4 个 pointer array、2 个实例组（8 个 Racer + 1 个
+CameraPose）、0 missing、0 warnings**。`module_base = 0x400000`。
+
+## 1. dump 输入格式与寻址
+
+`tools/memory_recon/full_dump.py --out prefix` 写出：
+
+| 文件 | 内容 |
+|---|---|
+| `prefix.bin` | 所有可读已提交区按 VA 升序拼接的扁平字节 |
+| `prefix.bin.ranges.json` | `[{start,end,offset}]`：VA 区间 → 文件 offset |
+| `prefix.modules.json` | `[{name,base,size}]`：ToolHelp32 模块表（含 ASLR 基址） |
+
+**注意 sidecar 命名不是同一个 pattern**：ranges 是 `<dump>.ranges.json`，
+modules 是 `<dump 去 .bin>.modules.json`。`nfs4-memory::FullDump::open`
+两种都接受。
+
+寻址规则（`FullDump::read_relocated` / `extract_state`）：
+
+```
+runtime_va = module_base(nfs4.exe) + (ida_va - 0x00400000)
+```
+
+- `ida_va` 是 IDA 数据库地址（6300+ 函数的反编译与 `va` 列一致）；
+- `module_base` 取 `*.modules.json` 里名字不区分大小写匹配的**最小** base
+  （本 dump 的模块表里 `nfs4.exe` 出现两次，base 同为 `0x400000`）；
+- 读不到（hole/越界/链为 0）→ 该项输出 `null` 并进 `missing`；
+  `dump_state` 遇到 `missing` 退出码 2，绝不把空洞当 0。
+
+安全/健壮性：加载时校验区间非空、不倒挂、不重叠、`offset+len ≤ 文件长度`；
+所有乘法/加法用 checked；指针数组的数量由符号表的 `max_count` 封顶（超出
+记 warning 并截断）；count 本身读自 dump（`count_va`）。
+
+## 2. 置信度
+
+与 [ASSET_FORMATS_STATUS.md](ASSET_FORMATS_STATUS.md) 同词表：
+
+| confidence | 含义 |
+|---|---|
+| `verified` | 地址/类型/语义有反编译代码支撑，且 pairfinal 的取值与代码自洽（或与 HUD/抓帧互证） |
+| `inferred` | 地址/类型有代码支撑，字段**名字**是对用途的最佳解读；数值真实，名字只是提示 |
+| `unknown` | 只有候选，没有足够证据——**不写入 YAML，提取器不读**（见 §8） |
+
+本次 pairfinal 的交叉验证（`pairfinal.rdc_4k.png`，frame 1455）：
+HUD `LAP 1/2` ↔ `racers[0].laps_completed = 0`；`POSITION 8/8` ↔
+`racers.count = 8`、玩家 `rank = 8`；`0 mph / 0 km/h` ↔ 玩家
+`speed_mps = 0.158`（0.57 km/h，四舍五入到显示单位是 0）；
+`TIME 0:00.00` 是**圈时**（尚未过起跑线），与 `race.sim_tick - race.start_tick
+= 47 ticks (0.734 s)` 的赛事时钟不是同一个量，不能互相对账。
+
+**时间关系（重要）**：`pairfinal.mfs` 是 frame 1455 的 **NFS4MEMJ 帧日志**；
+`pairfinal.full.bin` 是在 RenderDoc 把 150 MB `.rdc` 写完、并且第二次
+`.mfs.done` 之后才抓的**完整进程 dump**。所以 dump 里的活体游戏状态比帧
+日志晚（本次 `race.sim_tick = 559`，`start_tick = 512`，即 GO 后 ~0.73 s，
+玩家仍在起跑格、名次仍是 8、圈数仍是 0）。它**不是** frame 1455 的逐
+tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布局/语义
+证据。要做逐 tick 对账必须让 `.mfs` 里带游戏状态字段（后续工作）。
+
+## 3. Scalar 符号（28 项，全部 `verified`）
+
+`va` = IDA 地址；`rva = va - 0x400000`；pairfinal 列是本次 dump 的读数。
+完整证据串（含函数名与公式）在 YAML 的 `evidence`。
+
+| symbol | VA | RVA | type | pairfinal | evidence (short) |
+|---|---|---|---|---|---|
+| `display.screen_width` | `0x853A98` | `0x453A98` | u32 | 3840 | sub_4CE720 reads it as the HUD scale input |
+| `display.screen_height` | `0x853A9C` | `0x453A9C` | u32 | 2160 | sub_4CE720 reads it as the HUD scale input |
+| `hud.scale_x` | `0x7CB088` | `0x3CB088` | f32 | 4.5 | sub_4CE720: `flt_7CB088 = screen_width * 0.0015625` (w/640) |
+| `hud.scale_y` | `0x7CB08C` | `0x3CB08C` | f32 | 4.5 | sub_4CE720: `flt_7CB08C = screen_height * 0.0020833334` (h/480) |
+| `hud.text_scale` | `0x7CB080` | `0x3CB080` | f32 | 27.0 | sub_4CE720: `flt_7CB080 = screen_height * 0.0125` (h/80) |
+| `hud.scale_106` | `0x7CB084` | `0x3CB084` | f32 | 27.0 | sub_4CE720: `flt_7CB084 = screen_width * 0.009375` |
+| `hud.scale_30` | `0x7CB07C` | `0x3CB07C` | f32 | 72.0 | sub_4CE720: `flt_7CB07C = screen_height * 0.03333333` (h/30) |
+| `ambient.r` | `0x5BA2F0` | `0x1BA2F0` | u32 | 100 | sub_432230 ambient multiply |
+| `ambient.g` | `0x5BA2F4` | `0x1BA2F4` | u32 | 100 | sub_432230 |
+| `ambient.b` | `0x5BA2F8` | `0x1BA2F8` | u32 | 100 | sub_432230 |
+| `fog.color` | `0x7C85EC` | `0x3C85EC` | hex32 | `0x009696C8` | sub_4C70A0 `[fog] fogColor` (150,150,200) |
+| `fog.density` | `0x7C85F0` | `0x3C85F0` | u32 | 30 | sub_4C70A0 `[fog] fogDensity` 0..100 |
+| `fog.horizon` | `0x7C85E8` | `0x3C85E8` | f32 | 0.75 | sub_4C70A0 `[fog] fogHorizon` |
+| `fog.regions` | `0x7C85F4` | `0x3C85F4` | u32 | 4 | sub_4C70A0 `[fog] fogNumRegions` |
+| `light.theta` | `0x7C8AAC` | `0x3C8AAC` | f32 | 0.77 | sub_4C70A0 `[light] lightTheta` |
+| `light.rho` | `0x7C8AB0` | `0x3C8AB0` | f32 | 0.15 | sub_4C70A0 `[light] lightRho` |
+| `render.gamma` | `0x7C3D60` | `0x3C3D60` | f32 | 0.9828767 | 零售驱动每帧读的游戏 gamma 全局 |
+| `projection.h` | `0x5B0950` | `0x1B0950` | f32 | +1446.8259 | sub_453F10/sub_539F80 投影 H 比例 |
+| `projection.v` | `0x5B0954` | `0x1B0954` | f32 | -1446.8259 | 投影 V 比例（y-down NDC） |
+| `race.sim_tick` | `0x853B5C` | `0x453B5C` | u32 | 559 | sub_41C850/sub_4CF750；1 tick = 1/64 s |
+| `race.start_tick` | `0x853B64` | `0x453B64` | u32 | 512 | sub_41C850 以它 + N 算 limit；sub_402210 以它算完赛用时 |
+| `race.limit_tick` | `0x853B60` | `0x453B60` | u32 | 0 | sub_41C850 的时限 deadline；0 = 未设（起跑格） |
+| `racers.count` | `0x661A64` | `0x261A64` | u32 | 8 | sub_4CF010/sub_4D24C0 的 `dword_661AC8[]` 循环上界 |
+| `input.native_cursor_x` | `0x689510` | `0x289510` | i32 | 365 | win32.rs `GAME_NATIVE_X`；sub_46D730 读 |
+| `input.native_cursor_y` | `0x689514` | `0x289514` | i32 | 460 | win32.rs `GAME_NATIVE_Y` |
+| `input.mouse_x` | `0x9EDAD4` | `0x5EDAD4` | i32 | 640 | win32.rs `GAME_MOUSE_X` |
+| `input.mouse_y` | `0x9EDAD0` | `0x5EDAD0` | i32 | 480 | win32.rs `GAME_MOUSE_Y` |
+| `input.dinput_device` | `0x689440` | `0x289440` | ptr32 | `0x0DD8A6BC` | IDirectInputDevice8 指针（vtable+40 GetDeviceData 被 hook） |
+
+### 3.1 两个容易误读的值
+
+- `hud.scale_x = 4.5` 但物理宽是 3840（3840/640 = 6）：`sub_4CE720` 上次
+  被调用时游戏看到的是**居中的 2880 宽 4:3 逻辑视口**（2880/640 = 4.5）。
+  `hud.scale_106 = 27` 同理（2880×0.009375 = 27），而不是 3840×0.009375=36。
+  这正好解释了 HUD 是 4:3 居中而不是铺满宽屏。
+- `input.mouse_x/y = 640/480` 是中间坐标（4:3 逻辑空间的中心），与
+  `native_cursor = 365/460` 是两套坐标系；不要合并。
+
+## 4. Racer 结构（stride `0xAD4` = 2772 B，8 个）
+
+`racers.count = 8`，`racer_table (0x661AC8)` 指向
+`0x661D98, 0x66286C, …, 0x666964`（连续 8 个对象，步长 0xAD4）。
+
+| field | offset | type | racer0 (pairfinal) | confidence | evidence |
+|---|---|---|---|---|---|
+| `position` | `0x08` | f32x3 | (-80.789, 8.288, 64.951) | verified | sub_43A990 拷 racer+8..16 → camera+20..28；在 HILLS 起跑格上 |
+| `forward` | `0x34` | f32x3 | (-0.5862, 0, -0.8100) | verified | sub_43A990 从 racer+52 拷 0x24 B 正交基到 camera+44 |
+| `up` | `0x40` | f32x3 | (0.1022, 0.9920, -0.0739) | verified | 基的第二行；\|up\|≈1，dot(up,fwd)≈0 |
+| `right` | `0x4C` | f32x3 | (0.8036, -0.1262, -0.5816) | verified | 基的第三行；\|right\|≈1 |
+| `road_node` | `0xF8` | u32 | 1065（每个一格 +3） | verified | sub_403430 `*(a1+248)=*(a1+1908)>>16`；传入 sub_41C9C0 / sub_402A70 |
+| `grid_slot` | `0x1E8` | u32 | 0 | inferred | sub_4CF010 用 `dword_81A590[*(v+488)]`；0..7 == 表序号 |
+| `info_ptr` | `0x218` | ptr32 | `0x7C4D64` | inferred | sub_4CF010 把 `*(v+536)` 传给 sub_4CEF70；别处以 +20/+108 解引用 |
+| `flags` | `0x1F8` | u32 | 玩家 `0x5`，对手 `0xB` | verified | sub_402A70 测 `(*(BYTE*)(v+504)&1)` 与 state 联用 |
+| `rank` | `0x2A4` | u32 | 8（对手 7..1） | verified | sub_4CF010 按 `*(v+676)==1..count` 排榜单；HUD `POSITION 8/8` |
+| `state` | `0x2AC` | u32 | 0（发车格） | verified | sub_402210 完赛置 4；sub_4CF010 判 ==3/4 |
+| `laps_completed` | `0x2B0` | u32 | 0 | verified | sub_402210 完圈 `++*(v+688)` 再和 `dword_7C4CAC` 比；HUD `LAP 1/2` |
+| `finish_time_ticks` | `0x2BC` | u32 | 0 | verified | sub_402210 `*(v+700) = v8[3] - dword_853B64`（完赛 tick − 起跑 tick） |
+| `agent_ptr` | `0x5B4` | ptr32 | `0x5CB588` | inferred | sub_402210/sub_402A70 用 `*(racer+1460)` 当子对象；提取器不跟进去 |
+| `speed_signed` | `0x820` | f32 | +0.1581 | inferred | sub_403430 `*(a1+2080)=*(a1+804)`；相邻 +2084 是它的 fabs |
+| `speed_mps` | `0x824` | f32 | 0.1581（对手 3.6–5.7） | verified | sub_403430 取 fabs；sub_405A00 的 3.0/13.41/26.82/37.99/44.70 m/s 是速度门限 |
+
+补充：`flags` 低位的具体位义只验证了 bit0（sub_402A70）；
+`laps_completed` 是**已完成圈数**（0 基），HUD 的 `LAP` 显示为 +1；
+`state` 目前见到的值只有 0/3/4，3 的语义未单列（UNKNOWN）。
+
+## 5. CameraPose（`camera_slots[0]`，pairfinal `0x65B030`）
+
+`camera_slots` / `camera_targets` 各 2 项：`0x661950[0] = 0x65B030`、
+`slot1 = 0`；`0x661D08[0] = 0x661D98`（racer_table[0]），`target1 = 0`。
+`camera_by_slot`（0x661A88，8 项）在 pairfinal 与 `racer_table` 逐项相等。
+
+| field | offset | type | value | evidence |
+|---|---|---|---|---|
+| `kind` | `0x00` | u32 | 2 | sub_43A990 读首字并 switch（type 17 另一条路径） |
+| `target0` | `0x04` | ptr32 | `0x661D98` = racers[0] | sub_43A990 把目标 racer 抄进 pose |
+| `target1` | `0x08` | ptr32 | `0x661D98` | sub_43A990 拿它与 `racer_by_slot[a2]` 比 |
+| `position` | `0x14` | f32x3 | (-79.748, 8.629, 64.197) | sub_43A990 从 racer+8..16 抄 |
+| `forward` | `0x2C` | f32x3 | (-0.5862, 0, -0.8100) | sub_43A990 从 racer+52 抄 0x24 B |
+| `up` | `0x38` | f32x3 | (0.1022, 0.9920, -0.0739) | 同上 |
+| `right` | `0x44` | f32x3 | (0.8036, -0.1262, -0.5816) | 同上 |
+| `lens` | `0x54` | f32 | 0.0 | `camera.rs LENS_OFFSET=84`；0 → 该帧 camera_pre 跳过。 |
+
+**玩家识别**：`camera_pose.target0` 与 `racer_table[i]` 相等的那个 i。pairfinal
+里是 racer 0；它的 rank=8、flags=0x5，与 HUD `POSITION 8/8` 吻合。
+
+## 6. 被否证 / UNKNOWN（不要写进提取器）
+
+| 候选 | 证据 | 结论 |
+|---|---|---|
+| `dword_7C4CAC` = "最大圈数" | 代码语义来自 sub_402210/sub_4BD440/sub_4C5A30 | pairfinal 读 **0** 而 HUD 显示 `LAP 1/2`，说明此刻还没初始化/另有来源；**不收录**，等发车后的快照再验证 |
+| `dword_7C4CA0 / 7C4CA8 / 7C4CE0` 等赛事配置 | 只在 sub_4C5A30 的代码里见到写/读 | pairfinal 全为 0（起跑格未初始化）；**不收录** |
+| RNG 状态 | `rand_`(0x54CFEC): `1103515245*state+12345`, `(v>>16)&0x7FFF`；`srand_`(0x54D010)；`initrandnext_`(0x54CFE0) 返回 `off_5C5F4C()+12` | 状态在 **per-thread data（TLS）**，扁平 full dump 没有 FS/TEB 线程上下文 → **UNKNOWN，不可从当前 dump 提取**。要在录制器里导出 seed/counter |
+| 键盘驾驶输入（steer/throttle/brake） | 目前只验证了光标 (`0x689510/14`, `0x9EDAD0/D4`) 与 DirectInput 设备指针 (`0x689440`)；键盘输入结构未定位 | **UNKNOWN**；下一步从 DirectInput 回调/`control.qfs` 映射追 |
+| AI 决策表 / 对手策略 | `agent_ptr (racer+1460)` 只是指针；`racer_by_slot` 的 rank 是结果不是决策 | **UNKNOWN**；提取器不跟踪堆指针到二级结构 |
+| 单圈计时 / 最佳圈 | `sub_4D5100` 的输入是 1/64 s tick；HUD BEST 1:33.18 在 racer 结构里找不到 5963 tick（93.18×64）→ 很可能来自存档记录而非 racer | **UNKNOWN**（`race.*_tick` 只有赛事时钟） |
+| `hud.scale_106` 的公式 | 见 §3.1 | 值是真的，公式要用调用时的 2880 宽解释；不要直接按 3840 重算 |
+
+## 7. 可复现的验证记录（pairfinal，本次）
+
+```
+module_base = 0x400000
+screen 3840x2160      fog 30 / 0.75 / 4 / 0x009696C8      ambient 100/100/100
+race clock: tick 559, start 512, limit 0 (elapsed 47 ticks = 0.734 s)
+racers = 8            ranks = 8,7,6,5,4,3,2,1              player = racer 0
+player: rank 8, laps 0, state 0, speed 0.158 m/s, pos (-80.789, 8.288, 64.951)
+camera: kind 2, target racer0, pos (-79.748, 8.629, 64.197), lens 0.0
+```
+
+- `cargo test -p nfs4-memory`：15 个单测（dump 边界、跨区读、ASLR、类型解码、
+  count 截断、missing、符号表校验）。
+- `dump_state --check docs/data/pairfinal_state.json`：逐字段相等。
+
+## 8. P1：state_bridge（零售快照 ↔ 引擎 HUD）
+
+已经落地：
+
+- `nfs4-memory::bridge::RetailRaceView`：typed 视图，玩家 = `camera_pose.target0`
+  在 `racer_table` 里的下标；`validate()` 检查 racer 数、rank 1..=N 排列、
+  正交基（|v|=1，dot≈0）、玩家可识别。`from_state` 缺字段直接报错，不猜。
+- `nfs4_engine::HudRaceView` + `nfs4 --state-json <path>`：退出时把 HUD 真正
+  用到的数字（lap/laps/position/racers/time_s/best_s/finished/countdown_s/
+  speed_kmh）写成 JSON。
+- `nfs4-tools --bin state_bridge`：零售 oracle ↔ 引擎 JSON 的 field-level diff。
+  只有 dump 有对等字段的三项做严格比较：`lap = laps_completed + 1`、
+  `position = player.rank`、`racers = racers.count`。time/best/speed/countdown
+  只报 INFO（§6 已说明零售 HUD TIME 是圈时、BEST 来自存档记录、速度源未验证）。
+
+```bash
+cargo run -p nfs4-tools --bin state_bridge --   docs/data/pairfinal_state.json --engine docs/data/engine_grid_state.json
+# PASS lap / PASS position / PASS racers；其余 INFO
+cargo run -p nfs4 -- --config configs/state_bridge_grid.yaml   --width 960 --height 540 --frames 2   --state-json docs/data/engine_grid_state.json   # 重拍引擎端样本
+```
+
+**bridge 第一次跑就抓到一个真实玩法 bug**：引擎起跑格原来 `position = 1/8`，
+因为对手默认摆在玩家**身后**（`arc0 - 30*(i+1)`）；pairfinal 里玩家 rank=8，
+对手的 `road_node` 是 1068,1071,…,1086（玩家 1065），每个槽约 13.85 m
+（`build/spline_world.json` 的欧氏距离：1065→1068 = 13.85 m，…，1083→1086 =
+14.57 m）。修复：默认 `rival_spacing = 13.85` 且改成 `arc0 + spacing*(i+1)`
+（7 台对手在玩家前方，玩家第 8）；`rival_arcs` 的显式绝对位置覆盖保持原样。
+修复后 `state_bridge` 三项全 PASS。
+
+注意：`hud_start/capture/s1_road` 这些参考配置本来就用 `list_rows` 覆盖榜单，
+`s2_tunnel` 显式给 `rival_arcs`，`s3_start` 给 `rival_spacing`；改默认值后仍要
+跑 `scripts/check_reference_metrics.sh` 守门（见本次提交的验收记录）。
+
+## 9. 下一步
+
+1. 把 `race.sim_tick/start_tick` 接进引擎的固定 64 Hz tick 时钟（现在是
+   `dt` 累积）——需要先让 `.mfs` 记录游戏状态字段才能逐 tick 对。
+2. RNG：给 32 位驱动录制器加 TLS seed/counter 导出（`rand_` 状态）。
+3. 单圈计时：在发车后的快照里找 HUD 的 `TIME` 来源并与 `race.time` 对账；
+   `best_lap` 需要接存档记录。
+4. 键盘驾驶输入、AI 决策字段：见 §6 的 UNKNOWN 清单。

@@ -1,0 +1,444 @@
+# ============================================================================
+# NFS4 4.50 retail process-memory semantic symbols (machine-readable)
+# ============================================================================
+#
+# Read by crates/nfs4-memory (docs/MEMORY_MAP.md is the prose version).
+# All `va` values are IDA virtual addresses against `ida_image_base`; the
+# extractor relocates them with `module_base + (va - ida_image_base)` using
+# the module table from the dump's `*.modules.json` (ASLR safe).
+#
+# `confidence` vocabulary (same as docs/ASSET_FORMATS_STATUS.md):
+#   verified - address, type and interpretation are backed by decompiled code
+#              AND a coherent runtime value in the pairfinal dump
+#   inferred - address/type backed by code, the human-readable label is a
+#              best reading of its use (the number is real, the name is a hint)
+# Unknown candidates are documented in docs/MEMORY_MAP.md, not listed here:
+# the extractor must never emit a guess as fact.
+#
+# Oracle snapshot: docs/data/pairfinal_state.json (frame 1455, HILLS grid).
+# Regenerate with:
+#   cargo run -p nfs4-tools --bin dump_state -- \
+#       build/rdc/pairfinal.full.bin --out docs/data/pairfinal_state.json
+# ============================================================================
+
+version: 1
+module: nfs4.exe
+ida_image_base: 0x400000
+
+scalars:
+  - name: display.screen_width
+    va: 0x853A98
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720 reads it as the HUD scale input; pairfinal = 3840, equal to the 4K present width"
+
+  - name: display.screen_height
+    va: 0x853A9C
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720 reads it as the HUD scale input; pairfinal = 2160, equal to the 4K present height"
+
+  - name: hud.scale_x
+    va: 0x7CB088
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720: flt_7CB088 = screen_width * 0.0015625 (w/640); cached from the 4:3 logical width 2880 -> 4.5 even at 3840 physical"
+
+  - name: hud.scale_y
+    va: 0x7CB08C
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720: flt_7CB08C = screen_height * 0.0020833334 (h/480); pairfinal = 4.5"
+
+  - name: hud.text_scale
+    va: 0x7CB080
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720: flt_7CB080 = screen_height * 0.0125 (h/80); pairfinal = 27.0"
+
+  - name: hud.scale_106
+    va: 0x7CB084
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720: flt_7CB084 = screen_width * 0.009375; pairfinal = 27.0 because the last call saw the 2880-wide 4:3 viewport (2880*0.009375), not the 3840 physical width"
+
+  - name: hud.scale_30
+    va: 0x7CB07C
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4CE720: flt_7CB07C = screen_height * 0.03333333 (h/30); pairfinal = 72.0"
+
+  - name: ambient.r
+    va: 0x5BA2F0
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_432230 ambient multiply; pairfinal = 100 (HILLS TR.INI ambient is 100/100/100)"
+
+  - name: ambient.g
+    va: 0x5BA2F4
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_432230; pairfinal = 100"
+
+  - name: ambient.b
+    va: 0x5BA2F8
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_432230; pairfinal = 100"
+
+  - name: fog.color
+    va: 0x7C85EC
+    type: hex32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [fog] fogColor, ARGB bytes as RGB888; pairfinal = 0x009696C8 = (150,150,200)"
+
+  - name: fog.density
+    va: 0x7C85F0
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [fog] fogDensity 0..100; pairfinal = 30 (HILLS fogDensity=30)"
+
+  - name: fog.horizon
+    va: 0x7C85E8
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [fog] fogHorizon; pairfinal = 0.75"
+
+  - name: fog.regions
+    va: 0x7C85F4
+    type: u32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [fog] fogNumRegions; pairfinal = 4"
+
+  - name: light.theta
+    va: 0x7C8AAC
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [light] lightTheta; pairfinal = 0.77"
+
+  - name: light.rho
+    va: 0x7C8AB0
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C70A0 [light] lightRho; pairfinal = 0.15"
+
+  - name: render.gamma
+    va: 0x7C3D60
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "game gamma global read by the retail driver every frame; pairfinal = 0.9828767"
+
+  - name: projection.h
+    va: 0x5B0950
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "camera projection H scale set by sub_453F10 / sub_539F80; pairfinal = +1446.8259"
+
+  - name: projection.v
+    va: 0x5B0954
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "camera projection V scale set by sub_453F10 / sub_539F80; pairfinal = -1446.8259 (y-down NDC)"
+
+  - name: race.sim_tick
+    va: 0x853B5C
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "sub_41C850/sub_4CF750 compare it with the start tick; one tick = 1/64 s; pairfinal = 559"
+
+  - name: race.start_tick
+    va: 0x853B64
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "sub_41C850 sets limit_tick = start_tick + N; sub_402210 stores finish time as now - start_tick; pairfinal = 512"
+
+  - name: race.limit_tick
+    va: 0x853B60
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "sub_41C850 computes the time-limit deadline from the race type; 0 means unset in pairfinal (countdown/grid snapshot)"
+
+  - name: racers.count
+    va: 0x661A64
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "loop bound for dword_661AC8[] in sub_4CF010/sub_4D24C0; pairfinal = 8, HUD POSITION shows 8 racers"
+
+  - name: input.native_cursor_x
+    va: 0x689510
+    type: i32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_NATIVE_X, read by sub_46D730 for every menu; pairfinal = 365"
+
+  - name: input.native_cursor_y
+    va: 0x689514
+    type: i32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_NATIVE_Y, read by sub_46D730; pairfinal = 460"
+
+  - name: input.mouse_x
+    va: 0x9EDAD4
+    type: i32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_MOUSE_X; retail driver cursor path; pairfinal = 640"
+
+  - name: input.mouse_y
+    va: 0x9EDAD0
+    type: i32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_MOUSE_Y; retail driver cursor path; pairfinal = 480"
+
+  - name: input.dinput_device
+    va: 0x689440
+    type: ptr32
+    phase: frame
+    confidence: verified
+    evidence: "win32.rs GAME_DINPUT_DEVICE; IDirectInputDevice8 pointer whose vtable+40 (GetDeviceData) is hooked; pairfinal = 0x0DD8A6BC"
+
+# Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
+# not absolute numbers across runs.
+pointer_arrays:
+  - name: racer_table
+    va: 0x661AC8
+    count: 8
+    phase: race
+    confidence: verified
+    evidence: "dword_661AC8[i] pointer table iterated with racers.count in sub_4CF010/sub_4D24C0; pairfinal all 8 non-null"
+
+  - name: racer_by_slot
+    va: 0x661A88
+    count: 8
+    phase: race
+    confidence: verified
+    evidence: "dword_661A88[a2] is indexed by camera target slot in sub_43A990; pairfinal equals racer_table[] element-wise"
+
+  - name: camera_slots
+    va: 0x661950
+    count: 2
+    phase: race
+    confidence: verified
+    evidence: "camera.rs SLOT_PRIMARY; sub_43A990 picks dword_661958[slot] if non-null else dword_661950[slot]; pairfinal slot0 = 0x65B030, slot1 = 0"
+
+  - name: camera_targets
+    va: 0x661D08
+    count: 2
+    phase: race
+    confidence: verified
+    evidence: "sub_43A990 writes dword_661D08[slot] = active target racer; pairfinal target0 = racer_table[0], target1 = 0"
+
+layouts:
+  Racer:
+    # 8 racer objects, 0xAD4 apart: 0x661D98, 0x66286C, ... 0x666964.
+    stride: 0xAD4
+    fields:
+      - name: position
+        offset: 0x08
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_43A990 copies racer+8..16 to camera_pose+20..28; pairfinal racer0 = (-80.789, 8.288, 64.951), on the HILLS start grid"
+
+      - name: forward
+        offset: 0x34
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "first row of the orthonormal basis copied 0x24 bytes from racer+52 to camera_pose+44 by sub_43A990; pairfinal racer0 = (-0.5862, 0, -0.8100)"
+
+      - name: up
+        offset: 0x40
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "second row of the same 3x3 basis; |up|=1 and dot(up,forward)=0 in pairfinal"
+
+      - name: right
+        offset: 0x4C
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "third row of the same 3x3 basis; pairfinal racer0 = (0.8036, -0.1262, -0.5816), |right|=1"
+
+      - name: road_node
+        offset: 0xF8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_403430: *(a1+248) = *(a1+1908) >> 16; passed to sub_41C9C0 (distance helper) and sub_402A70; pairfinal 1065,1068,...,1086 (+3 per grid slot)"
+
+      - name: grid_slot
+        offset: 0x1E8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4CF010 indexes dword_81A590[*(v+488)]; pairfinal 0..7 in table order - label is a best reading"
+
+      - name: info_ptr
+        offset: 0x218
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_4CF010 passes *(v+536) to sub_4CEF70; dereferenced at +20 and +108 elsewhere - pointer is real, field name is a hint"
+
+      - name: flags
+        offset: 0x1F8
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_402A70 tests (*(BYTE*)(v+504) & 1) together with state; pairfinal racer0 = 0x5, others = 0xB"
+
+      - name: rank
+        offset: 0x2A4
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_4CF010 builds the standings array by *(v+676) == 1..racers.count; pairfinal ranks 8..1 with racer0 = 8, matching HUD POSITION 8/8"
+
+      - name: state
+        offset: 0x2AC
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_402210 sets 4 on finish; sub_4CF010 tests ==3/4 alongside flags; pairfinal all racers = 0 (grid/countdown)"
+
+      - name: laps_completed
+        offset: 0x2B0
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_402210: ++*(v+688) per completed lap, then compares with dword_7C4CAC (max laps); pairfinal = 0 with HUD LAP 1/2"
+
+      - name: finish_time_ticks
+        offset: 0x2BC
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_402210: *(v+700) = v8[3] - dword_853B64 (finish tick minus start tick); pairfinal = 0"
+
+      - name: agent_ptr
+        offset: 0x5B4
+        type: ptr32
+        phase: race
+        confidence: inferred
+        evidence: "sub_402210 / sub_402A70 use *(racer+1460) as an owned sub-object pointer; not followed by the extractor"
+
+      - name: speed_signed
+        offset: 0x820
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "sub_403430: *(a1+2080) = *(a1+804); the neighbour +2084 is fabs() of it, so this is the signed speed (m/s)"
+
+      - name: speed_mps
+        offset: 0x824
+        type: f32
+        phase: race
+        confidence: verified
+        evidence: "sub_403430 sets it to fabs(*(a1+2080)); thresholds in sub_405A00 (3.0, 13.41, 26.82, 37.99, 44.70 m/s) are speed gates; pairfinal ~0.16..5.69 m/s while leaving the grid"
+
+  CameraPose:
+    # Object pointed to by camera_slots[0]; 0x65B030 in pairfinal.
+    # 0x60 covers the largest field (lens at 0x54 + 4).
+    stride: 0x60
+    fields:
+      - name: kind
+        offset: 0x00
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "dword_661950[slot] object first word; sub_43A990 reads it and switches on type 17; pairfinal = 2"
+
+      - name: target0
+        offset: 0x04
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_43A990 copies target racer from this pointer into camera pose; pairfinal = racer_table[0] (0x661D98)"
+
+      - name: target1
+        offset: 0x08
+        type: ptr32
+        phase: race
+        confidence: verified
+        evidence: "sub_43A990 checks *(v+8) against racer_by_slot[a2]; pairfinal = 0x661D98"
+
+      - name: position
+        offset: 0x14
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_43A990 copies racer+8..16 here (camera position); pairfinal = (-79.748, 8.629, 64.197)"
+
+      - name: forward
+        offset: 0x2C
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "sub_43A990 copies 0x24 bytes from racer+52 (basis) to camera_pose+44; pairfinal = (-0.5862, 0, -0.8100)"
+
+      - name: up
+        offset: 0x38
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "second basis row; pairfinal = (0.1022, 0.9920, -0.0739)"
+
+      - name: right
+        offset: 0x44
+        type: f32x3
+        phase: race
+        confidence: verified
+        evidence: "third basis row; pairfinal = (0.8036, -0.1262, -0.5816)"
+
+      - name: lens
+        offset: 0x54
+        type: f32
+        phase: race
+        confidence: inferred
+        evidence: "camera.rs LENS_OFFSET=84 (camera_pre scales it for widescreen); pairfinal = 0.0, so camera_pre skips the lens write this frame"
+
+instances:
+  - kind: pointer_array
+    name: racers
+    pointers_va: 0x661AC8
+    count_va: 0x661A64
+    max_count: 8
+    layout: Racer
+    phase: race
+    confidence: verified
+    evidence: "racer_table + racers.count; each pointer decoded as Racer (stride 0xAD4). pairfinal: 8 racers on the HILLS start grid"
+
+  - kind: pointer_singleton
+    name: camera_pose
+    pointer_va: 0x661950
+    layout: CameraPose
+    phase: race
+    confidence: verified
+    evidence: "camera_slots[0] -> CameraPose; pairfinal 0x65B030, type 2 chase camera attached to racer 0"

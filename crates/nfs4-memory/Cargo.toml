@@ -1,0 +1,13 @@
+[package]
+name = "nfs4-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Read-only semantic reader for retail NFS4 process memory dumps"
+
+[dependencies]
+anyhow.workspace = true
+memmap2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true

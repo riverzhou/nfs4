@@ -6,6 +6,7 @@ members = [
     "crates/nfs4-gfx",
     "crates/nfs4-engine",
     "crates/nfs4-audio",
+    "crates/nfs4-memory",
     "crates/nfs4-tools",
     "crates/nfs4-thrash-driver",
     "crates/nfs4-thrash-host",
@@ -32,7 +33,7 @@ sdl3 = { version = "0.23.0", features = ["ash", "build-from-source-static"] }
 png = "0.18.1"
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml = "0.9"
 memmap2 = "0.9.12"
 
