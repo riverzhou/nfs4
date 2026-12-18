@@ -1252,6 +1252,21 @@ impl Engine {
                 log::info!("cover ({px:.0},{py:.0}) {name} hits {hit} idx {n} world {:?}", w);
             }
         }
+        if let Ok(sub) = std::env::var("NFS4_BATCH_VERT") {
+            for b in &self.scene.batches {
+                let nm = b.texture.strip_prefix("tr:").and_then(|n| n.parse::<usize>().ok())
+                    .and_then(|i| self.track_texture_names.get(i)).map(|s| s.as_str()).unwrap_or("?");
+                if nm.contains(sub.as_str()) {
+                    for &i in &b.indices {
+                        if let (Some(v), Some(r)) = (self.scene.vertices.get(i as usize), self.rvx.get(i as usize)) {
+                            if r.y >= 300.0 && r.y <= 650.0 && r.x >= 0.0 && r.x <= lw {
+                                log::info!("bvert {nm} idx {i} rvx ({:.0},{:.0}) z{:.3} world {:?}", r.x, r.y, r.z, v.position);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let first_vertex = self.thrash.upload_vertices(&self.rvx);
         // Backdrop for the mirror: its empty upper area otherwise shows whatever is
         // underneath (the letterbox bar), because the main view's sky is screen-space
