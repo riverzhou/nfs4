@@ -278,7 +278,9 @@ pub fn load(game: &GameData, name: &str) -> Result<TrackAssets, AssetError> {
     let chunk_filter: Option<Vec<u8>> = std::env::var("NFS4_TRACK_CHUNKS")
         .ok()
         .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
-        .or_else(|| Some((0u8..11).collect()));
+        // Restore the documented default (00a792d): skip chunk 2 (overlapping
+        // low-detail surface) and chunk 6 (horizon strip, handled by the sky).
+        .or_else(|| Some((0u8..11).filter(|c| *c != 2 && *c != 6).collect()));
     for block in &track.blocks {
         let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for poly in &block.polygons {

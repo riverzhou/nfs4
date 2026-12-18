@@ -720,3 +720,11 @@ probe (1920,400) -> MU11 t=10.02
 - 结合 chunk 7 排除实验（round 90）→ 是 **chunk 7 中景植被带**的多边形。
 - 下一步：查 retail 为什么这个 chunk7 三角形不在该像素（距离 cull？视角？LOD？
   或 retail 的 chunk7 选择的绘制条件）。
+
+
+## round 99：恢复默认 chunk 过滤（skip 2 & 6）—— MAE 33.99 → 33.947
+
+发现 `track.rs` 注释说默认 skip chunk2/6，但代码现在是 `Some((0u8..11).collect())` 全含；
+git 历史 00a792d 曾是 `(0..11).filter(|c| *c != 2 && *c != 6)` → 后来被改回全含（回归）。
+改回注释/00a792d 的默认（skip 2、6；`NFS4_TRACK_CHUNKS` 仍可覆盖）→ 4K MAE **33.947**
+（略好 0.04），中心还是 (40,43,61)（chunk7 的 MU11 不受影响）。
