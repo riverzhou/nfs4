@@ -141,3 +141,19 @@ depth=false 时 zfunc 固定 0。所以 `(depth=false, zwrite=true, cull=0, blen
   是 depth_bias（逐 batch 的 `state::DEPTH_BIAS` = 0 或 12/32768），对 sky 应≈0；
   以及 screen-space quad 的 `rhw=1 → w=1` 是否另有 clip 路径。
 - 探针已回滚，工作树干净；未动 nfs4-gfx 内存 oracle。
+
+
+## round 31：sky 用的确实是注册的 depthless pipeline（has=true），bias=0,gamma=1
+
+在 draw_range 加回临时 key 日志（已回滚）：
+- key `{depth:false,zwrite:true,cull:0,blend:1,zfunc:0}`，**`pipelines.contains_key` = true**
+  → 不是 fallback，用的就是 `depthTestEnable=false` 的 depthless pipeline
+- `self.depth_bias = 0`、`gamma = 1` → 推给 vs_main 的 `push.params.x=0`
+  → `z = clamp(in.pos.z,0,1)*w`，z=0.5 应该是 NDC .5，深度范围合法
+
+**谜团仍未解**：depth test 关闭的 pipeline 下，screen-space quad 的 z 从 0 改成 0.5
+（或 .999）画面就少了这些带。可能得：
+- 用 RenderDoc 抓一帧看 sky 的 pipeline 是不是我们以为的那个；
+- 或把 vs_main 的 out.clip.z 输出出来做 GPU→CPU 回读调试；
+- 检查 `layers`/overlay render pass 是否参与了这些 draw（sky 可能走另一个 pass/framebuffer）。
+本轮无代码改动（探针回滚）；文档 round 31。
