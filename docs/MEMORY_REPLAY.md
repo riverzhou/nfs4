@@ -295,7 +295,7 @@ cargo run -p nfs4-tools --bin frame_replay -- \
 逐字节 0，原因未完全钉死（优先怀疑 baseline 未覆盖的 renderer 持久字段或
 readback/抗锯齿细节），必须继续收敛，不能称为 ready1 的最终验收。
 
-![HILLS 起跑格：左为同帧 live 4K，右为只读 NFS4MEMJ 的内存重放](../images/memory_replay_race_compare.jpg)
+![HILLS 起跑格：左为同帧 live 4K，右为只读 NFS4MEMJ 的内存重放](images/memory_replay_race_compare.jpg)
 
 ### 9.3 自动进入比赛：使用历史中真正常用的键序列
 
@@ -479,9 +479,9 @@ driver/heap 并未补出其余 73 张。也就是说，即使原始进程 dump �
 RenderDoc capture 与 replay 的差收窄到 0。
 
 最终 A/B 图（上排为 4K 全帧缩略，下排为相同坐标的 4K 裁切放大）：
-[docs/images/memory_replay_ab_final.png](../images/memory_replay_ab_final.png)
+[docs/images/memory_replay_ab_final.png](images/memory_replay_ab_final.png)
 
-![A Vulkan 抓帧 vs B 只读内存重放](../images/memory_replay_ab_final.png)
+![A Vulkan 抓帧 vs B 只读内存重放](images/memory_replay_ab_final.png)
 
 ### 11.1 32 位 RenderDoc 抓帧的 LAA 注意点
 
