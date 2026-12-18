@@ -272,3 +272,11 @@ y600–1000 引擎 96 vs 65.7（太亮：sky 渐变的分布/范围与 retail �
   基本无帮助。
 - 下一步：查 horizon 的 hill 几何是否过大/无误（retail 的城堡/树可能是 geometry
   或 panorama，应该是 SKY.QFS 的 HD* 正确名字），或 scene 的 hill 背面没画/过黑。
+
+
+## round 39：HILLS SKY.QFS 定位
+
+- 路径 `E:/NFS4/DATA/TRACKS/HILLS/SKY.QFS`（654,104 B，magic 10 FB）。
+- `NFS4_PANORAMA` 是按图片名前缀在 `assets.sky.images` 里找；需要先列出 QFS 条目名
+  才知道真正的 HD* panorama 名（本机无现成 list 命令，`tools/research/qfs.py` 只能
+  解出 bin）。下一步：写个小脚本/用 nfs4-assets 列 SKY.QFS 名，再试 NFS4_PANORAMA。
