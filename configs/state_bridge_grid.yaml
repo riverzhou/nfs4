@@ -13,6 +13,10 @@ window:
   height: 540
 render:
   hud: true
+  # NFS4MEMJ pairfinal baseline gamma (game global 0x7C3D60 = 0.9828767).
+  # Re-measured round 36 after the 3D scene became visible: stage3 MAE
+  # 43.12 -> 34.28 (engine default 0.68 was tuned for the old broken frame).
+  gamma: 0.9828767
 debug:
   skip_countdown: false
   # gstate frame 1435 racer0: road_node 1065 = arc ~4915.4 m on the 5017.7 m HILLS

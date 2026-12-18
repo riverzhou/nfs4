@@ -220,3 +220,24 @@ yaw/原点、与 retail racer0 的 position 是否同一参考点。
 - 4K stage3：**MAE 48.48 → 43.12**（与 round 34 的 `debug.hide_car` 一致），
   均值 30.3（目标 57.5）。截图 docs/images/stage3_countdown_engine_baseline.png 已更新。
 - 仍偏暗/偏灰：接下来看 lighting/fog/gamma/贴图调色（引擎 mean 30 vs 零售 57）。
+
+
+## round 36：场景可见后重新 sweep gamma —— dump baseline 0.9828767 大胜旧默认 0.68
+
+3D 场景可见、玩家车在 countdown 不画之后，重做 gamma sweep（4K vs pairfinal 4K）：
+
+| render.gamma | MAE | mean |
+|---:|---:|---:|
+| 缺省（旧默认 0.68） | 43.12 | 30.3 |
+| **0.9828767（NFS4MEMJ baseline gamma）** | **34.28** | **52.1** |
+| 1.0 | 34.15 | 53.3 |
+| 1.2 | 37.13 | 66.9 |
+| 1.47 | 46.88 | 83.3 |
+| 2.0 | 66.55 | 109.5 |
+
+→ 在 `configs/state_bridge_grid.yaml` 的 render 里加 `gamma: 0.9828767`（dump baseline 值）。
+stage3 MAE **43.12 → 34.28**，均值 30.3→52.1（目标 57.5）。
+旧默认 0.68 是在坏帧上调出来的；round 21 那次“把 baseline gamma 贴进引擎更差”是因为
+当时场景还没画出来（sky 挡屏）。
+
+state_bridge 4 strict 仍 PASS，state-json/截图已重生成。
