@@ -593,6 +593,12 @@ pub fn retail_clamp_fog_fields(density: i32, regions: i32) -> (i32, i32) {
     (density.clamp(0, 100), regions.clamp(0, 31))
 }
 
+/// `sub_4C70A0` ambient channel clamp: each of `[light] AmbientRed/Green/Blue`
+/// is clamped to 0..200 (`dword_5BA2F0/F4/F8`). pairfinal dump: 100,100,100.
+pub fn retail_clamp_ambient(v: i32) -> i32 {
+    v.clamp(0, 200)
+}
+
 /// `sub_4C70A0` fog.horizon clamp (x87 min/max between 0 and 1).
 pub fn retail_clamp_fog_horizon(h: f32) -> f32 {
     h.clamp(0.0, 1.0)
@@ -618,5 +624,9 @@ mod fog_clamp_dump_tests {
         assert_eq!(retail_clamp_fog_horizon(-0.2), 0.0);
         assert_eq!(retail_clamp_fog_horizon(1.5), 1.0);
         assert_eq!(retail_fog_color(150, 150, 200), 0x0096_96C8);
+        // pairfinal ambient.r/g/b = 100 (in 0..200)
+        assert_eq!(retail_clamp_ambient(100), 100);
+        assert_eq!(retail_clamp_ambient(-1), 0);
+        assert_eq!(retail_clamp_ambient(201), 200);
     }
 }

@@ -126,3 +126,8 @@
 - round 129：同一 `sub_4C70A0` 的 fog.horizon clamp 0..1 → `retail_clamp_fog_horizon`；
   `FogColor=[r,g,b]` → `retail_fog_color(r,g,b)` → dump fog.color 0x009696C8=(150,150,200)
   identity 验证；加入 `fog_clamp_dump_tests`。
+
+
+- round 130：`sub_4C70A0` ambient 0..200 clamp → `scene::retail_clamp_ambient`，dump ambient=100
+  identity；加入 `fog_clamp_dump_tests`。light rho 的 x87 clamp（0..flt_5994C3，常数未读）
+  暂时 unported。
