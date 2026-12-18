@@ -125,6 +125,33 @@ def main() -> int:
             r["hint"] = None
             r["hint_source"] = None
 
+    # Label propagation: functions still without a hint inherit the majority
+    # hint/category of their callers+callees (>= 2 votes, >= 60% share).
+    for _ in range(6):
+        changed = 0
+        for r in rows:
+            if (r["category"] != "unknown" or r["is_lib"] or r["is_thunk"]
+                    or r.get("hint") is not None):
+                continue
+            ea = int(r["ea"], 16)
+            nb = list(callees_of.get(ea, [])) + list(callers_of.get(ea, []))
+            votes = collections.Counter()
+            for x in nb:
+                if x not in by_ea or x == ea:
+                    continue
+                h = by_ea[x].get("hint") or by_ea[x]["category"]
+                if h and h != "unknown":
+                    votes[h] += 1
+            tot = sum(votes.values())
+            if tot >= 2:
+                top, n = votes.most_common(1)[0]
+                if n / tot >= 0.6:
+                    r["hint"] = top
+                    r["hint_source"] = "propagation"
+                    changed += 1
+        if changed == 0:
+            break
+
     hint_counts = collections.Counter(r["hint"] or "none" for r in rows if r["category"] == "unknown" and not r["is_lib"] and not r["is_thunk"])
 
     cats = collections.Counter(r["category"] for r in rows)

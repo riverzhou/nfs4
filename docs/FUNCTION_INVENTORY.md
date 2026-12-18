@@ -71,3 +71,22 @@ track 113、files 33、ui 19、net 10、menu 9、save 5、ai 3、physics 1、non
 → 有 hint 的 2341 条只是**下一步人工/反编译对账的优先队列**；要升 verified 必须逐条
 读函数、对 dump 字段、在 FUNCTION_ALIGNMENT.md 写证据。还剩 1899 条无提示的
 unknown 需要按调用图聚类、import/数据引用进一步分。
+
+
+## round 16：标签传播（propagation）
+
+在上一轮 2341 条有 hint 的基础上，对剩下 1899 条无 hint 的 nonlib unknown 做迭代
+标签传播（callers+callees 的 hint/category 投票，**≥2 票且 ≥60% 多数**，最多 6 轮）：
+
+| hint_source | 数量 |
+|---|---:|
+| strings | 45 |
+| callee_majority | 1267 |
+| caller_majority | 1029 |
+| **propagation** | **+345** |
+| None | **1554** |
+
+hint 分布：renderer 1230、audio 577、car 407、engine 269、track 119、files 36、
+ui 19、menu 10、net 10、save 5、ai 3、physics 1。
+→ 4240 nonlib unknown 中 **2686 条有 hint**、仍有 **1554 条无 hint**。
+仍只是启发式优先队列，不代表验证。
