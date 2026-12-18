@@ -149,7 +149,27 @@ tick oracle；但上面这些数值与 frame 1455 的 HUD 一致，可作为布�
 
 补充：`flags` 低位的具体位义只验证了 bit0（sub_402A70）；
 `laps_completed` 是**已完成圈数**（0 基），HUD 的 `LAP` 显示为 +1；
-`state` 目前见到的值只有 0/3/4，3 的语义未单列（UNKNOWN）。
+`state` 目前见到的值只有 0/3/4，3 = "完赛并计圈时"（sub_52B400 置 3，见下）。
+
+### 4.1 圈时/进度字段（round 6，sub_52B400 + sub_4D0760 验证，已进 YAML）
+
+gstate frame 1435 的 8 个 Racer 值 + sub_52B400 的写路径给出结构化的
+进度/圈时模型（`dword_65A9D0 = 1087` = 一圈的 road node 数，恰好等于
+`build/spline_world.json` 的点数；`dword_7C4CEC = 2` = `race.total_laps`，与
+HUD `LAP 1/2` 一致 —— 两个都已加入 YAML scalars）：
+
+| field | offset | type | gstate racer0.. | 语义（sub_52B400 / sub_4D0760） |
+|---|---|---|---|---|
+| `progress_nodes` | `0x21C` | i32 | -22..-1（格位） | 累计进度（road node 单位）；完赛 = 1087×laps；格子 = road_node − 1087 |
+| `last_node_tick` | `0x220` | u32 | 0 | road_node 变化时写 dword_853B5C；完赛时 = finish tick |
+| `prev_road_node` | `0x224` | u32 | 1065 | 上次处理的 road node（与 +248 比较） |
+| `lap_index` | `0x22C` | u32 | 0 | 当前圈号 0 基；用来索引圈时数组 |
+| `lap_start_tick` | `0x230` | u32 | 512 = start_tick | 本圈起始 tick；圈边界写入 sim tick |
+| `gap_to_leader_ticks` | `0x234` | i32 | 0 | 本圈用时 − 第 1 名圈时 |
+| `lap_times` | `0x238` | u32 | 0 | 每圈 tick 数组首项：`*(v+4*[lap_index]+568)=sim_tick−*(v+560)` |
+| `alt_progress_nodes` | `0x7F8` | u32 | 0 | +505 bit2 置位时用 +2040 代替 progress_nodes（sub_4D0760） |
+
+⇒ HUD 的 TIME / 圈时差有精确的 1/64 s tick 来源，不需要靠秒表或参考图猜。
 
 ## 5. CameraPose（`camera_slots[0]`，pairfinal `0x65B030`）
 

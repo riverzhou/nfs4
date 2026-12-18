@@ -222,6 +222,20 @@ scalars:
     confidence: verified
     evidence: "win32.rs GAME_DINPUT_DEVICE; IDirectInputDevice8 pointer whose vtable+40 (GetDeviceData) is hooked; pairfinal = 0x0DD8A6BC"
 
+  - name: track.node_count
+    va: 0x65A9D0
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "sub_52B400 uses dword_65A9D0 as the per-lap distance in road nodes: finish progress = dword_65A9D0 * dword_7C4CEC; gstate/pairfinal value 1087 equals the 1087-point HILLS spline export"
+
+  - name: race.total_laps
+    va: 0x7C4CEC
+    type: u32
+    phase: race
+    confidence: verified
+    evidence: "sub_52B400 compares dword_7C4CEC with racer lap index (v+556) for the finish condition; sub_41C850 uses it for time-limit scaling; value 2 matches HUD LAP 1/2"
+
 # Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
 # not absolute numbers across runs.
 pointer_arrays:
@@ -362,6 +376,62 @@ layouts:
         phase: race
         confidence: verified
         evidence: "sub_403430 sets it to fabs(*(a1+2080)); thresholds in sub_405A00 (3.0, 13.41, 26.82, 37.99, 44.70 m/s) are speed gates; pairfinal ~0.16..5.69 m/s while leaving the grid"
+
+      - name: progress_nodes
+        offset: 0x21C
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400: *(v+540) = cumulative progress in road nodes (dword_65A9D0=1087 nodes/lap); on finish = node_count*total_laps; at grid = road_node-node_count (-22..-1 in gstate)"
+
+      - name: last_node_tick
+        offset: 0x220
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400: when road_node (v+248) changes, v+544 = dword_853B5C; on finish v+544 = finish tick; 0 at grid"
+
+      - name: prev_road_node
+        offset: 0x224
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400 keeps the last processed road node in v+548 (compared with v+248); gstate racer0 = 1065"
+
+      - name: lap_index
+        offset: 0x22C
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400 indexes the lap-time array by *(v+556); a lap boundary copies v+508 into it; 0 at the grid"
+
+      - name: lap_start_tick
+        offset: 0x230
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400: lap time v+568 = dword_853B5C - *(v+560), then *(v+560)=dword_853B5C; grid value = start_tick 512 in gstate and pairfinal"
+
+      - name: gap_to_leader_ticks
+        offset: 0x234
+        type: i32
+        phase: race
+        confidence: verified
+        evidence: "sub_52B400: *(v+564) = own lap time - leader (rank 1) lap time; 0 at the grid"
+
+      - name: lap_times
+        offset: 0x238
+        type: u32
+        phase: race
+        confidence: verified
+        evidence: "base of the u32 per-lap tick array: sub_52B400 writes *(v + 4*[v+556] + 568) = dword_853B5C - *(v+560); entry 0 = 0 at the grid"
+
+      - name: alt_progress_nodes
+        offset: 0x7F8
+        type: u32
+        phase: race
+        confidence: inferred
+        evidence: "sub_52B400 / sub_4D0760: when byte +505 bit2 is set, progress comes from +2040 instead of +540; 0 at the grid"
 
   CameraPose:
     # Object pointed to by camera_slots[0]; 0x65B030 in pairfinal.
