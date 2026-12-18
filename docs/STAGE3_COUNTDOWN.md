@@ -796,3 +796,15 @@ engine 的 track loader **完全没用 texflags**（只 debug 打印）→ 对 t
 临时在 track loader 对 `poly.texflags & 0x10` 的 MU11 多边形做 `u=1-u`：
 4K MAE **33.98**（≈33.947），mean 55.5，c400 (41,44,66) → 镜像采样不是“暗成 40”的原因。
 探针已回滚。mirror 假说也排除。
+
+
+## round 138：从 dump 读出 retail 太阳方向 `light.sun_x/y/z`（44 scalars）— 和 engine 公式不一致！
+
+- `sub_4C9C30` 把 `sub_547270(...)`（用 theta/-rho 的旋转矩阵）的 v13[6..8] 写到
+  `unk_5BA2FC`, `5BA300`, `5BA304` → 太阳方向。
+- 从 pairfinal dump 读这三个 f32：**(-0.5831505, 0.8090170, 0.07366879)**
+  → y=cos36°（.809017），水平模=sin36°（.58778）；elevation 36° 而非 theta .77。
+- 已加入 `memory_symbols.yaml` 的 `light.sun_x/y/z`（verified），scalars **41→44**；
+  两份 oracle JSON 重生（dump_state --check 通过，0 missing）。
+- **engine 的 `scene_lighting.sun`** 目前用 `(cosθ·sinρ, sinθ, −cosθ·cosρ)` →
+  (0.1073, 0.6961, −0.7098)，与 dump **完全不符** → 那个“not yet confirmed”的公式是错的，待换。

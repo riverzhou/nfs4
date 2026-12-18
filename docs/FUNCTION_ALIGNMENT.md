@@ -135,3 +135,9 @@
 
 - round 131：从 dump 读 `flt_5994C3` = **0.5** → `scene::retail_clamp_light_rho` 0..0.5；
   pairfinal light.rho 0.15 → identity；加入测试。`sub_4C70A0` 的 clamp 部分至此完整。
+
+
+- round 138：`sub_4C9C30`（读 light.theta/rho，用 sub_546CB0/547270 的 sin/cos+矩阵算太阳方向，
+  写 unk_5BA2FC..304）→ dump `light.sun_x/y/z` = (-0.58315, 0.809017, 0.073669)
+  已进 memory_symbols（44 scalars）。**engine scene_lighting.sun 的 θ/ρ 公式与 dump 不符**，
+  待替换（公式未逆完）。

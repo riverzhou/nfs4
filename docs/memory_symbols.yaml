@@ -313,6 +313,27 @@ scalars:
     confidence: inferred
     evidence: "sub_49EA40: key repeat delay (tick_ms + 45); pairfinal 1914, gstate 1896"
 
+  - name: light.sun_x
+    va: 0x5BA2FC
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C9C30 writes unk_5BA2FC=v13[6] from sub_547270(theta,-rho, rotation matrix) — sun direction vector; pairfinal=-0.5831505"
+
+  - name: light.sun_y
+    va: 0x5BA300
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C9C30 unk_5BA300=v13[7]; pairfinal=0.8090170 (cos 36 deg)"
+
+  - name: light.sun_z
+    va: 0x5BA304
+    type: f32
+    phase: frame
+    confidence: verified
+    evidence: "sub_4C9C30 unk_5BA304=v13[8]; pairfinal=0.07366879"
+
 # Fixed pointer tables. Values are raw VAs (ASLR dependent): compare structure,
 # not absolute numbers across runs.
 pointer_arrays:
