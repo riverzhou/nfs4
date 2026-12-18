@@ -65,3 +65,10 @@
   设为 GO tick；`update_rivals` 用 `lap_wrapped(prev_s,new_s)` 检测回绕 → 
   `laps += 1`、push `sim_tick−lap_start_tick` 到 `lap_times_ticks`、`laps>=race.laps`
   置 `finished`。之前 rivals 的 `laps` 从不增加（progress 一圈后回绕成 0）。
+
+
+- round 18：`RaceState.gap_to_leader_ticks: i32` ← `racer+564`。玩家过线时取
+  `lap_idx = lap_times_ticks.len()-1`，在所有 rivals 中找 progress
+  (`laps*total+s`) 最大者作为 leader，用它的同圈 `lap_times_ticks[lap_idx]`，
+  gap = 自己的 lap_ticks − leader 的。对应 sub_52B400 的 `*(v+564) = lap − v23`
+  与 sub_4CF010 的 rank1 查找。

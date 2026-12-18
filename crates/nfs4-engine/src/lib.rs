@@ -52,6 +52,8 @@ pub struct RaceState {
     pub lap_start_tick: u64,
     /// `sub_52B400`: per-lap times in 1/64 s ticks (racer+568 u32 array).
     pub lap_times_ticks: Vec<u32>,
+    /// `sub_52B400`: own lap time − leader (rank 1) same-lap time (racer+564).
+    pub gap_to_leader_ticks: i32,
 }
 
 /// HUD-visible projection of the race state. This is the engine-side oracle
@@ -92,6 +94,7 @@ impl Default for RaceState {
             go_timer: 0.0,
             lap_start_tick: 0,
             lap_times_ticks: Vec::new(),
+            gap_to_leader_ticks: 0,
         }
     }
 }
@@ -1785,6 +1788,25 @@ impl Engine {
                 let lap_ticks = now_tick.saturating_sub(self.race.lap_start_tick) as u32;
                 self.race.lap_times_ticks.push(lap_ticks);
                 self.race.lap_start_tick = now_tick;
+                // sub_52B400: gap_to_leader_ticks (racer+564) = own lap tick
+                // time − the leader's (rank 1) time for the same lap index.
+                let lap_idx = self.race.lap_times_ticks.len() - 1;
+                let total = sp.total().max(1.0);
+                let player_prog = (self.race.lap - 1) as f32 * total + s;
+                let mut leader_ticks = lap_ticks;
+                let mut leader_prog = player_prog;
+                for r in &self.rivals {
+                    let prog = r.laps as f32 * total + r.s;
+                    if prog > leader_prog {
+                        leader_prog = prog;
+                        leader_ticks = r
+                            .lap_times_ticks
+                            .get(lap_idx)
+                            .copied()
+                            .unwrap_or(lap_ticks);
+                    }
+                }
+                self.race.gap_to_leader_ticks = lap_ticks as i32 - leader_ticks as i32;
                 self.race.lap += 1;
                 let lap_time = lap_ticks as f32 / crate::timing::RETAIL_SIM_HZ as f32;
                 self.race.best = Some(self.race.best.map_or(lap_time, |b| b.min(lap_time)));
