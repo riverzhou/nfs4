@@ -23,7 +23,7 @@
 | `sub_4CE720` | HUD 缩放常数（w/640, h/480, h/80, w/106.67, h/30） | `memory_symbols.yaml` `hud.scale_*` | pairfinal 4.5/4.5/27/27/72；4:3 逻辑宽 2880 | verified |
 | `sub_453F10` | 投影 h/v（fov/tan） | `memory_symbols` `projection.h/v`；**`camera.rs projection_dump_tests`**（fov=2·atan(1080/v) → glam vulkan 投影回读） | pairfinal ±1446.8259；测试断言 x_axis.x·1920=+1446.83、y_axis.y·1080=−1446.83、fov 73.47985° | verified |
 | `sub_4C70A0` | TR.INI → fog/light 全局 | `fog.color/density/horizon/regions`、`light.theta/rho` | pairfinal 0x009696C8, 30, 0.75, 4, 0.77, 0.15 | verified |
-| `sub_432230` | ambient 乘数 | `ambient.r/g/b` | 100/100/100 | verified |
+| `sub_432230` | ambient 逐通道缩放 | `scene::ambient_scale_argb` + `ambient_scale_dump_tests` | pairfinal ambient.r/g/b=100,100,100 → identity；50%→乘半，200%→全255 | verified |
 | `sub_41C850` | 时间限制：limit_tick = start_tick + N | `race.limit_tick` scalar | pairfinal limit=0（起跑格）; 7C4CEC 进公式 | verified（字段） |
 
 ## 算法/引擎侧（用 dump 数值对齐）
