@@ -131,6 +131,69 @@ impl FramePacer {
     }
 }
 
+/// The retail simulation tick rate: `dword_853B5C` (race.sim_tick) counts
+/// 64 per second, and `sub_4D5100` formats lap times (`a2 / 64` seconds,
+/// `100*(a2%64)/64` hundredths) from the same ticks.
+pub const RETAIL_SIM_HZ: u32 = 64;
+
+/// Fixed 64 Hz tick accumulator (P2).
+///
+/// Feed the frame's `dt`; returns the number of whole simulation ticks that
+/// elapsed and keeps the fractional remainder, so the tick count never drifts
+/// regardless of the display rate. The engine's `sim_tick` advances in this
+/// unit, matching retail's `dword_853B5C`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FixedTick64 {
+    accum_s: f64,
+    ticks: u64,
+}
+
+impl Default for FixedTick64 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FixedTick64 {
+    /// Duration of one retail simulation tick: 1/64 s.
+    pub const DT: f32 = 1.0 / RETAIL_SIM_HZ as f32;
+
+    pub const fn new() -> Self {
+        Self {
+            accum_s: 0.0,
+            ticks: 0,
+        }
+    }
+
+    /// Adds `dt` seconds and returns how many whole 64 Hz ticks elapsed.
+    /// Negative/NaN/infinite dt is ignored.
+    pub fn advance(&mut self, dt: f32) -> u32 {
+        if !dt.is_finite() || dt <= 0.0 {
+            return 0;
+        }
+        self.accum_s += dt as f64;
+        let n = (self.accum_s * RETAIL_SIM_HZ as f64).floor();
+        if n < 1.0 {
+            return 0;
+        }
+        self.accum_s -= n / RETAIL_SIM_HZ as f64;
+        if self.accum_s < 0.0 {
+            self.accum_s = 0.0;
+        }
+        self.ticks = self.ticks.saturating_add(n as u64);
+        n as u32
+    }
+
+    pub fn ticks(&self) -> u64 {
+        self.ticks
+    }
+
+    /// Fraction of the next tick already accumulated, in `[0, 1)`.
+    pub fn alpha(&self) -> f32 {
+        (self.accum_s * RETAIL_SIM_HZ as f64) as f32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,5 +226,80 @@ mod tests {
         assert!(!FramePacer::needs_correction(10.0, 10.01, 0.02));
         assert!(FramePacer::needs_correction(10.0, 10.05, 0.02));
         assert!(FramePacer::needs_correction(10.05, 10.0, 0.02));
+    }
+}
+
+
+#[cfg(test)]
+mod fixed_tick_tests {
+    use super::*;
+
+    #[test]
+    fn exact_64hz_frames_give_exactly_64_ticks_per_second() {
+        let mut c = FixedTick64::new();
+        let mut total = 0u32;
+        for _ in 0..64 {
+            total += c.advance(FixedTick64::DT);
+        }
+        assert_eq!(total, 64);
+        assert_eq!(c.ticks(), 64);
+        assert!(c.alpha() < 1e-4);
+    }
+
+    #[test]
+    fn no_drift_at_60hz_and_144hz() {
+        for (hz, frames) in [(60u32, 600u32), (144, 1440), (30, 300), (100, 1000)] {
+            let mut c = FixedTick64::new();
+            let dt = 1.0f32 / hz as f32;
+            let mut total = 0u32;
+            for _ in 0..frames {
+                total += c.advance(dt);
+            }
+            let want = (frames as f64 / hz as f64 * 64.0).round() as u32;
+            assert!(
+                total.abs_diff(want) <= 1,
+                "hz={hz} total={total} want~{want}"
+            );
+            assert!(c.alpha() >= 0.0 && c.alpha() < 1.0001);
+        }
+    }
+
+    #[test]
+    fn bad_dt_is_ignored_and_remainder_carries() {
+        let mut c = FixedTick64::new();
+        assert_eq!(c.advance(-1.0), 0);
+        assert_eq!(c.advance(f32::NAN), 0);
+        assert_eq!(c.advance(f32::INFINITY), 0);
+        assert_eq!(c.advance(0.0), 0);
+        assert_eq!(c.ticks(), 0);
+        // 1.5 ticks' worth -> 1 tick, half a tick carried to the next call.
+        let n = c.advance(FixedTick64::DT * 1.5);
+        assert_eq!(n, 1);
+        assert!((c.alpha() - 0.5).abs() < 0.01);
+        let n2 = c.advance(FixedTick64::DT);
+        assert_eq!(n2, 1);
+        assert_eq!(c.ticks(), 2);
+    }
+
+    #[test]
+    fn ten_seconds_is_640_ticks() {
+        let mut c = FixedTick64::new();
+        let mut total = 0u32;
+        for _ in 0..10 {
+            total += c.advance(1.0);
+        }
+        assert_eq!(total, 640);
+        assert_eq!(c.ticks(), 640);
+    }
+
+    #[test]
+    fn retail_tick_format_matches_sub_4d5100() {
+        // sub_4D5100: minutes = (a2/64)/60, sec = (a2/64)%60,
+        // hundredths = 100*(a2%64)/64.  5964 ticks -> 1:33.18.
+        let a2: u32 = 5964;
+        let secs = a2 / 64;
+        assert_eq!(secs / 60, 1);
+        assert_eq!(secs % 60, 33);
+        assert_eq!(100 * (a2 % 64) / 64, 18);
     }
 }

@@ -67,6 +67,9 @@ pub struct HudRaceView {
     pub finished: bool,
     pub countdown_s: f32,
     pub speed_kmh: f32,
+    /// P2: count of fixed 64 Hz simulation ticks (retail dword_853B5C unit).
+    #[serde(default)]
+    pub sim_tick: u64,
 }
 
 impl Default for RaceState {
@@ -406,6 +409,8 @@ pub struct Engine {
     last_log: Instant,
     frames: u64,
     pub frames_presented: u64,
+    /// Fixed 64 Hz simulation tick accumulator (P2; retail dword_853B5C).
+    sim_clock: crate::timing::FixedTick64,
     pub fps: f32,
 }
 
@@ -561,6 +566,7 @@ impl Engine {
             last_log: Instant::now(),
             frames: 0,
             frames_presented: 0,
+            sim_clock: crate::timing::FixedTick64::new(),
             fps: 0.0,
         })
     }
@@ -1747,6 +1753,8 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
+        // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C).
+        self.sim_clock.advance(dt);
         // A deferred camera placement: the track is not loaded when the config is
         // parsed, so a scan request is stored and applied on the first update.
         if let Some(arc) = self.pending_cam_arc.take() {
@@ -8835,6 +8843,11 @@ pub fn engine_slot_mix(rpm: f32, slots: usize) -> (usize, f32, f32) {
 impl Engine {
     /// Snapshot of the numbers the HUD draws from `RaceState`. Used by the
     /// state bridge: `nfs4 --state-json out.json` writes this at exit.
+    /// P2: fixed 64 Hz simulation tick counter (retail `dword_853B5C`).
+    pub fn sim_tick(&self) -> u64 {
+        self.sim_clock.ticks()
+    }
+
     pub fn hud_race_view(&self) -> HudRaceView {
         HudRaceView {
             lap: self.race.lap,
@@ -8846,6 +8859,7 @@ impl Engine {
             finished: self.race.finished,
             countdown_s: self.race.countdown,
             speed_kmh: self.demo_speed_kmh,
+            sim_tick: self.sim_clock.ticks(),
         }
     }
 }

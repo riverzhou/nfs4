@@ -478,3 +478,17 @@ gamma 0.68/0.695、fog 等）是按 2d5a305 之前的旧 shader 行为手调的�
 这些数字全部来自 gstate 读数 + spline 几何，没有任何参考图参与。`scripts/
 check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差（引擎默认
 不改动 NFS4MEMJ 帧时间线）。
+
+
+## 12. P2 起步：固定 64 Hz tick（round 7）
+
+- `nfs4_engine::timing::RETAIL_SIM_HZ = 64` 与 `FixedTick64`：把帧的 `dt`
+  累加并返回整 tick 数 + 保留余数（不随显示帧率漂移）。单测 5 项：精确 64Hz
+  64 tick/s、60/144/30/100Hz 长时间不漂、负/NaN/Inf 忽略且余数结转、10s=640
+  tick、`sub_4D5100` 的 5964 tick → 1:33.18 格式化。
+- `Engine` 增加 `sim_clock: FixedTick64`，`update()` 开头 advance（`sim_tick()`
+  可取），`HudRaceView.sim_tick`（serde default）现在写进
+  `docs/data/engine_grid_state.json`（2 帧的起跑格 run = 5）。
+- **边界**：这个 tick 计数从 Engine 创建起累计，还没和零售 `dword_853B5C`
+  的起点/清零语义对齐；`race.time` / `race.countdown` 仍按 dt 累计，还没改用
+  tick 量化。逐 tick 对账（用 gstate 的 sim_tick/start_tick）是下一步。
