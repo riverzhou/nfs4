@@ -489,6 +489,12 @@ check_memory_replay.sh` 的三个内存 oracle 在这一改动前后都是 0 差
 - `Engine` 增加 `sim_clock: FixedTick64`，`update()` 开头 advance（`sim_tick()`
   可取），`HudRaceView.sim_tick`（serde default）现在写进
   `docs/data/engine_grid_state.json`（2 帧的起跑格 run = 5）。
-- **边界**：这个 tick 计数从 Engine 创建起累计，还没和零售 `dword_853B5C`
-  的起点/清零语义对齐；`race.time` / `race.countdown` 仍按 dt 累计，还没改用
-  tick 量化。逐 tick 对账（用 gstate 的 sim_tick/start_tick）是下一步。
+- **round 8**：`update()` 用本次 `advance(dt)` 返回的整 tick 数 `ticks` 得到
+  `sim_dt = ticks/64`，**`race.time`、`race.countdown`、`race.go_timer`、ghost
+  的 `ghost_t` 都改成按 `sim_dt` 推进**（帧里可以是 0、1 或多个 tick，余数
+  留在 `FixedTick64`）。2 帧起跑格样例的 countdown 从 2.9114528 变成
+  2.921875（= 187/64），`state_bridge` 仍 PASS；produces deterministic
+  1/64 steps for race clock → 与 `lap_times` 的 tick 单位一致。
+- **边界**：`sim_tick` 仍从 Engine 创建起累计（还没和零售 `dword_853B5C`
+  的起点/清零/`start_tick` 语义对齐）；`update_drive` 的物理/移动仍吃原始
+  `dt`（整帧不是多次固定 tick 子步）。这些是下一步。

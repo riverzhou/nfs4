@@ -1753,8 +1753,11 @@ impl Engine {
     }
 
     pub fn update(&mut self, dt: f32, input: &Input) {
-        // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C).
-        self.sim_clock.advance(dt);
+        // P2: advance the fixed 64 Hz simulation tick (retail dword_853B5C)
+        // and drive the race clock / countdown from whole ticks. A frame may
+        // contain 0, 1 or more ticks; the remainder stays in the accumulator.
+        let ticks = self.sim_clock.advance(dt);
+        let sim_dt = ticks as f32 / crate::timing::RETAIL_SIM_HZ as f32;
         // A deferred camera placement: the track is not loaded when the config is
         // parsed, so a scan request is stored and applied on the first update.
         if let Some(arc) = self.pending_cam_arc.take() {
@@ -1786,7 +1789,7 @@ impl Engine {
             return;
         }
         if self.race.countdown > 0.0 {
-            self.race.countdown -= dt;
+            self.race.countdown -= sim_dt;
             if self.race.countdown <= 0.0 {
                 self.race.countdown = 0.0;
                 self.race.go_timer = 0.7;
@@ -1795,11 +1798,11 @@ impl Engine {
             return;
         }
         if self.race.go_timer > 0.0 {
-            self.race.go_timer -= dt;
+            self.race.go_timer -= sim_dt;
         }
         if self.ghost_active && !self.drive_mode {
-            self.ghost_t += dt;
-            self.race.time += dt;
+            self.ghost_t += sim_dt;
+            self.race.time += sim_dt;
             if let Some((pos, cam_yaw, car_yaw)) = self.ghost_sample() {
                 if let Some(car) = self.car.as_mut() {
                     car.pos = pos;
@@ -1825,7 +1828,7 @@ impl Engine {
         // Static reference shots freeze the clock so the HUD's race time matches the
         // authored value instead of drifting by one frame per rendered frame.
         if !self.clock_frozen {
-            self.race.time += dt;
+            self.race.time += sim_dt;
         }
         if self.drive_mode {
             self.update_drive(dt, input);
