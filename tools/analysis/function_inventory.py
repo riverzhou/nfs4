@@ -31,10 +31,13 @@ def main() -> int:
             cat_by_ea[int(m.group(1), 16)] = m.group(3)
 
     ledger = (ROOT / "docs/FUNCTION_ALIGNMENT.md").read_text(encoding="utf-8")
-    verified_names = set(re.findall(r"`(sub_[0-9A-Fa-f]+)`", ledger))
-    verified_names |= set(re.findall(r"\b(sub_[0-9A-Fa-f]{6})\b", ledger))
-    # allow entries where only the address is written
-    verified_eas = {int(x, 16) for x in re.findall(r"\b0x0?0?([45][0-9A-Fa-f]{5})\b", ledger)}
+    # Only lines that actually claim "verified" count. Taking every sub_XXXX
+    # mention in the whole ledger (or any 0x4/0x5 address) wrongly verified
+    # e.g. rand_ (0x54CFEC), which is still UNKNOWN.
+    verified_names = set()
+    for line in ledger.splitlines():
+        if "verified" in line:
+            verified_names |= set(re.findall(r"\b(sub_[0-9A-Fa-f]{6})\b", line))
 
     ok_by_ea = {x["ea"]: bool(x.get("ok")) for x in manifest}
     outdeg = collections.Counter(a for a, b in edges)
@@ -45,9 +48,7 @@ def main() -> int:
         ea = f["ea"]
         n = f["name"]
         cat = cat_by_ea.get(ea, "unknown")
-        status = "untouched"
-        if n in verified_names or ea in verified_eas:
-            status = "verified"
+        status = "verified" if n in verified_names else "untouched"
         rows.append({
             "ea": f"0x{ea:08X}",
             "name": n,

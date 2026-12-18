@@ -90,3 +90,11 @@ hint 分布：renderer 1230、audio 577、car 407、engine 269、track 119、fil
 ui 19、menu 10、net 10、save 5、ai 3、physics 1。
 → 4240 nonlib unknown 中 **2686 条有 hint**、仍有 **1554 条无 hint**。
 仍只是启发式优先队列，不代表验证。
+
+
+## round 95 修正：inventory 的 verified 计数 16 → 15（去掉误标的 rand_）
+
+旧脚本把整篇 ledger 里出现的任意 `sub_XXXX` / 任意 0x4/0x5 地址都当 verified，
+`rand_` (0x54CFEC，仍 UNKNOWN) 被误标。现在只统计**包含 "verified" 的行**里的
+`sub_XXXX` → 15 个：sub_402210,403430,41C850,432230,43A990,453F10,49EA40,4C70A0,
+4CE720,4CF010,4D0760,4D5100,51B890,51BBE0,52B400。
