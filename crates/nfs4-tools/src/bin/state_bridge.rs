@@ -143,7 +143,7 @@ fn compare(engine: &EngineHudState, retail: &RetailRaceView) -> Vec<Check> {
         verdict: Verdict::Info,
         detail: format!(
             "engine.countdown_s={:.2}; retail dump has no countdown field \
-             (start_tick/sim_tick say the race clock is running)",
+             (no dump-backed counterpart; sim_tick/start_tick are in the state)",
             engine.countdown_s
         ),
     });
