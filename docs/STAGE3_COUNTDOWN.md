@@ -299,3 +299,11 @@ retail 帧里的亮天空 + 山丘 + 城堡是 **FRD/场景 3D 几何**。
 - `NFS4_IGNORE_SHADING=1`（unlit）4K 图：MAE 34.28→**55.61**，mean 52.1→94.1（过亮）
   → 现在 lighting/shading 是帮忙的，不能去掉；问题仍在 hill/远景几何的覆盖与颜色。
 - `render.max_detail` 默认 true、lod_far 4000 已确认（不是 LOD 裁剪）。
+
+
+## round 42：backdrop 近裁/禁用探针都无影响
+
+- `NFS4_BACKDROP_NEAR=1`（允许 <200m 的 backdrop）→ 4K MAE 34.28、mean 52.1 不变
+- `NFS4_NO_BACKDROP=1`（全部 backdrop 跳过）→ 同样 34.28 不变
+→ 这个帧根本没有被 backdrop 分支处理的 batch（`is_backdrop` 的贴图名没在场景里用到），
+hill/城堡不是从这条路径丢失的。
