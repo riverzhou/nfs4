@@ -540,3 +540,48 @@ mod lighting_tests {
         assert!((up - 1.0).abs() < 1e-6);
     }
 }
+
+/// Retail `sub_432230`: per-vertex-colour ARGB ambient scaling.
+/// `r/g/b` are percentages (100 = identity); below 100 multiplies the channel,
+/// above 100 lerps it toward 255: `c += (255-c)*(pct-100)/100` (integer math).
+/// The pairfinal dump's `ambient.r/g/b` are all 100 -> identity.
+pub fn ambient_scale_argb(color: u32, r: i32, g: i32, b: i32) -> u32 {
+    let scale = |c: i32, pct: i32| -> i32 {
+        if pct == 100 {
+            c
+        } else if pct <= 100 {
+            pct * c / 100
+        } else {
+            c + (255 - c) * (pct - 100) / 100
+        }
+    };
+    let a = color & 0xFF00_0000;
+    let rr = (color >> 16) & 0xFF;
+    let gg = (color >> 8) & 0xFF;
+    let bb = color & 0xFF;
+    (scale(rr as i32, r) as u32) << 16
+        | (scale(gg as i32, g) as u32) << 8
+        | (scale(bb as i32, b) as u32)
+        | a
+}
+
+#[cfg(test)]
+mod ambient_scale_dump_tests {
+    use super::*;
+
+    #[test]
+    fn dump_ambient_100_is_identity() {
+        // docs/data/pairfinal_state.json: ambient.r/g/b = 100,100,100
+        for c in [0xFF00_0000u32, 0xFFFF_FFFF, 0xFF12_3456, 0x80102030] {
+            assert_eq!(ambient_scale_argb(c, 100, 100, 100), c);
+        }
+    }
+
+    #[test]
+    fn sub_432230_lerp_rules() {
+        assert_eq!(ambient_scale_argb(0xFF80_4020, 50, 50, 50), 0xFF40_2010);
+        // pct > 100: c + (255-c)*extra/100
+        assert_eq!(ambient_scale_argb(0xFF80_4020, 200, 200, 200), 0xFFFF_FFFF);
+        assert_eq!(ambient_scale_argb(0x0010_2030, 100, 100, 100), 0x0010_2030);
+    }
+}

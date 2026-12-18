@@ -104,3 +104,8 @@
 - round 81：`sub_4CE720` 的 HUD scale 公式落成 `hud_scales(lw,lh)`（[x=w/640, y=h/480,
   text=h/80, 106=w/(320/3), 30=h/30]）+ `hud_scale_dump_tests`：2880×2160 → 4.5/4.5/27/27/72
   与 pairfinal scalars (`hud.scale_x/y/text_scale/scale_106/scale_30`) 一致。
+
+
+- round 91：`sub_432230` 的 ambient 按通道缩放 → `scene::ambient_scale_argb(color,r,g,b)`
+  （<100 乘 / >100 向 255 插值，整数除 100，与反编译逐句一致）。测试：
+  dump ambient 100,100,100 → identity（pairfinal scalar）；50% → 乘半；200% → 全 255。
