@@ -765,3 +765,11 @@ engine 目前是「其余细节层 (6/7/9) 始终绘制」。
 植被多边形挡在天空带。验证：需要 engine 的 Batch 带 chunk 信息（现在 Batch 只有 lod/
 overlay，不记 chunk）→ 下一步给 TrackBatch/Batch 加 `chunk: u8`，按 chunk7 距离条件
 试探（如近处 skip）。
+
+
+## round 112：近距 chunk7 剔除（NFS4_NEAR_DIST/NFS4_NEAR_TEX）也不改善
+
+新增 env `NFS4_NEAR_DIST=<m>` + `NFS4_NEAR_TEX=<substr,...>`（dist < X 且名字匹配的
+batch 跳过）。试 `NFS4_NEAR_DIST=50 NFS4_NEAR_TEX=MU11,OVR2`：
+4K MAE **39.77**（与全局 skip 两者 39.82 差不多，仍比 33.947 差），中心变 sky2 (136,144,165)
+→ 近距剔除也不能改善（说明 near chunk7 也在其它地方帮忙）。knob 保留。

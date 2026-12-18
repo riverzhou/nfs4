@@ -2647,6 +2647,23 @@ impl Engine {
                 }
             }
             let dist = (batch.center - self.camera.position).length();
+            if let (Ok(nd), Ok(ns)) = (
+                std::env::var("NFS4_NEAR_DIST"),
+                std::env::var("NFS4_NEAR_TEX"),
+            ) {
+                if dist < nd.parse::<f32>().unwrap_or(0.0) {
+                    let name = batch
+                        .texture
+                        .strip_prefix("tr:")
+                        .and_then(|n| n.parse::<usize>().ok())
+                        .and_then(|i| self.track_texture_names.get(i))
+                        .map(|s| s.as_str())
+                        .unwrap_or(batch.texture.as_str());
+                    if ns.split(',').any(|s| !s.is_empty() && name.contains(s)) {
+                        continue;
+                    }
+                }
+            }
             if std::env::var("NFS4_TREE_DEBUG").is_ok() {
                 if let Some(name) = batch
                     .texture
