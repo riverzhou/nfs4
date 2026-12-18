@@ -29,3 +29,24 @@ rgb_exact**（以及 gstatecheck 1433、gstatecheck2 1435 两套 live 对照）�
 - memory_replay 0 差证明 **THRASH 驱动 + 公共 renderer 对零售帧是逐字节正确的**；
 - 引擎对拍要在这之上对齐 **游戏逻辑/场景/相机/HUD**；当前 67.97 是起点。
 - 复现：`bash scripts/stage3_countdown_compare.sh`（缺 gold 会 SKIP）。
+
+
+## round 21 探针：直接把 baseline 的 gamma 搬进引擎（负结果）
+
+用 `state_bridge_grid.yaml` 加 `render.gamma` 逐值跑 4K 引擎截图、对照
+`pairfinal.rdc_4k.png`：
+
+| render.gamma | MAE |
+|---:|---:|
+| (config 缺省，沿用引擎默认 0.68) | **67.97** |
+| 0.9828767（NFS4MEMJ baseline 的实测 gamma） | 87.50 |
+| 1.0 | 88.49 |
+| 1.47 | 110.07 |
+
+→ **直接把 dump baseline 的 gamma 搬进引擎反而更差**。说明引擎倒计时场景的
+67.97 差距不是只看 gamma 能解决的：相机、车模、tex 调色/光照、HUD 面板都还没
+对齐（引擎是独立场景路径，不是 journal replay）。在 stage 3 里不能“把 baseline
+参数一贴就完事”；下一步应该按函数对齐（stage 2）先把相机/车/光照/HUD 的
+数值逐字段对上，再回来测 MAE。
+
+（未改任何配置；探针只写临时 `build/tmp/stage3_try.yaml`。）
