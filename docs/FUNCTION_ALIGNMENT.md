@@ -20,6 +20,7 @@
 | `sub_43A990` | 相机 pose 从目标 racer 拷贝：pos +8..16 / basis +52 0x24B | `bridge.rs` `RetailCameraView`（CameraPose: kind/target0/pos/forward/up/right/lens） | pairfinal camera kind=2, target0=racer0, pos(-79.748,8.629,64.197) | verified |
 | `sub_4CF010` | 排位表 / rank 从 `*(v+676)` 排序 | `dispatch`/`state_bridge` 的 `position` check | HUD POSITION 8/8 == racer0 rank 8；ranks 8..1 | verified |
 | `sub_402210` | 完圈：++laps_completed，finish_time = now − start_tick | `state_bridge` `laps` check；Racer `laps_completed`/`finish_time_ticks` | HUD LAP 1/2；`race.total_laps=2`；racer0 laps_completed=0 | verified |
+| `sub_402A70` | racer flags/state 判定（flags bit0 与 state 联用） | `memory_symbols.yaml` Racer `flags`/`state` 字段 | pairfinal 玩家 flags 0x5、对手 0xB；state 0；`flags&1` 与 state 联用见 sub_402A70 | verified（字段级） |
 | `sub_4CE720` | HUD 缩放常数（w/640, h/480, h/80, w/106.67, h/30） | `memory_symbols.yaml` `hud.scale_*` | pairfinal 4.5/4.5/27/27/72；4:3 逻辑宽 2880 | verified |
 | `sub_453F10` | 投影 h/v（fov/tan） | `memory_symbols` `projection.h/v`；**`camera.rs projection_dump_tests`**（fov=2·atan(1080/v) → glam vulkan 投影回读） | pairfinal ±1446.8259；测试断言 x_axis.x·1920=+1446.83、y_axis.y·1080=−1446.83、fov 73.47985° | verified |
 | `sub_4C70A0` | TR.INI → fog/light 全局 | `fog.color/density/horizon/regions`、`light.theta/rho` | pairfinal 0x009696C8, 30, 0.75, 4, 0.77, 0.15 | verified |
