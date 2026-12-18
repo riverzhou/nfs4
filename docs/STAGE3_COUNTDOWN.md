@@ -773,3 +773,10 @@ overlay，不记 chunk）→ 下一步给 TrackBatch/Batch 加 `chunk: u8`，按
 batch 跳过）。试 `NFS4_NEAR_DIST=50 NFS4_NEAR_TEX=MU11,OVR2`：
 4K MAE **39.77**（与全局 skip 两者 39.82 差不多，仍比 33.947 差），中心变 sky2 (136,144,165)
 → 近距剔除也不能改善（说明 near chunk7 也在其它地方帮忙）。knob 保留。
+
+
+## round 116：给 MU11/OVR2 强制 alpha-test 也没变化
+
+临时 `NFS4_ALPHA_TEX=MU11,OVR2` → batch.alpha_test 强制 true（`set_alpha_test(7, ref)`）：
+4K MAE 33.95（不变）、中心仍 (40,43,61) → 贴图 alpha 可能全不透明（或无 cutout）；
+alpha-test 不是差异来源。探针已回滚。
