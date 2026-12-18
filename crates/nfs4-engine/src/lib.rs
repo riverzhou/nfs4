@@ -2577,7 +2577,11 @@ impl Engine {
         let batch_stats = std::env::var("NFS4_BATCH_STATS").is_ok();
         let mut drawn_batches = 0usize;
         let mut drawn_indices = 0usize;
+        let no_scene = std::env::var_os("NFS4_NO_SCENE").is_some();
         for batch in &self.scene.batches {
+            if no_scene {
+                break;
+            }
             // Debug: NFS4_SKIP_TEX=<substr> skips matching scene batches
             // (asset name resolved through track_texture_names when tr:NNN).
             if let Ok(skip) = std::env::var("NFS4_SKIP_TEX") {

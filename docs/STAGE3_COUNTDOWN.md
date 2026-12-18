@@ -466,3 +466,17 @@ mean 66.8，中心像素 (22,23,35)（更暗）→ 不是这三个在把中心�
 - 尝试把 131 个贴图名拼成逗号 env `NFS4_SKIP_TEX=<all>` 想“跳过全部 scene”看
   sky 是否暗：结果图仍显示场景（skip 没生效）→ 该方式不可靠（env 过长/名字不匹配）。
   不能据此下结论。下一步：用真正的 `NFS4_NO_SCENE` 或 debug 标志跳 scene。
+
+
+## round 58：NFS4_NO_SCENE 跳过全部 scene batch → 中心 y400 变亮（136,144,165）✅
+
+新增 env `NFS4_NO_SCENE=1`（batch 循环 break）。
+- 4K no-scene：中心 y400/460/520/580 = (136,144,165)/(131,139,158)/(135,142,161)/(134,142,162)
+  → **sky2 的 134,141,162 出来了** → 证实 scene batch 里有什么在 y<~400 盖着。
+- 但 y200–300 仍暗（44,43,50 / 42,41,64）：在 **x1000、x2700、x3200 是亮的**
+  (134,141,162 / 142,150,170)，而 **x500、x1400、x1700、x2300 暗** → 还有一个
+  **非 scene-batch 的绘制**在左上/中间偏上画深色形状（可能是 mirror 边框/树的 billboard/
+  sky 捕捉的其它 draw）；`NFS4_SKY_TOP` 覆盖无效（说明不是 top band）。
+- `NFS4_CLOUD_ALPHA=0`、`NFS4_NO_STREAKS=1` 都改不了 y200–300 的暗 → 不是云/streak。
+- 结论：天空带差 = scene batch 的某几何（y<400）+ 另一个非 batch 的暗形状（y200-300）。
+  下一步：用 `NFS4_NO_SCENE` + 二分掉 / NFS4_SKIP_TEX（单个名字）继续缩小。
