@@ -307,3 +307,11 @@ retail 帧里的亮天空 + 山丘 + 城堡是 **FRD/场景 3D 几何**。
 - `NFS4_NO_BACKDROP=1`（全部 backdrop 跳过）→ 同样 34.28 不变
 → 这个帧根本没有被 backdrop 分支处理的 batch（`is_backdrop` 的贴图名没在场景里用到），
 hill/城堡不是从这条路径丢失的。
+
+
+## round 43：render stats 只有总量（674 batches / 210,309 idx / 142,505 verts）
+
+`NFS4_RENDER_STATS=1` 只多一行 `road surface coverage: 72.0% covered, 28.0% filled by ribbon`。
+没有 per-batch 屏幕包围盒/贴图信息；下一步需要在 scene 批处理循环里加一个
+（env 门控）调试输出：batch 的 texture / lod / 屏幕 bbox / 顶点数，看 y300–600
+里那片深色 hill 是哪个 texture/batch，再决定是缺贴图、被裁还是几何错。
