@@ -51,3 +51,23 @@ is_lib/is_thunk）、`callgraph.json`（14160 条边）、`function_strings.json
   raw dump 中未归类的 heap/驱动字节；`flags` 只验证了 bit0 等。覆盖表见
   MEMORY_MAP §6 UNKNOWN；下一轮起补每项。
 - 回放 oracle 保持 3 个 NFS4MEMJ journal 全 0 差（scripts/check_memory_replay.sh）。
+
+
+## 手工 unknown 启发式 hint（round 15）
+
+`function_inventory.py` 对 `category=unknown` 且非 lib/thunk 的 4240 个函数加了两列
+**hint / hint_source**（不覆盖原 category；只是启发式，不是 verified）：
+
+| hint_source | 数量 | 规则 |
+|---|---:|---|
+| `strings` | 45 | 函数字符串引用含子系统关键词（car/audio/renderer/track/files/save/menu/input/physics/ai/timing/net） |
+| `callee_majority` | 1267 | 它的被调用者中多数已有 category/hint |
+| `caller_majority` | 1029 | 没有上面两条时，用调用它的函数的多数 hint/category |
+| `None` | **1899** | 仍无提示 |
+
+hint 分布（nonlib unknown 4240）：renderer 1037、audio 486、car 365、engine 260、
+track 113、files 33、ui 19、net 10、menu 9、save 5、ai 3、physics 1、none 1899。
+
+→ 有 hint 的 2341 条只是**下一步人工/反编译对账的优先队列**；要升 verified 必须逐条
+读函数、对 dump 字段、在 FUNCTION_ALIGNMENT.md 写证据。还剩 1899 条无提示的
+unknown 需要按调用图聚类、import/数据引用进一步分。

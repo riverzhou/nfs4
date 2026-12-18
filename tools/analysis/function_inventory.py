@@ -62,6 +62,71 @@ def main() -> int:
             "status": status,
         })
 
+    # --- Hints for unknown functions (never overwrite the original category):
+    #     string keywords first, else majority of known-category callees.
+    KEYWORDS = {
+        "car": ["rpm", "gear", "tyre", "tire", "wheel", "steering", "brake",
+                "suspension", "torque", "carp", "careng"],
+        "audio": ["sound", "audio", "music", "volume", "pcm", "eacsnd", "mixer", ".bnk", ".asf"],
+        "renderer": ["texture", "sprite", "palette", "shade", "shadow", "gamma",
+                     "blend", "thrash", "polygon", "vertex", "lens", "fog"],
+        "track": ["track", "vroad", ".frd", "segment", "checkpoint", "terrain"],
+        "files": [".viv", ".qfs", ".fsh", ".fce", "file_", "fopen", "fclose"],
+        "save": ["savedata", "record", "career", "profile", "ghost", "replay", ".cdb"],
+        "menu": ["menu", "slider", "cascade", ".mnu", "frontend"],
+        "input": ["keyboard", "joystick", "dinput", "scancode", "keybd"],
+        "physics": ["mass", "inertia", "collision", "velocity", "acceleration", "spring", "damping"],
+        "ai": ["opponent", "driver", "raceline", "pathfind", "aistate"],
+        "timing": ["qpc", "performancecounter", "timer", "tick@@", "frametime"],
+        "net": ["socket", "tcp", "ipx", "network", "lobby", "winsock"],
+    }
+    by_ea = {int(r["ea"], 16): r for r in rows}
+    callees_of = collections.defaultdict(list)
+    callers_of = collections.defaultdict(list)
+    for a, b in edges:
+        callees_of[a].append(b)
+        callers_of[b].append(a)
+    for r in rows:
+        if r["category"] != "unknown" or r["is_lib"] or r["is_thunk"]:
+            r["hint"] = r["category"] if r["category"] != "unknown" else None
+            r["hint_source"] = "index"
+            continue
+        ea = int(r["ea"], 16)
+        ss = " ".join(fstrings.get(str(ea), fstrings.get(ea, []))).lower()
+        hit = None
+        if ss:
+            for c, ks in KEYWORDS.items():
+                if any(k in ss for k in ks):
+                    hit = c
+                    break
+        if hit:
+            r["hint"] = hit
+            r["hint_source"] = "strings"
+            continue
+        cc = collections.Counter(
+            by_ea[b]["category"] for b in callees_of.get(ea, [])
+            if b in by_ea and by_ea[b]["category"] not in ("unknown",)
+        )
+        if cc:
+            r["hint"] = cc.most_common(1)[0][0]
+            r["hint_source"] = "callee_majority"
+            continue
+        # last resort: the subsystem of the functions that call this one
+        cc = collections.Counter(
+            (by_ea[a].get("hint") or by_ea[a]["category"])
+            for a in callers_of.get(ea, [])
+            if a in by_ea
+            and (by_ea[a].get("hint") or by_ea[a]["category"]) not in ("unknown", None)
+        )
+        if cc:
+            r["hint"] = cc.most_common(1)[0][0]
+            r["hint_source"] = "caller_majority"
+        else:
+            r["hint"] = None
+            r["hint_source"] = None
+
+    hint_counts = collections.Counter(r["hint"] or "none" for r in rows if r["category"] == "unknown" and not r["is_lib"] and not r["is_thunk"])
+
     cats = collections.Counter(r["category"] for r in rows)
     statuses = collections.Counter(r["status"] for r in rows)
     libs = sum(1 for r in rows if r["is_lib"])
@@ -77,6 +142,7 @@ def main() -> int:
         "edges": len(edges),
         "with_strings": sum(1 for r in rows if r["strings"] > 0),
         "nonlib_unknown": sum(1 for r in rows if r["category"] == "unknown" and not r["is_lib"] and not r["is_thunk"]),
+        "hint_counts_nonlib_unknown": dict(hint_counts.most_common()),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"summary": summary, "functions": rows}, separators=(",", ":")) + "\n", encoding="utf-8")
