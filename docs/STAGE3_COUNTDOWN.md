@@ -194,3 +194,17 @@ far 顶点，memory replay 仍 0-diff（未改 renderer）。
 “车体挡满屏”更可能是**引擎车模朝向/原点**与 retail racer0 的取景关系还需对齐
 （或 retail 相机在车内而引擎车模位置不同）。下一步：查引擎 car model 的
 yaw/原点、与 retail racer0 的 position 是否同一参考点。
+
+
+## round 34：大灰块就是玩家车 —— 相机在车体内；hide_car 后场景正常可见
+
+- 在 `state_bridge_grid` 的 debug 里设 `hide_car: true`：960p 均值 13.79→**30.74**，
+  图里出现向地平线延伸的道路、树、墙 → 之前挡屏的“灰色车体”就是**玩家自己车**。
+  即 dump 推导的相机位置（racer + forward*1.2325 + up*0.4999）**在车体内部**
+  （retail 的 startline 相机可能同样在车内，但 retail 看不到自己车：可能是背面剔除
+  或 startline 隐藏玩家车）。
+- 4K：hide_car 后 **MAE 48.48 → 43.12**，均值 30.3（目标 57.5）。
+- 试全局 cull=1 / cull=2（`thrash.state.cull`）：均值 19.25 / 15.85，没达到 hide_car
+  的 30.74 → 会把路面等单面几何也剔掉，不是合适做法。已回滚。
+- 下一步：看 journal 的 cull state 值 / 是否绘制玩家车；在倒计时候选“隐藏玩家车”
+  或按车批次做背面剔除。
